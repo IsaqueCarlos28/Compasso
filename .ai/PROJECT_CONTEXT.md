@@ -7,21 +7,35 @@
 - **Objetivo geral:** apoiar a organização da atividade de aulas particulares, conforme escopo e MVP documentados no Notion.
 
 ## Estado do projeto
-O projeto está consolidando a especificação da solução. Este repositório está sendo preparado antes do início da implementação.
+O repositório está em preparação para o início da implementação. A stack principal foi definida e está registrada em `docs/development/TECH-STACK.md`.
+
+## Stack aprovada
+- **Front-end:** React com JavaScript.
+- **Ferramenta de build e desenvolvimento:** Vite **8.0.0**, versão fixada por compatibilidade com os computadores e o ambiente utilizados pela equipe na faculdade.
+- **Back-end:** Java 21 LTS com Spring Boot.
+- **Banco de dados:** PostgreSQL.
+- **Repositório:** monorepo.
+- **CI:** GitHub Actions.
+
+A versão do Vite não deve ser atualizada automaticamente. Qualquer mudança de versão precisa ser discutida pela equipe e validada nos computadores da faculdade antes de ser aplicada.
 
 ## Fonte de verdade
 A página principal do projeto no Notion contém o estado atual, requisitos, decisões, UX, modelo de dados e planejamento. Consulte-a antes de responder sobre comportamento esperado do produto.
 
 **Página do projeto:** https://app.notion.com/p/PI-Professor-particular-de-musica-3a6f51667c7c82d49d00811988e84e86
 
-## Decisões técnicas ainda não presumidas
-Até serem formalizadas, não assuma:
-- frameworks e versões definitivas de frontend/backend;
+O GitHub contém o código, testes, arquitetura técnica implementada e decisões técnicas aprovadas.
+
+## Definições técnicas ainda pendentes
+Não presumir como decididos:
+- versão exata do Spring Boot;
+- versão do Node.js compartilhada por todos os computadores;
+- gerenciador de pacotes JavaScript (npm é a opção inicial recomendada);
 - estratégia de autenticação/autorização;
 - provedor e configuração de hospedagem;
 - estratégia de deploy e ambientes;
 - convenções finais de API;
-- estratégia de migrações e seed de banco.
+- ferramenta e estratégia de migrações do banco.
 
 ## Regra de atualização
-Quando uma decisão técnica for aprovada, atualize a documentação técnica do repositório por PR. Não copie para cá todo o conteúdo funcional do Notion.
+Quando uma decisão técnica for aprovada, atualize a documentação técnica do repositório por Pull Request. Não copie para cá todo o conteúdo funcional do Notion.
