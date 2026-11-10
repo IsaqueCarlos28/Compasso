@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** decisões principais aprovadas pela equipe em 09/11/2026.
+**Status:** decisões principais aprovadas pela equipe em 09/11/2026; backend inicializado em 10/11/2026.
 
 ## 1. Front-end
 
@@ -40,9 +40,22 @@ Fonte: [Documentação oficial — Vite 8](https://vite.dev/blog/announcing-vite
 | Linguagem | Java |
 | Versão-base | **Java 21 LTS** |
 | Framework | Spring Boot |
-| Versão do Spring Boot | A definir antes da criação do projeto |
+| Versão do Spring Boot | **4.1.2** |
+| Build | Maven |
+| Empacotamento | JAR |
+| Pacote-base | `br.com.compasso` |
 
-A versão do Spring Boot deverá ser escolhida considerando compatibilidade com Java 21 e suporte ativo. A versão exata será registrada aqui antes de configurar o build e o CI.
+O projeto utiliza Spring Boot 4.1.2, release estável, com Java 21. As dependências devem permanecer sob o gerenciamento de versões do Spring Boot; não definir versões individuais sem justificativa.
+
+Dependências iniciais:
+- Spring MVC (`spring-boot-starter-webmvc`) para a API REST.
+- Bean Validation (`spring-boot-starter-validation`) para validação de entradas.
+- Spring Data JPA (`spring-boot-starter-data-jpa`) para persistência relacional.
+- PostgreSQL JDBC Driver (`org.postgresql:postgresql`).
+- Spring Boot Actuator (`spring-boot-starter-actuator`) para health checks.
+- Spring Boot Test (`spring-boot-starter-test`) para testes.
+
+Spring Security, ferramenta de migração, documentação OpenAPI e estratégia de autenticação permanecem fora do bootstrap até serem definidas conforme os requisitos do MVP.
 
 ## 3. Banco de dados
 
@@ -55,6 +68,8 @@ A versão do Spring Boot deverá ser escolhida considerando compatibilidade com 
 
 O modelo de dados e as regras de integridade estão descritos na Atividade 14 do Notion. As estruturas deverão ser implementadas por migrações versionadas e validadas com testes de integração no PostgreSQL.
 
+UUIDv7 deverá ser gerado pela aplicação Java por uma biblioteca compatível, conforme a decisão registrada na Atividade 14. Não utilizar `UUID.randomUUID()` para as chaves do domínio.
+
 ## 4. Integração contínua
 
 - Plataforma: GitHub Actions.
@@ -63,17 +78,18 @@ O modelo de dados e as regras de integridade estão descritos na Atividade 14 do
 - Banco de CI: serviço PostgreSQL temporário, com dados exclusivamente fictícios.
 - Pull Requests para `main` devem passar pelas verificações antes do merge.
 
-Os workflows serão criados quando os projetos front-end e back-end tiverem seus arquivos de build, scripts e versões fixados. Não criar verificações fictícias que retornem sucesso sem executar validações reais.
+Os workflows serão criados quando os projetos tiverem seus arquivos de build, scripts e versões fixados. Não criar verificações fictícias que retornem sucesso sem executar validações reais.
 
 ## 5. Itens ainda não decididos
 
 - Versão exata do Node.js comum aos computadores da equipe/faculdade.
 - Gerenciador de pacotes JavaScript (npm recomendado, ainda a confirmar).
-- Versão exata do Spring Boot.
 - Estratégia de autenticação e autorização.
 - Hospedagem, ambientes e estratégia de deploy.
 - Ferramenta de migração do PostgreSQL.
+- Estratégia de documentação OpenAPI.
+- Convenções finais de API e tratamento padronizado de erros.
 
 ## 6. Alterações nesta decisão
 
-Qualquer atualização de versões principais, especialmente Vite e Node.js, deve ser feita por Pull Request, com justificativa e validação nos computadores da faculdade e no CI.
+Qualquer atualização de versões principais, especialmente Vite e Node.js, deve ser feita por Pull Request, com justificativa e validação nos computadores da faculdade e no CI. A versão do Spring Boot também deve ser atualizada deliberadamente, preservando a compatibilidade com Java 21.
