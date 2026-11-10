@@ -2,7 +2,7 @@
 
 Plataforma de apoio à gestão de aulas particulares de música.
 
-> **Status:** preparação do repositório. A documentação oficial de requisitos, MVP e decisões funcionais permanece no Notion.
+> **Status:** bootstrap técnico em andamento. A documentação oficial de requisitos, MVP e decisões funcionais permanece no Notion.
 
 ## Fonte de verdade
 
@@ -19,22 +19,21 @@ Não duplique requisitos no README. Quando uma decisão do Notion afetar o códi
 ├── .ai/                     # Contexto e regras para assistentes de IA
 ├── docs/                    # Documentação técnica do software
 ├── frontend/                # Aplicação web (a inicializar)
-├── backend/                 # API/serviços (a inicializar)
+├── backend/                 # API Spring Boot
 └── infrastructure/          # Configurações de infraestrutura (a inicializar)
 ```
 
-As pastas de aplicação serão preenchidas após a consolidação da stack e do contrato técnico.
-
 ## Começando
 
-As instruções de instalação e execução serão adicionadas quando as tecnologias, versões e comandos oficiais forem definidos.
+Consulte o [README do backend](backend/README.md) para instruções de execução local.
 
-Consulte:
+Outras referências:
 - [Contribuição](CONTRIBUTING.md)
 - [Segurança](SECURITY.md)
 - [Contexto para IAs](AGENTS.md)
+- [Stack tecnológica](docs/development/TECH-STACK.md)
 - [Preparação de CI](docs/development/CI-SETUP.md)
 
 ## Estado atual
 
-Este repositório está em bootstrap. Não representa uma versão executável do sistema.
+O backend possui apenas a estrutura inicial, configuração de execução, endpoint de health check e teste de contexto. Regras de negócio, persistência do domínio, migrações e autenticação ainda serão implementadas em etapas próprias.
