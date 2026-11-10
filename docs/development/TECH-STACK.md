@@ -54,6 +54,7 @@ Dependências iniciais:
 - PostgreSQL JDBC Driver (`org.postgresql:postgresql`).
 - Spring Boot Actuator (`spring-boot-starter-actuator`) para health checks.
 - Spring Boot Test (`spring-boot-starter-test`) para testes.
+- Testcontainers PostgreSQL e integração Spring Boot para testes de integração com PostgreSQL real em container.
 
 Spring Security, ferramenta de migração, documentação OpenAPI e estratégia de autenticação permanecem fora do bootstrap até serem definidas conforme os requisitos do MVP.
 
@@ -64,7 +65,7 @@ Spring Security, ferramenta de migração, documentação OpenAPI e estratégia 
 | SGBD | PostgreSQL |
 | Modelo | Relacional |
 | Identificadores | UUIDv7 |
-| Ambiente de testes | PostgreSQL isolado/efêmero |
+| Ambiente de testes | PostgreSQL isolado/efêmero via Testcontainers |
 
 O modelo de dados e as regras de integridade estão descritos na Atividade 14 do Notion. As estruturas deverão ser implementadas por migrações versionadas e validadas com testes de integração no PostgreSQL.
 
@@ -75,7 +76,7 @@ UUIDv7 deverá ser gerado pela aplicação Java por uma biblioteca compatível, 
 - Plataforma: GitHub Actions.
 - Front-end: instalação reproduzível, lint (quando configurado), testes e build.
 - Back-end: compilação, testes unitários e testes de integração.
-- Banco de CI: serviço PostgreSQL temporário, com dados exclusivamente fictícios.
+- Banco de CI: PostgreSQL temporário, com dados exclusivamente fictícios.
 - Pull Requests para `main` devem passar pelas verificações antes do merge.
 
 Os workflows serão criados quando os projetos tiverem seus arquivos de build, scripts e versões fixados. Não criar verificações fictícias que retornem sucesso sem executar validações reais.
