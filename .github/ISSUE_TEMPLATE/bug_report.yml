@@ -1,0 +1,32 @@
+name: Relato de bug
+description: Registrar um comportamento incorreto.
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Descrição
+      description: O que aconteceu?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      description: Use dados fictícios. Nunca inclua dados pessoais ou credenciais.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Ambiente
+      description: Navegador, sistema operacional, versão/commit, quando aplicável.
+    validations:
+      required: false

@@ -1,0 +1,23 @@
+name: Proposta técnica
+description: Sugerir melhoria técnica ou tarefa de engenharia.
+title: "[ENG] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Contexto / problema
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impacto, riscos e validação
+    validations:
+      required: false
