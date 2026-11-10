@@ -1,7 +1,7 @@
 # Instruções para agentes de desenvolvimento
 
 ## Antes de agir
-1. Leia `.ai/PROJECT_CONTEXT.md` e `.ai/DEVELOPMENT_RULES.md`.
+1. Leia `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md` e `docs/development/TECH-STACK.md`.
 2. Consulte a documentação oficial do Notion para requisitos, MVP, UX e decisões funcionais relevantes.
 3. Verifique se existe decisão aprovada ainda não aplicada à documentação. Não trate conteúdo desatualizado como vigente.
 4. Se não tiver acesso ao Notion ou faltar contexto, declare a limitação e pergunte. Não invente.
@@ -9,6 +9,7 @@
 ## Autoridade e rastreabilidade
 - O Notion é a fonte de verdade para requisitos, regras de negócio, escopo, UX e decisões funcionais.
 - O GitHub é a fonte de verdade para o código, testes e decisões técnicas implementadas.
+- A stack aprovada está em `docs/development/TECH-STACK.md`. Não substitua versões ou tecnologias por iniciativa própria.
 - Não crie, renumere ou altere IDs de RF, RL, US, telas ou outros artefatos.
 - Não transforme sugestões em decisões aprovadas.
 - Ao implementar requisito, referencie os IDs e a decisão aplicável no PR.
