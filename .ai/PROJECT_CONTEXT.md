@@ -7,12 +7,13 @@
 - **Objetivo geral:** apoiar a organização da atividade de aulas particulares, conforme escopo e MVP documentados no Notion.
 
 ## Estado do projeto
-O repositório está em preparação para o início da implementação. A stack principal foi definida e está registrada em `docs/development/TECH-STACK.md`.
+O repositório está em preparação para o início da implementação. A stack principal foi definida e está registrada em `docs/development/TECH-STACK.md`. O bootstrap inicial do backend foi criado em `backend/`.
 
 ## Stack aprovada
 - **Front-end:** React com JavaScript.
 - **Ferramenta de build e desenvolvimento:** Vite **8.0.0**, versão fixada por compatibilidade com os computadores e o ambiente utilizados pela equipe na faculdade.
-- **Back-end:** Java 21 LTS com Spring Boot.
+- **Back-end:** Java 21 LTS com Spring Boot **4.1.2**.
+- **Build do backend:** Maven; empacotamento JAR.
 - **Banco de dados:** PostgreSQL.
 - **Repositório:** monorepo.
 - **CI:** GitHub Actions.
@@ -28,14 +29,14 @@ O GitHub contém o código, testes, arquitetura técnica implementada e decisõe
 
 ## Definições técnicas ainda pendentes
 Não presumir como decididos:
-- versão exata do Spring Boot;
-- versão do Node.js compartilhada por todos os computadores;
+- versão exata do Node.js compartilhada por todos os computadores;
 - gerenciador de pacotes JavaScript (npm é a opção inicial recomendada);
 - estratégia de autenticação/autorização;
 - provedor e configuração de hospedagem;
 - estratégia de deploy e ambientes;
 - convenções finais de API;
-- ferramenta e estratégia de migrações do banco.
+- ferramenta e estratégia de migrações do banco;
+- documentação OpenAPI e padrão final de erros.
 
 ## Regra de atualização
 Quando uma decisão técnica for aprovada, atualize a documentação técnica do repositório por Pull Request. Não copie para cá todo o conteúdo funcional do Notion.
