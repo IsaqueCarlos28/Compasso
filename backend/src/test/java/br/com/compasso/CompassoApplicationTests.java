@@ -69,6 +69,32 @@ class CompassoApplicationTests {
         );
 
         assertThat(viewCount).isEqualTo(1);
+
+        Integer indexCount = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM pg_indexes
+                WHERE schemaname = 'public'
+                  AND indexname IN (
+                    'uq_plano_ativo_por_aluno',
+                    'uq_pagamento_aluno_periodo_ativo',
+                    'uq_pagamento_aula_ativo',
+                    'idx_sessao_usuario',
+                    'idx_aceite_usuario',
+                    'idx_token_conta_usuario_tipo',
+                    'idx_aluno_professor_ativo_nome',
+                    'idx_aula_professor_inicio',
+                    'idx_aula_aluno_inicio',
+                    'idx_plano_professor_aluno',
+                    'idx_pagamento_professor_status_vencimento',
+                    'idx_pagamento_aluno_periodo',
+                    'idx_evento_professor_data_hora'
+                  )
+                """,
+                Integer.class
+        );
+
+        assertThat(indexCount).isEqualTo(13);
     }
 
     @Test
@@ -90,6 +116,53 @@ class CompassoApplicationTests {
                 """,
                 uuid(6), professorB, studentA,
                 Timestamp.from(Instant.parse("2026-11-12T12:00:00Z"))
+        )).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void databaseRejectsCrossProfessorReferencesInPlansPaymentsAndAnalytics() {
+        UUID userA = uuid(50);
+        UUID userB = uuid(51);
+        UUID professorA = uuid(52);
+        UUID professorB = uuid(53);
+        UUID studentA = uuid(54);
+        UUID planA = uuid(55);
+        UUID profileA = uuid(56);
+
+        insertProfessor(userA, professorA, "prof-integrity-a@example.test", "00000000000007");
+        insertProfessor(userB, professorB, "prof-integrity-b@example.test", "00000000000008");
+        insertStudent(studentA, professorA);
+        insertMonthlyPlan(planA, professorA, studentA);
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO perfil_publico (id_perfil, professor_id, slug)
+                VALUES (?, ?, 'perfil-integridade-a')
+                """,
+                profileA, professorA
+        );
+
+        assertThatThrownBy(() -> insertMonthlyPlan(uuid(57), professorB, studentA))
+                .isInstanceOf(DataAccessException.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO pagamento (
+                    id_pagamento, professor_id, aluno_id, plano_id, valor,
+                    vencimento_em, periodo_inicio, periodo_fim, status
+                )
+                VALUES (?, ?, ?, ?, 100.00, DATE '2026-01-10',
+                        DATE '2026-01-01', DATE '2026-01-31', 'pendente')
+                """,
+                uuid(58), professorB, studentA, planA
+        )).isInstanceOf(DataAccessException.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO evento_analytics (id_evento, professor_id, perfil_id, tipo_evento)
+                VALUES (?, ?, ?, 'visualizacao')
+                """,
+                uuid(59), professorB, profileA
         )).isInstanceOf(DataAccessException.class);
     }
 
