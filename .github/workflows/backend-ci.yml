@@ -21,8 +21,18 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build and test backend
+    name: Build and test backend (PostgreSQL ${{ matrix.postgres-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - postgres-version: "16"
+            postgres-image: postgres:16-alpine
+          - postgres-version: "17.11"
+            postgres-image: postgres:17.11-alpine
+    env:
+      POSTGRES_TEST_IMAGE: ${{ matrix.postgres-image }}
     defaults:
       run:
         working-directory: backend
