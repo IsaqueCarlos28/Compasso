@@ -7,7 +7,7 @@
 - **Objetivo geral:** apoiar a organização da atividade de aulas particulares, conforme escopo e MVP documentados no Notion.
 
 ## Estado do projeto
-O repositório está em preparação para o início da implementação. A stack principal foi definida e está registrada em `docs/development/TECH-STACK.md`. O bootstrap inicial do backend foi criado em `backend/`.
+O repositório está em preparação para o início da implementação. A stack principal está registrada em `docs/development/TECH-STACK.md`. O bootstrap do Backend está sendo preparado em uma branch específica, sem alterações diretas na `main`.
 
 ## Stack aprovada
 - **Front-end:** React com JavaScript.
@@ -15,27 +15,31 @@ O repositório está em preparação para o início da implementação. A stack 
 - **Back-end:** Java 21 LTS com Spring Boot **4.1.2**.
 - **Build do backend:** Maven; empacotamento JAR.
 - **Banco de dados:** PostgreSQL.
+- **Banco padrão de desenvolvimento:** projeto Supabase dedicado ao desenvolvimento da equipe.
+- **Migrations:** Flyway.
+- **Testes de integração:** PostgreSQL isolado via Testcontainers.
 - **Repositório:** monorepo.
 - **CI:** GitHub Actions.
 
-A versão do Vite não deve ser atualizada automaticamente. Qualquer mudança de versão precisa ser discutida pela equipe e validada nos computadores da faculdade antes de ser aplicada.
+O Backend deve utilizar PostgreSQL convencional por JDBC e permanecer independente de recursos proprietários do Supabase. O banco local é opcional; Docker e instalação local de PostgreSQL não são requisitos para começar a desenvolver.
 
 ## Fonte de verdade
 A página principal do projeto no Notion contém o estado atual, requisitos, decisões, UX, modelo de dados e planejamento. Consulte-a antes de responder sobre comportamento esperado do produto.
 
 **Página do projeto:** https://app.notion.com/p/PI-Professor-particular-de-musica-3a6f51667c7c82d49d00811988e84e86
 
+**Plano de preparação do Backend:** https://app.notion.com/p/416f51667c7c81cf8477fd251963ca88
+
 O GitHub contém o código, testes, arquitetura técnica implementada e decisões técnicas aprovadas.
 
 ## Definições técnicas ainda pendentes
 Não presumir como decididos:
 - versão exata do Node.js compartilhada por todos os computadores;
-- gerenciador de pacotes JavaScript (npm é a opção inicial recomendada);
+- gerenciador de pacotes JavaScript;
 - estratégia de autenticação/autorização;
-- provedor e configuração de hospedagem;
-- estratégia de deploy e ambientes;
-- convenções finais de API;
-- ferramenta e estratégia de migrações do banco;
+- provedor e configuração de hospedagem de produção;
+- versão principal e método de conexão do projeto Supabase Dev;
+- política final de credenciais separadas para runtime e migrations;
 - documentação OpenAPI e padrão final de erros.
 
 ## Regra de atualização
