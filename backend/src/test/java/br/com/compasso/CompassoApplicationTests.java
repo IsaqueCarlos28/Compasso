@@ -30,8 +30,8 @@ class CompassoApplicationTests {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> postgres =
-            new PostgreSQLContainer<>(DockerImageName.parse(
+    static final PostgreSQLContainer postgres =
+            new PostgreSQLContainer(DockerImageName.parse(
                     System.getenv().getOrDefault("POSTGRES_TEST_IMAGE", "postgres:17.11-alpine")
             ));
 
