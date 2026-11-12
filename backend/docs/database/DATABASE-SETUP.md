@@ -42,7 +42,7 @@ Variáveis do ambiente da máquina/IDE têm precedência sobre os valores do arq
 
 ## Migrations e banco compartilhado
 
-Flyway mantém o histórico de alterações do schema no repositório. Antes de aplicar uma migration ao banco compartilhado:
+Flyway mantém o histórico de alterações do schema no repositório. Por padrão, a execução automática do Flyway fica desativada para evitar que qualquer inicialização da API altere o schema compartilhado. A pessoa autorizada a aplicar uma migration deve definir temporariamente `FLYWAY_ENABLED=true` e fornecer as credenciais de migration quando forem separadas. Antes de aplicar uma migration ao banco compartilhado:
 
 - Revise o SQL e confira sua aderência à A14.
 - Coordene a aplicação com a equipe.
