@@ -65,7 +65,7 @@ O perfil `migration` usa uma conexão própria do Flyway com as credenciais `FLY
 
 Antes de aplicar uma migration no banco compartilhado:
 
-- Confirme que a versão principal do PostgreSQL do Supabase está alinhada à versão validada em CI (PostgreSQL 16, conforme A14).
+- Confirme que a versão do PostgreSQL do Supabase está coberta pela matriz de CI (PostgreSQL 16 para preservar a compatibilidade exigida pela A14 e PostgreSQL 17.11 para corresponder ao Supabase Dev).
 - Revise o SQL e confira sua aderência à A14.
 - Coordene a aplicação com a equipe.
 - Confirme que a migration não apaga ou altera dados de forma destrutiva.
