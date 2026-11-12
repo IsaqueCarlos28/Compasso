@@ -60,14 +60,14 @@ Spring Security, documentação OpenAPI, estratégia de autenticação e padrão
 | Identificadores | UUIDv7 |
 | Banco padrão de desenvolvimento | Projeto Supabase exclusivo para desenvolvimento |
 | Banco local | Opcional, por conta de cada integrante |
-| Ambiente de testes | PostgreSQL 16 isolado/efêmero via Testcontainers |
+| Ambiente de testes | PostgreSQL 16 e 17.11 isolados/efêmeros via Testcontainers |
 | Migrações | Flyway |
 
 A aplicação acessa PostgreSQL convencional por JDBC. O Backend não deve depender de Supabase Auth, Storage, Edge Functions ou APIs proprietárias do provedor sem decisão técnica posterior.
 
 O projeto Supabase de desenvolvimento deve ser separado de qualquer ambiente de produção. Usar somente dados fictícios. Não versionar credenciais nem usar credenciais administrativas como acesso permanente da aplicação.
 
-A A14 versão 3.3 determina revalidação do modelo em PostgreSQL 16; por isso, Testcontainers e CI usam PostgreSQL 16. A versão principal do projeto Supabase Dev ainda precisa ser confirmada e deve corresponder antes da aplicação da migration inicial no banco compartilhado.
+A A14 versão 3.3 determina revalidação do modelo em PostgreSQL 16. Para preservar essa compatibilidade e também reproduzir o ambiente real, Testcontainers e CI validam a migration em PostgreSQL 16 e 17.11; esta última corresponde à versão observada no Supabase Dev.
 
 O modelo de dados e as regras de integridade estão descritos na Atividade 14 do Notion. As estruturas serão implementadas por migrations Flyway e validadas com testes de integração no PostgreSQL.
 
