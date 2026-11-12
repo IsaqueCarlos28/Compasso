@@ -35,14 +35,14 @@ Não use Transaction Pooler para executar migrations Flyway que dependam de comp
 1. Copie `.env.example` para `.env` na pasta `backend`.
 2. Preencha as variáveis de conexão.
 3. Inicie a aplicação pela IDE ou Maven.
-4. O Spring Boot carrega o arquivo `.env` local quando presente.
+4. O Spring Boot carrega o arquivo `.env` local quando presente. O perfil padrão mantém Flyway desativado; para executar migrations, siga o procedimento controlado abaixo.
 5. O arquivo `.env` é ignorado pelo Git e nunca deve ser enviado em commits.
 
 Variáveis do ambiente da máquina/IDE têm precedência sobre os valores do arquivo local.
 
 ## Migrations e banco compartilhado
 
-Flyway mantém o histórico de alterações do schema no repositório. Por padrão, a execução automática do Flyway fica desativada para evitar que qualquer inicialização da API altere o schema compartilhado. A pessoa autorizada a aplicar uma migration deve definir temporariamente `FLYWAY_ENABLED=true` e fornecer as credenciais de migration quando forem separadas. Antes de aplicar uma migration ao banco compartilhado:
+Flyway mantém o histórico de alterações do schema no repositório. Por padrão, a execução automática do Flyway fica desativada para evitar que qualquer inicialização da API altere o schema compartilhado. A pessoa autorizada a aplicar uma migration deve fornecer `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar temporariamente a aplicação com o perfil `migration`. Antes de aplicar uma migration ao banco compartilhado:
 
 - Revise o SQL e confira sua aderência à A14.
 - Coordene a aplicação com a equipe.
@@ -50,7 +50,23 @@ Flyway mantém o histórico de alterações do schema no repositório. Por padr�
 - Não altere arquivos de migration que já tenham sido aplicados.
 - Não execute testes que limpem ou recriem tabelas no Supabase compartilhado.
 
-A política final de credenciais separadas para runtime e migrations será concluída quando os papéis do projeto Supabase forem configurados. Não utilize uma chave administrativa como credencial padrão da aplicação.
+O perfil `migration` usa `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` em uma conexão própria do Flyway. A aplicação continua usando `DB_USERNAME` e `DB_PASSWORD` em runtime. O responsável pelo Supabase deverá provisionar papéis com privilégios mínimos adequados para cada finalidade; não utilize uma chave administrativa como credencial padrão da aplicação.
+
+Para aplicar uma migration revisada e autorizada:
+
+Linux/macOS:
+```bash
+SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
+```
+
+Windows PowerShell:
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "migration"
+.\\mvnw.cmd spring-boot:run
+Remove-Item Env:SPRING_PROFILES_ACTIVE
+```
+
+Depois da aplicação, confira o histórico `flyway_schema_history` e encerre a execução. Não deixe o perfil `migration` ativado para o uso diário da API.
 
 ## Problemas comuns
 
