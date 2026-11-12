@@ -249,9 +249,9 @@ CREATE TABLE pagamento (
         REFERENCES aula (id_aula, professor_id)
 );
 
-CREATE UNIQUE INDEX uq_pagamento_plano_periodo_ativo
-    ON pagamento (plano_id, periodo_inicio, periodo_fim)
-    WHERE status IN ('pendente', 'pago');
+CREATE UNIQUE INDEX uq_pagamento_aluno_periodo_ativo
+    ON pagamento (aluno_id, periodo_inicio, periodo_fim)
+    WHERE status IN ('pendente', 'pago') AND aula_id IS NULL;
 
 CREATE UNIQUE INDEX uq_pagamento_aula_ativo
     ON pagamento (aula_id)

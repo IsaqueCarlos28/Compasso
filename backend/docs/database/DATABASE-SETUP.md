@@ -13,8 +13,9 @@ Solicite à pessoa responsável pelo Supabase de desenvolvimento:
 - Host e porta da conexão aprovada.
 - Nome do banco.
 - Nome do usuário correspondente ao método de conexão.
-- Senha individual ou compartilhada de desenvolvimento, distribuída por canal privado.
+- Senha de runtime, distribuída por canal privado.
 - Confirmação de que a conexão JDBC é permitida na rede utilizada.
+- Versão principal do PostgreSQL do projeto.
 
 O Supabase oferece conexão direta e poolers. A conexão direta é preferível quando a rede suporta IPv6. Em redes IPv4 ou restritas, use o Session Pooler quando indicado pelo painel do projeto.
 
@@ -22,8 +23,8 @@ Para a aplicação Java, a URL precisa ser JDBC:
 
 ```properties
 DB_URL=jdbc:postgresql://HOST:PORTA/postgres?sslmode=require
-DB_USERNAME=USUARIO
-DB_PASSWORD=SENHA
+DB_USERNAME=USUARIO_DE_RUNTIME
+DB_PASSWORD=SENHA_DE_RUNTIME
 ```
 
 Substitua os valores pelos dados exatos do painel. No Session Pooler, o formato do nome de usuário pode ser diferente do usuário da conexão direta. Não adivinhe esses valores.
@@ -33,26 +34,20 @@ Não use Transaction Pooler para executar migrations Flyway que dependam de comp
 ## Configurar o Backend
 
 1. Copie `.env.example` para `.env` na pasta `backend`.
-2. Preencha as variáveis de conexão.
-3. Inicie a aplicação pela IDE ou Maven.
-4. O Spring Boot carrega o arquivo `.env` local quando presente. O perfil padrão mantém Flyway desativado; para executar migrations, siga o procedimento controlado abaixo.
+2. Preencha `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
+3. Inicie a aplicação pela IDE ou Maven Wrapper.
+4. O Spring Boot carrega o arquivo `.env` local quando presente.
 5. O arquivo `.env` é ignorado pelo Git e nunca deve ser enviado em commits.
 
 Variáveis do ambiente da máquina/IDE têm precedência sobre os valores do arquivo local.
 
 ## Migrations e banco compartilhado
 
-Flyway mantém o histórico de alterações do schema no repositório. Por padrão, a execução automática do Flyway fica desativada para evitar que qualquer inicialização da API altere o schema compartilhado. A pessoa autorizada a aplicar uma migration deve fornecer `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar temporariamente a aplicação com o perfil `migration`. Antes de aplicar uma migration ao banco compartilhado:
+A migration inicial está em `src/main/resources/db/migration/V1__create_initial_schema.sql`. Flyway é a fonte de verdade do schema; `schema-reference.sql` é apenas uma cópia de consulta para quem configurar PostgreSQL local.
 
-- Revise o SQL e confira sua aderência à A14.
-- Coordene a aplicação com a equipe.
-- Confirme que a migration não apaga ou altera dados de forma destrutiva.
-- Não altere arquivos de migration que já tenham sido aplicados.
-- Não execute testes que limpem ou recriem tabelas no Supabase compartilhado.
+Por padrão, Flyway fica desativado ao iniciar a API. Isso evita que qualquer integrante altere o schema compartilhado sem coordenação.
 
-O perfil `migration` usa `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` em uma conexão própria do Flyway. A aplicação continua usando `DB_USERNAME` e `DB_PASSWORD` em runtime. O responsável pelo Supabase deverá provisionar papéis com privilégios mínimos adequados para cada finalidade; não utilize uma chave administrativa como credencial padrão da aplicação.
-
-Para aplicar uma migration revisada e autorizada:
+A pessoa autorizada a aplicar migrations deve receber credenciais específicas de DDL, preencher localmente `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e ativar o perfil `migration` apenas durante a aplicação:
 
 Linux/macOS:
 ```bash
@@ -66,14 +61,23 @@ $env:SPRING_PROFILES_ACTIVE = "migration"
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
-Depois da aplicação, confira o histórico `flyway_schema_history` e encerre a execução. Não deixe o perfil `migration` ativado para o uso diário da API.
+O perfil `migration` usa uma conexão própria do Flyway com as credenciais `FLYWAY_*`. A API mantém `DB_USERNAME` e `DB_PASSWORD` para runtime. Depois da execução, confira a tabela `flyway_schema_history` e não mantenha o perfil `migration` ativado para o uso diário.
+
+Antes de aplicar uma migration no banco compartilhado:
+
+- Confirme que a versão principal do PostgreSQL do Supabase está alinhada à versão validada em CI (PostgreSQL 16, conforme A14).
+- Revise o SQL e confira sua aderência à A14.
+- Coordene a aplicação com a equipe.
+- Confirme que a migration não apaga ou altera dados de forma destrutiva.
+- Não altere arquivos de migration já aplicados; crie uma nova migration corretiva.
+- Não execute testes que limpem ou recriem tabelas no Supabase compartilhado.
 
 ## Problemas comuns
 
 - **Falha de autenticação:** confira usuário e senha, incluindo o formato de usuário exigido pelo pooler.
 - **Falha de conexão/timeout:** confira host, porta, conectividade da rede e método de conexão.
 - **Erro de SSL:** mantenha `sslmode=require` na URL JDBC quando exigido pelo Supabase.
-- **Variável ausente:** confirme que o arquivo se chama exatamente `.env`, está na pasta `backend` e contém as três variáveis obrigatórias.
+- **Variável ausente:** confirme que o arquivo se chama exatamente `.env`, está na pasta `backend` e contém as variáveis obrigatórias.
 - **Erro de schema:** não tente resolver criando tabelas manualmente; confira o estado das migrations e peça revisão.
 
 ## Segurança

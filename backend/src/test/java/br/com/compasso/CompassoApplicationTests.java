@@ -43,10 +43,16 @@ class CompassoApplicationTests {
     void migrationCreatesExpectedTablesAndView() {
         assertThat(tableExists("usuario")).isTrue();
         assertThat(tableExists("professor")).isTrue();
+        assertThat(tableExists("sessao")).isTrue();
+        assertThat(tableExists("versao_documento_legal")).isTrue();
+        assertThat(tableExists("aceite_documento_legal")).isTrue();
+        assertThat(tableExists("token_conta")).isTrue();
         assertThat(tableExists("aluno")).isTrue();
+        assertThat(tableExists("modalidade_aula")).isTrue();
         assertThat(tableExists("aula")).isTrue();
         assertThat(tableExists("plano_pagamento")).isTrue();
         assertThat(tableExists("pagamento")).isTrue();
+        assertThat(tableExists("perfil_publico")).isTrue();
         assertThat(tableExists("evento_analytics")).isTrue();
 
         Integer viewCount = jdbcTemplate.queryForObject(
@@ -120,6 +126,23 @@ class CompassoApplicationTests {
         insertMonthlyPlan(uuid(23), professor, student);
 
         assertThatThrownBy(() -> insertMonthlyPlan(uuid(24), professor, student))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void activeMonthlyChargeCannotDuplicateTheSameStudentPeriod() {
+        UUID user = uuid(40);
+        UUID professor = uuid(41);
+        UUID student = uuid(42);
+        UUID plan = uuid(43);
+
+        insertProfessor(user, professor, "prof-period@example.test", "00000000000006");
+        insertStudent(student, professor);
+        insertMonthlyPlan(plan, professor, student);
+        insertPendingMonthlyPayment(uuid(44), professor, student, plan);
+
+        assertThatThrownBy(() ->
+                insertPendingMonthlyPayment(uuid(45), professor, student, plan))
                 .isInstanceOf(DataAccessException.class);
     }
 
@@ -207,6 +230,21 @@ class CompassoApplicationTests {
                 VALUES (?, ?, ?, 'mensal', 100.00, 10, DATE '2026-01-01')
                 """,
                 planId, professorId, studentId
+        );
+    }
+
+    private void insertPendingMonthlyPayment(
+            UUID paymentId, UUID professorId, UUID studentId, UUID planId) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO pagamento (
+                    id_pagamento, professor_id, aluno_id, plano_id, valor,
+                    vencimento_em, periodo_inicio, periodo_fim, status
+                )
+                VALUES (?, ?, ?, ?, 100.00, DATE '2026-01-10',
+                        DATE '2026-01-01', DATE '2026-01-31', 'pendente')
+                """,
+                paymentId, professorId, studentId, planId
         );
     }
 
