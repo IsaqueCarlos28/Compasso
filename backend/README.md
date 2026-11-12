@@ -79,7 +79,23 @@ Apenas os endpoints `health` e `info` são expostos via HTTP. Detalhes internos 
 - Não edite migrations já aplicadas; crie uma nova migration corretiva.
 - Não execute testes automatizados destrutivos no banco compartilhado.
 
-A migration inicial será adicionada após a conferência final da A14 e a confirmação da versão principal do PostgreSQL do projeto Supabase de desenvolvimento.
+A migration inicial foi criada a partir da A14 versão 3.3 e será validada em PostgreSQL 16 na CI. A versão principal do projeto Supabase de desenvolvimento ainda precisa ser confirmada antes de aplicar a migration no banco compartilhado.
+
+Por padrão, Flyway não executa migrations ao iniciar a API. Para uma alteração aprovada no banco compartilhado, somente a pessoa autorizada deve configurar `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar uma vez com o perfil `migration`:
+
+Linux/macOS:
+```bash
+SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
+```
+
+Windows PowerShell:
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "migration"
+.\\mvnw.cmd spring-boot:run
+Remove-Item Env:SPRING_PROFILES_ACTIVE
+```
+
+O perfil `migration` usa credenciais separadas para Flyway. A API continua usando `DB_USERNAME` e `DB_PASSWORD` para runtime.
 
 ## Segurança do ambiente
 
