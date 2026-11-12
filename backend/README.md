@@ -9,12 +9,12 @@ API REST do projeto Compasso, construída com Java 21 e Spring Boot 4.1.2.
 - Acesso autorizado ao projeto Supabase de desenvolvimento.
 - IDE compatível com Java (recomendada, mas não obrigatória).
 
-O fluxo padrão não exige Docker, instalação local do PostgreSQL nem Maven global. O Maven Wrapper será disponibilizado no repositório; até isso ser concluído, os comandos abaixo usam Maven instalado.
+O fluxo padrão não exige Docker, instalação local do PostgreSQL nem Maven global. O repositório inclui Maven Wrapper 3.3.4.
 
 ## Configuração do ambiente
 
 1. Solicite à pessoa responsável pelo ambiente as informações de conexão do Supabase de desenvolvimento por um canal privado.
-2. Copie `.env.example` para `.env`.
+2. Copie `.env.example` para `.env` na pasta `backend`.
 3. Preencha `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` com os dados recebidos.
 4. Não compartilhe nem versione o arquivo `.env`.
 
@@ -32,27 +32,33 @@ Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SET
 
 ## Executar
 
-Na pasta `backend`, enquanto o Maven Wrapper não estiver disponível:
+Na pasta `backend`:
 
+Linux/macOS:
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
-No Windows PowerShell:
-
+Windows PowerShell:
 ```powershell
-mvn spring-boot:run
+.\mvnw.cmd spring-boot:run
 ```
 
-Quando o Wrapper for adicionado, os comandos serão atualizados para `./mvnw` (Linux/macOS) e `mvnw.cmd` (Windows).
+O Maven Wrapper baixa a distribuição Maven fixada no repositório na primeira execução. Não é necessário instalar Maven globalmente.
 
 ## Testes
 
+Linux/macOS:
 ```bash
-mvn test
+./mvnw test
 ```
 
-Os testes de integração utilizam PostgreSQL efêmero via Testcontainers. Para executá-los, o ambiente precisa ter Docker compatível com Testcontainers. Isso não é requisito para executar a aplicação no fluxo padrão com Supabase.
+Windows PowerShell:
+```powershell
+.\mvnw.cmd test
+```
+
+Os testes de integração utilizam PostgreSQL efêmero via Testcontainers. Para executá-los localmente, o ambiente precisa ter Docker compatível com Testcontainers. Isso não é requisito para executar a aplicação no fluxo padrão com Supabase. A CI executará os testes em runner com Docker disponível.
 
 ## Health check
 
@@ -67,7 +73,7 @@ Apenas os endpoints `health` e `info` são expostos via HTTP. Detalhes internos 
 ## Banco de dados e migrations
 
 - PostgreSQL é o banco oficial do projeto.
-- Flyway será a fonte versionada do schema em `src/main/resources/db/migration`.
+- Flyway é a fonte versionada do schema em `src/main/resources/db/migration`.
 - Hibernate usa `ddl-auto=validate`: não cria nem altera tabelas.
 - Não faça alterações manuais de schema no painel do Supabase como procedimento normal.
 - Não edite migrations já aplicadas; crie uma nova migration corretiva.
@@ -93,7 +99,6 @@ Este é o bootstrap inicial. Ainda não foram adicionados:
 - entidades e repositórios do domínio;
 - migration inicial do modelo A14;
 - autenticação e autorização;
-- contrato definitivo da API;
-- workflow de CI do Backend.
+- contrato definitivo da API.
 
 As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion. Não invente campos ou regras de negócio durante a implementação.
