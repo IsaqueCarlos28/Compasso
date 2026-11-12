@@ -33,7 +33,7 @@ Fonte: [Documentação oficial — Vite 8](https://vite.dev/blog/announcing-vite
 | Versão-base | **Java 21 LTS** |
 | Framework | Spring Boot |
 | Versão do Spring Boot | **4.1.2** |
-| Build | Maven |
+| Build | Maven com Maven Wrapper 3.3.4 (distribuição Maven 3.9.9) |
 | Empacotamento | JAR |
 | Pacote-base | `br.com.compasso` |
 
@@ -60,14 +60,14 @@ Spring Security, documentação OpenAPI, estratégia de autenticação e padrão
 | Identificadores | UUIDv7 |
 | Banco padrão de desenvolvimento | Projeto Supabase exclusivo para desenvolvimento |
 | Banco local | Opcional, por conta de cada integrante |
-| Ambiente de testes | PostgreSQL isolado/efêmero via Testcontainers |
+| Ambiente de testes | PostgreSQL 16 isolado/efêmero via Testcontainers |
 | Migrações | Flyway |
 
 A aplicação acessa PostgreSQL convencional por JDBC. O Backend não deve depender de Supabase Auth, Storage, Edge Functions ou APIs proprietárias do provedor sem decisão técnica posterior.
 
 O projeto Supabase de desenvolvimento deve ser separado de qualquer ambiente de produção. Usar somente dados fictícios. Não versionar credenciais nem usar credenciais administrativas como acesso permanente da aplicação.
 
-A versão principal do PostgreSQL do projeto Supabase ainda precisa ser confirmada e alinhada à imagem utilizada pelo Testcontainers. A referência anterior a PostgreSQL 16 não será tratada como confirmação da versão real do projeto remoto.
+A A14 versão 3.3 determina revalidação do modelo em PostgreSQL 16; por isso, Testcontainers e CI usam PostgreSQL 16. A versão principal do projeto Supabase Dev ainda precisa ser confirmada e deve corresponder antes da aplicação da migration inicial no banco compartilhado.
 
 O modelo de dados e as regras de integridade estão descritos na Atividade 14 do Notion. As estruturas serão implementadas por migrations Flyway e validadas com testes de integração no PostgreSQL.
 

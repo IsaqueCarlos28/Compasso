@@ -1,13 +1,27 @@
 # Plano de CI/CD
 
 ## Estado
-Stack principal definida. Os workflows de aplicação ainda não foram ativados porque os projetos ainda não possuem arquivos de build, scripts de validação e versões completas fixadas.
 
-Consulte [Stack tecnológica](TECH-STACK.md) para as decisões vigentes.
+- **Backend:** workflow implementado em `.github/workflows/backend-ci.yml`.
+- **Front-end:** workflow ainda pendente da confirmação da versão comum do Node.js, gerenciador de pacotes e scripts de validação.
 
-## Workflows planejados
+## Backend — `backend-ci.yml`
 
-### Front-end — `frontend-ci.yml`
+O workflow do Backend:
+
+- Executa em Pull Requests para `main` e em pushes para `main`, quando há alterações em `backend/**` ou no próprio workflow.
+- Configura Java 21 (Temurin).
+- Usa o Maven Wrapper versionado no repositório.
+- Executa `./mvnw --batch-mode --no-transfer-progress verify`.
+- Executa testes de integração com PostgreSQL 16 efêmero via Testcontainers.
+- Não acessa o Supabase compartilhado e não depende de credenciais externas.
+- Declara permissões mínimas de leitura do conteúdo do repositório.
+- Usa concorrência por referência para cancelar execuções antigas da mesma branch.
+
+A CI deve falhar se compilação, migrations ou testes falharem. Não adicionar passos que apenas simulem sucesso.
+
+## Front-end — workflow planejado
+
 - Configurar a versão de Node.js aprovada e fixada pelo projeto.
 - Instalar dependências de forma reproduzível usando o lockfile (`npm ci`, se npm for confirmado).
 - Executar lint, quando configurado.
@@ -15,32 +29,23 @@ Consulte [Stack tecnológica](TECH-STACK.md) para as decisões vigentes.
 - Executar build de produção.
 - Fixar Vite em **8.0.0**; não usar `latest` nem atualizar automaticamente.
 
-### Back-end — `backend-ci.yml`
-- Configurar Java 21.
-- Compilar o projeto Spring Boot usando o wrapper do build escolhido.
-- Executar testes unitários.
-- Executar testes de integração com PostgreSQL efêmero.
+## Segurança e dependências
 
-### Segurança e dependências
 - Ativar verificações disponíveis no plano GitHub atual.
 - Manter Dependabot para GitHub Actions e adicionar ecossistemas de aplicação quando os manifestos existirem.
-- Não adicionar revisão mensal manual de dependências; priorizar alertas automatizados e correções necessárias para a entrega.
-
-## Gatilhos e segurança
-- Disparar em `pull_request` para `main` e `push` em `main`, com filtros de paths quando fizer sentido.
-- Declarar permissões mínimas por workflow (`permissions` explícitas).
 - Fixar Actions de terceiros em SHA completo quando viável.
+- Declarar permissões mínimas por workflow (`permissions` explícitas).
 - Não imprimir segredos nem payloads sensíveis.
 - Não usar `pull_request_target` para executar código não confiável.
 - Não conceder `write-all`.
 - PostgreSQL de CI deve ser efêmero e conter somente dados fictícios.
-- Falha de teste, lint ou build deve falhar o job.
 
-## Pendências para implementar os workflows
+## Pendências para completar CI/CD
+
 1. Confirmar a versão de Node.js instalada nos computadores da faculdade e adotá-la como versão comum, respeitando o mínimo do Vite 8.
 2. Confirmar o gerenciador de pacotes JavaScript e criar o lockfile.
-3. Definir a versão exata do Spring Boot compatível com Java 21.
-4. Criar os projetos e confirmar os comandos reais de lint, teste e build.
+3. Criar o workflow de CI do Front-end após os comandos reais de lint, teste e build estarem disponíveis.
 
 ## GitHub Free / repositório privado
+
 A proteção técnica de `main` pode não estar disponível no plano atual. Até eventual mudança de plano, o processo depende de revisão humana, CI verde e disciplina de não fazer push direto.

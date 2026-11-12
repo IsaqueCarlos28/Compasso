@@ -13,11 +13,11 @@ O repositório está em preparação para o início da implementação. A stack 
 - **Front-end:** React com JavaScript.
 - **Ferramenta de build e desenvolvimento:** Vite **8.0.0**, versão fixada por compatibilidade com os computadores e o ambiente utilizados pela equipe na faculdade.
 - **Back-end:** Java 21 LTS com Spring Boot **4.1.2**.
-- **Build do backend:** Maven; empacotamento JAR.
+- **Build do backend:** Maven Wrapper 3.3.4 com distribuição Maven 3.9.9; empacotamento JAR.
 - **Banco de dados:** PostgreSQL.
 - **Banco padrão de desenvolvimento:** projeto Supabase dedicado ao desenvolvimento da equipe.
 - **Migrations:** Flyway.
-- **Testes de integração:** PostgreSQL isolado via Testcontainers.
+- **Testes de integração:** PostgreSQL 16 isolado via Testcontainers, conforme a validação solicitada na A14.
 - **Repositório:** monorepo.
 - **CI:** GitHub Actions.
 
@@ -38,7 +38,7 @@ Não presumir como decididos:
 - gerenciador de pacotes JavaScript;
 - estratégia de autenticação/autorização;
 - provedor e configuração de hospedagem de produção;
-- versão principal e método de conexão do projeto Supabase Dev;
+- confirmar que o projeto Supabase Dev utiliza PostgreSQL 16 e definir o método de conexão;
 - política final de credenciais separadas para runtime e migrations;
 - documentação OpenAPI e padrão final de erros.
 
