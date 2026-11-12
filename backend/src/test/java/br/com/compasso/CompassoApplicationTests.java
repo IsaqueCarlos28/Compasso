@@ -1,22 +1,219 @@
 package br.com.compasso;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @Testcontainers
-@SpringBootTest
+@SpringBootTest(properties = {
+        "DB_URL=jdbc:postgresql://localhost:5432/compasso_test",
+        "DB_USERNAME=test",
+        "DB_PASSWORD=test",
+        "spring.flyway.enabled=true"
+})
 class CompassoApplicationTests {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:17-alpine");
+    static final PostgreSQLContainer<?> postgres =
+            new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void contextLoads() {
+    }
+
+    @Test
+    void migrationCreatesExpectedTablesAndView() {
+        assertThat(tableExists("usuario")).isTrue();
+        assertThat(tableExists("professor")).isTrue();
+        assertThat(tableExists("aluno")).isTrue();
+        assertThat(tableExists("aula")).isTrue();
+        assertThat(tableExists("plano_pagamento")).isTrue();
+        assertThat(tableExists("pagamento")).isTrue();
+        assertThat(tableExists("evento_analytics")).isTrue();
+
+        Integer viewCount = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.views
+                WHERE table_schema = 'public'
+                  AND table_name = 'vw_pagamento_situacao'
+                """,
+                Integer.class
+        );
+
+        assertThat(viewCount).isEqualTo(1);
+    }
+
+    @Test
+    void databaseRejectsRelationshipsAcrossDifferentProfessors() {
+        UUID userA = uuid(1);
+        UUID userB = uuid(2);
+        UUID professorA = uuid(3);
+        UUID professorB = uuid(4);
+        UUID studentA = uuid(5);
+
+        insertProfessor(userA, professorA, "prof-a@example.test", "00000000000001");
+        insertProfessor(userB, professorB, "prof-b@example.test", "00000000000002");
+        insertStudent(studentA, professorA);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO aula (id_aula, professor_id, aluno_id, inicio_em, status)
+                VALUES (?, ?, ?, ?, 'agendada')
+                """,
+                uuid(6), professorB, studentA,
+                Timestamp.from(Instant.parse("2026-11-12T12:00:00Z"))
+        )).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void canceledClassCannotReturnToAnotherStatus() {
+        UUID user = uuid(10);
+        UUID professor = uuid(11);
+        UUID student = uuid(12);
+        UUID lesson = uuid(13);
+
+        insertProfessor(user, professor, "prof-cancel@example.test", "00000000000003");
+        insertStudent(student, professor);
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO aula (id_aula, professor_id, aluno_id, inicio_em, status)
+                VALUES (?, ?, ?, ?, 'cancelada')
+                """,
+                lesson, professor, student,
+                Timestamp.from(Instant.parse("2026-11-12T12:00:00Z"))
+        );
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "UPDATE aula SET status = 'agendada' WHERE id_aula = ?",
+                lesson
+        )).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void studentCannotHaveTwoActivePaymentPlans() {
+        UUID user = uuid(20);
+        UUID professor = uuid(21);
+        UUID student = uuid(22);
+
+        insertProfessor(user, professor, "prof-plan@example.test", "00000000000004");
+        insertStudent(student, professor);
+        insertMonthlyPlan(uuid(23), professor, student);
+
+        assertThatThrownBy(() -> insertMonthlyPlan(uuid(24), professor, student))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void overdueStatusIsCalculatedByTheDatabaseView() {
+        UUID user = uuid(30);
+        UUID professor = uuid(31);
+        UUID student = uuid(32);
+        UUID plan = uuid(33);
+        UUID payment = uuid(34);
+
+        insertProfessor(user, professor, "prof-payment@example.test", "00000000000005");
+        insertStudent(student, professor);
+        insertMonthlyPlan(plan, professor, student);
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO pagamento (
+                    id_pagamento, professor_id, aluno_id, plano_id, valor,
+                    vencimento_em, periodo_inicio, periodo_fim, status
+                )
+                VALUES (?, ?, ?, ?, 100.00, DATE '2000-01-01',
+                        DATE '2000-01-01', DATE '2000-01-31', 'pendente')
+                """,
+                payment, professor, student, plan
+        );
+
+        String situacao = jdbcTemplate.queryForObject(
+                "SELECT situacao FROM vw_pagamento_situacao WHERE id_pagamento = ?",
+                String.class,
+                payment
+        );
+
+        assertThat(situacao).isEqualTo("em_atraso");
+    }
+
+    private boolean tableExists(String tableName) {
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_type = 'BASE TABLE'
+                  AND table_name = ?
+                """,
+                Integer.class,
+                tableName
+        );
+
+        return count != null && count == 1;
+    }
+
+    private void insertProfessor(UUID userId, UUID professorId, String email, String cnpj) {
+        jdbcTemplate.update(
+                "INSERT INTO usuario (id_usuario, email, senha_hash) VALUES (?, ?, ?)",
+                userId, email, "test-hash"
+        );
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO professor (id_professor, id_usuario, nome, razao_social, cnpj)
+                VALUES (?, ?, 'Professor de teste', 'Razao social de teste', ?)
+                """,
+                professorId, userId, cnpj
+        );
+    }
+
+    private void insertStudent(UUID studentId, UUID professorId) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO aluno (id_aluno, professor_id, nome, telefone, data_nascimento)
+                VALUES (?, ?, 'Aluno ficticio', '11999990000', DATE '2000-01-01')
+                """,
+                studentId, professorId
+        );
+    }
+
+    private void insertMonthlyPlan(UUID planId, UUID professorId, UUID studentId) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO plano_pagamento (
+                    id_plano, professor_id, aluno_id, periodicidade, valor,
+                    dia_vencimento, inicio_em
+                )
+                VALUES (?, ?, ?, 'mensal', 100.00, 10, DATE '2026-01-01')
+                """,
+                planId, professorId, studentId
+        );
+    }
+
+    private UUID uuid(int suffix) {
+        return UUID.fromString(String.format(
+                "018f0000-0000-7000-8000-%012d",
+                suffix
+        ));
     }
 }
