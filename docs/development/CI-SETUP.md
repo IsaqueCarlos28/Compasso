@@ -13,7 +13,7 @@ O workflow do Backend:
 - Configura Java 21 (Temurin).
 - Usa o Maven Wrapper versionado no repositório.
 - Executa `./mvnw --batch-mode --no-transfer-progress verify`.
-- Executa testes de integração com PostgreSQL 16 efêmero via Testcontainers.
+- Executa testes de integração em matriz com PostgreSQL 16 e 17.11 efêmeros via Testcontainers: mantém a compatibilidade exigida pela A14 e reproduz a versão do Supabase Dev.
 - Não acessa o Supabase compartilhado e não depende de credenciais externas.
 - Declara permissões mínimas de leitura do conteúdo do repositório.
 - Usa concorrência por referência para cancelar execuções antigas da mesma branch.
