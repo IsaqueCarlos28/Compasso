@@ -23,7 +23,7 @@ FLYWAY_ENABLED=true
 
 Use credenciais locais próprias. Não reutilize credenciais do Supabase ou de produção.
 
-Inicie a aplicação normalmente. Quando as migrations forem adicionadas, Flyway preparará o schema vazio a partir do histórico versionado.
+Inicie a aplicação normalmente. Em banco local individual, você pode habilitar Flyway com `FLYWAY_ENABLED=true`; ele preparará o schema vazio a partir do histórico versionado. No Supabase compartilhado, utilize o perfil `migration` e credenciais separadas conforme DATABASE-SETUP.md.
 
 ## Observações
 
