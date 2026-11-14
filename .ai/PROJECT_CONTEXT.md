@@ -7,7 +7,7 @@
 - **Objetivo geral:** apoiar a organização da atividade de aulas particulares, conforme escopo e MVP documentados no Notion.
 
 ## Estado do projeto
-O repositório está em preparação para o início da implementação. A stack principal está registrada em `docs/development/TECH-STACK.md`. O bootstrap do Backend está sendo preparado em uma branch específica, sem alterações diretas na `main`.
+O repositório está em preparação para o início da implementação. A stack principal está registrada em `docs/development/TECH-STACK.md`. O bootstrap do Backend foi preparado em uma branch específica e integrado à `main`.
 
 ## Stack aprovada
 - **Front-end:** React com JavaScript.
@@ -16,8 +16,11 @@ O repositório está em preparação para o início da implementação. A stack 
 - **Build do backend:** Maven Wrapper 3.3.4 com distribuição Maven 3.9.9; empacotamento JAR.
 - **Banco de dados:** PostgreSQL.
 - **Banco padrão de desenvolvimento:** projeto Supabase dedicado ao desenvolvimento da equipe.
+- **Versão do PostgreSQL no Supabase Dev:** 17.11.
+- **Conexão JDBC de desenvolvimento:** Session Pooler do Supabase, porta 5432.
 - **Migrations:** Flyway.
-- **Testes de integração:** PostgreSQL 16 isolado via Testcontainers, conforme a validação solicitada na A14.
+- **Credenciais:** papéis separados para runtime (`compasso_runtime`) e migrations (`compasso_migrator`), com variáveis de ambiente próprias.
+- **Testes de integração:** PostgreSQL 16 isolado via Testcontainers, conforme a validação solicitada na A14; CI também valida PostgreSQL 17.11.
 - **Repositório:** monorepo.
 - **CI:** GitHub Actions.
 
@@ -32,14 +35,19 @@ A página principal do projeto no Notion contém o estado atual, requisitos, dec
 
 O GitHub contém o código, testes, arquitetura técnica implementada e decisões técnicas aprovadas.
 
+## Estado das migrations
+- V1: aplicada e validada no Supabase Dev.
+- V2: aplicada e validada no Supabase Dev.
+- Versão atual do schema: 2, registrada pelo Flyway.
+- Flyway permanece desativado no perfil padrão; o perfil `migration` utiliza credenciais específicas e deve ser ativado apenas para aplicar migrations autorizadas.
+- O papel de runtime não possui permissão `DELETE` em `plano_pagamento` e `pagamento`, preservando os registros históricos.
+
 ## Definições técnicas ainda pendentes
 Não presumir como decididos:
 - versão exata do Node.js compartilhada por todos os computadores;
 - gerenciador de pacotes JavaScript;
 - estratégia de autenticação/autorização;
 - provedor e configuração de hospedagem de produção;
-- confirmar que o projeto Supabase Dev utiliza PostgreSQL 16 e definir o método de conexão;
-- política final de credenciais separadas para runtime e migrations;
 - documentação OpenAPI e padrão final de erros.
 
 ## Regra de atualização
