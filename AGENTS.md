@@ -22,6 +22,13 @@
 - Preserve acessibilidade, privacidade e segurança desde o desenho.
 - Nunca use dados pessoais reais de alunos, responsáveis ou professores em testes, exemplos ou fixtures.
 
+## Ferramentas de build do Backend
+- **Sempre prefira o Maven Wrapper versionado no repositório** em vez de chamar `mvn` globalmente.
+- Na pasta `backend`, use `./mvnw` em Linux/macOS/Git Bash e ` .\mvnw.cmd` (sem o espaço inicial) no Windows PowerShell.
+- Não presuma que Maven esteja instalado globalmente.
+- O Maven Wrapper não instala nem substitui o JDK: o Backend exige JDK 21 disponível e corretamente configurado para a IDE/terminal.
+- Testes de integração usam Testcontainers e exigem Docker acessível ao processo que executa o Maven. Não ignore testes silenciosamente; se Docker não estiver disponível, informe a limitação e diferencie compilação/build de validação completa.
+
 ## Segurança
 - Nunca solicite, exponha ou grave tokens, senhas, chaves, cookies ou arquivos `.env`.
 - Não desative testes, validações ou controles de segurança para fazer uma alteração passar.
