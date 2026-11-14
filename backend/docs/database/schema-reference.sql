@@ -362,6 +362,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 -- Regras de integridade de planos, aulas e cobranças.
 -- A V1 permanece imutável porque já pode ter sido aplicada em ambientes existentes.
 
+-- O runtime não pode excluir planos ou cobranças; os estados finais são preservados.
+REVOKE DELETE ON TABLE plano_pagamento, pagamento FROM compasso_runtime;
+
+
+
 -- Permite que uma cobrança referencie a aula, o aluno e o professor em conjunto.
 ALTER TABLE aula
     ADD CONSTRAINT uq_aula_id_aluno_professor
