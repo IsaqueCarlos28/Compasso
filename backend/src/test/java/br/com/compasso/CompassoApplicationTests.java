@@ -115,6 +115,14 @@ class CompassoApplicationTests {
         assertThat(hasPrivilege("public.usuario", "INSERT")).isTrue();
         assertThat(hasPrivilege("public.usuario", "UPDATE")).isTrue();
         assertThat(hasPrivilege("public.usuario", "DELETE")).isTrue();
+        assertThat(hasPrivilege("public.plano_pagamento", "DELETE")).isFalse();
+        assertThat(hasPrivilege("public.pagamento", "DELETE")).isFalse();
+        assertThat(hasPrivilege("public.plano_pagamento", "SELECT")).isTrue();
+        assertThat(hasPrivilege("public.plano_pagamento", "INSERT")).isTrue();
+        assertThat(hasPrivilege("public.plano_pagamento", "UPDATE")).isTrue();
+        assertThat(hasPrivilege("public.pagamento", "SELECT")).isTrue();
+        assertThat(hasPrivilege("public.pagamento", "INSERT")).isTrue();
+        assertThat(hasPrivilege("public.pagamento", "UPDATE")).isTrue();
         assertThat(hasPrivilege("public.vw_pagamento_situacao", "SELECT")).isTrue();
 
         assertThat(jdbcTemplate.queryForObject(
