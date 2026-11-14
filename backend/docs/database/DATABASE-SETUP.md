@@ -63,6 +63,8 @@ Remove-Item Env:SPRING_PROFILES_ACTIVE
 
 O perfil `migration` usa uma conexão própria do Flyway com as credenciais `FLYWAY_*`. A API mantém `DB_USERNAME` e `DB_PASSWORD` para runtime. Depois da execução, confira a tabela `flyway_schema_history` e não mantenha o perfil `migration` ativado para o uso diário.
 
+A migration concede ao papel `compasso_runtime` operações `SELECT`, `INSERT`, `UPDATE` e `DELETE` nas tabelas da aplicação e leitura da view `vw_pagamento_situacao`. Também configura privilégios padrão para tabelas futuras criadas pelo papel que executa as migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à tabela interna `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` precisam existir antes da execução; sua criação e as credenciais são responsabilidade da configuração administrativa do ambiente, não da migration.
+
 Antes de aplicar uma migration no banco compartilhado:
 
 - Confirme que a versão do PostgreSQL do Supabase está coberta pela matriz de CI (PostgreSQL 16 para preservar a compatibilidade exigida pela A14 e PostgreSQL 17.11 para corresponder ao Supabase Dev).
