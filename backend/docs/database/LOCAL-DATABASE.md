@@ -12,7 +12,7 @@ O uso de PostgreSQL local é uma alternativa individual. Não é necessário par
 
 ## Criar o banco e os papéis
 
-Crie um banco local chamado `compasso` (ou ajuste o nome na URL JDBC). Antes de executar a primeira migration, os papéis `compasso_runtime` e `compasso_migrator` precisam existir.
+Crie um banco local chamado `compasso` (ou ajuste o nome na URL JDBC). Antes de executar a primeiras migrations, os papéis `compasso_runtime` e `compasso_migrator` precisam existir.
 
 Conectado ao PostgreSQL local com um usuário administrador, crie os papéis com senhas locais próprias:
 
@@ -67,7 +67,7 @@ $env:SPRING_PROFILES_ACTIVE = "migration"
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
-Após a execução bem-sucedida, confira se a tabela `flyway_schema_history` foi criada e se a migration V1 consta como aplicada. Encerre a aplicação e mantenha `FLYWAY_ENABLED=false` no uso diário. Não deixe o perfil `migration` ativado para iniciar a API normalmente.
+Após a execução bem-sucedida, confira se a tabela `flyway_schema_history` foi criada e se as migrations V1 e V2 constam como aplicadas. Encerre a aplicação e mantenha `FLYWAY_ENABLED=false` no uso diário. Não deixe o perfil `migration` ativado para iniciar a API normalmente.
 
 ## Observações
 
