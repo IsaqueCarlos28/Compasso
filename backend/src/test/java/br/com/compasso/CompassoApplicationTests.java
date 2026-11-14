@@ -33,7 +33,7 @@ class CompassoApplicationTests {
     static final PostgreSQLContainer postgres =
             new PostgreSQLContainer(DockerImageName.parse(
                     System.getenv().getOrDefault("POSTGRES_TEST_IMAGE", "postgres:17.11-alpine")
-            ));
+            )).withInitScript("db/create-test-roles.sql");
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -95,6 +95,44 @@ class CompassoApplicationTests {
         );
 
         assertThat(indexCount).isEqualTo(13);
+    }
+
+
+    @Test
+    void runtimeRoleHasOnlyApplicationDataPrivileges() {
+        assertThat(hasPrivilege("public.usuario", "SELECT")).isTrue();
+        assertThat(hasPrivilege("public.usuario", "INSERT")).isTrue();
+        assertThat(hasPrivilege("public.usuario", "UPDATE")).isTrue();
+        assertThat(hasPrivilege("public.usuario", "DELETE")).isTrue();
+        assertThat(hasPrivilege("public.vw_pagamento_situacao", "SELECT")).isTrue();
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT has_schema_privilege('compasso_runtime', 'public', 'CREATE')",
+                Boolean.class
+        )).isFalse();
+
+        assertThat(hasPrivilege("public.flyway_schema_history", "SELECT")).isFalse();
+
+        jdbcTemplate.execute(
+                "CREATE TABLE public.permission_future_test (id UUID PRIMARY KEY)"
+        );
+        try {
+            assertThat(hasPrivilege("public.permission_future_test", "SELECT")).isTrue();
+            assertThat(hasPrivilege("public.permission_future_test", "INSERT")).isTrue();
+            assertThat(hasPrivilege("public.permission_future_test", "UPDATE")).isTrue();
+            assertThat(hasPrivilege("public.permission_future_test", "DELETE")).isTrue();
+        } finally {
+            jdbcTemplate.execute("DROP TABLE public.permission_future_test");
+        }
+    }
+
+    private boolean hasPrivilege(String table, String privilege) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "SELECT has_table_privilege('compasso_runtime', ?, ?)",
+                Boolean.class,
+                table,
+                privilege
+        ));
     }
 
     @Test
