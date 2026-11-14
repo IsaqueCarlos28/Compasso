@@ -7,12 +7,18 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -705,6 +711,74 @@ class CompassoApplicationTests {
                 "UPDATE plano_pagamento SET encerrado_em = NULL WHERE id_plano = ?",
                 plan
         )).isInstanceOf(DataAccessException.class);
+    }
+
+
+    @Test
+    void concurrentMonthlyChargeCreationForSamePlanIsSerialized() throws Exception {
+        UUID user = uuid(220);
+        UUID professor = uuid(221);
+        UUID student = uuid(222);
+        UUID plan = uuid(223);
+
+        insertProfessor(user, professor, "prof-concurrent-charge@example.test", "00000000000021");
+        insertStudent(student, professor);
+        insertMonthlyPlan(plan, professor, student);
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> first = executor.submit(() -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Tempo esgotado aguardando início do teste concorrente.");
+                }
+                try {
+                    new TransactionTemplate(transactionManager).execute(status -> {
+                        insertPendingMonthlyPayment(uuid(224), professor, student, plan);
+                        return null;
+                    });
+                    return true;
+                } catch (DataIntegrityViolationException expectedDuplicate) {
+                    return false;
+                }
+            });
+
+            Future<Boolean> second = executor.submit(() -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Tempo esgotado aguardando início do teste concorrente.");
+                }
+                try {
+                    new TransactionTemplate(transactionManager).execute(status -> {
+                        insertPendingMonthlyPayment(uuid(225), professor, student, plan);
+                        return null;
+                    });
+                    return true;
+                } catch (DataIntegrityViolationException expectedDuplicate) {
+                    return false;
+                }
+            });
+
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            assertThat(java.util.List.of(
+                    first.get(20, TimeUnit.SECONDS),
+                    second.get(20, TimeUnit.SECONDS)
+            )).containsExactlyInAnyOrder(true, false);
+
+            Integer activeCharges = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM pagamento WHERE plano_id = ? AND status = 'pendente'",
+                    Integer.class, plan
+            );
+            assertThat(activeCharges).isEqualTo(1);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
     }
 
     private boolean tableExists(String tableName) {
