@@ -250,7 +250,10 @@ BEGIN
         END IF;
 
         IF v_aula.status = 'cancelada' AND NEW.status IN ('pendente', 'pago') THEN
-            IF TG_OP = 'INSERT' OR OLD.status = 'pendente' THEN
+            IF TG_OP = 'INSERT' THEN
+                RAISE EXCEPTION 'Uma aula cancelada não pode receber nem reativar uma cobrança.'
+                    USING ERRCODE = 'check_violation';
+            ELSIF OLD.status = 'pendente' THEN
                 RAISE EXCEPTION 'Uma aula cancelada não pode receber nem reativar uma cobrança.'
                     USING ERRCODE = 'check_violation';
             END IF;
