@@ -11,6 +11,10 @@ As regras abaixo são aplicadas pelo PostgreSQL nas migrations Flyway. A aplica�
 
 São configurações protegidas: periodicidade, valor, dia de vencimento, prazo de vencimento e data de início.
 
+## Exclusão de registros
+
+- O papel `compasso_runtime` não pode excluir planos nem cobranças. Planos encerrados e cobranças canceladas permanecem como registros históricos; operações de negócio usam os estados previstos, sem apagar esses registros.
+
 ## Cobranças
 
 - A cobrança deve pertencer ao mesmo aluno, professor e plano.
