@@ -387,8 +387,8 @@ DECLARE
     v_possui_cobrancas BOOLEAN;
 BEGIN
     IF OLD.encerrado_em IS NOT NULL THEN
-        IF NEW.encerrado_em IS DISTINCT FROM OLD.encerrado_em THEN
-            RAISE EXCEPTION 'Um plano encerrado não pode ser reativado nem ter seu encerramento alterado.'
+        IF NEW.encerrado_em IS NULL THEN
+            RAISE EXCEPTION 'Um plano encerrado não pode ser reativado.'
                 USING ERRCODE = 'check_violation';
         END IF;
 
