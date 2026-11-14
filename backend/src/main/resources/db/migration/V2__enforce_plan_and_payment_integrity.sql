@@ -15,7 +15,7 @@ ALTER TABLE pagamento
     REFERENCES aula (id_aula, aluno_id, professor_id);
 
 -- Protege os dados financeiros de planos que já originaram cobranças.
--- Um plano encerrado nunca pode ser reativado nem ter sua data de encerramento alterada.
+-- Um plano encerrado não pode ser reativado; sua data de encerramento pode ser corrigida.
 CREATE OR REPLACE FUNCTION proteger_configuracao_plano()
 RETURNS TRIGGER
 LANGUAGE plpgsql
