@@ -249,6 +249,11 @@ BEGIN
                 USING ERRCODE = 'foreign_key_violation';
         END IF;
 
+        IF NEW.status = 'pendente' AND v_aula.status = 'cancelada' THEN
+            RAISE EXCEPTION 'Uma aula cancelada não pode receber uma cobrança pendente.'
+                USING ERRCODE = 'check_violation';
+        END IF;
+
         v_data_aula := (v_aula.inicio_em AT TIME ZONE 'America/Sao_Paulo')::DATE;
         v_vencimento := v_data_aula + v_plano.prazo_vencimento_dias;
 
