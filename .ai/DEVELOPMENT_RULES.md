@@ -16,9 +16,9 @@
 - Não ignorar avisos de compilação, lint ou segurança sem explicar.
 
 ## Ferramentas de build do Backend
-- Usar sempre o Maven Wrapper versionado em `backend/mvnw` e `backend/mvnw.cmd`; não exigir Maven instalado globalmente.
+- Usar sempre o Maven Wrapper versionado em \`backend/mvnw\` e \`backend/mvnw.cmd\`; não exigir Maven instalado globalmente.
 - Executar comandos a partir da pasta \`backend\`: \`./mvnw\` em Linux/macOS/Git Bash e \`.\mvnw.cmd\` no Windows PowerShell.
-- O Wrapper baixa a distribuição Maven definida em `backend/.mvn/wrapper/maven-wrapper.properties` na primeira execução.
+- O Wrapper baixa a distribuição Maven definida em \`backend/.mvn/wrapper/maven-wrapper.properties\` na primeira execução.
 - O Wrapper não instala o JDK. É necessário ter JDK 21 instalado e configurado na IDE/terminal.
 - Testes de integração utilizam Testcontainers e exigem Docker acessível ao processo que executa Maven. Se Docker não estiver disponível, registrar essa limitação; não apresentar build sem testes como validação completa.
 
@@ -32,4 +32,4 @@ Antes de adicionar uma dependência, avaliar se a funcionalidade já existe na p
 - Não incluir dumps com dados reais no Git.
 
 ## Commits e branches
-Seguir Conventional Commits e os padrões descritos em `CONTRIBUTING.md`.
+Seguir Conventional Commits e os padrões descritos em \`CONTRIBUTING.md\`.
