@@ -330,3 +330,27 @@ SELECT
         ELSE status
     END AS situacao
 FROM pagamento;
+
+-- Permissões do papel de runtime. O papel é provisionado fora do Flyway.
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+    usuario,
+    professor,
+    sessao,
+    versao_documento_legal,
+    aceite_documento_legal,
+    token_conta,
+    aluno,
+    modalidade_aula,
+    aula,
+    plano_pagamento,
+    pagamento,
+    perfil_publico,
+    evento_analytics
+TO compasso_runtime;
+
+GRANT SELECT ON TABLE vw_pagamento_situacao TO compasso_runtime;
+
+-- Novas tabelas criadas pelo papel que executa esta migration
+-- também ficam acessíveis ao runtime, sem conceder CREATE no schema.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO compasso_runtime;
