@@ -289,8 +289,8 @@ class CompassoApplicationTests {
                     id_pagamento, professor_id, aluno_id, plano_id, valor,
                     vencimento_em, periodo_inicio, periodo_fim, status
                 )
-                VALUES (?, ?, ?, ?, 100.00, DATE '2000-01-10',
-                        DATE '2000-01-01', DATE '2000-01-31', 'pendente')
+                VALUES (?, ?, ?, ?, 100.00, DATE '2026-01-10',
+                        DATE '2026-01-01', DATE '2026-01-31', 'pendente')
                 """,
                 payment, professor, student, plan
         );
