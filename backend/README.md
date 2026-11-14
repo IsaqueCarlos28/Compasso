@@ -43,7 +43,7 @@ Linux/macOS:
 
 Windows PowerShell:
 ```powershell
-.\mvnw.cmd spring-boot:run
+.\\mvnw.cmd spring-boot:run
 ```
 
 ## Testes
@@ -55,7 +55,7 @@ Linux/macOS:
 
 Windows PowerShell:
 ```powershell
-.\mvnw.cmd test
+.\\mvnw.cmd test
 ```
 
 Os testes de integração utilizam PostgreSQL efêmero via Testcontainers. **Docker precisa estar instalado, em execução e acessível ao processo que executa Maven.** Se os testes forem iniciados pelo IntelliJ, o Docker também precisa estar corretamente configurado e acessível a partir do ambiente da IDE. Isso não é requisito para executar a aplicação no fluxo padrão com Supabase.
@@ -63,7 +63,7 @@ Os testes de integração utilizam PostgreSQL efêmero via Testcontainers. **Doc
 Se Docker não estiver disponível, é possível verificar apenas a compilação/empacotamento sem executar testes com:
 
 ```powershell
-.\mvnw.cmd -DskipTests package
+.\\mvnw.cmd -DskipTests package
 ```
 
 Esse comando **não valida os testes** e não deve ser tratado como substituto de `test` ou da CI. A CI executa os testes em runners com Docker disponível. Não use opções para ignorar testes como forma de declarar a validação concluída.
@@ -99,7 +99,7 @@ SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
 Windows PowerShell:
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "migration"
-.\mvnw.cmd spring-boot:run
+.\\mvnw.cmd spring-boot:run
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
@@ -124,6 +124,6 @@ Este é o bootstrap inicial. Ainda não foram adicionados:
 - autenticação e autorização;
 - contrato definitivo da API.
 
-A V1 já foi aplicada e validada no Supabase Dev. A V2 está versionada nesta branch, mas ainda não foi aplicada ao banco; sua execução depende de revisão e autorização específicas.
+A V1 e a V2 foram aplicadas e validadas no Supabase Dev. O ambiente está na versão 2 do schema, registrada pelo Flyway em `flyway_schema_history`.
 
 As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion. Não invente campos ou regras de negócio durante a implementação.
