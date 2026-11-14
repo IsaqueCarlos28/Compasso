@@ -35,11 +35,13 @@ Não use Transaction Pooler para executar migrations Flyway que dependam de comp
 
 1. Copie `.env.example` para `.env` na pasta `backend`.
 2. Preencha `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
-3. Inicie a aplicação pela IDE ou Maven Wrapper.
+3. Inicie a aplicação pela IDE ou pelo Maven Wrapper.
 4. O Spring Boot carrega o arquivo `.env` local quando presente.
 5. O arquivo `.env` é ignorado pelo Git e nunca deve ser enviado em commits.
 
 Variáveis do ambiente da máquina/IDE têm precedência sobre os valores do arquivo local.
+
+**Build e execução:** use sempre o Maven Wrapper versionado em `backend/mvnw` e `backend/mvnw.cmd`, a partir da pasta `backend`. Não é necessário Maven global. O Wrapper baixa a distribuição Maven fixada no repositório, mas exige JDK 21 instalado e configurado.
 
 ## Migrations e banco compartilhado
 
@@ -47,7 +49,9 @@ A migration inicial está em `src/main/resources/db/migration/V1__create_initial
 
 Por padrão, Flyway fica desativado ao iniciar a API. Isso evita que qualquer integrante altere o schema compartilhado sem coordenação.
 
-A pessoa autorizada a aplicar migrations deve receber credenciais específicas de DDL, preencher localmente `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e ativar o perfil `migration` apenas durante a aplicação:
+A pessoa autorizada a aplicar migrations deve receber credenciais específicas de DDL, preencher localmente `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e ativar o perfil `migration` apenas durante a aplicação.
+
+Execute os comandos a partir da pasta `backend`.
 
 Linux/macOS:
 ```bash
@@ -57,7 +61,7 @@ SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
 Windows PowerShell:
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "migration"
-.\\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
