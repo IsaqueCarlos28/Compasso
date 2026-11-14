@@ -249,8 +249,10 @@ BEGIN
                 USING ERRCODE = 'foreign_key_violation';
         END IF;
 
-        IF NEW.status = 'pendente' AND v_aula.status = 'cancelada' THEN
-            RAISE EXCEPTION 'Uma aula cancelada não pode receber uma cobrança pendente.'
+        IF v_aula.status = 'cancelada'
+           AND NEW.status IN ('pendente', 'pago')
+           AND (TG_OP = 'INSERT' OR OLD.status = 'pendente') THEN
+            RAISE EXCEPTION 'Uma aula cancelada não pode receber nem reativar uma cobrança.'
                 USING ERRCODE = 'check_violation';
         END IF;
 
