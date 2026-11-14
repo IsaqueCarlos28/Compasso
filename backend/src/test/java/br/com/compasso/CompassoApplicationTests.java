@@ -14,6 +14,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -37,6 +39,9 @@ class CompassoApplicationTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     void contextLoads() {
@@ -278,7 +283,7 @@ class CompassoApplicationTests {
                     id_pagamento, professor_id, aluno_id, plano_id, valor,
                     vencimento_em, periodo_inicio, periodo_fim, status
                 )
-                VALUES (?, ?, ?, ?, 100.00, DATE '2000-01-01',
+                VALUES (?, ?, ?, ?, 100.00, DATE '2000-01-10',
                         DATE '2000-01-01', DATE '2000-01-31', 'pendente')
                 """,
                 payment, professor, student, plan
@@ -344,6 +349,48 @@ class CompassoApplicationTests {
                 VALUES (?, ?, ?, 'mensal', 100.00, 10, DATE '2026-01-01')
                 """,
                 planId, professorId, studentId
+        );
+    }
+
+
+    private void insertPerLessonPlan(
+            UUID planId, UUID professorId, UUID studentId, double value, int dueDays) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO plano_pagamento (
+                    id_plano, professor_id, aluno_id, periodicidade, valor,
+                    prazo_vencimento_dias, inicio_em
+                )
+                VALUES (?, ?, ?, 'por_aula', ?, ?, DATE '2026-01-01')
+                """,
+                planId, professorId, studentId, value, dueDays
+        );
+    }
+
+    private void insertLesson(
+            UUID lessonId, UUID professorId, UUID studentId, String startInstant) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO aula (id_aula, professor_id, aluno_id, inicio_em, status)
+                VALUES (?, ?, ?, ?, 'agendada')
+                """,
+                lessonId, professorId, studentId, Timestamp.from(Instant.parse(startInstant))
+        );
+    }
+
+    private void insertPerLessonPayment(
+            UUID paymentId, UUID professorId, UUID studentId, UUID planId, UUID lessonId,
+            double value, String lessonDate, String dueDate) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO pagamento (
+                    id_pagamento, professor_id, aluno_id, plano_id, aula_id, valor,
+                    vencimento_em, periodo_inicio, periodo_fim, status
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?::date, ?::date, ?::date, 'pendente')
+                """,
+                paymentId, professorId, studentId, planId, lessonId, value,
+                dueDate, lessonDate, lessonDate
         );
     }
 
