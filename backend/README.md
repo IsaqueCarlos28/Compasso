@@ -87,7 +87,7 @@ Apenas os endpoints `health` e `info` são expostos via HTTP. Detalhes internos 
 - Não edite migrations já aplicadas; crie uma nova migration corretiva.
 - Não execute testes automatizados destrutivos no banco compartilhado.
 
-A migration inicial foi criada a partir da A14 versão 3.3. A CI valida o schema em PostgreSQL 16 (compatibilidade exigida pela A14) e PostgreSQL 17.11 (versão utilizada pelo Supabase Dev). Os testes usam containers efêmeros e nunca acessam o banco compartilhado.
+A V1 foi criada a partir da A14 versão 3.3. A V2 adiciona as regras de integridade de planos, aulas e cobranças, preservando a V1 já aplicada. A CI valida o schema em PostgreSQL 16 (compatibilidade exigida pela A14) e PostgreSQL 17.11 (versão utilizada pelo Supabase Dev). Os testes usam containers efêmeros e nunca acessam o banco compartilhado.
 
 Por padrão, Flyway não executa migrations ao iniciar a API. Para uma alteração aprovada no banco compartilhado, somente a pessoa autorizada deve configurar `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar uma vez com o perfil `migration`:
 
@@ -124,6 +124,6 @@ Este é o bootstrap inicial. Ainda não foram adicionados:
 - autenticação e autorização;
 - contrato definitivo da API.
 
-A migration inicial existe, mas sua aplicação no Supabase compartilhado depende da confirmação da versão do PostgreSQL e da liberação das credenciais próprias de migration.
+A V1 já foi aplicada e validada no Supabase Dev. A V2 está versionada nesta branch, mas ainda não foi aplicada ao banco; sua execução depende de revisão e autorização específicas.
 
 As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion. Não invente campos ou regras de negócio durante a implementação.
