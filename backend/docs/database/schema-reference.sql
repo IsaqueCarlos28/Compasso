@@ -1,7 +1,7 @@
--- Referência de schema para instalação PostgreSQL local.
--- Fonte de verdade: src/main/resources/db/migration/V1__create_initial_schema.sql
--- Mantenha este arquivo sincronizado com as migrations Flyway.
--- Gerado como cópia da migration inicial; não substitui o histórico do Flyway.
+-- Snapshot consolidado do schema para instalação PostgreSQL local em banco vazio.
+-- Fonte de verdade e histórico de evolução: as migrations Flyway V1, V2 e posteriores.
+-- Mantenha este arquivo sincronizado com o conjunto completo de migrations.
+-- Este arquivo não substitui o histórico do Flyway nem deve ser aplicado em banco já migrado.
 -- Modelo inicial do Compasso conforme A14, versão 3.3.
 -- UUIDs são gerados pela aplicação (UUIDv7); não há geração automática no banco.
 
