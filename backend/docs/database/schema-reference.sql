@@ -358,8 +358,6 @@ GRANT SELECT ON TABLE vw_pagamento_situacao TO compasso_runtime;
 -- também ficam acessíveis ao runtime, sem conceder CREATE no schema.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO compasso_runtime;
-
-
 -- Início das regras adicionais consolidadas da migration V2.
 -- Regras de integridade de planos, aulas e cobranças.
 -- A V1 permanece imutável porque já pode ter sido aplicada em ambientes existentes.
