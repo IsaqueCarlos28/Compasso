@@ -6,7 +6,7 @@ As regras abaixo são aplicadas pelo PostgreSQL nas migrations Flyway. A aplica�
 
 - Um plano ativo sem cobranças pode ter suas configurações financeiras alteradas.
 - Depois que qualquer cobrança for criada, as configurações originais ficam protegidas.
-- Um plano encerrado não pode ser reativado nem ter sua data de encerramento alterada.
+- Um plano encerrado não pode ser reativado; a data de encerramento pode ser corrigida sem reabrir o plano.
 - Para mudar as condições financeiras, a aplicação encerra o plano anterior e cria outro. As cobranças existentes continuam vinculadas ao plano original.
 
 São configurações protegidas: periodicidade, valor, dia de vencimento, prazo de vencimento e data de início.
