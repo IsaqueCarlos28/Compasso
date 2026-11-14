@@ -67,7 +67,7 @@ Remove-Item Env:SPRING_PROFILES_ACTIVE
 
 O perfil `migration` usa uma conexão própria do Flyway com as credenciais `FLYWAY_*`. A API mantém `DB_USERNAME` e `DB_PASSWORD` para runtime. Depois da execução, confira a tabela `flyway_schema_history` e não mantenha o perfil `migration` ativado para o uso diário.
 
-A migration concede ao papel `compasso_runtime` operações `SELECT`, `INSERT`, `UPDATE` e `DELETE` nas tabelas da aplicação e leitura da view `vw_pagamento_situacao`. Também configura privilégios padrão para tabelas futuras criadas pelo papel que executa as migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à tabela interna `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` precisam existir antes da execução; sua criação e as credenciais são responsabilidade da configuração administrativa do ambiente, não da migration.
+A V1 concede ao papel `compasso_runtime` operações `SELECT`, `INSERT`, `UPDATE` e `DELETE` nas tabelas da aplicação. A V2 remove especificamente a permissão `DELETE` de `plano_pagamento` e `pagamento`, preservando planos encerrados e cobranças canceladas como registros históricos. O runtime mantém leitura da view `vw_pagamento_situacao`. A V1 também configura privilégios padrão para tabelas futuras criadas pelo papel que executa as migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à tabela interna `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` precisam existir antes da execução; sua criação e as credenciais são responsabilidade da configuração administrativa do ambiente, não da migration.
 
 Antes de aplicar uma migration no banco compartilhado:
 
