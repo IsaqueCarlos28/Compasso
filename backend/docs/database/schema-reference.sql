@@ -612,11 +612,11 @@ BEGIN
                 USING ERRCODE = 'foreign_key_violation';
         END IF;
 
-        IF v_aula.status = 'cancelada'
-           AND NEW.status IN ('pendente', 'pago')
-           AND (TG_OP = 'INSERT' OR OLD.status = 'pendente') THEN
-            RAISE EXCEPTION 'Uma aula cancelada não pode receber nem reativar uma cobrança.'
-                USING ERRCODE = 'check_violation';
+        IF v_aula.status = 'cancelada' AND NEW.status IN ('pendente', 'pago') THEN
+            IF TG_OP = 'INSERT' OR OLD.status = 'pendente' THEN
+                RAISE EXCEPTION 'Uma aula cancelada não pode receber nem reativar uma cobrança.'
+                    USING ERRCODE = 'check_violation';
+            END IF;
         END IF;
 
         v_data_aula := (v_aula.inicio_em AT TIME ZONE 'America/Sao_Paulo')::DATE;
