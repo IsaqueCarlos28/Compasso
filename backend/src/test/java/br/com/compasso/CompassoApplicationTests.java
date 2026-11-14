@@ -494,6 +494,11 @@ class CompassoApplicationTests {
                 paidPayment
         )).isInstanceOf(DataAccessException.class);
 
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "UPDATE pagamento SET status = 'cancelado', data_pagamento = NULL WHERE id_pagamento = ?",
+                paidPayment
+        )).isInstanceOf(DataAccessException.class);
+
         jdbcTemplate.update(
                 """
                 INSERT INTO pagamento (
@@ -627,6 +632,79 @@ class CompassoApplicationTests {
         assertThatThrownBy(() -> insertPerLessonPayment(uuid(195), professor, student,
                 plan, lesson, 100.00, "2026-03-10", "2026-03-13"))
                 .isInstanceOf(DataAccessException.class);
+    }
+
+
+    @Test
+    void paidPerLessonPaymentDoesNotFollowLaterLessonRescheduling() {
+        UUID user = uuid(200);
+        UUID professor = uuid(201);
+        UUID student = uuid(202);
+        UUID plan = uuid(203);
+        UUID lesson = uuid(204);
+        UUID payment = uuid(205);
+
+        insertProfessor(user, professor, "prof-paid-reschedule@example.test", "00000000000019");
+        insertStudent(student, professor);
+        insertPerLessonPlan(plan, professor, student, 100.00, 3);
+        insertLesson(lesson, professor, student, "2026-03-10T13:00:00Z");
+        insertPerLessonPayment(payment, professor, student, plan, lesson,
+                100.00, "2026-03-10", "2026-03-13");
+        jdbcTemplate.update(
+                """
+                UPDATE pagamento
+                SET status = 'pago', data_pagamento = DATE '2026-03-13'
+                WHERE id_pagamento = ?
+                """,
+                payment
+        );
+
+        new TransactionTemplate(transactionManager).execute(status -> {
+            jdbcTemplate.queryForObject(
+                    "SELECT id_plano FROM plano_pagamento WHERE id_plano = ? FOR UPDATE",
+                    UUID.class, plan
+            );
+            jdbcTemplate.queryForObject(
+                    "SELECT id_aula FROM aula WHERE id_aula = ? FOR UPDATE",
+                    UUID.class, lesson
+            );
+            jdbcTemplate.update(
+                    "UPDATE aula SET inicio_em = ? WHERE id_aula = ?",
+                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")), lesson
+            );
+            return null;
+        });
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT periodo_inicio FROM pagamento WHERE id_pagamento = ?",
+                LocalDate.class, payment
+        )).isEqualTo(LocalDate.parse("2026-03-10"));
+    }
+
+    @Test
+    void closedPlanWithoutPaymentsCannotBeReactivatedOrReconfigured() {
+        UUID user = uuid(210);
+        UUID professor = uuid(211);
+        UUID student = uuid(212);
+        UUID plan = uuid(213);
+
+        insertProfessor(user, professor, "prof-closed-empty-plan@example.test", "00000000000020");
+        insertStudent(student, professor);
+        insertMonthlyPlan(plan, professor, student);
+        jdbcTemplate.update(
+                "UPDATE plano_pagamento SET encerrado_em = DATE '2026-02-01' WHERE id_plano = ?",
+                plan
+        );
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "UPDATE plano_pagamento SET valor = 150.00 WHERE id_plano = ?",
+                plan
+        )).isInstanceOf(DataAccessException.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "UPDATE plano_pagamento SET encerrado_em = NULL WHERE id_plano = ?",
+                plan
+        )).isInstanceOf(DataAccessException.class);
     }
 
     private boolean tableExists(String tableName) {
