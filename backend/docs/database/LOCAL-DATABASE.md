@@ -8,8 +8,7 @@ O uso de PostgreSQL local é uma alternativa individual. Não é necessário par
 - Um banco vazio criado localmente.
 - Acesso administrativo ao PostgreSQL local para provisionar os papéis iniciais.
 - Credenciais locais próprias para runtime e migration.
-
-A instalação pode ser feita por um instalador, pacote do sistema ou distribuição portátil, conforme as permissões da máquina. Docker não é obrigatório.
+- JDK 21 instalado e configurado. Não é necessário instalar Maven globalmente: use o Maven Wrapper versionado no repositório.
 
 ## Criar o banco e os papéis
 
@@ -54,17 +53,17 @@ Substitua as senhas de exemplo pelas senhas locais definidas ao criar os papéis
 
 Em banco local individual e vazio, execute a aplicação uma vez com o perfil `migration`. Esse perfil ativa o Flyway com as credenciais separadas de migration, enquanto a conexão principal da aplicação continua usando as credenciais de runtime.
 
-Linux/macOS:
+Execute os comandos a partir da pasta `backend`.
 
+Linux/macOS:
 ```bash
 SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
 ```
 
 Windows PowerShell:
-
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "migration"
-.\\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
@@ -72,6 +71,8 @@ Após a execução bem-sucedida, confira se a tabela `flyway_schema_history` foi
 
 ## Observações
 
+- O Maven Wrapper usa a versão de Maven fixada em `backend/.mvn/wrapper/maven-wrapper.properties`; não é necessário instalar Maven globalmente.
+- O Wrapper não instala Java: JDK 21 continua sendo requisito e precisa estar configurado na IDE/terminal.
 - A versão principal do PostgreSQL local deve corresponder à versão definida para o projeto.
 - Não crie ou altere o schema manualmente; use migrations versionadas.
 - Não use dados reais.
