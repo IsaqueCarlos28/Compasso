@@ -152,10 +152,15 @@ A identidade do professor deve ser resolvida no backend a partir da sessão aute
 - Bean Validation para formato, obrigatoriedade e validação de entrada.
 - Regras de negócio nos Services/casos de uso.
 - Tratamento centralizado por `@RestControllerAdvice`.
-- Respostas de erro no formato `ProblemDetail` (RFC 9457), incluindo código de erro de domínio quando aplicável.
+- Respostas de erro no formato `ProblemDetail` (RFC 9457), sempre com `code` estável e `requestId`; erros de validação também incluem a extensão `errors` por campo.
+- Respostas de erro usam `application/problem+json`; o servidor retorna `X-Request-Id` também no header da resposta.
 - Não expor stack traces, detalhes internos ou dados sensíveis ao cliente.
 
-## 12. Decisões relacionadas e pendências
+## 12. Contrato da API
+
+As convenções globais e o contrato HTTP são documentados em `docs/api/README.md`. O arquivo `docs/api/openapi.yaml` é a fonte oficial do contrato OpenAPI 3.1. A primeira versão formaliza as convenções compartilhadas e `GET /api/v1/auth/me`; os demais endpoints serão especificados e adicionados após a definição das SPECs, sem antecipar comportamentos não aprovados.
+
+## 13. Decisões relacionadas e pendências
 
 Registros detalhados: SDA-001 a SDA-009 na pasta `02_DECISOES` do Notion.
 
