@@ -44,7 +44,9 @@ O script não sobrescreve um `.env.enc` existente. Para gerar uma nova versão, 
 
 4. Digite a senha quando o age solicitar. A aplicação será iniciada pelo Maven Wrapper.
 
-O script descriptografa o conteúdo em memória e injeta as variáveis no processo que inicia a aplicação. **Ele não cria um arquivo `.env` em texto puro.** Ao encerrar a aplicação, restaura as variáveis de ambiente anteriores do processo PowerShell.
+O script descriptografa o conteúdo em memória e injeta as variáveis permitidas (`DB_*` e `FLYWAY_*`) no processo que inicia a aplicação. **Ele não cria um arquivo `.env` em texto puro.** Ao encerrar a aplicação, restaura as variáveis de ambiente anteriores do processo PowerShell.
+
+**Limite de segurança importante:** isso evita deixar uma cópia em texto puro no diretório do projeto, mas não cria isolamento contra processos executados com as mesmas permissões do usuário. Enquanto a aplicação estiver em execução, processos com acesso equivalente podem, dependendo do sistema, inspecionar variáveis de ambiente ou memória. Portanto, não execute o backend com esse fluxo enquanto uma IA local ou ferramenta não confiável tiver acesso irrestrito ao mesmo usuário/processo. A senha compartilhada também permite que qualquer integrante que a conheça descriptografe o arquivo; ao remover alguém da equipe, rotacione as credenciais e gere um novo arquivo com outra senha.
 
 ### Alternativa: configuração local manual
 
