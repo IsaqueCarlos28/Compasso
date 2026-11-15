@@ -1,1 +1,1 @@
-export { apiRequest } from './client'
+export { apiDownload, apiRequest } from './client'
