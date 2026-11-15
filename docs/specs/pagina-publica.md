@@ -32,22 +32,22 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 ## 4. Modelo e persistência
 
 A14 v3.4:
-- `PERFIL_PUBLICO`: conteúdo/configurações da página e slug.
-- `MODALIDADE_AULA`: modalidades, formatos e valores.
+- `PERFIL_PUBLICO`: conteúdo/configurações da página e slug, incluindo `titulo`, `apresentacao`, `whatsapp`, `mostrar_valores` e `publicado`.
+- `MODALIDADE_AULA`: modalidades, formatos e valores, incluindo `nome`, `descricao`, `formato`, `valor`, `duracao_minutos` e `ativa`.
 - `EVENTO_ANALYTICS`: tipo e momento, associado ao professor/perfil, sem IP, cookies ou identificadores.
-- A página publicada deve ser montada por DTO allowlist. Não serializar Entities.
+- Não existe entidade/tabela de rascunho no MVP. A prévia é estado temporário do frontend e não é persistida.
+- A página pública deve ser montada por DTO allowlist. Não serializar Entities.
 
 ## 5. API
 
-Contrato inicial em `docs/api/openapi.yaml`:
-- `GET /publico/perfil`: configuração administrativa autenticada.
-- `PATCH /publico/perfil`: atualizar configuração para prévia/edição.
-- `POST /publico/perfil/publicacao`: publicar alterações aprovadas.
-- `GET /publico/{slug}`: consulta pública, sem sessão.
+Contrato oficial em `docs/api/openapi.yaml`:
+- `GET /publico/perfil`: consulta autenticada da configuração atualmente persistida, incluindo modalidades e indicador de publicação.
+- `POST /publico/perfil/publicacao`: recebe o conteúdo completo aprovado pelo professor e persiste/publica a configuração em uma única operação transacional.
+- `GET /publico/{slug}`: consulta pública da versão publicada, sem sessão.
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo.
 - `GET /publico/indicadores`: totais autenticados.
 
-As rotas de gerenciamento de modalidades podem ser desdobradas em endpoints próprios se a A14 e a experiência do editor exigirem; não criar CRUD genérico sem validar os fluxos RF05/RF06.
+Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui integralmente a configuração editável e a coleção de modalidades persistidas. Não criar CRUD de modalidades separado no MVP sem requisito aprovado.
 
 ## 6. Validações e erros
 
@@ -72,7 +72,10 @@ As rotas de gerenciamento de modalidades podem ser desdobradas em endpoints pró
 
 - Módulo pode consultar dados de professor via Service público.
 - Não expor repositórios de professor.
-- Atualização de conteúdo e publicação devem preservar separação entre dados editados e versão publicada conforme o modelo/fluxo aprovado.
+- O frontend mantém localmente os valores editados e monta a prévia sem persistência. Rejeitar a prévia, cancelar a edição ou sair do editor descarta esse estado sem chamada de escrita.
+- Ao aprovar, o frontend envia o snapshot completo de perfil e modalidades para `POST /publico/perfil/publicacao`. O backend valida o snapshot e persiste perfil, modalidades e estado publicado em uma única transação.
+- Se a validação ou persistência falhar, a transação inteira é revertida e a versão pública anterior permanece disponível.
+- Não existe histórico de versões nem restauração de publicação no MVP.
 - Registro de analytics é operação curta e independente da resposta da página; não bloquear renderização por falha de indicador além do comportamento definido na implementação.
 
 ## 9. Testes e critérios de aceite
@@ -80,8 +83,10 @@ As rotas de gerenciamento de modalidades podem ser desdobradas em endpoints pró
 - Página pública acessível sem sessão; administração exige sessão.
 - Página contém apenas dados permitidos.
 - Mostrar valores desligado oculta preço e data de atualização.
-- Prévia não altera versão publicada nem gera evento.
-- Publicar substitui conteúdo público pela versão aprovada.
+- Prévia usa somente estado local do frontend: não chama endpoint de escrita, não altera o banco e não gera evento.
+- Rejeitar/cancelar a prévia mantém intacta a configuração persistida e a página pública.
+- A publicação envia o snapshot completo; sucesso persiste perfil e modalidades atomicamente e substitui o conteúdo visível publicamente.
+- Falha na publicação não deixa perfil e modalidades parcialmente atualizados.
 - Eventos não persistem IP/cookies/identificador do visitante.
 - Indicadores retornam totais agregados sem filtro temporal.
 - Layout e contrato atendem às telas a partir de 320 px (validação visual no frontend).
@@ -89,6 +94,5 @@ As rotas de gerenciamento de modalidades podem ser desdobradas em endpoints pró
 
 ## 10. Pendências
 
-- A14/migration precisam ser consultadas durante implementação para fechar campos exatos de perfil e modalidades.
-- OpenAPI inicial mantém schemas de perfil como provisórios; substituir `additionalProperties: true` por schemas fechados antes de considerar o contrato pronto para geração de clientes.
-- Confirmar se publicação armazena snapshot/versionamento ou promove campos atuais, respeitando modelo de dados aprovado; não criar tabela nova sem decisão.
+- Durante a implementação, conferir os nomes, nulabilidade, limites e constraints dos campos diretamente na A14 v3.4 e nas migrations vigentes.
+- A prévia temporária no frontend e a publicação transacional são decisões aprovadas para o MVP; não introduzir tabela de rascunho, versionamento ou endpoint de salvamento provisório sem nova decisão da equipe.
