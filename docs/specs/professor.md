@@ -21,7 +21,7 @@ Manter os dados cadastrais e de identificação do titular da conta. Conteúdo e
 - O professor autenticado é identificado pela sessão; nunca aceitar `professorId` do cliente para escolher o titular dos dados.
 - O CNPJ é obrigatório, único, normalizado para 14 dígitos e validado inclusive por dígitos verificadores conforme A14.
 - Nome, razão social e CNPJ são dados do titular; e-mail/telefone de contato e Instagram são opcionais conforme A14.
-- Na A14 v3.4, `email_contato`, `telefone_contato` e `instagram_url` são descritos como canais de contato destinados à exibição pública (RF08). Esses campos são mantidos neste módulo e editados por `PATCH /professor`; o módulo `pagina_publica` os consulta pelo Service público para compor o DTO da página.
+- Na A14 v3.4, `email_contato`, `telefone_contato` e `instagram_url` são descritos como canais destinados à exibição pública (RF08). Esses campos permanecem armazenados em `PROFESSOR`, mas sua alteração é feita somente pelo caso de uso de publicação da página pública, para que a prévia e a aprovação do RF09/RF10 protejam também esses dados. O módulo `pagina_publica` consulta e atualiza esses campos por Service público; o frontend não os altera diretamente por `PATCH /professor`.
 - A exposição pública é restrita aos campos explicitamente previstos em RF32/RN33 e ao conteúdo de contato configurado; não serializar a entidade `Professor` nem expor atributos internos.
 - O módulo não gerencia modalidades, publicação, slug ou analytics.
 
@@ -35,8 +35,8 @@ Não adicionar campos sem atualização aprovada da A14.
 
 ## 5. API
 
-- `GET /professor`: dados do professor da sessão.
-- `PATCH /professor`: atualização parcial via JSON Merge Patch.
+- `GET /professor`: dados do professor da sessão, incluindo canais de contato.
+- `PATCH /professor`: atualização parcial dos dados cadastrais diretamente editáveis via JSON Merge Patch. Não aceita alterações de `email_contato`, `telefone_contato` ou `instagram_url`.
 - Não há parâmetro de professor na rota; identidade vem da sessão.
 
 Contrato detalhado em `docs/api/openapi.yaml`.
@@ -44,7 +44,7 @@ Contrato detalhado em `docs/api/openapi.yaml`.
 ## 6. Validações e erros
 
 - Validar tamanho, formato de e-mail/URL e CNPJ.
-- Campos opcionais podem ser limpos por null somente quando permitido pelo schema.
+- Campos opcionais podem ser limpos por null somente quando permitido pelo schema. Os canais públicos de contato são validados na operação de publicação, não no PATCH cadastral.
 - Rejeitar propriedades desconhecidas.
 - 401 sem sessão; 400 para entrada inválida; 409 para conflito de unicidade; 500 genérico para falhas inesperadas.
 - Problem Details é o formato único de erro.
@@ -63,12 +63,14 @@ Contrato detalhado em `docs/api/openapi.yaml`.
 - Outros módulos podem consultar professor por Services públicos.
 - Alterações cadastrais simples usam transação local.
 - `pagina_publica` pode consultar os dados de contato por Service público; `professor` não depende de `pagina_publica`.
+- A publicação da página é coordenada por `application`: em uma única transação, atualiza o conteúdo editorial e as modalidades em `pagina_publica` e os canais públicos de contato em `professor`. Cada módulo mantém sua própria persistência e validações.
 
 ## 9. Testes e critérios de aceite
 
 - Conta autenticada consulta e atualiza somente seu próprio professor.
 - Alterar ID de usuário/professor no request não é possível pelo contrato.
 - CNPJ inválido ou duplicado é rejeitado.
+- `PATCH /professor` não altera canais públicos de contato; esses valores só mudam após publicação aprovada da página.
 - Campos opcionais podem ser limpos apenas quando permitidos.
 - Resposta não contém dados internos de usuário.
 
