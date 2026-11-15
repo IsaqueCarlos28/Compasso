@@ -32,7 +32,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Baixa é integral, registra data de recebimento e forma opcional. Não existe pagamento parcial.
 - Cobrança paga é final e não pode ser cancelada/estornada.
 - Cobrança cancelada é estado final e imutável.
-- Plano ativo sem nenhuma cobrança pode ter configurações financeiras alteradas. Depois da primeira cobrança (inclusive cancelada), periodicidade, valor, dia de vencimento, prazo e início ficam protegidos.
+- Plano ativo sem nenhuma cobrança pode ter configurações financeiras alteradas, incluindo periodicidade, valor, início, dia de vencimento e prazo. Depois da primeira cobrança (inclusive cancelada), todos esses campos ficam protegidos.
 - Plano encerrado não pode ser reativado; data de encerramento pode ser corrigida conforme regra aprovada.
 - Para alterar condições protegidas, encerrar plano anterior e criar outro. Histórico de cobranças permanece.
 - Inativar aluno encerra plano e cancela apenas cobranças pendentes vinculadas a aulas futuras canceladas; demais cobranças permanecem.
@@ -54,7 +54,7 @@ A14 v3.4 e migration:
 
 Contrato em `docs/api/openapi.yaml`:
 - `GET/POST /alunos/{alunoId}/planos`
-- `GET/PATCH /planos/{planoId}`
+- `GET/PATCH /planos/{planoId}` — o PATCH aceita periodicidade, valor, início, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobranças.
 - `POST /planos/{planoId}/encerramento`
 - `GET /cobrancas`
 - `GET /cobrancas/{cobrancaId}`
