@@ -15,10 +15,42 @@ O repositório inclui Maven Wrapper 3.3.4 e utiliza a distribuição Maven 3.9.9
 
 ## Configuração do ambiente
 
-1. Solicite à pessoa responsável pelo ambiente as informações de conexão do Supabase de desenvolvimento por um canal privado.
-2. Copie `.env.example` para `.env` na pasta `backend`.
-3. Preencha `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` com os dados recebidos.
-4. Não compartilhe nem versione o arquivo `.env`.
+O fluxo recomendado para a equipe é receber o arquivo `.env.enc` por um canal privado e a senha de descriptografia por outro canal. O arquivo criptografado **não é versionado no Git**.
+
+### Preparação feita pela pessoa responsável
+
+1. Mantenha o arquivo `.env` local em `backend/.env`, criado a partir de `.env.example`.
+2. Instale o [age](https://age-encryption.org/) e o PowerShell 7 (`pwsh`).
+3. Execute, a partir da raiz do repositório:
+
+   ```powershell
+   pwsh -File .\backend\scripts\encrypt-env.ps1
+   ```
+
+4. Informe uma senha forte quando o age solicitar. O age pedirá a confirmação.
+5. Envie somente `backend/.env.enc` aos integrantes autorizados. Compartilhe a senha por um canal diferente.
+
+O script não sobrescreve um `.env.enc` existente. Para gerar uma nova versão, remova/renomeie o arquivo anterior e execute novamente.
+
+### Configuração feita por cada integrante
+
+1. Instale JDK 21, PowerShell 7 e [age](https://age-encryption.org/). Docker só é necessário para os testes de integração.
+2. Salve o arquivo recebido como `backend/.env.enc`.
+3. Execute na raiz do repositório:
+
+   ```powershell
+   pwsh -File .\backend\scripts\run-with-encrypted-env.ps1
+   ```
+
+4. Digite a senha quando o age solicitar. A aplicação será iniciada pelo Maven Wrapper.
+
+O script descriptografa o conteúdo em memória e injeta as variáveis no processo que inicia a aplicação. **Ele não cria um arquivo `.env` em texto puro.** Ao encerrar a aplicação, restaura as variáveis de ambiente anteriores do processo PowerShell.
+
+### Alternativa: configuração local manual
+
+Se necessário, também é possível copiar `.env.example` para `.env` na pasta `backend` e preencher as variáveis manualmente. Não compartilhe nem versione esse arquivo.
+
+O formato esperado das variáveis é:
 
 A URL JDBC deve seguir o formato:
 
