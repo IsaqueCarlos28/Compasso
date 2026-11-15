@@ -1160,7 +1160,8 @@ components:
       properties:
         nome: { type: string }
         razaoSocial: { type: string }
-        cnpj: { type: string, pattern: '^[0-9]{14}
+        cnpj: { type: string, pattern: '^[0-9]{14}$' }
+    PublicProfile:
       type: object
       additionalProperties: false
       required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
