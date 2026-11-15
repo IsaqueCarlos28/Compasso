@@ -785,7 +785,7 @@ paths:
               required: [recebidoEm]
               properties:
                 recebidoEm: { type: string, format: date }
-                formaPagamento: { type: string, maxLength: 40, nullable: true }
+                formaPagamento: { type: [string, 'null'], maxLength: 40 }
       responses:
         '200':
           description: Cobrança baixada integralmente.
@@ -1010,8 +1010,8 @@ components:
         nome: { type: string, maxLength: 150 }
         razaoSocial: { type: string, maxLength: 200 }
         cnpj: { type: string, pattern: '^\\d{14}$' }
-        emailContato: { type: string, format: email, maxLength: 254, nullable: true }
-        telefoneContato: { type: string, maxLength: 30, nullable: true }
+        emailContato: { type: [string, 'null'], format: email, maxLength: 254 }
+        telefoneContato: { type: [string, 'null'], maxLength: 30 }
     Professor:
       type: object
       additionalProperties: false
@@ -1021,18 +1021,18 @@ components:
         nome: { type: string }
         razaoSocial: { type: string }
         cnpj: { type: string }
-        emailContato: { type: string, format: email, nullable: true }
-        telefoneContato: { type: string, nullable: true }
-        instagramUrl: { type: string, format: uri, nullable: true }
+        emailContato: { type: [string, 'null'], format: email }
+        telefoneContato: { type: [string, 'null'] }
+        instagramUrl: { type: [string, 'null'], format: uri }
     ProfessorPatch:
       type: object
       additionalProperties: false
       properties:
         nome: { type: string, maxLength: 150 }
         razaoSocial: { type: string, maxLength: 200 }
-        emailContato: { type: string, format: email, nullable: true }
-        telefoneContato: { type: string, maxLength: 30, nullable: true }
-        instagramUrl: { type: string, format: uri, nullable: true }
+        emailContato: { type: [string, 'null'], format: email }
+        telefoneContato: { type: [string, 'null'], maxLength: 30 }
+        instagramUrl: { type: [string, 'null'], format: uri }
     ResponsavelLegal:
       type: object
       additionalProperties: false
@@ -1048,8 +1048,8 @@ components:
         nome: { type: string, maxLength: 150 }
         telefone: { type: string, maxLength: 30 }
         dataNascimento: { type: string, format: date }
-        email: { type: string, format: email, nullable: true }
-        observacoes: { type: string, nullable: true }
+        email: { type: [string, 'null'], format: email }
+        observacoes: { type: [string, 'null'] }
         responsavelLegal:
           oneOf:
             - { $ref: '#/components/schemas/ResponsavelLegal' }
@@ -1069,8 +1069,8 @@ components:
         nome: { type: string, maxLength: 150 }
         telefone: { type: string, maxLength: 30 }
         dataNascimento: { type: string, format: date }
-        email: { type: string, format: email, nullable: true }
-        observacoes: { type: string, nullable: true }
+        email: { type: [string, 'null'], format: email }
+        observacoes: { type: [string, 'null'] }
         responsavelLegal:
           oneOf:
             - { $ref: '#/components/schemas/ResponsavelLegal' }
@@ -1087,10 +1087,9 @@ components:
         modalidadeId: { type: string, format: uuid }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
-        observacoes: { type: string, nullable: true }
+        observacoes: { type: [string, 'null'] }
         repetirSemanalmente:
-          type: object
-          nullable: true
+          type: [          , 'null']
           additionalProperties: false
           required: [ate]
           properties:
@@ -1106,7 +1105,7 @@ components:
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         status: { $ref: '#/components/schemas/StatusAula' }
-        observacoes: { type: string, nullable: true }
+        observacoes: { type: [string, 'null'] }
     AulaPatch:
       type: object
       additionalProperties: false
@@ -1114,7 +1113,7 @@ components:
         modalidadeId: { type: string, format: uuid }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
-        observacoes: { type: string, nullable: true }
+        observacoes: { type: [string, 'null'] }
     AulaCreationResult:
       type: object
       additionalProperties: false
@@ -1136,8 +1135,8 @@ components:
         periodicidade: { $ref: '#/components/schemas/PeriodicidadePlano' }
         valor: { type: number, minimum: 0 }
         inicioEm: { type: string, format: date }
-        diaVencimento: { type: integer, minimum: 1, maximum: 28, nullable: true }
-        prazoVencimentoDias: { type: integer, minimum: 0, nullable: true }
+        diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
+        prazoVencimentoDias: { type: [integer, 'null'], minimum: 0 }
     Plano:
       allOf:
         - $ref: '#/components/schemas/PlanoCreate'
@@ -1146,14 +1145,14 @@ components:
           properties:
             id: { type: string, format: uuid }
             status: { type: string, enum: [ATIVO, ENCERRADO] }
-            encerradoEm: { type: string, format: date, nullable: true }
+            encerradoEm: { type: [string, 'null'], format: date }
     PlanoPatch:
       type: object
       additionalProperties: false
       properties:
         valor: { type: number, minimum: 0 }
-        diaVencimento: { type: integer, minimum: 1, maximum: 28, nullable: true }
-        prazoVencimentoDias: { type: integer, minimum: 0, nullable: true }
+        diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
+        prazoVencimentoDias: { type: [integer, 'null'], minimum: 0 }
     StatusCobranca:
       type: string
       enum: [PENDENTE, PAGO, CANCELADO]
@@ -1164,10 +1163,10 @@ components:
       properties:
         alunoId: { type: string, format: uuid }
         planoId: { type: string, format: uuid }
-        aulaId: { type: string, format: uuid, nullable: true }
+        aulaId: { type: [string, 'null'], format: uuid }
         valor: { type: number, minimum: 0 }
-        periodoInicio: { type: string, format: date, nullable: true }
-        periodoFim: { type: string, format: date, nullable: true }
+        periodoInicio: { type: [string, 'null'], format: date }
+        periodoFim: { type: [string, 'null'], format: date }
         vencimentoEm: { type: string, format: date }
     Cobranca:
       allOf:
@@ -1177,8 +1176,8 @@ components:
           properties:
             id: { type: string, format: uuid }
             status: { $ref: '#/components/schemas/StatusCobranca' }
-            recebidoEm: { type: string, format: date, nullable: true }
-            formaPagamento: { type: string, nullable: true }
+            recebidoEm: { type: [string, 'null'], format: date }
+            formaPagamento: { type: [string, 'null'] }
     PublicPage:
       type: object
       additionalProperties: false
@@ -1187,15 +1186,15 @@ components:
         nome: { type: string }
         razaoSocial: { type: string }
         cnpj: { type: string }
-        apresentacao: { type: string, nullable: true }
+        apresentacao: { type: [string, 'null'] }
         modalidades:
           type: array
           items: { type: object }
         mostrarValores: { type: boolean }
-        whatsappNumero: { type: string, nullable: true }
-        whatsappMensagem: { type: string, nullable: true }
-        instagramUrl: { type: string, nullable: true }
-        emailContato: { type: string, nullable: true }
+        whatsappNumero: { type: [string, 'null'] }
+        whatsappMensagem: { type: [string, 'null'] }
+        instagramUrl: { type: [string, 'null'] }
+        emailContato: { type: [string, 'null'] }
     PublicProfile:
       type: object
       additionalProperties: false
@@ -1204,8 +1203,8 @@ components:
         id: { type: string, format: uuid }
         slug: { type: string, minLength: 1 }
         titulo: { type: string, minLength: 1 }
-        apresentacao: { type: string, nullable: true }
-        whatsapp: { type: string, nullable: true }
+        apresentacao: { type: [string, 'null'] }
+        whatsapp: { type: [string, 'null'] }
         mostrarValores: { type: boolean }
         publicado: { type: boolean }
         modalidades:
@@ -1218,8 +1217,8 @@ components:
       properties:
         slug: { type: string, minLength: 1 }
         titulo: { type: string, minLength: 1 }
-        apresentacao: { type: string, nullable: true }
-        whatsapp: { type: string, nullable: true }
+        apresentacao: { type: [string, 'null'] }
+        whatsapp: { type: [string, 'null'] }
         mostrarValores: { type: boolean }
         modalidades:
           type: array
@@ -1231,10 +1230,10 @@ components:
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, minLength: 1 }
-        descricao: { type: string, nullable: true }
+        descricao: { type: [string, 'null'] }
         formato: { type: string }
-        valor: { type: number, minimum: 0, nullable: true }
-        duracaoMinutos: { type: integer, minimum: 1, nullable: true }
+        valor: { type: [number, 'null'], minimum: 0 }
+        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
         ativa: { type: boolean }
     ModalidadePublicacao:
       type: object
@@ -1243,10 +1242,10 @@ components:
       properties:
         id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
         nome: { type: string, minLength: 1 }
-        descricao: { type: string, nullable: true }
+        descricao: { type: [string, 'null'] }
         formato: { type: string }
-        valor: { type: number, minimum: 0, nullable: true }
-        duracaoMinutos: { type: integer, minimum: 1, nullable: true }
+        valor: { type: [number, 'null'], minimum: 0 }
+        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
         ativa: { type: boolean }
   responses:
     BadRequest:
