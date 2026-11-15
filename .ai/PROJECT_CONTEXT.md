@@ -34,7 +34,7 @@ A página principal do projeto no Notion contém o estado atual, requisitos, dec
 
 **Decisões arquiteturais (SDA):** pasta `02_DECISOES` no Notion.
 
-O GitHub contém código, testes e a referência técnica para implementação em `docs/architecture/BACKEND-ARCHITECTURE.md`.
+O GitHub contém código, testes e a referência técnica para implementação em `docs/architecture/BACKEND-ARCHITECTURE.md`. As convenções globais e o contrato HTTP ficam em `docs/api/README.md` e `docs/api/openapi.yaml` (OpenAPI 3.1). Nesta primeira versão, o contrato formaliza as convenções globais e `GET /api/v1/auth/me`; os demais endpoints serão adicionados após as SPECs.
 
 ## Estado das migrations
 - V1 e V2 aplicadas e validadas no Supabase Dev.
