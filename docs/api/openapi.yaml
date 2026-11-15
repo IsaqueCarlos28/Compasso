@@ -1006,13 +1006,11 @@ components:
         instagramUrl: { type: [string, 'null'], format: uri }
     ProfessorPatch:
       type: object
+      description: Dados cadastrais editáveis diretamente. Canais públicos de contato são alterados somente pela operação transacional de publicação da página.
       additionalProperties: false
       properties:
         nome: { type: string, maxLength: 150 }
         razaoSocial: { type: string, maxLength: 200 }
-        emailContato: { type: [string, 'null'], format: email }
-        telefoneContato: { type: [string, 'null'], maxLength: 30 }
-        instagramUrl: { type: [string, 'null'], format: uri }
     ResponsavelLegal:
       type: object
       additionalProperties: false
@@ -1176,7 +1174,7 @@ components:
     PublicProfile:
       type: object
       additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
+      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string, minLength: 1, maxLength: 120 }
@@ -1187,13 +1185,16 @@ components:
         mostrarValores: { type: boolean }
         publicado: { type: boolean }
         publicadoEm: { type: [string, 'null'], format: date-time }
+        emailContato: { type: [string, 'null'], format: email }
+        telefoneContato: { type: [string, 'null'], maxLength: 30 }
+        instagramUrl: { type: [string, 'null'], format: uri }
         modalidades:
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublica' }
     PublicProfilePublicationRequest:
       type: object
       additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
+      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
         slug: { type: string, minLength: 1, maxLength: 120 }
         titulo: { type: [string, 'null'], maxLength: 150 }
@@ -1201,6 +1202,9 @@ components:
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }
+        emailContato: { type: [string, 'null'], format: email }
+        telefoneContato: { type: [string, 'null'], maxLength: 30 }
+        instagramUrl: { type: [string, 'null'], format: uri }
         modalidades:
           description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
           type: array
