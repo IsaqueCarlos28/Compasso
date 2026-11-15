@@ -76,6 +76,7 @@ Exemplos de operações transversais:
 - Cancelar aula e cancelar cobrança pendente correspondente.
 - Criar plano e primeira cobrança, quando aplicável.
 - Criar aulas recorrentes e cobranças correspondentes, quando aplicável.
+- Publicar a página pública: atualizar conteúdo de `PERFIL_PUBLICO` e modalidades em `pagina_publica` e canais públicos de contato armazenados em `PROFESSOR`, na mesma transação. A prévia é local no frontend; a publicação aprovada é a única operação que persiste essas alterações.
 
 Respeitar a ordem de locks já definida no domínio, incluindo plano antes de aula. Não manter transação aberta durante chamadas externas.
 
@@ -128,15 +129,29 @@ Limitação aceita: a aplicação pode cair depois do commit e antes do envio, c
 
 PostgreSQL é a fonte de verdade. Usar constraints para proteger invariantes estruturais (unicidade, chaves estrangeiras, obrigatoriedade e restrições de valores aplicáveis).
 
-Não implementar regras de negócio complexas em triggers. A aplicação executa o caso de uso e o banco protege a integridade dos dados.
+A aplicação executa os casos de uso e as regras de negócio. O banco pode aplicar constraints e proteções pontuais de integridade para impedir que dados persistidos violem invariantes já aprovadas. Não implementar fluxos de negócio ou orquestração de módulos em triggers.
+
+### Exceção aprovada: aula cancelada definitiva
+
+A migration V1 contém a função `impedir_reabertura_aula_cancelada()` e a trigger `trg_aula_cancelada_final`. Essa proteção impede que uma aula cujo status já seja `cancelada` volte a outro estado.
+
+A trigger foi mantida deliberadamente como defesa de integridade no PostgreSQL, conforme decisão aprovada durante a consolidação das SPECs. Ela:
+
+- Não substitui o caso de uso de cancelamento na aplicação.
+- Não cancela cobranças nem executa operações em outros módulos.
+- Não decide quando uma aula deve ser cancelada.
+- Apenas rejeita uma atualização que viole a irreversibilidade do estado.
+- Deve permanecer coberta por testes de integração PostgreSQL.
+
+A aplicação deve validar a transição antes de persistir e traduzir eventual rejeição do banco em conflito de estado (409), sem expor SQL ou detalhes internos.
 
 ## 9. Testes
 
 - Testes unitários para regras de negócio isoladas.
 - Testes de integração para Services, Repositories, transações e constraints.
 - Testes de API para autenticação, autorização e contratos HTTP.
-- Testcontainers com PostgreSQL 17, alinhado à versão principal do ambiente.
-- Executar migrations Flyway desde um banco descartável limpo.
+- Testcontainers e CI validam PostgreSQL 17, alinhado à versão principal do ambiente (Supabase Dev atualmente em 17.11).
+- Executar migrations Flyway desde um banco descartável limpo em PostgreSQL 17.
 - Não utilizar H2 como substituto do PostgreSQL para testes de persistência.
 - Não utilizar o Supabase de desenvolvimento como banco de testes automatizados.
 - Integrar a suíte ao GitHub Actions na etapa de CI.

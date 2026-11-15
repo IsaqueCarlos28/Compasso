@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "docs/api/**"
       - ".github/workflows/backend-ci.yml"
   push:
     branches: [main]
     paths:
       - "backend/**"
+      - "docs/api/**"
       - ".github/workflows/backend-ci.yml"
 
 permissions:
@@ -20,19 +22,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
-    name: Build and test backend (PostgreSQL ${{ matrix.postgres-version }})
+  validate-openapi:
+    name: Validate OpenAPI contract
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - postgres-version: "16"
-            postgres-image: postgres:16-alpine
-          - postgres-version: "17.11"
-            postgres-image: postgres:17.11-alpine
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Lint OpenAPI 3.1 contract
+        run: npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml
+
+  build-and-test:
+    name: Build and test backend (PostgreSQL 17.11)
+    runs-on: ubuntu-latest
     env:
-      POSTGRES_TEST_IMAGE: ${{ matrix.postgres-image }}
+      POSTGRES_TEST_IMAGE: postgres:17.11-alpine
     defaults:
       run:
         working-directory: backend
