@@ -1160,7 +1160,19 @@ components:
       properties:
         nome: { type: string }
         razaoSocial: { type: string }
-        cnpj: { type: string, pattern: '^[0-9]{14}$' }
+        cnpj: { type: string, minLength: 14, maxLength: 14 }
+        titulo: { type: [string, 'null'] }
+        apresentacao: { type: [string, 'null'] }
+        modalidades:
+          type: array
+          items: { $ref: '#/components/schemas/ModalidadePublicada' }
+        mostrarValores: { type: boolean }
+        publicado: { type: boolean, const: true }
+        emailContato: { type: [string, 'null'], format: email }
+        telefoneContato: { type: [string, 'null'] }
+        instagramUrl: { type: [string, 'null'], format: uri }
+        whatsappNumero: { type: [string, 'null'], maxLength: 20 }
+        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
     PublicProfile:
       type: object
       additionalProperties: false
