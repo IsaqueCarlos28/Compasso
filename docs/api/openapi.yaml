@@ -1089,7 +1089,7 @@ components:
         fimEm: { type: string, format: date-time }
         observacoes: { type: [string, 'null'] }
         repetirSemanalmente:
-          type: [          , 'null']
+          type: [object, 'null']
           additionalProperties: false
           required: [ate]
           properties:
