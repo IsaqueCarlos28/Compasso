@@ -177,6 +177,10 @@ class TentativasEmailInexistenteTest {
             tentativas.registrarFalha("a@exemplo.test", relogio.instant());
         }
 
+        // Avança o relógio para além de 15 minutos: a sequência parcial deve
+        // permanecer registrada mesmo após o tempo decorrido.
+        relogio.avancar(Duration.ofMinutes(20));
+
         // Preenche o mapa até o limite de 10.000 chaves.
         while (tentativas.entradasRegistradas() < TentativasEmailInexistente.LIMITE_ENTRADAS) {
             tentativas.registrarFalha("email-" + tentativas.entradasRegistradas() + "@exemplo.test", relogio.instant());
