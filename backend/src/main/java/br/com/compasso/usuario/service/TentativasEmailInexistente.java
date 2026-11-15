@@ -55,8 +55,6 @@ public class TentativasEmailInexistente {
                 tentativas.put(email, marcos);
             }
 
-            marcos.removeIf(momento -> !momento.plus(JANELA).isAfter(agora));
-
             Instant liberarEm = bloqueiosAte.get(email);
             boolean bloqueado = liberarEm != null && liberarEm.isAfter(agora);
 
@@ -67,12 +65,15 @@ public class TentativasEmailInexistente {
                         Duration.between(agora, liberarEm));
             }
 
-            // Registra apenas enquanto a fila ainda está abaixo do limite de
-            // tentativas; com o limite atingido, a tentativa entra no fluxo de
-            // bloqueio sem acrescentar novo timestamp.
-            if (marcos.size() < Usuario.MAXIMO_TENTATIVAS) {
-                marcos.addLast(agora);
+            if (liberarEm != null) {
+                // Bloqueio expirou: reinicia a sequência de falhas consecutivas.
+                marcos.clear();
+                bloqueiosAte.remove(email);
             }
+
+            // Registra a falha enquanto a sequência está abaixo do limite;
+            // com o limite atingido, a tentativa entra no fluxo de bloqueio.
+            marcos.addLast(agora);
 
             if (marcos.size() >= Usuario.MAXIMO_TENTATIVAS) {
                 Instant novoBloqueioAte = agora.plus(JANELA);

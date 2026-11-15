@@ -109,6 +109,44 @@ class TentativasEmailInexistenteTest {
     }
 
     @Test
+    void cincoFalhasDistribuidasEmIntervalosSuperioresAoBloqueioTambemBloqueiam() {
+        Instant t1 = INICIO;
+        Instant t2 = INICIO.plusSeconds(16 * 60);
+        Instant t3 = INICIO.plusSeconds(32 * 60);
+        Instant t4 = INICIO.plusSeconds(48 * 60);
+        Instant t5 = INICIO.plusSeconds(64 * 60);
+
+        tentativas.registrarFalha("f@exemplo.test", t1);
+        tentativas.registrarFalha("f@exemplo.test", t2);
+        tentativas.registrarFalha("f@exemplo.test", t3);
+        tentativas.registrarFalha("f@exemplo.test", t4);
+
+        // Cinco falhas em intervalos superiores a 15 minutos também bloqueiam:
+        // a contagem consecutiva não é descartada pela passagem do tempo.
+        assertThatThrownBy(() -> tentativas.registrarFalha("f@exemplo.test", t5))
+                .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
+                    assertThat(excecao.segundosDeEspera()).isEqualTo(900L);
+                });
+    }
+
+    @Test
+    void quatroFalhasDistribuidasNaoSaoDescartadasPelaPassagemDoTempo() {
+        tentativas.registrarFalha("g@exemplo.test", INICIO);
+        tentativas.registrarFalha("g@exemplo.test", INICIO.plusSeconds(6 * 60));
+        tentativas.registrarFalha("g@exemplo.test", INICIO.plusSeconds(12 * 60));
+        tentativas.registrarFalha("g@exemplo.test", INICIO.plusSeconds(18 * 60));
+
+        relogio.avancar(Duration.ofMinutes(20));
+
+        // Quatro falhas seguidas não devem ser descartadas apenas pela passagem
+        // do tempo; a quinta falha deve iniciar o bloqueio.
+        assertThatThrownBy(() -> tentativas.registrarFalha("g@exemplo.test", relogio.instant()))
+                .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
+                    assertThat(excecao.segundosDeEspera()).isEqualTo(900L);
+                });
+    }
+
+    @Test
     void liberaNovamenteDepoisDaJanelaDeBloqueio() {
         for (int falha = 1; falha < Usuario.MAXIMO_TENTATIVAS; falha++) {
             tentativas.registrarFalha("d@exemplo.test", relogio.instant());
