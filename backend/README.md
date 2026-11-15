@@ -15,7 +15,7 @@ O repositório inclui Maven Wrapper 3.3.4 e utiliza a distribuição Maven 3.9.9
 
 ## Configuração do ambiente
 
-O fluxo recomendado para a equipe é receber o arquivo `.env.enc` por um canal privado e a senha de descriptografia por outro canal. O arquivo criptografado **não é versionado no Git**.
+O arquivo `backend/.env.enc` contém o ambiente de desenvolvimento criptografado com [age](https://age-encryption.org/) e **é versionado no Git** para que alterações nas variáveis sejam distribuídas junto com o código. O arquivo `.env` em texto puro nunca é versionado. A senha do arquivo criptografado não fica no repositório: compartilhe-a com integrantes autorizados por um canal separado.
 
 ### Preparação feita pela pessoa responsável
 
@@ -28,14 +28,14 @@ O fluxo recomendado para a equipe é receber o arquivo `.env.enc` por um canal p
    ```
 
 4. Informe uma senha forte quando o age solicitar. O age pedirá a confirmação.
-5. Envie somente `backend/.env.enc` aos integrantes autorizados. Compartilhe a senha por um canal diferente.
+5. Revise o arquivo gerado e faça commit de `backend/.env.enc` na branch de trabalho. Compartilhe a senha com os integrantes autorizados por um canal diferente do Git.
 
-O script não sobrescreve um `.env.enc` existente. Para gerar uma nova versão, remova/renomeie o arquivo anterior e execute novamente.
+O script não sobrescreve um `.env.enc` existente. Para atualizar o ambiente, edite o `.env` local, remova a versão criptografada anterior, execute novamente o script e versione o novo `backend/.env.enc`. Assim, as mudanças de configuração acompanham o histórico do projeto sem expor os valores em texto puro.
 
 ### Configuração feita por cada integrante
 
 1. Instale JDK 21, PowerShell 7 e [age](https://age-encryption.org/). Docker só é necessário para os testes de integração.
-2. Salve o arquivo recebido como `backend/.env.enc`.
+2. Atualize sua branch e confirme que `backend/.env.enc` está presente no repositório.
 3. Execute na raiz do repositório:
 
    ```powershell
@@ -46,7 +46,7 @@ O script não sobrescreve um `.env.enc` existente. Para gerar uma nova versão, 
 
 O script descriptografa o conteúdo em memória e injeta as variáveis permitidas (`DB_*` e `FLYWAY_*`) no processo que inicia a aplicação. **Ele não cria um arquivo `.env` em texto puro.** Ao encerrar a aplicação, restaura as variáveis de ambiente anteriores do processo PowerShell.
 
-**Limite de segurança importante:** isso evita deixar uma cópia em texto puro no diretório do projeto, mas não cria isolamento contra processos executados com as mesmas permissões do usuário. Enquanto a aplicação estiver em execução, processos com acesso equivalente podem, dependendo do sistema, inspecionar variáveis de ambiente ou memória. Portanto, não execute o backend com esse fluxo enquanto uma IA local ou ferramenta não confiável tiver acesso irrestrito ao mesmo usuário/processo. A senha compartilhada também permite que qualquer integrante que a conheça descriptografe o arquivo; ao remover alguém da equipe, rotacione as credenciais e gere um novo arquivo com outra senha.
+**Limite de segurança importante:** isso evita deixar uma cópia em texto puro no diretório do projeto, mas não cria isolamento contra processos executados com as mesmas permissões do usuário. Enquanto a aplicação estiver em execução, processos com acesso equivalente podem, dependendo do sistema, inspecionar variáveis de ambiente ou memória. Portanto, não execute o backend com esse fluxo enquanto uma IA local ou ferramenta não confiável tiver acesso irrestrito ao mesmo usuário/processo. A senha compartilhada também permite que qualquer integrante que a conheça descriptografe todas as versões históricas do arquivo. Ao remover alguém da equipe ou suspeitar de exposição, rotacione as credenciais, gere uma nova versão criptografada e troque a senha. Antes de tornar o repositório público, faça essa rotação também; versões antigas continuarão no histórico, mas os valores antigos precisam estar revogados.
 
 ### Alternativa: configuração local manual
 
@@ -141,7 +141,7 @@ O perfil `migration` usa credenciais separadas para Flyway. A API continua usand
 
 - Use somente dados fictícios/sintéticos.
 - Nunca utilize credenciais de produção no desenvolvimento.
-- Nunca versione `.env`, senhas, tokens ou connection strings reais.
+- Nunca versione `.env` em texto puro, senhas, tokens ou connection strings reais. O único arquivo de ambiente permitido no Git é `backend/.env.enc`, criptografado com `age`.
 - Não use credenciais administrativas do Supabase como credenciais permanentes da aplicação.
 - O Supabase de desenvolvimento deve permanecer separado de qualquer futuro ambiente de produção.
 
