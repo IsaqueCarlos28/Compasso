@@ -1,0 +1,1150 @@
+openapi: 3.1.0
+info:
+  title: Compasso API
+  version: 1.0.0
+  description: >
+    Contrato inicial do MVP. Requisitos e regras de negócio permanecem no Notion;
+    este arquivo é a fonte oficial das rotas, schemas e respostas HTTP.
+servers:
+  - url: /api/v1
+    description: API versionada
+tags:
+  - name: Autenticação
+  - name: Usuário
+  - name: Professor
+  - name: Alunos
+  - name: Agenda
+  - name: Financeiro
+  - name: Página pública
+security:
+  - sessionCookie: []
+paths:
+  /auth/register:
+    post:
+      tags: [Autenticação]
+      summary: Cadastrar professor e iniciar verificação de e-mail
+      description: Cria a conta e os dados do professor; não libera sessão até a confirmação do e-mail. Resposta não revela se o e-mail já existe.
+      security: []
+      operationId: registerProfessor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '202':
+          description: Solicitação recebida; instruções serão enviadas ao endereço informado quando aplicável.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/verify-email:
+    post:
+      tags: [Autenticação]
+      summary: Confirmar endereço de e-mail
+      security: []
+      operationId: verifyEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1 }
+      responses:
+        '204': { description: E-mail confirmado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/verification/resend:
+    post:
+      tags: [Autenticação]
+      summary: Solicitar novo e-mail de verificação
+      description: Resposta genérica para evitar enumeração de contas. Limites específicos devem respeitar RF47 e proteção de abuso definida para o fluxo.
+      security: []
+      operationId: resendVerificationEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202': { description: Solicitação recebida. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Autenticar professor
+      security: []
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, senha]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                senha: { type: string, format: password, minLength: 1 }
+      responses:
+        '204':
+          description: Autenticado; servidor define cookie JSESSIONID e cookie CSRF conforme configuração de segurança.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Conta ainda não verificada ou sem acesso.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/logout:
+    post:
+      tags: [Autenticação]
+      summary: Encerrar sessão atual
+      operationId: logout
+      responses:
+        '204': { description: Sessão invalidada no servidor. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /auth/me:
+    get:
+      tags: [Autenticação]
+      summary: Consultar identidade e estado da sessão atual
+      operationId: getCurrentSession
+      responses:
+        '200':
+          description: Usuário autenticado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/password-recovery:
+    post:
+      tags: [Autenticação]
+      summary: Solicitar recuperação de senha
+      security: []
+      operationId: requestPasswordRecovery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202': { description: Solicitação recebida; resposta não revela existência da conta. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/password-recovery/confirm:
+    post:
+      tags: [Autenticação]
+      summary: Redefinir senha com token de uso único
+      security: []
+      operationId: confirmPasswordRecovery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, novaSenha]
+              properties:
+                token: { type: string, minLength: 1 }
+                novaSenha: { type: string, format: password, minLength: 1 }
+      responses:
+        '204': { description: Senha redefinida. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /legal/acceptances:
+    post:
+      tags: [Usuário]
+      summary: Registrar aceite dos documentos legais vigentes
+      operationId: acceptLegalDocuments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [termosVersao, politicaVersao]
+              properties:
+                termosVersao: { type: string }
+                politicaVersao: { type: string }
+      responses:
+        '204': { description: Aceites registrados com data/hora do servidor. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /professor:
+    get:
+      tags: [Professor]
+      summary: Consultar dados do professor autenticado
+      operationId: getProfessor
+      responses:
+        '200':
+          description: Dados cadastrais do professor.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Professor' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Professor]
+      summary: Atualizar dados do professor autenticado
+      operationId: updateProfessor
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ProfessorPatch' }
+      responses:
+        '200':
+          description: Dados atualizados.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Professor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /alunos:
+    get:
+      tags: [Alunos]
+      summary: Listar e buscar alunos
+      operationId: listAlunos
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+        - name: nome
+          in: query
+          schema: { type: string }
+        - name: ativo
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Página de alunos do professor autenticado.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      content:
+                        type: array
+                        items: { $ref: '#/components/schemas/Aluno' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Alunos]
+      summary: Cadastrar aluno
+      operationId: createAluno
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlunoCreate' }
+      responses:
+        '201':
+          description: Aluno criado.
+          headers:
+            Location: { schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Aluno' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /alunos/{alunoId}:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    get:
+      tags: [Alunos]
+      summary: Consultar aluno
+      operationId: getAluno
+      responses:
+        '200':
+          description: Aluno encontrado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Aluno' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Alunos]
+      summary: Atualizar parcialmente aluno
+      operationId: updateAluno
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/AlunoPatch' }
+      responses:
+        '200':
+          description: Aluno atualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Aluno' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /alunos/{alunoId}/historico-aulas:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    get:
+      tags: [Alunos]
+      summary: Consultar histórico de aulas do aluno
+      operationId: getAlunoAulas
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Histórico paginado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Page' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /alunos/{alunoId}/inativacao:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    post:
+      tags: [Alunos]
+      summary: Inativar aluno e aplicar efeitos associados
+      operationId: deactivateAluno
+      responses:
+        '200':
+          description: Resumo da operação concluída.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [alunoId, aulasCanceladas, cobrancasCanceladas]
+                properties:
+                  alunoId: { type: string, format: uuid }
+                  aulasCanceladas: { type: integer, minimum: 0 }
+                  cobrancasCanceladas: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Alunos]
+      summary: Reativar aluno
+      operationId: reactivateAluno
+      responses:
+        '204': { description: Aluno reativado; aulas e plano não são recriados. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /aulas:
+    get:
+      tags: [Agenda]
+      summary: Consultar aulas por intervalo e filtros
+      operationId: listAulas
+      parameters:
+        - name: inicio
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: fim
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: alunoId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/StatusAula' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Aulas no intervalo.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      content:
+                        type: array
+                        items: { $ref: '#/components/schemas/Aula' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Agenda]
+      summary: Criar uma aula ou uma série semanal
+      operationId: createAulas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AulaCreate' }
+      responses:
+        '201':
+          description: Aula ou série criada; as ocorrências resultantes são independentes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AulaCreationResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /aulas/{aulaId}:
+    parameters:
+      - $ref: '#/components/parameters/AulaId'
+    get:
+      tags: [Agenda]
+      summary: Consultar aula
+      operationId: getAula
+      responses:
+        '200':
+          description: Aula encontrada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Aula' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Agenda]
+      summary: Editar dados de uma aula
+      operationId: updateAula
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/AulaPatch' }
+      responses:
+        '200':
+          description: Aula atualizada; cobrança pendente vinculada é ajustada na mesma transação quando aplicável.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Aula' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /aulas/{aulaId}/remarcacao:
+    parameters:
+      - $ref: '#/components/parameters/AulaId'
+    post:
+      tags: [Agenda]
+      summary: Remarcar uma aula agendada
+      operationId: rescheduleAula
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [inicioEm, fimEm]
+              properties:
+                inicioEm: { type: string, format: date-time }
+                fimEm: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Mesma aula remarcada; cobrança pendente acompanha a nova data na mesma transação.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Aula' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /aulas/{aulaId}/cancelamento:
+    parameters:
+      - $ref: '#/components/parameters/AulaId'
+    post:
+      tags: [Agenda]
+      summary: Cancelar definitivamente uma aula agendada
+      operationId: cancelAula
+      responses:
+        '204': { description: Aula cancelada definitivamente; cobrança pendente por aula cancelada na mesma transação. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /aulas/{aulaId}/status:
+    parameters:
+      - $ref: '#/components/parameters/AulaId'
+    patch:
+      tags: [Agenda]
+      summary: Registrar ou alterar status de dada/falta
+      operationId: updateAulaStatus
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/StatusAula' }
+      responses:
+        '200':
+          description: Status atualizado; dada e falta podem ser alternadas/desfeitas conforme regras do MVP.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Aula' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /alunos/{alunoId}/planos:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    get:
+      tags: [Financeiro]
+      summary: Consultar planos de pagamento do aluno
+      operationId: listPlanosAluno
+      responses:
+        '200':
+          description: Planos do aluno.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Plano' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Financeiro]
+      summary: Criar plano de pagamento para o aluno
+      operationId: createPlano
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanoCreate' }
+      responses:
+        '201':
+          description: Plano criado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plano' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /planos/{planoId}:
+    parameters:
+      - name: planoId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Financeiro]
+      summary: Consultar plano
+      operationId: getPlano
+      responses:
+        '200':
+          description: Plano encontrado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plano' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Financeiro]
+      summary: Editar plano quando permitido pelas regras de imutabilidade
+      operationId: updatePlano
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PlanoPatch' }
+      responses:
+        '200':
+          description: Plano atualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plano' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /planos/{planoId}/encerramento:
+    parameters:
+      - name: planoId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Financeiro]
+      summary: Encerrar plano
+      operationId: closePlano
+      responses:
+        '204': { description: Plano encerrado e mantido como histórico. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cobrancas:
+    get:
+      tags: [Financeiro]
+      summary: Listar cobranças e filtrar por mês, status e aluno
+      operationId: listCobrancas
+      parameters:
+        - name: mes
+          in: query
+          description: Mês de referência YYYY-MM no fuso America/Sao_Paulo.
+          schema: { type: string, pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/StatusCobranca' }
+        - name: alunoId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Cobranças paginadas.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      content:
+                        type: array
+                        items: { $ref: '#/components/schemas/Cobranca' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Financeiro]
+      summary: Gerar cobrança quando previsto por operação financeira
+      description: Endpoint técnico de geração manual apenas quando permitido pela SPEC; geração associada a aula/plano é coordenada pelo caso de uso correspondente.
+      operationId: createCobranca
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CobrancaCreate' }
+      responses:
+        '201':
+          description: Cobrança criada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cobrancas/{cobrancaId}:
+    parameters:
+      - name: cobrancaId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Financeiro]
+      summary: Consultar cobrança
+      operationId: getCobranca
+      responses:
+        '200':
+          description: Cobrança encontrada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /cobrancas/{cobrancaId}/baixa:
+    parameters:
+      - name: cobrancaId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Financeiro]
+      summary: Registrar recebimento integral
+      operationId: settleCobranca
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recebidoEm]
+              properties:
+                recebidoEm: { type: string, format: date }
+                formaPagamento: { type: string, maxLength: 40, nullable: true }
+      responses:
+        '200':
+          description: Cobrança baixada integralmente.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cobranca' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cobrancas/{cobrancaId}/cancelamento:
+    parameters:
+      - name: cobrancaId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Financeiro]
+      summary: Cancelar cobrança pendente
+      operationId: cancelCobranca
+      responses:
+        '204': { description: Cobrança cancelada; estado final e imutável. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cobrancas/exportacao:
+    get:
+      tags: [Financeiro]
+      summary: Exportar cobranças pagas de um mês em CSV
+      operationId: exportCobrancasCsv
+      parameters:
+        - name: mes
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Arquivo CSV do mês, contendo somente cobranças pagas.
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /publico/{slug}:
+    get:
+      tags: [Página pública]
+      summary: Consultar página pública publicada
+      security: []
+      operationId: getPublicPage
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Conteúdo explicitamente publicado; nunca inclui dados de alunos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicPage' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /publico/{slug}/eventos:
+    post:
+      tags: [Página pública]
+      summary: Registrar evento anônimo de visita ou clique no CTA
+      security: []
+      operationId: registerPublicEvent
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tipo]
+              properties:
+                tipo: { type: string, enum: [VISITA, CLIQUE_WHATSAPP] }
+      responses:
+        '204': { description: Evento anônimo registrado sem cookies ou IP. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /publico/perfil:
+    get:
+      tags: [Página pública]
+      summary: Consultar configuração da página do professor
+      operationId: getPublicProfile
+      responses:
+        '200':
+          description: Configuração de publicação do professor autenticado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Página pública]
+      summary: Atualizar configuração da página
+      operationId: updatePublicProfile
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PublicProfilePatch' }
+      responses:
+        '200':
+          description: Configuração atualizada como rascunho de edição/prévia.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicProfile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /publico/perfil/publicacao:
+    post:
+      tags: [Página pública]
+      summary: Publicar alterações aprovadas da página
+      operationId: publishPublicProfile
+      responses:
+        '200':
+          description: Conteúdo passa a ser exibido publicamente.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /publico/indicadores:
+    get:
+      tags: [Página pública]
+      summary: Consultar totais anônimos de visitas e cliques
+      operationId: getPublicAnalytics
+      responses:
+        '200':
+          description: Totais agregados sem filtros temporais.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [totalVisitas, totalCliques]
+                properties:
+                  totalVisitas: { type: integer, minimum: 0 }
+                  totalCliques: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Sort:
+      name: sort
+      in: query
+      description: Campo permitido pelo endpoint e direção asc ou desc. UUID é desempate secundário.
+      schema: { type: string, example: nome,asc }
+    AlunoId:
+      name: alunoId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AulaId:
+      name: aulaId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details com extensões Compasso.
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        code: { type: string }
+        requestId: { type: string, format: uuid }
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, code, message]
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+      required: [type, title, status, code, requestId]
+    Page:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages, first, last]
+      properties:
+        content: { type: array, items: {} }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 100 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+        first: { type: boolean }
+        last: { type: boolean }
+    CurrentUser:
+      type: object
+      additionalProperties: false
+      required: [id, email, emailVerificado, termosAceitos]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        emailVerificado: { type: boolean }
+        termosAceitos: { type: boolean }
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, senha, nome, razaoSocial, cnpj]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        senha: { type: string, format: password, minLength: 1 }
+        nome: { type: string, maxLength: 150 }
+        razaoSocial: { type: string, maxLength: 200 }
+        cnpj: { type: string, pattern: '^\\d{14}$' }
+        emailContato: { type: string, format: email, maxLength: 254, nullable: true }
+        telefoneContato: { type: string, maxLength: 30, nullable: true }
+    Professor:
+      type: object
+      additionalProperties: false
+      required: [id, nome, razaoSocial, cnpj]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        razaoSocial: { type: string }
+        cnpj: { type: string }
+        emailContato: { type: string, format: email, nullable: true }
+        telefoneContato: { type: string, nullable: true }
+        instagramUrl: { type: string, format: uri, nullable: true }
+    ProfessorPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        nome: { type: string, maxLength: 150 }
+        razaoSocial: { type: string, maxLength: 200 }
+        emailContato: { type: string, format: email, nullable: true }
+        telefoneContato: { type: string, maxLength: 30, nullable: true }
+        instagramUrl: { type: string, format: uri, nullable: true }
+    ResponsavelLegal:
+      type: object
+      additionalProperties: false
+      required: [nome, contato]
+      properties:
+        nome: { type: string, maxLength: 150 }
+        contato: { type: string, maxLength: 30 }
+    AlunoCreate:
+      type: object
+      additionalProperties: false
+      required: [nome, telefone, dataNascimento]
+      properties:
+        nome: { type: string, maxLength: 150 }
+        telefone: { type: string, maxLength: 30 }
+        dataNascimento: { type: string, format: date }
+        email: { type: string, format: email, nullable: true }
+        observacoes: { type: string, nullable: true }
+        responsavelLegal:
+          oneOf:
+            - { $ref: '#/components/schemas/ResponsavelLegal' }
+            - { type: 'null' }
+    Aluno:
+      allOf:
+        - $ref: '#/components/schemas/AlunoCreate'
+        - type: object
+          required: [id, ativo]
+          properties:
+            id: { type: string, format: uuid }
+            ativo: { type: boolean }
+    AlunoPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        nome: { type: string, maxLength: 150 }
+        telefone: { type: string, maxLength: 30 }
+        dataNascimento: { type: string, format: date }
+        email: { type: string, format: email, nullable: true }
+        observacoes: { type: string, nullable: true }
+        responsavelLegal:
+          oneOf:
+            - { $ref: '#/components/schemas/ResponsavelLegal' }
+            - { type: 'null' }
+    StatusAula:
+      type: string
+      enum: [AGENDADA, DADA, FALTA, CANCELADA]
+    AulaCreate:
+      type: object
+      additionalProperties: false
+      required: [alunoId, inicioEm, fimEm, modalidadeId]
+      properties:
+        alunoId: { type: string, format: uuid }
+        modalidadeId: { type: string, format: uuid }
+        inicioEm: { type: string, format: date-time }
+        fimEm: { type: string, format: date-time }
+        observacoes: { type: string, nullable: true }
+        repetirSemanalmente:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [ate]
+          properties:
+            ate: { type: string, format: date }
+    Aula:
+      type: object
+      additionalProperties: false
+      required: [id, alunoId, modalidadeId, inicioEm, fimEm, status]
+      properties:
+        id: { type: string, format: uuid }
+        alunoId: { type: string, format: uuid }
+        modalidadeId: { type: string, format: uuid }
+        inicioEm: { type: string, format: date-time }
+        fimEm: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/StatusAula' }
+        observacoes: { type: string, nullable: true }
+    AulaPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        modalidadeId: { type: string, format: uuid }
+        inicioEm: { type: string, format: date-time }
+        fimEm: { type: string, format: date-time }
+        observacoes: { type: string, nullable: true }
+    AulaCreationResult:
+      type: object
+      additionalProperties: false
+      required: [aulas, totalCriadas, totalCobrancasPrevistas]
+      properties:
+        aulas:
+          type: array
+          items: { $ref: '#/components/schemas/Aula' }
+        totalCriadas: { type: integer, minimum: 1 }
+        totalCobrancasPrevistas: { type: integer, minimum: 0 }
+    PeriodicidadePlano:
+      type: string
+      enum: [MENSAL, POR_AULA]
+    PlanoCreate:
+      type: object
+      additionalProperties: false
+      required: [periodicidade, valor, inicioEm]
+      properties:
+        periodicidade: { $ref: '#/components/schemas/PeriodicidadePlano' }
+        valor: { type: number, minimum: 0 }
+        inicioEm: { type: string, format: date }
+        diaVencimento: { type: integer, minimum: 1, maximum: 28, nullable: true }
+        prazoVencimentoDias: { type: integer, minimum: 0, nullable: true }
+    Plano:
+      allOf:
+        - $ref: '#/components/schemas/PlanoCreate'
+        - type: object
+          required: [id, status]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [ATIVO, ENCERRADO] }
+            encerradoEm: { type: string, format: date, nullable: true }
+    PlanoPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        valor: { type: number, minimum: 0 }
+        diaVencimento: { type: integer, minimum: 1, maximum: 28, nullable: true }
+        prazoVencimentoDias: { type: integer, minimum: 0, nullable: true }
+    StatusCobranca:
+      type: string
+      enum: [PENDENTE, PAGO, CANCELADO]
+    CobrancaCreate:
+      type: object
+      additionalProperties: false
+      required: [alunoId, planoId, valor, vencimentoEm]
+      properties:
+        alunoId: { type: string, format: uuid }
+        planoId: { type: string, format: uuid }
+        aulaId: { type: string, format: uuid, nullable: true }
+        valor: { type: number, minimum: 0 }
+        periodoInicio: { type: string, format: date, nullable: true }
+        periodoFim: { type: string, format: date, nullable: true }
+        vencimentoEm: { type: string, format: date }
+    Cobranca:
+      allOf:
+        - $ref: '#/components/schemas/CobrancaCreate'
+        - type: object
+          required: [id, status]
+          properties:
+            id: { type: string, format: uuid }
+            status: { $ref: '#/components/schemas/StatusCobranca' }
+            recebidoEm: { type: string, format: date, nullable: true }
+            formaPagamento: { type: string, nullable: true }
+    PublicPage:
+      type: object
+      additionalProperties: false
+      required: [nome, razaoSocial, cnpj, modalidades, mostrarValores]
+      properties:
+        nome: { type: string }
+        razaoSocial: { type: string }
+        cnpj: { type: string }
+        apresentacao: { type: string, nullable: true }
+        modalidades:
+          type: array
+          items: { type: object }
+        mostrarValores: { type: boolean }
+        whatsappNumero: { type: string, nullable: true }
+        whatsappMensagem: { type: string, nullable: true }
+        instagramUrl: { type: string, nullable: true }
+        emailContato: { type: string, nullable: true }
+    PublicProfile:
+      type: object
+      additionalProperties: true
+      description: Configuração privada do perfil público autenticado; campos seguem A14 e RF04-RF10.
+    PublicProfilePatch:
+      type: object
+      additionalProperties: true
+      description: Campos editáveis do perfil conforme A14 e RF04-RF10.
+  responses:
+    BadRequest:
+      description: Entrada inválida, JSON malformado ou propriedade desconhecida.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Sessão ausente ou expirada.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Sessão válida, mas operação não permitida.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Recurso inexistente ou pertencente a outro professor.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflito com o estado atual ou regra de negócio.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Limite específico do fluxo excedido.
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
