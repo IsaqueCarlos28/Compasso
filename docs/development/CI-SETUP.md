@@ -3,31 +3,35 @@
 ## Estado
 
 - **Backend:** workflow implementado em `.github/workflows/backend-ci.yml`.
-- **Front-end:** workflow ainda pendente da confirmação da versão comum do Node.js, gerenciador de pacotes e scripts de validação.
+- **Frontend:** fundação de comandos e workflow será ativada após o lockfile npm ser gerado e validado na instalação inicial.
 
 ## Backend — `backend-ci.yml`
 
 O workflow do Backend:
-
 - Executa em Pull Requests para `main` e em pushes para `main`, quando há alterações em `backend/**`, `docs/api/**` ou no próprio workflow.
 - Configura Java 21 (Temurin).
 - Usa o Maven Wrapper versionado no repositório.
 - Executa `./mvnw --batch-mode --no-transfer-progress verify`.
-- Executa testes de integração com PostgreSQL 17.11 efêmero via Testcontainers, reproduzindo a versão do Supabase Dev. PostgreSQL 16 não está na matriz atual; não declarar essa compatibilidade como verificada pela CI.
+- Executa testes de integração com PostgreSQL 17.11 efêmero via Testcontainers.
 - Não acessa o Supabase compartilhado e não depende de credenciais externas.
 - Declara permissões mínimas de leitura do conteúdo do repositório.
-- Usa concorrência por referência para cancelar execuções antigas da mesma branch.
 
 A CI deve falhar se compilação, migrations ou testes falharem. Não adicionar passos que apenas simulem sucesso.
 
-## Front-end — workflow planejado
+## Frontend — configuração definida
 
-- Configurar a versão de Node.js aprovada e fixada pelo projeto.
-- Instalar dependências de forma reproduzível usando o lockfile (`npm ci`, se npm for confirmado).
-- Executar lint, quando configurado.
-- Executar testes automatizados.
-- Executar build de produção.
-- Fixar Vite em **8.0.0**; não usar `latest` nem atualizar automaticamente.
+O frontend utiliza:
+- Node.js 22 LTS, mínimo 22.12.0.
+- npm e `package-lock.json`.
+- `npm ci` para instalação reproduzível.
+- `npm run typecheck` para verificação TypeScript.
+- `npm run lint` para ESLint.
+- `npm run test:run` para testes Vitest.
+- `npm run build` para build de produção.
+
+O workflow deve executar em Pull Requests para `main` e pushes para `main`, com filtro de caminhos para `frontend/**`, documentação relacionada e o próprio workflow.
+
+**Não ativar um job com `npm ci` enquanto o `package-lock.json` ainda não estiver versionado.** O lockfile precisa ser gerado com `npm install` e commitado junto da fundação antes de tornar a CI obrigatória.
 
 ## Segurança e dependências
 
@@ -42,9 +46,9 @@ A CI deve falhar se compilação, migrations ou testes falharem. Não adicionar 
 
 ## Pendências para completar CI/CD
 
-1. Confirmar a versão de Node.js instalada nos computadores da faculdade e adotá-la como versão comum, respeitando o mínimo do Vite 8.
-2. Confirmar o gerenciador de pacotes JavaScript e criar o lockfile.
-3. Criar o workflow de CI do Front-end após os comandos reais de lint, teste e build estarem disponíveis.
+1. Confirmar a versão instalada de Node.js nos computadores da faculdade (não bloqueante; mínimo 22.12.0).
+2. Gerar e versionar `frontend/package-lock.json` após a instalação inicial com npm.
+3. Ativar e validar o workflow de CI do Frontend com os comandos reais.
 
 ## GitHub Free / repositório privado
 
