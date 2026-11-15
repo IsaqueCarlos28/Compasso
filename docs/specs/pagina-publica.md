@@ -95,4 +95,5 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 ## 10. Pendências
 
 - Durante a implementação, conferir os nomes, nulabilidade, limites e constraints dos campos diretamente na A14 v3.4 e nas migrations vigentes.
+- RF34 prevê número e mensagem do WhatsApp configuráveis, mas a A14 v3.4 consultada apresenta apenas o campo `whatsapp` em `PERFIL_PUBLICO`. Antes de implementar o editor, confirmar se esse campo armazena número ou URL completa, ou se a A14 deve ganhar um campo próprio para a mensagem. O contrato público não deve inventar uma origem para esse dado.
 - A prévia temporária no frontend e a publicação transacional são decisões aprovadas para o MVP; não introduzir tabela de rascunho, versionamento ou endpoint de salvamento provisório sem nova decisão da equipe.
