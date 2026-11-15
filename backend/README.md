@@ -1,5 +1,7 @@
 # Backend — Compasso API
 
+> Para instruções completas de preparação do ambiente, execução pelo terminal e uso em Windows sem acesso de administrador, consulte o [guia de Setup Local](../docs/SETUP.md).
+
 API REST do projeto Compasso, construída com Java 21 e Spring Boot 4.1.2.
 
 ## Requisitos
