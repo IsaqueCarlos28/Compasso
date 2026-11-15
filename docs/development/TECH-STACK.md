@@ -49,7 +49,7 @@ Dependências do bootstrap:
 - Spring Boot Test para testes.
 - Testcontainers PostgreSQL e integração Spring Boot para testes de integração com PostgreSQL real.
 
-Spring Security, documentação OpenAPI, estratégia de autenticação e padrão final de erros serão configurados em etapas próprias, conforme os requisitos do MVP.
+Spring Security e a integração da documentação serão configurados em etapas próprias. A estratégia de autenticação por sessão, autorização, convenções de erros e contrato OpenAPI 3.1 já foram aprovados. O contrato oficial está em `docs/api/openapi.yaml`.
 
 ## 3. Banco de dados
 
@@ -87,13 +87,12 @@ Não criar verificações fictícias que retornem sucesso sem executar validaç�
 
 - Versão exata do Node.js comum aos computadores da equipe/faculdade.
 - Gerenciador de pacotes JavaScript.
-- Estratégia de autenticação e autorização.
 - Hospedagem, ambientes e estratégia de deploy de produção.
 - Versão principal do PostgreSQL no projeto Supabase de desenvolvimento.
 - Modalidade de conexão Supabase (Direct ou Session Pooler) para os integrantes.
 - Política final de credenciais separadas para runtime e migrations.
-- Estratégia de documentação OpenAPI.
-- Convenções finais de API e tratamento padronizado de erros.
+- Biblioteca e integração da interface de documentação interativa (por exemplo, Swagger UI), se adotada.
+- Detalhamento dos endpoints, DTOs, filtros e códigos de erro específicos de cada módulo.
 
 ## 6. Alterações nesta decisão
 
