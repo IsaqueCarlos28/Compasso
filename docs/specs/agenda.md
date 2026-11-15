@@ -11,10 +11,12 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 2. Funcionalidades do MVP
 
 - Criar e consultar aulas.
+- Pré-visualizar a criação e cobranças previstas antes de confirmar.
 - Criar série semanal até uma data final.
 - Visões diária/semanal são responsabilidade da apresentação; API fornece dados por intervalo.
 - Editar aula agendada.
 - Remarcar a mesma aula por formulário.
+- Pré-visualizar os efeitos financeiros do cancelamento.
 - Cancelar definitivamente.
 - Registrar dada/falta e alternar/desfazer esses dois estados conforme regras.
 - Criar reposição como nova aula, sem vínculo com a aula original.
@@ -46,12 +48,14 @@ A14:
 
 Contrato em `docs/api/openapi.yaml`:
 - `GET /aulas` por intervalo, aluno e status.
-- `POST /aulas` cria aula única ou série semanal.
+- `POST /aulas/previa` calcula quantidade de aulas e cobranças previstas sem persistir nada; para plano por aula, apresenta valores e vencimentos antes da confirmação.
+- `POST /aulas` cria aula única ou série semanal e recalcula/valida os dados da prévia antes de persistir.
 - `GET /aulas/{aulaId}`.
 - `PATCH /aulas/{aulaId}` edita aula.
 - `POST /aulas/{aulaId}/remarcacao`.
-- `POST /aulas/{aulaId}/cancelamento`.
-- `PATCH /aulas/{aulaId}/status`.
+- `GET /aulas/{aulaId}/cancelamento/previa` informa se há cobrança vinculada e o impacto financeiro, sem mutação.
+- `POST /aulas/{aulaId}/cancelamento` executa o cancelamento após confirmação.
+- `PATCH /aulas/{aulaId}/status` aceita somente `DADA` e `FALTA`; cancelamento é realizado pela operação específica.
 
 Não existe endpoint para reabrir aula cancelada nem para alterar toda uma série já criada.
 
@@ -60,7 +64,8 @@ Não existe endpoint para reabrir aula cancelada nem para alterar toda uma séri
 - Início anterior ao fim; duração positiva.
 - Aluno e modalidade pertencem ao professor autenticado.
 - Série semanal exige data final válida e quantidade positiva; validar limite operacional razoável sem inventar máximo de produto, e registrar eventual limite técnico antes de aplicá-lo.
-- Aula cancelada não aceita edição/remarcação/status diferente de cancelada.
+- Aula cancelada não aceita edição/remarcação nem alteração de status.
+- O endpoint de status aceita somente `DADA` e `FALTA`; o cancelamento sempre usa o caso de uso específico, que aplica a mesma confirmação e os efeitos financeiros do RF20/RF21.
 - Dada/falta só a partir do início.
 - 404 para aula de outro professor; 409 para transição inválida; 400 para estrutura/formato inválido.
 - Rejeitar propriedades desconhecidas.
@@ -83,6 +88,9 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 - Duração sugerida 60 min, editável.
 - Aulas simultâneas são permitidas.
+- Prévia de aula única/série apresenta quantidade e, para plano por aula, valores e vencimentos previstos sem persistência.
+- Prévia de cancelamento informa impacto sobre cobrança pendente ou paga sem mutação.
+- A criação efetiva recalcula os valores e vencimentos; não confia cegamente na prévia.
 - Série semanal cria contagem correta e ocorrências independentes.
 - Remarcação preserva ID da aula e atualiza somente cobrança pendente.
 - Cobrança paga permanece inalterada.
