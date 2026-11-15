@@ -785,35 +785,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-    patch:
+  /publico/perfil/publicacao:
+    post:
       tags: [Página pública]
-      summary: Atualizar configuração da página
-      operationId: updatePublicProfile
+      summary: Persistir e publicar o conteúdo aprovado da página
+      description: >
+        Recebe o snapshot completo aprovado pelo professor. A prévia é mantida
+        somente no frontend e nunca é persistida como rascunho. Perfil e modalidades
+        são substituídos atomicamente; em caso de falha, a publicação anterior é mantida.
+      operationId: publishPublicProfile
       requestBody:
         required: true
         content:
-          application/merge-patch+json:
-            schema: { $ref: '#/components/schemas/PublicProfilePatch' }
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicProfilePublicationRequest' }
       responses:
         '200':
-          description: Configuração atualizada como rascunho de edição/prévia.
+          description: Conteúdo persistido e publicado.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-  /publico/perfil/publicacao:
-    post:
-      tags: [Página pública]
-      summary: Publicar alterações aprovadas da página
-      operationId: publishPublicProfile
-      responses:
-        '200':
-          description: Conteúdo passa a ser exibido publicamente.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PublicProfile' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /publico/indicadores:
     get:
@@ -1105,12 +1099,55 @@ components:
         emailContato: { type: string, nullable: true }
     PublicProfile:
       type: object
-      additionalProperties: true
-      description: Configuração privada do perfil público autenticado; campos seguem A14 e RF04-RF10.
-    PublicProfilePatch:
+      additionalProperties: false
+      required: [id, slug, titulo, apresentacao, whatsapp, mostrarValores, publicado, modalidades]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string, minLength: 1 }
+        titulo: { type: string, minLength: 1 }
+        apresentacao: { type: string, nullable: true }
+        whatsapp: { type: string, nullable: true }
+        mostrarValores: { type: boolean }
+        publicado: { type: boolean }
+        modalidades:
+          type: array
+          items: { $ref: '#/components/schemas/ModalidadePublica' }
+    PublicProfilePublicationRequest:
       type: object
-      additionalProperties: true
-      description: Campos editáveis do perfil conforme A14 e RF04-RF10.
+      additionalProperties: false
+      required: [slug, titulo, apresentacao, whatsapp, mostrarValores, modalidades]
+      properties:
+        slug: { type: string, minLength: 1 }
+        titulo: { type: string, minLength: 1 }
+        apresentacao: { type: string, nullable: true }
+        whatsapp: { type: string, nullable: true }
+        mostrarValores: { type: boolean }
+        modalidades:
+          type: array
+          items: { $ref: '#/components/schemas/ModalidadePublicacao' }
+    ModalidadePublica:
+      type: object
+      additionalProperties: false
+      required: [id, nome, descricao, formato, valor, duracaoMinutos, ativa]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string, minLength: 1 }
+        descricao: { type: string, nullable: true }
+        formato: { type: string }
+        valor: { type: number, minimum: 0, nullable: true }
+        duracaoMinutos: { type: integer, minimum: 1, nullable: true }
+        ativa: { type: boolean }
+    ModalidadePublicacao:
+      type: object
+      additionalProperties: false
+      required: [nome, descricao, formato, valor, duracaoMinutos, ativa]
+      properties:
+        nome: { type: string, minLength: 1 }
+        descricao: { type: string, nullable: true }
+        formato: { type: string }
+        valor: { type: number, minimum: 0, nullable: true }
+        duracaoMinutos: { type: integer, minimum: 1, nullable: true }
+        ativa: { type: boolean }
   responses:
     BadRequest:
       description: Entrada inválida, JSON malformado ou propriedade desconhecida.
