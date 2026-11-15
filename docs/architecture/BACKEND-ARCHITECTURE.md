@@ -1,8 +1,8 @@
 # Arquitetura do Backend — Compasso
 
 **Status:** decisões arquiteturais aprovadas para o MVP; implementação parcial.  
-**Última revisão:** 14/11/2026.  
-**Fonte complementar:** registros SDA-001 a SDA-009 no Notion, vinculados na página de decisões do projeto.
+**Última revisão:** 15/11/2026.  
+**Fonte complementar:** registros SDA-001 a SDA-009 e D-014 no Notion, vinculados na página de decisões do projeto.
 
 ## 1. Objetivo e princípios
 
@@ -150,13 +150,13 @@ A aplicação deve validar a transição antes de persistir e traduzir eventual 
 - Testes unitários para regras de negócio isoladas.
 - Testes de integração para Services, Repositories, transações e constraints.
 - Testes de API para autenticação, autorização e contratos HTTP.
-- Testcontainers e CI validam PostgreSQL 17, alinhado à versão principal do ambiente (Supabase Dev atualmente em 17.11).
+- Testcontainers e CI validam PostgreSQL 17.11, alinhado ao ambiente Supabase Dev.
 - Executar migrations Flyway desde um banco descartável limpo em PostgreSQL 17.
 - Não utilizar H2 como substituto do PostgreSQL para testes de persistência.
 - Não utilizar o Supabase de desenvolvimento como banco de testes automatizados.
-- Integrar a suíte ao GitHub Actions na etapa de CI.
+- O workflow GitHub Actions está implementado e executa a validação do backend e o lint do contrato OpenAPI.
 
-A execução local de Testcontainers exige Docker acessível ao processo Maven. Se indisponível, registrar a limitação; build sem esses testes não representa validação completa.
+A CI atual não executa PostgreSQL 16; não declarar essa versão como validada. A execução local de Testcontainers exige Docker acessível ao processo Maven. Se indisponível, registrar a limitação; build sem esses testes não representa validação completa.
 
 ## 10. Isolamento e autorização por professor
 
@@ -172,13 +172,12 @@ A identidade do professor deve ser resolvida no backend a partir da sessão aute
 
 ## 12. Decisões relacionadas e pendências
 
-Registros detalhados: SDA-001 a SDA-009 na pasta `02_DECISOES` do Notion.
+Registros detalhados: SDA-001 a SDA-009 e D-014 na pasta [02_DECISOES](https://www.notion.so/405f51667c7c818bbc4ec21a5d80ecff) do Notion. A [D-014 — sessão HTTP no MVP](https://www.notion.so/419f51667c7c817ba5fdd242ffef34a8) complementa a SDA-006: `JSESSIONID`, 30 minutos de inatividade, armazenamento em memória e uma instância; a tabela `SESSAO` é legada e não é usada pela aplicação.
 
 Pendências deliberadas para etapas posteriores:
 - Escolha do provedor de e-mail.
 - `SameSite`, origens e configuração final de cookies após definição da hospedagem do frontend.
 - Detalhamento operacional do algoritmo de recuperação do agendador.
-- Configuração completa de CI/Testcontainers.
 - CSP quando o frontend estiver definido.
 
 Essas pendências não autorizam antecipar ferramentas ou ampliar o escopo do MVP.

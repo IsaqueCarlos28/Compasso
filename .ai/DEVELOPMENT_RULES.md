@@ -27,9 +27,11 @@ Antes de adicionar uma dependência, avaliar se a funcionalidade já existe na p
 
 ## Banco de dados
 - Mudanças de schema devem ser versionadas por migrações.
-- Validar o modelo com PostgreSQL e testes de integração quando a infraestrutura estiver definida.
+- Validar persistência com PostgreSQL via Testcontainers; a CI atual utiliza PostgreSQL 17.11. Não declarar compatibilidade testada com outra versão sem executar validação específica.
 - Não editar schema de produção manualmente.
 - Não incluir dumps com dados reais no Git.
+- O schema inicial já possui migrations Flyway V1 e V2 aplicadas no Supabase Dev; novas alterações devem ser migrations incrementais, sem editar migrations aplicadas.
+- Para contrato HTTP, consultar `docs/api/openapi.yaml`; para comportamento, consultar a SPEC do módulo em `docs/specs/`.
 
 ## Commits e branches
 Seguir Conventional Commits e os padrões descritos em `CONTRIBUTING.md`.

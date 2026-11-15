@@ -36,4 +36,4 @@ Outras referências:
 
 ## Estado atual
 
-O backend possui apenas a estrutura inicial, configuração de execução, endpoint de health check e teste de contexto. Regras de negócio, persistência do domínio, migrações e autenticação ainda serão implementadas em etapas próprias.
+O backend ainda está em fase de bootstrap: possui configuração de execução, health checks e teste de contexto. O schema inicial já é versionado por Flyway (migrations V1 e V2, aplicadas e validadas no Supabase Dev). A implementação das entidades/repositórios de domínio, regras de negócio, casos de uso e autenticação permanece pendente. O contrato HTTP do MVP já está especificado em [OpenAPI 3.1](docs/api/openapi.yaml), mas sua implementação nos controllers ainda está pendente.

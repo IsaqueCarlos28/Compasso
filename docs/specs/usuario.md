@@ -2,7 +2,7 @@
 
 **Status:** primeira versão consolidada.  
 **Módulo:** `usuario`  
-**Rastreabilidade:** RF01–RF03, RF35–RF36, RF44, RF47; D-012; D-013; A10; A14.
+**Rastreabilidade:** RF01–RF03, RF35–RF36, RF44, RF47; D-012; D-013; D-014; SDA-006; A10; A14.
 
 ## 1. Objetivo e responsabilidade
 
@@ -30,7 +30,8 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - Após cinco tentativas inválidas consecutivas, bloquear por 15 minutos. O contador deve ser reiniciado conforme o comportamento de autenticação bem-sucedida/expiração do bloqueio definido no RF01; não ampliar para bloqueios permanentes.
 - Tokens de verificação e recuperação são de uso único, expiram e são armazenados de forma segura (hash conforme A14/A10). Nunca devolver token na resposta HTTP; entregar pelo e-mail.
 - Reenvio de recuperação: mínimo 45 segundos entre envios e máximo cinco por hora.
-- Sessão stateful por cookie `JSESSIONID`, expiração por 30 minutos de inatividade, memória da instância. Logout invalida no servidor. Reinício encerra sessões.
+- Sessão stateful por cookie `JSESSIONID`, expiração por 30 minutos de inatividade, memória da instância (D-014, complementar à SDA-006). Logout invalida no servidor. Reinício encerra sessões.
+- A tabela física `SESSAO` permanece no schema por compatibilidade, mas não é consultada, gravada ou invalidada pela aplicação no MVP.
 - Aceite registra versão e instante do servidor; cliente não escolhe timestamp.
 - A opção “Não aceito: encerrar conta” direciona ao mesmo fluxo de encerramento, sem contornar exportação, reautenticação ou confirmação.
 - `GET /auth/me` retorna somente id, email, emailVerificado e termosAceitos; dados do professor são consultados no módulo professor.

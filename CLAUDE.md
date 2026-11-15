@@ -1,11 +1,7 @@
 # Orientações para Claude
 
-Siga integralmente as instruções de [`AGENTS.md`](AGENTS.md).
+Siga as instruções centrais de [`AGENTS.md`](AGENTS.md), incluindo a matriz de leitura por tipo de tarefa. Não mantenha regras de projeto duplicadas aqui.
 
-Antes de implementar:
-- Leia `.ai/PROJECT_CONTEXT.md` e `.ai/DEVELOPMENT_RULES.md`.
-- Para trabalho no backend, leia `.ai/ARCHITECTURE.md` e `docs/architecture/BACKEND-ARCHITECTURE.md`.
-- Consulte o Notion para requisitos e decisões vigentes.
-- Não presuma stack, versões ou arquitetura além do que foi aprovado.
+Use a matriz para localizar contrato OpenAPI, SPECs, arquitetura, sequência de desenvolvimento, setup, banco e segurança. Consulte o Notion para requisitos e decisões vigentes.
 
-Ao concluir, informe arquivos alterados, testes executados, resultados e pendências. Nunca invente resultados.
+Ao concluir, informe arquivos alterados, testes executados, resultados, limitações e pendências. Nunca invente resultados.

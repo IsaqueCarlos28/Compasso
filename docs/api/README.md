@@ -1,8 +1,8 @@
 # Contrato da API — Compasso
 
-**Status:** primeira versão consolidada para revisão.  
+**Status:** contrato MVP aprovado e vigente; mudanças futuras devem passar por revisão e atualização coordenada das SPECs.  
 **Contrato formal:** [openapi.yaml](openapi.yaml) — OpenAPI 3.1.0.  
-**Escopo:** MVP vigente, conforme D-012, D-013, RF01–RF61 e RN01–RN37.
+**Escopo:** MVP vigente, conforme D-012, D-013, D-014, RF01–RF61 e RN01–RN37.
 
 ## Autoridade e manutenção
 
@@ -95,7 +95,7 @@ Quando a operação for paginada, os metadados acima são obrigatórios. O crit�
 ## Autenticação e sessão
 
 - Spring Security stateful; cookie `JSESSIONID`, HttpOnly.
-- Sessão em memória, expiração após 30 minutos de inatividade, uma instância no MVP.
+- Sessão em memória, expiração após 30 minutos de inatividade, uma instância no MVP (D-014; complementar à SDA-006). A tabela física `SESSAO` é mantida por compatibilidade do schema, mas não é usada pela aplicação.
 - `POST /auth/logout` invalida a sessão.
 - Cadastro com e-mail já existente retorna exatamente a mesma resposta genérica do cadastro novo; o titular recebe aviso de segurança conforme D-013.
 - Reinício da aplicação encerra sessões existentes.
