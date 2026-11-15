@@ -23,7 +23,7 @@ Os demais endpoints serão adicionados após a especificação dos respectivos c
 | --- | --- |
 | Prefixo | Todos os endpoints ficam sob `/api/v1`. |
 | Formato | JSON. Erros usam `application/problem+json`. |
-| Recursos | Nomes no plural e em kebab-case quando houver mais de uma palavra, salvo convenção específica já aprovada. |
+| Recursos | Nomes no plural (por exemplo, `/alunos` e `/aulas`). |
 | Propriedades JSON | `camelCase`. |
 | Identificadores | UUIDv7 gerado pelo backend; representado como UUID textual padrão. |
 | Identificadores em rotas | UUID diretamente no parâmetro da rota. |
