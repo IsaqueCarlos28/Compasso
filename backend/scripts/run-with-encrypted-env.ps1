@@ -39,6 +39,10 @@ try {
         }
 
         $Name = $Matches[1]
+        $AllowedNames = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "FLYWAY_USERNAME", "FLYWAY_PASSWORD", "FLYWAY_ENABLED")
+        if ($AllowedNames -notcontains $Name) {
+            throw "Variável não permitida no .env: $Name. Confira o arquivo com a pessoa responsável."
+        }
         $Value = $Matches[2].Trim()
         if ($Value.Length -ge 2) {
             $First = $Value.Substring(0, 1)
