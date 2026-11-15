@@ -1,0 +1,279 @@
+openapi: 3.1.0
+info:
+  title: Compasso API
+  version: 1.0.0
+  summary: Contrato HTTP inicial do Compasso.
+  description: |
+    Primeira versão do contrato. Define convenções globais e a operação
+    GET /auth/me. Os demais endpoints serão adicionados após a especificação
+    dos comportamentos e DTOs dos módulos.
+servers:
+  - url: /api/v1
+    description: Prefixo versionado da API
+tags:
+  - name: Autenticação
+    description: Identidade e sessão do usuário autenticado.
+  - name: Usuários
+    description: Cadastro e manutenção da conta.
+  - name: Professor
+    description: Perfil administrativo do professor.
+  - name: Alunos
+    description: Cadastro e gestão de alunos.
+  - name: Agenda
+    description: Aulas e agendamentos.
+  - name: Financeiro
+    description: Planos e cobranças.
+  - name: Página pública
+    description: Conteúdo público e publicação.
+  - name: Analytics
+    description: Indicadores anônimos da página pública.
+  - name: Legal
+    description: Termos, política e aceite.
+security:
+  - SessionCookie: []
+paths:
+  /auth/me:
+    get:
+      operationId: getCurrentSession
+      tags:
+        - Autenticação
+      summary: Consultar sessão atual
+      description: |
+        Retorna os dados básicos do usuário autenticado. A identidade é
+        determinada exclusivamente pela sessão HTTP; nenhum identificador
+        de usuário é recebido do cliente.
+      responses:
+        "200":
+          description: Sessão autenticada válida.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthenticatedUser"
+              example:
+                id: "018f1f8e-7b2a-7a11-9c2a-8b2d8e9a1001"
+                email: "professor@example.com"
+                emailVerificado: true
+                termosAceitos: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: |
+        Cookie de sessão HTTP gerenciado pelo Spring Security. A sessão expira
+        após 30 minutos de inatividade. Requisições que alteram estado também
+        precisam do token CSRF no header X-XSRF-TOKEN.
+  headers:
+    RequestId:
+      description: Identificador gerado pelo backend para correlação com os logs.
+      schema:
+        type: string
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Índice da página, iniciado em zero.
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      description: Quantidade de itens por página.
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Sort:
+      name: sort
+      in: query
+      description: Campo e direção de ordenação. Os campos permitidos são definidos por endpoint.
+      required: false
+      schema:
+        type: string
+        pattern: "^[A-Za-z][A-Za-z0-9]*,(asc|desc)$"
+        example: "nome,asc"
+  responses:
+    BadRequest:
+      description: Requisição inválida ou falha de validação.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Unauthorized:
+      description: Sessão ausente, inválida ou expirada.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Forbidden:
+      description: Usuário autenticado sem permissão para a operação.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    NotFound:
+      description: Recurso inexistente ou não visível no contexto do usuário.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Conflict:
+      description: Conflito com o estado atual do recurso ou regra de negócio.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    TooManyRequests:
+      description: Limite de tentativas ou requisições excedido.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    InternalServerError:
+      description: Falha inesperada. Detalhes internos não são expostos.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+  schemas:
+    AuthenticatedUser:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - emailVerificado
+        - termosAceitos
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUIDv7 gerado pelo backend.
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        emailVerificado:
+          type: boolean
+        termosAceitos:
+          type: boolean
+          description: Indica se o usuário aceitou a versão vigente dos documentos legais.
+    ProblemDetail:
+      type: object
+      description: RFC 9457 Problem Details com extensões padronizadas do Compasso.
+      required:
+        - title
+        - status
+        - code
+        - requestId
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+          description: Código estável do erro; não depende do texto de detail.
+        requestId:
+          type: string
+          description: Mesmo identificador enviado no header X-Request-Id.
+        errors:
+          type: array
+          description: Extensão usada em erros de validação por campo.
+          items:
+            $ref: "#/components/schemas/FieldValidationError"
+      additionalProperties: true
+    FieldValidationError:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - code
+        - message
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+    PagedResponse:
+      type: object
+      description: Estrutura comum para coleções paginadas; content contém o DTO definido pelo endpoint.
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
+        - first
+        - last
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            description: Item definido pelo schema específico do endpoint.
+            additionalProperties: true
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+        first:
+          type: boolean
+        last:
+          type: boolean
+      additionalProperties: false
