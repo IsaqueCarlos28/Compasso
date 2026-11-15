@@ -17,7 +17,8 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - Recuperação de senha por link de uso único e validade curta (RF02).
 - Reenvio de recuperação respeitando espera de 45 segundos e limite de cinco por hora.
 - Aceite dos Termos e da Política no primeiro acesso, com versão e data/hora (RF35).
-- Encerramento de conta coordenado com os módulos envolvidos (RF44), não como exclusão física simplista.
+- Exportação dos dados da conta em CSV após nova autenticação por senha.
+- Encerramento de conta após exportação e confirmação explícita, coordenado com os módulos envolvidos (RF44), não como exclusão física simplista.
 
 ## 3. Regras de negócio
 
@@ -31,6 +32,7 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - Reenvio de recuperação: mínimo 45 segundos entre envios e máximo cinco por hora.
 - Sessão stateful por cookie `JSESSIONID`, expiração por 30 minutos de inatividade, memória da instância. Logout invalida no servidor. Reinício encerra sessões.
 - Aceite registra versão e instante do servidor; cliente não escolhe timestamp.
+- A opção “Não aceito: encerrar conta” direciona ao mesmo fluxo de encerramento, sem contornar exportação, reautenticação ou confirmação.
 - `GET /auth/me` retorna somente id, email, emailVerificado e termosAceitos; dados do professor são consultados no módulo professor.
 - JWT, refresh token, MFA e sessão distribuída não fazem parte do MVP.
 
@@ -55,9 +57,11 @@ Contrato oficial em `docs/api/openapi.yaml`:
 - `GET /auth/me`
 - `POST /auth/password-recovery`
 - `POST /auth/password-recovery/confirm`
+- `POST /account/exportacao`: exportação CSV após confirmação da senha.
+- `POST /account/encerramento`: encerramento após nova autenticação e confirmação explícita.
 - `POST /legal/acceptances`
 
-Cadastro, verificação, login e recuperação são públicos; `logout`, `me` e aceite exigem sessão. CSRF permanece habilitado para operações mutáveis, inclusive login/logout conforme a configuração Spring Security adotada. Não inventar endpoint para expor token ou credenciais.
+Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, exportação, encerramento e aceite exigem sessão. A exportação não encerra a conta; o encerramento invalida a sessão e solicita e-mail de confirmação após concluir a operação. CSRF permanece habilitado para operações mutáveis, inclusive login/logout conforme a configuração Spring Security adotada. Não inventar endpoint para expor token ou credenciais.
 
 ## 6. Validações e erros
 
@@ -82,7 +86,8 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me` e 
 - Cadastro coordenado com módulo professor: conta e perfil inicial devem ser persistidos atomicamente; envio de e-mail somente após commit via `EmailSender`.
 - Persistir token antes do envio. Falha no envio não desfaz a persistência; usuário pode solicitar reenvio.
 - Aceite legal é persistido em transação própria.
-- Encerramento de conta é caso transversal coordenado em `application`; cada módulo mantém sua responsabilidade de anonimização/retensão.
+- Exportação da conta exige reautenticação por senha e não altera estado.
+- Encerramento exige reautenticação por senha e confirmação explícita; é caso transversal coordenado em `application`. Cada módulo mantém sua responsabilidade de anonimização/retensão. Ao concluir, invalidar a sessão e enviar e-mail de confirmação após o commit.
 - `usuario` não depende de módulos de negócio. Não criar dependência de professor para autenticar; a coordenação de cadastro ocorre por application.
 
 ## 9. Testes e critérios de aceite
@@ -95,6 +100,8 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me` e 
 - Logout invalida sessão; sessão expira após 30 minutos inativa.
 - Reinício da aplicação encerra sessões.
 - `/auth/me` não retorna dados completos de professor.
+- Exportação da conta exige senha e retorna CSV sem encerrar sessão.
+- Encerramento exige senha e confirmação, invalida a sessão e envia confirmação por e-mail após a conclusão.
 - Aceite registra versão e timestamp gerado pelo servidor.
 - Testar CSRF, CORS e acesso sem sessão.
 
