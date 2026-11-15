@@ -150,8 +150,8 @@ A aplicação deve validar a transição antes de persistir e traduzir eventual 
 - Testes unitários para regras de negócio isoladas.
 - Testes de integração para Services, Repositories, transações e constraints.
 - Testes de API para autenticação, autorização e contratos HTTP.
-- Testcontainers e CI validam PostgreSQL 16 e PostgreSQL 17.11, conforme matriz aprovada e compatibilidade exigida pela A14/Supabase Dev.
-- Executar migrations Flyway desde um banco descartável limpo em ambas as versões da matriz.
+- Testcontainers e CI validam PostgreSQL 17, alinhado à versão principal do ambiente (Supabase Dev atualmente em 17.11).
+- Executar migrations Flyway desde um banco descartável limpo em PostgreSQL 17.
 - Não utilizar H2 como substituto do PostgreSQL para testes de persistência.
 - Não utilizar o Supabase de desenvolvimento como banco de testes automatizados.
 - Integrar a suíte ao GitHub Actions na etapa de CI.
