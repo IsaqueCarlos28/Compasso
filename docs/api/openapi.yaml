@@ -223,7 +223,7 @@ paths:
                 senha: { type: string, format: password, minLength: 1 }
                 confirmar: { type: boolean, const: true }
       responses:
-        '204': { description: Conta encerrada, sessão invalidada e e-mail de confirmação solicitado após a conclusão. }
+        '204': { description: "Conta encerrada, sessão invalidada e e-mail de confirmação solicitado após a conclusão." }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
