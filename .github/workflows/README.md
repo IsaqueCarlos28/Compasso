@@ -1,12 +1,26 @@
 # Workflows de CI
 
-Os workflows de compilação/testes de frontend e backend ainda não foram ativados porque a stack, versões e comandos oficiais precisam ser confirmados na documentação técnica.
+## Backend
 
-Próximas etapas:
-1. Definir runtime e versões suportadas.
-2. Definir comandos reproduzíveis de instalação, lint, testes e build.
-3. Criar `frontend-ci.yml` e `backend-ci.yml` com cache e limites de permissões.
-4. Adicionar testes de integração com PostgreSQL em serviço isolado.
-5. Tornar os checks obrigatórios operacionalmente antes de merge enquanto o branch protection não estiver disponível.
+O workflow `backend-ci.yml` está ativo para pull requests direcionados à `main` e pushes na `main`, quando houver alterações em:
 
-Não adicione um workflow que sempre passe sem executar validações reais.
+- `backend/**`
+- `docs/api/**`
+- `.github/workflows/backend-ci.yml`
+
+Ele executa duas verificações independentes:
+
+1. **Contrato OpenAPI:** lint do arquivo oficial `docs/api/openapi.yaml` com Redocly CLI, validando a especificação OpenAPI 3.1.
+2. **Backend:** `./mvnw --batch-mode --no-transfer-progress verify`, com Java 21 e PostgreSQL 17.11 para os testes de integração com Testcontainers.
+
+O job de backend usa a imagem PostgreSQL 17.11, alinhada à versão principal adotada no ambiente de desenvolvimento. Os testes automatizados devem usar banco descartável via Testcontainers, nunca o Supabase de desenvolvimento.
+
+## Frontend
+
+O workflow de frontend ainda não está ativado. Ele deverá ser adicionado quando stack, versões e comandos oficiais estiverem definidos.
+
+## Operação
+
+Os checks devem ser analisados no PR antes do merge. A obrigatoriedade por proteção de branch depende de configuração própria no GitHub e não é ativada por este repositório automaticamente.
+
+Não adicione workflows que sempre passem sem executar validações reais.
