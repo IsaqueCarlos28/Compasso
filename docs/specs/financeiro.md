@@ -38,6 +38,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Inativar aluno encerra plano e cancela apenas cobranças pendentes vinculadas a aulas futuras canceladas; demais cobranças permanecem.
 - Exportação mensal inclui somente cobranças pagas.
 - Não processar pagamento, não oferecer parcial, estorno ou integração bancária.
+- Não existe criação manual/avulsa de cobrança no MVP (D-012). Toda cobrança nasce de um caso de uso previsto: geração mensal do plano ou agendamento de aula em plano por aula. O professor pode consultar, baixar ou cancelar cobranças existentes.
 
 ## 4. Modelo e persistência
 
@@ -55,7 +56,7 @@ Contrato em `docs/api/openapi.yaml`:
 - `GET/POST /alunos/{alunoId}/planos`
 - `GET/PATCH /planos/{planoId}`
 - `POST /planos/{planoId}/encerramento`
-- `GET/POST /cobrancas` (a criação direta só pode ser usada se o caso de uso permitir; não duplicar geração automática)
+- `GET /cobrancas`
 - `GET /cobrancas/{cobrancaId}`
 - `POST /cobrancas/{cobrancaId}/baixa`
 - `POST /cobrancas/{cobrancaId}/cancelamento`
@@ -108,5 +109,5 @@ Contrato em `docs/api/openapi.yaml`:
 
 ## 10. Pendências
 
-- Definir se criação manual de cobrança terá endpoint público ou será exclusivamente resultado de casos de uso; o OpenAPI inicial contém POST provisório e deve ser removido se a equipe confirmar geração exclusivamente automatizada.
+- Criação manual de cobrança está fora do MVP; não reintroduzir `POST /cobrancas` sem revisão explícita do escopo D-012.
 - Detalhar cabeçalho e colunas finais do CSV com base no RF42/tela, antes da implementação.
