@@ -133,7 +133,7 @@ Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+jso
 
 - `POST /account/exportacao` exige reautenticação por senha e retorna CSV sem encerrar a sessão.
 - `POST /account/encerramento` exige nova autenticação e confirmação explícita; a camada `application` coordena exclusão/anonimização conforme retenção, invalida a sessão e solicita e-mail de confirmação após a conclusão.
-- A opção “Não aceito: encerrar conta” do aceite legal usa o mesmo fluxo, sem pular exportação ou confirmação.
+- A opção “Não aceito: encerrar conta” do aceite legal usa o mesmo fluxo, sem pular exportação ou confirmação. As rotas de exportação e encerramento permanecem acessíveis mesmo com aceite pendente; as demais funções administrativas continuam bloqueadas.
 
 ## Agenda: prévias sem mutação
 
