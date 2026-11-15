@@ -104,9 +104,10 @@ public class AuthController {
         securityContextRepository.saveContext(contexto, request, response);
         request.getSession(true);
 
-        // Renova o token CSRF depois de autenticar. O token emitido antes do
-        // login deixa de ser o par cookie/header válido para a nova sessão; o
-        // cliente recebe um novo XSRF-TOKEN no Set-Cookie desta resposta.
+        // Renova o token CSRF depois de autenticar. O login gera e emite um novo
+        // token CSRF (cookie XSRF-TOKEN + header X-XSRF-TOKEN); o cliente deve
+        // utilizar o novo par. O mecanismo double-submit stateless não revoga
+        // server-side um par antigo completo.
         CsrfToken novoToken = csrfTokenRepository.generateToken(request);
         csrfTokenRepository.saveToken(novoToken, request, response);
         request.setAttribute(CsrfToken.class.getName(), novoToken);

@@ -22,6 +22,10 @@ import br.com.compasso.usuario.entity.Usuario;
  * entradas expiradas são removidas; se ainda não houver espaço, novas chaves
  * são recusadas com 429 (fail-closed), sem crescer além do limite. Chaves já
  * existentes mantêm o comportamento normal de bloqueio.</p>
+ *
+ * <p>O bloqueio de {@link Usuario#DURACAO_BLOQUEIO} é iniciado na própria
+ * quinta falha registrada, de forma consistente com
+ * {@link Usuario#registrarFalhaDeLogin}.</p>
  */
 @Component
 public class TentativasEmailInexistente {
@@ -30,6 +34,7 @@ public class TentativasEmailInexistente {
     static final int LIMITE_ENTRADAS = 10_000;
 
     private final ConcurrentHashMap<String, Deque<Instant>> tentativas = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Instant> bloqueiosAte = new ConcurrentHashMap<>();
     private final Object trava = new Object();
 
     public void registrarFalha(String email, Instant agora) {
@@ -52,6 +57,16 @@ public class TentativasEmailInexistente {
 
             marcos.removeIf(momento -> !momento.plus(JANELA).isAfter(agora));
 
+            Instant liberarEm = bloqueiosAte.get(email);
+            boolean bloqueado = liberarEm != null && liberarEm.isAfter(agora);
+
+            if (bloqueado) {
+                // Durante o bloqueio não registra novo timestamp nem estende o bloqueio.
+                throw new LimiteExcedidoException(ErrorCodes.ACCOUNT_LOCKED,
+                        "Muitas tentativas de acesso. Tente novamente mais tarde.",
+                        Duration.between(agora, liberarEm));
+            }
+
             // Registra apenas enquanto a fila ainda está abaixo do limite de
             // tentativas; com o limite atingido, a tentativa entra no fluxo de
             // bloqueio sem acrescentar novo timestamp.
@@ -60,10 +75,11 @@ public class TentativasEmailInexistente {
             }
 
             if (marcos.size() >= Usuario.MAXIMO_TENTATIVAS) {
-                Instant liberaEm = marcos.peekFirst().plus(JANELA);
+                Instant novoBloqueioAte = agora.plus(JANELA);
+                bloqueiosAte.put(email, novoBloqueioAte);
                 throw new LimiteExcedidoException(ErrorCodes.ACCOUNT_LOCKED,
                         "Muitas tentativas de acesso. Tente novamente mais tarde.",
-                        Duration.between(agora, liberaEm));
+                        Duration.between(agora, novoBloqueioAte));
             }
         }
     }
@@ -90,6 +106,9 @@ public class TentativasEmailInexistente {
         tentativas.entrySet().removeIf(entrada -> {
             Deque<Instant> marcos = entrada.getValue();
             marcos.removeIf(momento -> !momento.plus(JANELA).isAfter(agora));
+            if (marcos.isEmpty()) {
+                bloqueiosAte.remove(entrada.getKey());
+            }
             return marcos.isEmpty();
         });
     }

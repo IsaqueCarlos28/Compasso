@@ -3,6 +3,7 @@ package br.com.compasso.usuario.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -59,33 +60,51 @@ class TentativasEmailInexistenteTest {
             tentativas.registrarFalha("b@exemplo.test", relogio.instant());
         }
 
-        assertThatThrownBy(() -> tentativas.registrarFalha("b@exemplo.test", relogio.instant()))
-                .isInstanceOf(LimiteExcedidoException.class);
+        long segundosPrimeiroBloqueio = 0;
 
         for (int tentativa = 0; tentativa < 100; tentativa++) {
-            assertThatThrownBy(() -> tentativas.registrarFalha("b@exemplo.test", relogio.instant()))
-                    .isInstanceOf(LimiteExcedidoException.class);
+            LimiteExcedidoException excecao = catchThrowableOfType(
+                    () -> tentativas.registrarFalha("b@exemplo.test", relogio.instant()),
+                    LimiteExcedidoException.class);
+
+            if (tentativa == 0) {
+                segundosPrimeiroBloqueio = excecao.segundosDeEspera();
+                assertThat(segundosPrimeiroBloqueio).isEqualTo(900L);
+            }
+
+            // Tentativas durante o bloqueio não alteram o horário de desbloqueio.
+            assertThat(excecao.segundosDeEspera()).isEqualTo(segundosPrimeiroBloqueio);
         }
 
         assertThat(tentativas.timestampsRegistrados("b@exemplo.test")).isEqualTo(Usuario.MAXIMO_TENTATIVAS);
     }
 
     @Test
-    void bloqueioCalculaTempoRestanteAPartirDaTentativaMaisAntiga() {
-        for (int falha = 1; falha < Usuario.MAXIMO_TENTATIVAS; falha++) {
-            tentativas.registrarFalha("c@exemplo.test", relogio.instant());
-        }
+    void quintaFalhaIniciaBloqueioDeQuinzeMinutosAPartirDela() {
+        Instant t1 = INICIO;
+        Instant t2 = INICIO.plusSeconds(120);
+        Instant t3 = INICIO.plusSeconds(240);
+        Instant t4 = INICIO.plusSeconds(360);
+        Instant t5 = INICIO.plusSeconds(480);
 
-        assertThatThrownBy(() -> tentativas.registrarFalha("c@exemplo.test", relogio.instant()))
+        tentativas.registrarFalha("c@exemplo.test", t1);
+        tentativas.registrarFalha("c@exemplo.test", t2);
+        tentativas.registrarFalha("c@exemplo.test", t3);
+        tentativas.registrarFalha("c@exemplo.test", t4);
+
+        // A quinta falha inicia o bloqueio de 15 minutos a partir dela.
+        assertThatThrownBy(() -> tentativas.registrarFalha("c@exemplo.test", t5))
                 .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
                     assertThat(excecao.segundosDeEspera()).isEqualTo(900L);
                 });
 
         relogio.avancar(Duration.ofMinutes(10));
 
+        // Com o bloqueio iniciado na quinta falha (t=8min), ao tentar às 10min o
+        // tempo restante é de 13 minutos.
         assertThatThrownBy(() -> tentativas.registrarFalha("c@exemplo.test", relogio.instant()))
                 .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
-                    assertThat(excecao.segundosDeEspera()).isEqualTo(300L);
+                    assertThat(excecao.segundosDeEspera()).isEqualTo(780L);
                 });
     }
 
@@ -102,6 +121,15 @@ class TentativasEmailInexistenteTest {
 
         assertThatCode(() -> tentativas.registrarFalha("d@exemplo.test", relogio.instant()))
                 .doesNotThrowAnyException();
+
+        // Após a expiração da janela, a contagem reinicia e uma nova sequência
+        // pode ser iniciada (aqui com um e-mail novo), podendo bloquear de novo.
+        for (int falha = 1; falha < Usuario.MAXIMO_TENTATIVAS; falha++) {
+            tentativas.registrarFalha("e@exemplo.test", relogio.instant());
+        }
+
+        assertThatThrownBy(() -> tentativas.registrarFalha("e@exemplo.test", relogio.instant()))
+                .isInstanceOf(LimiteExcedidoException.class);
     }
 
     @Test
