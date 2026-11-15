@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal definida; preparação do Backend em andamento na branch `chore/backend-dev-bootstrap`.
+**Status:** stack principal definida; bootstrap e preparação técnica do Backend integrados à `main`. A implementação funcional dos módulos continua pendente.
 
 ## 1. Front-end
 
@@ -49,7 +49,7 @@ Dependências do bootstrap:
 - Spring Boot Test para testes.
 - Testcontainers PostgreSQL e integração Spring Boot para testes de integração com PostgreSQL real.
 
-Spring Security, documentação OpenAPI, estratégia de autenticação e padrão final de erros serão configurados em etapas próprias, conforme os requisitos do MVP.
+A estratégia de autenticação stateful com Spring Security e sessão HTTP está aprovada (D-014/SDA-006), mas a dependência e os fluxos ainda precisam ser implementados no backend. O contrato OpenAPI 3.1 já está definido em `docs/api/openapi.yaml` e validado por lint na CI; isso não significa que os endpoints estejam implementados. As convenções de erro também estão especificadas no contrato.
 
 ## 3. Banco de dados
 
@@ -60,14 +60,14 @@ Spring Security, documentação OpenAPI, estratégia de autenticação e padrão
 | Identificadores | UUIDv7 |
 | Banco padrão de desenvolvimento | Projeto Supabase exclusivo para desenvolvimento |
 | Banco local | Opcional, por conta de cada integrante |
-| Ambiente de testes | PostgreSQL 16 e 17.11 isolados/efêmeros via Testcontainers |
+| Ambiente de testes na CI | PostgreSQL 17.11 efêmero via Testcontainers |
 | Migrações | Flyway |
 
 A aplicação acessa PostgreSQL convencional por JDBC. O Backend não deve depender de Supabase Auth, Storage, Edge Functions ou APIs proprietárias do provedor sem decisão técnica posterior.
 
 O projeto Supabase de desenvolvimento deve ser separado de qualquer ambiente de produção. Usar somente dados fictícios. Não versionar credenciais nem usar credenciais administrativas como acesso permanente da aplicação.
 
-A A14 versão 3.3 determina revalidação do modelo em PostgreSQL 16. Para preservar essa compatibilidade e também reproduzir o ambiente real, Testcontainers e CI validam a migration em PostgreSQL 16 e 17.11; esta última corresponde à versão observada no Supabase Dev.
+A CI atual executa os testes de persistência com PostgreSQL 17.11, correspondente ao Supabase Dev. PostgreSQL 16 não faz parte da matriz atual, portanto essa compatibilidade não deve ser descrita como validada. Se a equipe ainda precisar de uma validação adicional em PostgreSQL 16 por exigência da versão vigente da A14, ela deverá ser confirmada e planejada separadamente.
 
 O modelo de dados e as regras de integridade estão descritos na Atividade 14 do Notion. As estruturas serão implementadas por migrations Flyway e validadas com testes de integração no PostgreSQL.
 
@@ -87,13 +87,8 @@ Não criar verificações fictícias que retornem sucesso sem executar validaç�
 
 - Versão exata do Node.js comum aos computadores da equipe/faculdade.
 - Gerenciador de pacotes JavaScript.
-- Estratégia de autenticação e autorização.
+- Modalidade de conexão Supabase (Direct ou Session Pooler) adequada à rede de cada integrante.
 - Hospedagem, ambientes e estratégia de deploy de produção.
-- Versão principal do PostgreSQL no projeto Supabase de desenvolvimento.
-- Modalidade de conexão Supabase (Direct ou Session Pooler) para os integrantes.
-- Política final de credenciais separadas para runtime e migrations.
-- Estratégia de documentação OpenAPI.
-- Convenções finais de API e tratamento padronizado de erros.
 
 ## 6. Alterações nesta decisão
 

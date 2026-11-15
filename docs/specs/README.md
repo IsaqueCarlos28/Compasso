@@ -4,7 +4,7 @@ As SPECs descrevem o comportamento que a implementação deve cumprir no MVP. El
 
 ## Fontes de verdade
 
-1. Notion: requisitos funcionais RF01–RF61, regras RN01–RN37, D-012 e D-013 e modelo A14 vigente.
+1. Notion: requisitos funcionais RF01–RF61, regras RN01–RN37, D-012 (MVP), D-013 (verificação de e-mail), D-014 (sessão HTTP) e modelo A14 vigente.
 2. `docs/architecture/BACKEND-ARCHITECTURE.md`: decisões técnicas de arquitetura.
 3. `docs/api/openapi.yaml`: contrato HTTP oficial.
 4. SPECs desta pasta: comportamento, responsabilidades, dependências, transações e critérios de aceite.

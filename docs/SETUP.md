@@ -30,7 +30,7 @@ No PowerShell:
 ```powershell
 java -version
 javac -version
-.\mvnw.cmd -version
+.\backend\mvnw.cmd -version
 pwsh --version
 age --version
 docker version

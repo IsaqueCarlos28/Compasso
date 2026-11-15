@@ -69,7 +69,7 @@ A V1 concede ao papel `compasso_runtime` operações `SELECT`, `INSERT`, `UPDATE
 
 Antes de aplicar uma migration no banco compartilhado:
 
-- Confirme que a versão do PostgreSQL do Supabase está coberta pela matriz de CI (PostgreSQL 16 para preservar a compatibilidade exigida pela A14 e PostgreSQL 17.11 para corresponder ao Supabase Dev).
+- Confirme que a versão do PostgreSQL do Supabase está coberta pela CI atual (PostgreSQL 17.11). A validação de PostgreSQL 16 não faz parte da matriz atual; não presuma compatibilidade testada nessa versão.
 - Revise o SQL e confira sua aderência à A14.
 - Coordene a aplicação com a equipe.
 - Confirme que a migration não apaga ou altera dados de forma destrutiva.

@@ -1,7 +1,7 @@
 # Ordem de desenvolvimento do Backend — Compasso
 
-**Status:** proposta consolidada para o MVP.  
-**Base:** arquitetura aprovada em 14/11/2026, D-012, D-013, RF01–RF61 e SPECs desta pasta.
+**Status:** ordem de desenvolvimento aprovada para o MVP.  
+**Base:** arquitetura aprovada em 14/11/2026, D-012, D-013, D-014, RF01–RF61 e SPECs desta pasta.
 
 ## Princípios
 

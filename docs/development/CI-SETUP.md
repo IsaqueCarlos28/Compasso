@@ -9,11 +9,11 @@
 
 O workflow do Backend:
 
-- Executa em Pull Requests para `main` e em pushes para `main`, quando há alterações em `backend/**` ou no próprio workflow.
+- Executa em Pull Requests para `main` e em pushes para `main`, quando há alterações em `backend/**`, `docs/api/**` ou no próprio workflow.
 - Configura Java 21 (Temurin).
 - Usa o Maven Wrapper versionado no repositório.
 - Executa `./mvnw --batch-mode --no-transfer-progress verify`.
-- Executa testes de integração em matriz com PostgreSQL 16 e 17.11 efêmeros via Testcontainers: mantém a compatibilidade exigida pela A14 e reproduz a versão do Supabase Dev.
+- Executa testes de integração com PostgreSQL 17.11 efêmero via Testcontainers, reproduzindo a versão do Supabase Dev. PostgreSQL 16 não está na matriz atual; não declarar essa compatibilidade como verificada pela CI.
 - Não acessa o Supabase compartilhado e não depende de credenciais externas.
 - Declara permissões mínimas de leitura do conteúdo do repositório.
 - Usa concorrência por referência para cancelar execuções antigas da mesma branch.

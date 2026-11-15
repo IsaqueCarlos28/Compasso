@@ -77,7 +77,7 @@ Linux/macOS:
 
 Windows PowerShell:
 ```powershell
-.\\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run
 ```
 
 ## Testes
@@ -89,7 +89,7 @@ Linux/macOS:
 
 Windows PowerShell:
 ```powershell
-.\\mvnw.cmd test
+.\mvnw.cmd test
 ```
 
 Os testes de integração utilizam PostgreSQL efêmero via Testcontainers. **Docker precisa estar instalado, em execução e acessível ao processo que executa Maven.** Se os testes forem iniciados pelo IntelliJ, o Docker também precisa estar corretamente configurado e acessível a partir do ambiente da IDE. Isso não é requisito para executar a aplicação no fluxo padrão com Supabase.
@@ -97,7 +97,7 @@ Os testes de integração utilizam PostgreSQL efêmero via Testcontainers. **Doc
 Se Docker não estiver disponível, é possível verificar apenas a compilação/empacotamento sem executar testes com:
 
 ```powershell
-.\\mvnw.cmd -DskipTests package
+.\mvnw.cmd -DskipTests package
 ```
 
 Esse comando **não valida os testes** e não deve ser tratado como substituto de `test` ou da CI. A CI executa os testes em runners com Docker disponível. Não use opções para ignorar testes como forma de declarar a validação concluída.
@@ -121,7 +121,7 @@ Apenas os endpoints `health` e `info` são expostos via HTTP. Detalhes internos 
 - Não edite migrations já aplicadas; crie uma nova migration corretiva.
 - Não execute testes automatizados destrutivos no banco compartilhado.
 
-A V1 foi criada a partir da A14 versão 3.3. A V2 adiciona as regras de integridade de planos, aulas e cobranças, preservando a V1 já aplicada. A CI valida o schema em PostgreSQL 16 (compatibilidade exigida pela A14) e PostgreSQL 17.11 (versão utilizada pelo Supabase Dev). Os testes usam containers efêmeros e nunca acessam o banco compartilhado.
+A V1 foi criada a partir da A14 versão 3.3. A V2 adiciona as regras de integridade de planos, aulas e cobranças, preservando a V1 já aplicada. A CI atual valida o schema em PostgreSQL 17.11, versão utilizada pelo Supabase Dev. PostgreSQL 16 não faz parte da matriz atual e não deve ser apresentado como validado pela CI. Os testes usam containers efêmeros e nunca acessam o banco compartilhado.
 
 Por padrão, Flyway não executa migrations ao iniciar a API. Para uma alteração aprovada no banco compartilhado, somente a pessoa autorizada deve configurar `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar uma vez com o perfil `migration`:
 
@@ -133,7 +133,7 @@ SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
 Windows PowerShell:
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "migration"
-.\\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
@@ -154,10 +154,10 @@ Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcio
 ## Estado do Backend
 
 Este é o bootstrap inicial. Ainda não foram adicionados:
-- entidades e repositórios do domínio;
-- autenticação e autorização;
-- contrato definitivo da API.
+- entidades e repositórios dos módulos de domínio;
+- autenticação e autorização (a estratégia de sessão HTTP está definida, mas ainda não implementada nos fluxos da aplicação);
+- controllers e casos de uso funcionais conforme o contrato OpenAPI já aprovado.
 
-A V1 e a V2 foram aplicadas e validadas no Supabase Dev. O ambiente está na versão 2 do schema, registrada pelo Flyway em `flyway_schema_history`.
+A V1 e a V2 foram aplicadas e validadas no Supabase Dev. O ambiente está na versão 2 do schema, registrada pelo Flyway em `flyway_schema_history`. O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que os endpoints já estejam implementados.
 
 As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion. Não invente campos ou regras de negócio durante a implementação.

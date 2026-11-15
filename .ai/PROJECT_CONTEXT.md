@@ -7,7 +7,7 @@
 - **Objetivo geral:** apoiar a organização da atividade de aulas particulares, conforme escopo e MVP documentados no Notion.
 
 ## Estado do projeto
-O repositório está em preparação para o início da implementação. O bootstrap do Backend foi preparado e integrado à `main`. Consulte o código e os documentos de desenvolvimento para o estado operacional atual.
+O bootstrap técnico do Backend e a preparação do ambiente foram integrados à `main`. As migrations Flyway V1 e V2 foram criadas, aplicadas e validadas no Supabase Dev. A implementação dos módulos de domínio, casos de uso, autenticação e endpoints funcionais ainda está pendente; não confunda schema inicial disponível com domínio implementado. Consulte o código, as SPECs e o contrato OpenAPI para distinguir decisões aprovadas de funcionalidades já entregues.
 
 ## Stack aprovada
 - **Front-end:** React com JavaScript.
@@ -32,9 +32,9 @@ A página principal do projeto no Notion contém o estado atual, requisitos, dec
 
 **Plano de preparação do Backend:** https://app.notion.com/p/416f51667c7c81cf8477fd251963ca88
 
-**Decisões arquiteturais (SDA):** pasta `02_DECISOES` no Notion.
+**Decisões arquiteturais (SDA):** pasta [02_DECISOES](https://www.notion.so/405f51667c7c818bbc4ec21a5d80ecff) no Notion. Consulte também [D-014 — sessão HTTP no MVP](https://www.notion.so/419f51667c7c817ba5fdd242ffef34a8), que complementa a SDA-006.
 
-O GitHub contém código, testes e a referência técnica para implementação em `docs/architecture/BACKEND-ARCHITECTURE.md`.
+O GitHub contém código, testes e as referências técnicas: [arquitetura](../docs/architecture/BACKEND-ARCHITECTURE.md), [contrato HTTP OpenAPI](../docs/api/openapi.yaml), [SPECs dos módulos](../docs/specs/README.md) e [ordem de desenvolvimento](../docs/development/DEVELOPMENT-ORDER.md).
 
 ## Estado das migrations
 - V1 e V2 aplicadas e validadas no Supabase Dev.
