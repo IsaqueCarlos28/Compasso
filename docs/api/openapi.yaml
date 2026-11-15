@@ -345,7 +345,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-    delete:
+  /alunos/{alunoId}/inativacao/previa:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    get:
+      tags: [Alunos]
+      summary: Consultar resumo dos efeitos da inativação
+      operationId: previewAlunoDeactivation
+      responses:
+        '200':
+          description: Quantidades de aulas e cobranças afetadas, sem executar alterações.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [aulasFuturas, cobrancasPendentesCancelaveis, cobrancasPagasRelacionadas]
+                properties:
+                  aulasFuturas: { type: integer, minimum: 0 }
+                  cobrancasPendentesCancelaveis: { type: integer, minimum: 0 }
+                  cobrancasPagasRelacionadas: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /alunos/{alunoId}/reativacao:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    post:
       tags: [Alunos]
       summary: Reativar aluno
       operationId: reactivateAluno
@@ -353,6 +378,80 @@ paths:
         '204': { description: Aluno reativado; aulas e plano não são recriados. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /alunos/{alunoId}/exportacao:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    post:
+      tags: [Alunos]
+      summary: Exportar dados do aluno em CSV após confirmar a senha
+      operationId: exportAlunoCsv
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [senha]
+              properties:
+                senha: { type: string, format: password, minLength: 1 }
+      responses:
+        '200':
+          description: Arquivo CSV com os dados exportáveis do aluno.
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /alunos/{alunoId}/anonimizacao/previa:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    get:
+      tags: [Alunos]
+      summary: Consultar resumo dos dados que serão anonimizados
+      operationId: previewAlunoAnonymization
+      responses:
+        '200':
+          description: Resumo informativo; não altera dados.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [dadosPessoais, registrosPreservados]
+                properties:
+                  dadosPessoais: { type: array, items: { type: string } }
+                  registrosPreservados: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /alunos/{alunoId}/anonimizacao:
+    parameters:
+      - $ref: '#/components/parameters/AlunoId'
+    post:
+      tags: [Alunos]
+      summary: Confirmar anonimização manual do aluno
+      operationId: anonymizeAluno
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [senha, confirmar]
+              properties:
+                senha: { type: string, format: password, minLength: 1 }
+                confirmar: { type: boolean, const: true }
+      responses:
+        '204': { description: Dados pessoais anonimizados; registros sujeitos a retenção foram preservados. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /aulas:
     get:
       tags: [Agenda]
