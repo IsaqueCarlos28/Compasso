@@ -1,29 +1,51 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal definida; bootstrap e preparação técnica do Backend integrados à `main`. A implementação funcional dos módulos continua pendente.
+**Status:** stack principal definida; bootstrap do Backend integrado à `main`; fundação do Frontend em implementação na branch `feature/frontend-fundacao-typescript`.
 
 ## 1. Front-end
 
 | Item | Definição |
 | --- | --- |
 | Biblioteca de interface | React |
-| Linguagem | JavaScript |
+| Linguagem | TypeScript com `strict: true` |
 | Ferramenta de desenvolvimento/build | Vite |
 | Versão do Vite | **8.0.0 (fixada)** |
+| Plugin React | `@vitejs/plugin-react` 6.x |
+| Runtime | Node.js 22 LTS, mínimo **22.12.0** |
+| Gerenciador de pacotes | npm |
+| Estilização | Tailwind CSS 4 com plugin oficial do Vite |
+| Rotas | Adicionar React Router quando os fluxos de navegação forem implementados |
+| Estado compartilhado | Context API; Providers criados sob demanda |
+| HTTP | `fetch` nativo por cliente centralizado |
+| Testes unitários/componentes | Vitest, React Testing Library e jsdom |
+| Testes E2E | Playwright |
+| Qualidade | ESLint 9 + typescript-eslint + Prettier |
 
 ### Compatibilidade do Node.js
 
-A documentação oficial do Vite 8 informa suporte a Node.js **20.19+ ou 22.12+**. A equipe ainda precisa conferir a versão disponível nos computadores da faculdade e fixar uma versão comum no repositório e no CI.
+Vite 8 exige Node.js **20.19+ ou 22.12+**. O projeto padroniza a linha Node 22 LTS e declara `>=22.12.0 <23` em `frontend/package.json`. O arquivo `.nvmrc` registra `22.12.0` como versão mínima reproduzível.
+
+**Pendência não bloqueante:** confirmar a versão instalada nos computadores da faculdade. Se algum ambiente estiver abaixo de 22.12.0, atualizar o Node dentro da linha 22 LTS; não rebaixar Vite sem decisão técnica.
 
 Fonte: [Documentação oficial — Vite 8](https://vite.dev/blog/announcing-vite8).
 
 ### Instalação reproduzível
 
-- Usar um único gerenciador de pacotes para toda a equipe.
-- npm é a opção inicial recomendada, ainda sujeita à confirmação.
-- Versionar o arquivo de lock quando o gerenciador for confirmado.
-- No CI, instalar dependências de forma reproduzível.
+- npm é o gerenciador oficial do frontend.
+- Versionar `package-lock.json` e utilizar `npm ci` no CI.
 - Não versionar `node_modules`.
+- Fixar Vite em 8.0.0; atualizações de versões devem ocorrer por PR.
+- Restringir dependências de desenvolvimento e justificar novas bibliotecas.
+
+### Convenções de arquitetura do frontend
+
+- Componentes funcionais React com TypeScript.
+- Tipos compartilhados em `src/types`; tipos específicos podem permanecer próximos ao módulo quando isso reduzir acoplamento.
+- Separar apresentação, estado e acesso HTTP sem criar camadas artificiais.
+- `services/api` concentra URL base, credenciais, CSRF, serialização e tratamento de erros HTTP.
+- Context API somente quando houver estado realmente compartilhado; não criar Providers antecipadamente.
+- Validar entradas no frontend para UX, sem substituir as validações e regras do backend.
+- Não adicionar Redux, Zustand, Axios ou TanStack Query sem necessidade demonstrada.
 
 ## 2. Back-end
 
@@ -49,7 +71,7 @@ Dependências do bootstrap:
 - Spring Boot Test para testes.
 - Testcontainers PostgreSQL e integração Spring Boot para testes de integração com PostgreSQL real.
 
-A estratégia de autenticação stateful com Spring Security e sessão HTTP está aprovada (D-014/SDA-006), mas a dependência e os fluxos ainda precisam ser implementados no backend. O contrato OpenAPI 3.1 já está definido em `docs/api/openapi.yaml` e validado por lint na CI; isso não significa que os endpoints estejam implementados. As convenções de erro também estão especificadas no contrato.
+A estratégia de autenticação stateful com Spring Security e sessão HTTP está aprovada (D-014/SDA-006), mas a dependência e os fluxos ainda precisam ser implementados no backend. O contrato OpenAPI 3.1 está definido em `docs/api/openapi.yaml`; isso não significa que os endpoints estejam implementados.
 
 ## 3. Banco de dados
 
@@ -67,9 +89,7 @@ A aplicação acessa PostgreSQL convencional por JDBC. O Backend não deve depen
 
 O projeto Supabase de desenvolvimento deve ser separado de qualquer ambiente de produção. Usar somente dados fictícios. Não versionar credenciais nem usar credenciais administrativas como acesso permanente da aplicação.
 
-A CI atual executa os testes de persistência com PostgreSQL 17.11, correspondente ao Supabase Dev. PostgreSQL 16 não faz parte da matriz atual, portanto essa compatibilidade não deve ser descrita como validada. Se a equipe ainda precisar de uma validação adicional em PostgreSQL 16 por exigência da versão vigente da A14, ela deverá ser confirmada e planejada separadamente.
-
-O modelo de dados e as regras de integridade estão descritos na Atividade 14 do Notion. As estruturas serão implementadas por migrations Flyway e validadas com testes de integração no PostgreSQL.
+A CI atual executa os testes de persistência com PostgreSQL 17.11, correspondente ao Supabase Dev. PostgreSQL 16 não faz parte da matriz atual, portanto essa compatibilidade não deve ser descrita como validada.
 
 UUIDv7 deverá ser gerado pela aplicação Java por biblioteca compatível, conforme a A14. Não utilizar `UUID.randomUUID()` para as chaves do domínio.
 
@@ -77,18 +97,17 @@ UUIDv7 deverá ser gerado pela aplicação Java por biblioteca compatível, conf
 
 - Plataforma: GitHub Actions.
 - Back-end: compilação, testes unitários e testes de integração.
+- Front-end: instalação reproduzível via `npm ci`, typecheck, lint, testes e build.
 - Banco de CI: PostgreSQL temporário, com dados exclusivamente fictícios.
-- Front-end: instalação reproduzível, lint quando configurado, testes e build.
 - Pull Requests para `main` devem passar pelas verificações antes do merge.
 
 Não criar verificações fictícias que retornem sucesso sem executar validações reais.
 
 ## 5. Itens ainda não decididos
 
-- Versão exata do Node.js comum aos computadores da equipe/faculdade.
-- Gerenciador de pacotes JavaScript.
 - Modalidade de conexão Supabase (Direct ou Session Pooler) adequada à rede de cada integrante.
 - Hospedagem, ambientes e estratégia de deploy de produção.
+- Momento de introdução do roteador React, conforme os fluxos de navegação reais.
 
 ## 6. Alterações nesta decisão
 
