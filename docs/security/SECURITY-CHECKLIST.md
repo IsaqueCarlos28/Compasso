@@ -1,6 +1,8 @@
 # Checklist de segurança para desenvolvimento
 
-- [ ] Nenhum segredo ou arquivo `.env` versionado.
+- [ ] Nenhum segredo, `.env` ou `.env.enc` versionado.
+- [ ] Arquivo `.env.enc` distribuído somente a integrantes autorizados; senha compartilhada por canal separado.
+- [ ] Credenciais e arquivo criptografado rotacionados quando houver desligamento de integrante ou suspeita de exposição.
 - [ ] Nenhum dado pessoal real em testes, fixtures, logs ou screenshots.
 - [ ] Autenticação e autorização verificadas no servidor, não apenas na interface.
 - [ ] Validação de entrada e tratamento seguro de erros.
