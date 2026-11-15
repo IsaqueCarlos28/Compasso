@@ -44,9 +44,12 @@ A14 v3.4:
 - `GET /alunos/{alunoId}`: detalhe.
 - `PATCH /alunos/{alunoId}`: atualização parcial.
 - `GET /alunos/{alunoId}/historico-aulas`: histórico paginado.
-- `POST /alunos/{alunoId}/inativacao`: executar inativação; retorno informa contagens da operação.
-- `DELETE /alunos/{alunoId}/inativacao`: reativar aluno (sem exclusão física).
-- Exportação e anonimização seguem RF39/RF40; endpoints específicos ainda precisam ser fechados no OpenAPI antes da implementação desses fluxos.
+- `GET /alunos/{alunoId}/inativacao/previa`: apresentar contagens de aulas futuras, cobranças pendentes canceláveis e cobranças pagas relacionadas; não altera dados.
+- `POST /alunos/{alunoId}/inativacao`: executar inativação; retorno informa contagens efetivamente processadas. A operação revalida os dados dentro da transação.
+- `POST /alunos/{alunoId}/reativacao`: reativar aluno sem recriar aulas ou reativar plano.
+- `POST /alunos/{alunoId}/exportacao`: recebe confirmação de senha e retorna CSV.
+- `GET /alunos/{alunoId}/anonimizacao/previa`: apresenta resumo dos dados pessoais a anonimizar e registros que serão preservados.
+- `POST /alunos/{alunoId}/anonimizacao`: recebe senha e confirmação explícita para executar anonimização manual.
 
 ## 6. Validações e erros
 
@@ -82,9 +85,12 @@ A14 v3.4:
 - Falha em qualquer etapa da inativação reverte a operação inteira.
 - Reativação não recria aulas nem plano.
 - Histórico reflete aulas e status reais.
-- Exportação/anonimização exige senha e confirma resumo.
+- Prévia de inativação não altera dados; a execução revalida contagens e vínculos.
+- Reativação não recria aulas nem plano.
+- Exportação retorna CSV somente após confirmação de senha.
+- Prévia de anonimização não altera dados; execução exige senha e confirmação explícita, preservando registros sujeitos à retenção.
 
 ## 10. Pendências
 
-- Definir no OpenAPI as rotas/payloads de exportação, prévia da inativação e anonimização manual, alinhando com telas/fluxos RF39/RF40.
-- Confirmar nomes finais dos campos do aluno diretamente com A14 e migration ao implementar DTOs.
+- Confirmar nomes, nulabilidade e limites finais dos campos do aluno diretamente na A14 e nas migrations ao implementar DTOs.
+- Confirmar com os requisitos legais do projeto os detalhes do conteúdo exportável e dos dados que devem ser anonimizados ou preservados; não ampliar nem reduzir retenções por decisão técnica.
