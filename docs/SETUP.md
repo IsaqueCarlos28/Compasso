@@ -21,7 +21,7 @@ A versão do Java está definida em `backend/pom.xml` (`java.version=21`). A ver
 - `./mvnw ...`: executa o Wrapper no Linux/macOS.
 - `.\mvnw.cmd ...`: executa o Wrapper no Windows PowerShell. O arquivo versionado no Windows é `mvnw.cmd`; no Git Bash, pode-se usar `./mvnw`.
 
-O Wrapper **não instala Java**. O JDK 21 precisa estar instalado e acessível no terminal. Na primeira execução, o Wrapper também precisa baixar Maven; redes restritas podem bloquear esse download.
+O Wrapper **não instala Java**. O JDK 21 precisa estar instalado e acessível no terminal. No Windows, o script `mvnw.cmd` exige que `JAVA_HOME` esteja definido e aponte para a raiz do JDK. Na primeira execução, o Wrapper também precisa baixar Maven; redes restritas podem bloquear esse download.
 
 ### Verificar ferramentas
 
