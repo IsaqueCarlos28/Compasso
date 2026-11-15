@@ -1,0 +1,112 @@
+# SPEC — Financeiro
+
+**Status:** primeira versão consolidada.  
+**Módulo:** `financeiro`  
+**Rastreabilidade:** RF22–RF25, RF42, RF57–RF60; RN03, RN12, RN17, RN20–RN30; A14; D-012.
+
+## 1. Objetivo e responsabilidade
+
+Administrar planos e cobranças como controle administrativo. O Compasso não processa pagamentos, não guarda dados de cartão e não realiza estornos.
+
+## 2. Funcionalidades do MVP
+
+- Criar, consultar, editar quando permitido e encerrar planos.
+- Gerar cobranças mensais e por aula.
+- Calcular situação de atraso.
+- Listar cobranças pendentes, pagas e canceladas.
+- Registrar baixa integral e forma de pagamento opcional.
+- Cancelar cobrança pendente.
+- Exportar CSV mensal de cobranças pagas.
+- Agendamento diário de cobranças mensais.
+
+## 3. Regras de negócio
+
+- Um plano ativo por aluno (RN20).
+- Somente periodicidade mensal ou por aula (RN20, D-012).
+- Mensal: valor fixo, adiantado, cobrança no início do ciclo; vencimento de 1 a 28.
+- Ciclo individual ancorado na data original do plano; ajustar fim de mês quando o dia não existir. Período termina no dia anterior ao próximo ciclo.
+- Primeiro vencimento mensal não pode anteceder o início do plano.
+- Por aula: aula agendada gera cobrança; vencimento é a data local da aula acrescida do prazo em dias; zero significa vencer no dia.
+- Atraso começa no dia seguinte ao vencimento, em `America/Sao_Paulo`. Não há multa, juros ou suspensão de aulas.
+- Não gerar cobrança para período já ocupado por cobrança ativa do mesmo aluno; avisar professor (RN29).
+- Baixa é integral, registra data de recebimento e forma opcional. Não existe pagamento parcial.
+- Cobrança paga é final e não pode ser cancelada/estornada.
+- Cobrança cancelada é estado final e imutável.
+- Plano ativo sem nenhuma cobrança pode ter configurações financeiras alteradas. Depois da primeira cobrança (inclusive cancelada), periodicidade, valor, dia de vencimento, prazo e início ficam protegidos.
+- Plano encerrado não pode ser reativado; data de encerramento pode ser corrigida conforme regra aprovada.
+- Para alterar condições protegidas, encerrar plano anterior e criar outro. Histórico de cobranças permanece.
+- Inativar aluno encerra plano e cancela apenas cobranças pendentes vinculadas a aulas futuras canceladas; demais cobranças permanecem.
+- Exportação mensal inclui somente cobranças pagas.
+- Não processar pagamento, não oferecer parcial, estorno ou integração bancária.
+
+## 4. Modelo e persistência
+
+A14 v3.4 e migration:
+- `PLANO_PAGAMENTO` e `PAGAMENTO`.
+- `vw_pagamento_situacao` calcula atraso; atraso não é persistido como estado separado.
+- Chaves compostas garantem mesmo aluno/professor/plano/aula.
+- `compasso_runtime` não possui DELETE em plano/cobrança; preservar histórico.
+- PostgreSQL protege invariantes estruturais e integridade relacional.
+- Respeitar constraints, locks e regras registradas em `backend/docs/database/INTEGRITY-RULES.md`.
+
+## 5. API
+
+Contrato em `docs/api/openapi.yaml`:
+- `GET/POST /alunos/{alunoId}/planos`
+- `GET/PATCH /planos/{planoId}`
+- `POST /planos/{planoId}/encerramento`
+- `GET/POST /cobrancas` (a criação direta só pode ser usada se o caso de uso permitir; não duplicar geração automática)
+- `GET /cobrancas/{cobrancaId}`
+- `POST /cobrancas/{cobrancaId}/baixa`
+- `POST /cobrancas/{cobrancaId}/cancelamento`
+- `GET /cobrancas/exportacao?mes=YYYY-MM`
+
+## 6. Validações e erros
+
+- Valor não negativo conforme A14; moeda representada em decimal JSON e mapeada para tipo decimal no Java, nunca ponto flutuante binário para cálculo financeiro.
+- Dia de vencimento mensal: 1–28.
+- Prazo por aula: inteiro >= 0.
+- Campos específicos de periodicidade devem ser coerentes: mensal usa diaVencimento; por aula usa prazoVencimentoDias.
+- Baixa só para pendente; valor integral; data válida.
+- Não permitir cancelar paga ou alterar cobrança cancelada.
+- Não permitir editar campos financeiros protegidos do plano após geração de cobrança.
+- Conflitos de período/plano ativo/estado geram 409.
+- Rejeitar propriedades desconhecidas; erros RFC 9457.
+
+## 7. Segurança e isolamento
+
+- Todas as rotas administrativas exigem sessão.
+- Escopo por professor vem da sessão; 404 para recursos de outro professor.
+- CSV requer professor autenticado; exportação de dados do titular/aluno segue confirmação de senha quando exigida por RF39/RF44.
+- Nunca retornar dados de outro professor ou detalhes internos do banco.
+
+## 8. Transações e dependências
+
+- Financeiro pode depender de professor/aluno; não depende de agenda.
+- Agenda chama Financeiro por Service público para operações por aula.
+- Casos transversais em application coordenam criação de plano + primeira cobrança, inativação e operações indivisíveis.
+- Geração mensal por `@Scheduled` diário em `America/Sao_Paulo`, que delega para application; recuperar períodos não processados após indisponibilidade.
+- Constraints PostgreSQL evitam duplicidade; locks em ordem plano → aula → cobrança.
+- Não manter transação aberta durante envio de e-mail ou chamadas externas.
+- Sem Quartz, fila, Outbox ou infraestrutura distribuída no MVP.
+
+## 9. Testes e critérios de aceite
+
+- Um plano ativo por aluno.
+- Ciclo mensal individual e ajuste de fim de mês corretos.
+- Vencimento mensal limitado ao início do plano quando aplicável.
+- Por aula: prazo 0 vence no dia da aula local.
+- Atraso inicia no dia seguinte no fuso São Paulo.
+- Cobrança de período já ocupado não é duplicada.
+- Baixa integral registra data e forma opcional.
+- Paga e cancelada respeitam imutabilidade.
+- Plano protege campos financeiros após primeira cobrança.
+- Encerrado não reativa.
+- Remarcação/cancelamento de aula atualiza cobrança em transação única.
+- CSV inclui somente pagas do mês solicitado.
+- Testar concorrência e constraints com PostgreSQL Testcontainers, não H2.
+
+## 10. Pendências
+
+- Definir se criação manual de cobrança terá endpoint público ou será exclusivamente resultado de casos de uso; o OpenAPI inicial contém POST provisório e deve ser removido se a equipe confirmar geração exclusivamente automatizada.
+- Detalhar cabeçalho e colunas finais do CSV com base no RF42/tela, antes da implementação.
