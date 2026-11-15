@@ -1,8 +1,9 @@
 # Checklist de segurança para desenvolvimento
 
-- [ ] Nenhum segredo, `.env` ou `.env.enc` versionado.
-- [ ] Arquivo `.env.enc` distribuído somente a integrantes autorizados; senha compartilhada por canal separado.
-- [ ] Credenciais e arquivo criptografado rotacionados quando houver desligamento de integrante ou suspeita de exposição.
+- [ ] Nenhum segredo ou arquivo `.env` em texto puro versionado.
+- [ ] `backend/.env.enc` contém somente valores criptografados com `age` e está versionado.
+- [ ] Senha forte do `.env.enc` compartilhada apenas com integrantes autorizados e por canal separado do Git.
+- [ ] Credenciais e senha do arquivo criptografado rotacionadas em caso de desligamento, suspeita de exposição ou antes de tornar o repositório público.
 - [ ] Nenhum dado pessoal real em testes, fixtures, logs ou screenshots.
 - [ ] Autenticação e autorização verificadas no servidor, não apenas na interface.
 - [ ] Validação de entrada e tratamento seguro de erros.
