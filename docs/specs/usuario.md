@@ -61,7 +61,7 @@ Contrato oficial em `docs/api/openapi.yaml`:
 - `POST /account/encerramento`: encerramento após nova autenticação e confirmação explícita.
 - `POST /legal/acceptances`
 
-Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, exportação, encerramento e aceite exigem sessão. A exportação não encerra a conta; o encerramento invalida a sessão e solicita e-mail de confirmação após concluir a operação. CSRF permanece habilitado para operações mutáveis, inclusive login/logout conforme a configuração Spring Security adotada. Não inventar endpoint para expor token ou credenciais.
+Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, exportação, encerramento e aceite exigem sessão. Exportação e encerramento devem continuar acessíveis mesmo quando o aceite legal estiver pendente, pois fazem parte da opção de recusa prevista no RF35. A exportação não encerra a conta; o encerramento invalida a sessão e solicita e-mail de confirmação após concluir a operação. CSRF permanece habilitado para operações mutáveis, inclusive login/logout conforme a configuração Spring Security adotada. Não inventar endpoint para expor token ou credenciais.
 
 ## 6. Validações e erros
 
@@ -103,6 +103,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 - Exportação da conta exige senha e retorna CSV sem encerrar sessão.
 - Encerramento exige senha e confirmação, invalida a sessão e envia confirmação por e-mail após a conclusão.
 - Aceite registra versão e timestamp gerado pelo servidor.
+- Enquanto o aceite estiver pendente, bloquear as demais funções administrativas, mantendo disponíveis leitura dos documentos, logout, exportação da conta e encerramento pelo fluxo “Não aceito: encerrar conta”.
 - Testar CSRF, CORS e acesso sem sessão.
 
 ## 10. Pendências
