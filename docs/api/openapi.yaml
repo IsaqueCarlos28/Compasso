@@ -708,10 +708,10 @@ paths:
               additionalProperties: false
               required: [status]
               properties:
-                status: { $ref: '#/components/schemas/StatusAula' }
+                status: { type: string, enum: [DADA, FALTA] }
       responses:
         '200':
-          description: Status atualizado; dada e falta podem ser alternadas/desfeitas conforme regras do MVP.
+          description: Status atualizado; somente DADA e FALTA são aceitos. Cancelamento usa a operação específica /cancelamento e aplica os mesmos efeitos definidos no RF20/RF21.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Aula' }
