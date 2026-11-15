@@ -119,10 +119,17 @@ Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+jso
 
 - A prévia de edição é mantida exclusivamente no estado local do frontend; não existe rascunho persistido no MVP.
 - Cancelar/rejeitar a prévia não realiza chamada de escrita e preserva a configuração publicada.
-- `GET /publico/perfil` consulta a configuração persistida.
+- `GET /publico/perfil` consulta a configuração editorial persistida (`PERFIL_PUBLICO` e `MODALIDADE_AULA`).
 - `POST /publico/perfil/publicacao` recebe o snapshot completo aprovado (perfil e modalidades) e persiste/publica tudo em uma única transação.
+- A resposta pública `GET /publico/{slug}` compõe dados públicos do professor (`nome`, `razaoSocial`, `cnpj`, `emailContato`, `telefoneContato`, `instagramUrl`), dados editoriais do perfil (`apresentacao`, `whatsappNumero`, `whatsappMensagem`) e modalidades publicadas. Canais gerais são atualizados em `PATCH /professor`; o CTA do WhatsApp é atualizado na publicação do perfil.
+- Na A14 v3.4, modalidades usam `publicada` e `valor_atualizado_em`; a API apresenta `publicada` e `valorAtualizadoEm`. A data de atualização é controlada pelo backend.
 - Não existe `PATCH /publico/perfil` nem endpoint de salvamento provisório.
 - Se a publicação falhar, a transação é revertida e o conteúdo público anterior permanece disponível.
+
+## Geração de cobranças
+
+- Não existe `POST /cobrancas` no MVP. A criação manual/avulsa está fora do escopo D-012.
+- Cobranças são geradas pelos casos de uso de planos mensais e pelo agendamento de aulas em planos por aula. O professor pode listar, consultar, baixar ou cancelar cobranças existentes.
 
 ## Validação e responsabilidade
 
