@@ -704,7 +704,7 @@ paths:
         - name: mes
           in: query
           description: Mês de referência YYYY-MM no fuso America/Sao_Paulo.
-          schema: { type: string, pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }
+          schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
         - name: status
           in: query
           schema: { $ref: '#/components/schemas/StatusCobranca' }
@@ -800,7 +800,7 @@ paths:
         - name: mes
           in: query
           required: true
-          schema: { type: string, pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }
+          schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
       responses:
         '200':
           description: Arquivo CSV do mês, contendo somente cobranças pagas.
@@ -989,7 +989,7 @@ components:
         senha: { type: string, format: password, minLength: 1 }
         nome: { type: string, maxLength: 150 }
         razaoSocial: { type: string, maxLength: 200 }
-        cnpj: { type: string, pattern: '^\\d{14}$' }
+        cnpj: { type: string, pattern: '^[0-9]{14}$' }
         emailContato: { type: [string, 'null'], format: email, maxLength: 254 }
         telefoneContato: { type: [string, 'null'], maxLength: 30 }
     Professor:
@@ -1160,7 +1160,7 @@ components:
       properties:
         nome: { type: string }
         razaoSocial: { type: string }
-        cnpj: { type: string, pattern: '^\\d{14}
+        cnpj: { type: string, pattern: '^[0-9]{14}
     PublicProfile:
       type: object
       additionalProperties: false
@@ -1170,7 +1170,7 @@ components:
         slug: { type: string, minLength: 1, maxLength: 120 }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^\\d+$' }
+        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }
         publicado: { type: boolean }
@@ -1186,7 +1186,7 @@ components:
         slug: { type: string, minLength: 1, maxLength: 120 }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^\\d+$' }
+        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }
         modalidades:
@@ -1281,7 +1281,7 @@ components:
         slug: { type: string, minLength: 1, maxLength: 120 }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^\\d+$' }
+        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }
         publicado: { type: boolean }
@@ -1297,7 +1297,7 @@ components:
         slug: { type: string, minLength: 1, maxLength: 120 }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^\\d+$' }
+        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }
         modalidades:
