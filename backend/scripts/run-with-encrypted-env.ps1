@@ -39,9 +39,16 @@ try {
         }
 
         $Name = $Matches[1]
-        $AllowedNames = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "FLYWAY_USERNAME", "FLYWAY_PASSWORD", "FLYWAY_ENABLED")
-        if ($AllowedNames -notcontains $Name) {
-            throw "Variável não permitida no .env: $Name. Confira o arquivo com a pessoa responsável."
+        # Accept new application variables without requiring a script change.
+        # Keep process/runtime-critical variables protected from accidental replacement.
+        $ReservedNames = @(
+            "PATH", "PATHEXT", "PSMODULEPATH", "PSHOME", "COMSPEC",
+            "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE",
+            "JAVA_HOME", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER",
+            "OS", "PROMPT"
+        )
+        if ($ReservedNames -contains $Name.ToUpperInvariant()) {
+            throw "Variável reservada do sistema não pode ser definida pelo .env: $Name."
         }
         $Value = $Matches[2].Trim()
         if ($Value.Length -ge 2) {
