@@ -27,7 +27,8 @@ Decisões arquiteturais aprovadas não significam que as funcionalidades estejam
 - Operação concluída sem representação: `204 No Content`, sem corpo.
 - Coleções grandes usam paginação; coleções pequenas/estáticas podem retornar array direto quando indicado na operação.
 - Paginação: `page` inicia em 0; `size` padrão 20, máximo 100; `sort=campo,direcao`.
-- Empates de ordenação são desambiguados por UUID como critério secundário.
+- Ordenação padrão: `id,asc`, quando o endpoint aceitar ordenação; cada endpoint restringe os campos permitidos.
+- UUID é usado como critério secundário para manter a ordenação estável quando necessário.
 - Filtros são query params específicos por endpoint.
 - Propriedades JSON desconhecidas são rejeitadas com `400 Bad Request`.
 - Enums são strings `UPPER_SNAKE_CASE`, independentes dos nomes Java.
