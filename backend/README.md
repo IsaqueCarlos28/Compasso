@@ -52,8 +52,6 @@ O script descriptografa o conteúdo em memória e injeta as variáveis permitida
 
 Se necessário, também é possível copiar `.env.example` para `.env` na pasta `backend` e preencher as variáveis manualmente. Não compartilhe nem versione esse arquivo.
 
-O formato esperado das variáveis é:
-
 A URL JDBC deve seguir o formato:
 
 ```properties
