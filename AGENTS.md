@@ -20,6 +20,7 @@ Este arquivo é a entrada principal para qualquer agente de IA que trabalhe nest
 | Sequência e dependências de implementação | `docs/development/DEVELOPMENT-ORDER.md` |
 | Setup, execução ou variáveis de ambiente | `docs/SETUP.md` e `backend/README.md`; para banco, também `backend/docs/database/DATABASE-SETUP.md` |
 | Migrations, schema ou persistência | `backend/docs/database/DATABASE-SETUP.md`, `backend/docs/database/INTEGRITY-RULES.md`, migrations vigentes e arquitetura |
+| Frontend | `frontend/AGENTS.md`, `frontend/README.md` e contrato OpenAPI quando houver integração HTTP |
 | CI ou GitHub Actions | `docs/development/CI-SETUP.md`, `.github/workflows/README.md` e workflow relacionado |
 | Segurança | `docs/security/SECURITY-CHECKLIST.md`, arquitetura, SPEC de usuário e decisões relacionadas |
 
