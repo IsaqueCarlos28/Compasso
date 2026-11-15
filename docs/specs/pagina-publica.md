@@ -10,7 +10,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 
 ## 2. Funcionalidades do MVP
 
-- Editar apresentação, modalidades, formatos, valores opcionais e canais de contato.
+- Editar apresentação, modalidades, formatos, valores opcionais e dados específicos da página. Os canais gerais de contato (e-mail, telefone e Instagram) são editados no módulo `professor`.
 - Pré-visualizar alterações antes de publicar.
 - Aprovar/publicar alterações; rejeitar ou sair mantém versão publicada.
 - Consultar página pública por link/slug sem login.
@@ -32,12 +32,12 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 ## 4. Modelo e persistência
 
 A14 v3.4:
-- `PERFIL_PUBLICO`: conteúdo/configurações da página e slug, incluindo `titulo`, `apresentacao`, `whatsapp`, `mostrar_valores` e `publicado`.
-- `MODALIDADE_AULA`: modalidades, formatos e valores, incluindo `nome`, `descricao`, `formato`, `valor`, `duracao_minutos` e `ativa`.
-- `EVENTO_ANALYTICS`: tipo e momento, associado ao professor/perfil, sem IP, cookies ou identificadores.
+- `PROFESSOR`: `nome`, `razao_social`, `cnpj`, `email_contato`, `telefone_contato`, `instagram_url`. Os canais gerais de contato são mantidos pelo módulo `professor`; esta SPEC não duplica esses campos.
+- `PERFIL_PUBLICO`: `slug`, `titulo`, `apresentacao`, `whatsapp_numero`, `whatsapp_mensagem`, `mostrar_valores`, `publicado`, `publicado_em`.
+- `MODALIDADE_AULA`: `nome`, `formato`, `descricao`, `valor`, `valor_atualizado_em`, `duracao_minutos`, `publicada`. O campo da A14 é `publicada`, não `ativa`.
+- `EVENTO_ANALYTICS`: `tipo_evento`, `data_hora`, associado ao professor/perfil, sem IP, cookies ou identificadores.
 - Não existe entidade/tabela de rascunho no MVP. A prévia é estado temporário do frontend e não é persistida.
-- A página pública deve ser montada por DTO allowlist. Não serializar Entities.
-
+- A página pública é um DTO composto por allowlist: dados públicos de `PROFESSOR` + conteúdo de `PERFIL_PUBLICO` + modalidades publicadas de `MODALIDADE_AULA`. Não serializar Entities.
 ## 5. API
 
 Contrato oficial em `docs/api/openapi.yaml`:
@@ -47,7 +47,7 @@ Contrato oficial em `docs/api/openapi.yaml`:
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo.
 - `GET /publico/indicadores`: totais autenticados.
 
-Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui integralmente a configuração editável e a coleção de modalidades persistidas. Não criar CRUD de modalidades separado no MVP sem requisito aprovado.
+Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui integralmente a configuração editorial e representa o snapshot completo das modalidades gerenciadas no editor. IDs informados identificam modalidades existentes do mesmo professor; modalidades sem ID são novas. Modalidades existentes omitidas do snapshot deixam de ser publicadas (`publicada=false`), sem exclusão física, pois podem estar referenciadas por aulas. Os canais gerais de contato são editados em `PATCH /professor`.
 
 ## 6. Validações e erros
 
@@ -75,6 +75,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - O frontend mantém localmente os valores editados e monta a prévia sem persistência. Rejeitar a prévia, cancelar a edição ou sair do editor descarta esse estado sem chamada de escrita.
 - Ao aprovar, o frontend envia o snapshot completo de perfil e modalidades para `POST /publico/perfil/publicacao`. O backend valida o snapshot e persiste perfil, modalidades e estado publicado em uma única transação.
 - Se a validação ou persistência falhar, a transação inteira é revertida e a versão pública anterior permanece disponível.
+- Modalidades removidas do snapshot completo são despublicadas, não excluídas fisicamente, para preservar vínculos históricos com aulas.
 - Não existe histórico de versões nem restauração de publicação no MVP.
 - Registro de analytics é operação curta e independente da resposta da página; não bloquear renderização por falha de indicador além do comportamento definido na implementação.
 
@@ -95,5 +96,5 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 ## 10. Pendências
 
 - Durante a implementação, conferir limites e constraints diretamente na A14 v3.4 e nas migrations vigentes.
-- A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados.
+- A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados. A `MODALIDADE_AULA` usa `publicada` e `valor_atualizado_em`; não substituir por `ativa` nem permitir que o frontend defina a data de atualização do valor.
 - A prévia temporária no frontend e a publicação transacional são decisões aprovadas para o MVP; não introduzir tabela de rascunho, versionamento ou endpoint de salvamento provisório sem nova decisão da equipe.
