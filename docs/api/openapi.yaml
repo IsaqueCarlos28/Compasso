@@ -727,26 +727,6 @@ paths:
                         type: array
                         items: { $ref: '#/components/schemas/Cobranca' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-    post:
-      tags: [Financeiro]
-      summary: Gerar cobrança quando previsto por operação financeira
-      description: Endpoint técnico de geração manual apenas quando permitido pela SPEC; geração associada a aula/plano é coordenada pelo caso de uso correspondente.
-      operationId: createCobranca
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CobrancaCreate' }
-      responses:
-        '201':
-          description: Cobrança criada.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Cobranca' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /cobrancas/{cobrancaId}:
     parameters:
       - name: cobrancaId
@@ -1156,18 +1136,6 @@ components:
     StatusCobranca:
       type: string
       enum: [PENDENTE, PAGO, CANCELADO]
-    CobrancaCreate:
-      type: object
-      additionalProperties: false
-      required: [alunoId, planoId, valor, vencimentoEm]
-      properties:
-        alunoId: { type: string, format: uuid }
-        planoId: { type: string, format: uuid }
-        aulaId: { type: [string, 'null'], format: uuid }
-        valor: { type: number, minimum: 0 }
-        periodoInicio: { type: [string, 'null'], format: date }
-        periodoFim: { type: [string, 'null'], format: date }
-        vencimentoEm: { type: string, format: date }
     Cobranca:
       allOf:
         - $ref: '#/components/schemas/CobrancaCreate'
@@ -1181,72 +1149,82 @@ components:
     PublicPage:
       type: object
       additionalProperties: false
-      required: [nome, razaoSocial, cnpj, modalidades, mostrarValores]
+      required: [nome, razaoSocial, cnpj, modalidades, mostrarValores, publicado]
       properties:
         nome: { type: string }
         razaoSocial: { type: string }
-        cnpj: { type: string }
+        cnpj: { type: string, pattern: '^\\d{14}$' }
         apresentacao: { type: [string, 'null'] }
         modalidades:
           type: array
-          items: { type: object }
+          items: { $ref: '#/components/schemas/ModalidadePublicada' }
         mostrarValores: { type: boolean }
+        publicado: { type: boolean }
+        emailContato: { type: [string, 'null'], format: email }
+        telefoneContato: { type: [string, 'null'] }
+        instagramUrl: { type: [string, 'null'], format: uri }
         whatsappNumero: { type: [string, 'null'] }
         whatsappMensagem: { type: [string, 'null'] }
-        instagramUrl: { type: [string, 'null'] }
-        emailContato: { type: [string, 'null'] }
     PublicProfile:
       type: object
       additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsapp, mostrarValores, publicado, modalidades]
+      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
       properties:
         id: { type: string, format: uuid }
-        slug: { type: string, minLength: 1 }
-        titulo: { type: string, minLength: 1 }
+        slug: { type: string, minLength: 1, maxLength: 120 }
+        titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
-        whatsapp: { type: [string, 'null'] }
+        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^\\d+$' }
+        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }
         publicado: { type: boolean }
+        publicadoEm: { type: [string, 'null'], format: date-time }
         modalidades:
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublica' }
     PublicProfilePublicationRequest:
       type: object
       additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsapp, mostrarValores, modalidades]
+      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
       properties:
-        slug: { type: string, minLength: 1 }
-        titulo: { type: string, minLength: 1 }
+        slug: { type: string, minLength: 1, maxLength: 120 }
+        titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
-        whatsapp: { type: [string, 'null'] }
+        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^\\d+$' }
+        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }
         modalidades:
+          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublica:
+    ModalidadePublicada:
       type: object
       additionalProperties: false
-      required: [id, nome, descricao, formato, valor, duracaoMinutos, ativa]
+      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
       properties:
         id: { type: string, format: uuid }
-        nome: { type: string, minLength: 1 }
+        nome: { type: string, maxLength: 100 }
+        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
-        formato: { type: string }
         valor: { type: [number, 'null'], minimum: 0 }
+        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        ativa: { type: boolean }
+        publicada: { type: boolean }
+    ModalidadePublica:
+      allOf:
+        - $ref: '#/components/schemas/ModalidadePublicada'
     ModalidadePublicacao:
       type: object
       additionalProperties: false
-      required: [nome, descricao, formato, valor, duracaoMinutos, ativa]
+      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
       properties:
         id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
-        nome: { type: string, minLength: 1 }
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
-        formato: { type: string }
         valor: { type: [number, 'null'], minimum: 0 }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        ativa: { type: boolean }
+        publicada: { type: boolean }
   responses:
     BadRequest:
       description: Entrada inválida, JSON malformado ou propriedade desconhecida.
