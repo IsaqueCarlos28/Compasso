@@ -1,0 +1,105 @@
+# SPEC — Usuário e autenticação
+
+**Status:** primeira versão consolidada.  
+**Módulo:** `usuario`  
+**Rastreabilidade:** RF01–RF03, RF35–RF36, RF44, RF47; D-012; D-013; A10; A14.
+
+## 1. Objetivo e responsabilidade
+
+Responsável pela conta de acesso do professor, credenciais, autenticação, sessão, verificação de e-mail, recuperação de senha e registro de aceite dos documentos legais. O módulo não administra dados de negócio do professor, alunos ou agenda.
+
+## 2. Funcionalidades do MVP
+
+- Cadastro de professor/conta com e-mail e senha e dados iniciais necessários à criação do professor.
+- Verificação obrigatória do e-mail por link antes de liberar acesso (D-013).
+- Login, logout e consulta da identidade da sessão atual.
+- Bloqueio após cinco tentativas consecutivas inválidas por 15 minutos, com resposta equivalente para e-mail existente e inexistente (RF01).
+- Recuperação de senha por link de uso único e validade curta (RF02).
+- Reenvio de recuperação respeitando espera de 45 segundos e limite de cinco por hora.
+- Aceite dos Termos e da Política no primeiro acesso, com versão e data/hora (RF35).
+- Encerramento de conta coordenado com os módulos envolvidos (RF44), não como exclusão física simplista.
+
+## 3. Regras de negócio
+
+- Uma conta corresponde a um único professor (RN19).
+- E-mail normalizado para minúsculas e único.
+- Conta não verificada não pode iniciar sessão.
+- D-013 substitui parcialmente D-012: confirmação por link é obrigatória e permanece o aviso de segurança ao dono do endereço quando há tentativa de cadastro de e-mail já existente.
+- Respostas de cadastro, recuperação e reenvio não devem permitir enumeração de e-mails.
+- Após cinco tentativas inválidas consecutivas, bloquear por 15 minutos. O contador deve ser reiniciado conforme o comportamento de autenticação bem-sucedida/expiração do bloqueio definido no RF01; não ampliar para bloqueios permanentes.
+- Tokens de verificação e recuperação são de uso único, expiram e são armazenados de forma segura (hash conforme A14/A10). Nunca devolver token na resposta HTTP; entregar pelo e-mail.
+- Reenvio de recuperação: mínimo 45 segundos entre envios e máximo cinco por hora.
+- Sessão stateful por cookie `JSESSIONID`, expiração por 30 minutos de inatividade, memória da instância. Logout invalida no servidor. Reinício encerra sessões.
+- Aceite registra versão e instante do servidor; cliente não escolhe timestamp.
+- `GET /auth/me` retorna somente id, email, emailVerificado e termosAceitos; dados do professor são consultados no módulo professor.
+- JWT, refresh token, MFA e sessão distribuída não fazem parte do MVP.
+
+## 4. Modelo e persistência
+
+Referência A14 v3.4:
+- `USUARIO`: credenciais e estado da conta, `email_verificado_em`, tentativas/bloqueio e datas de encerramento.
+- `TOKEN_CONTA`: tokens de verificação e recuperação.
+- `VERSAO_DOCUMENTO_LEGAL` e `ACEITE_DOCUMENTO_LEGAL`: versões e aceites.
+- `SESSAO` é tabela legada e não é utilizada pela aplicação no MVP. Não persistir a sessão HTTP nela.
+
+Não criar tabela de sessão alternativa nem guardar tokens em texto puro.
+
+## 5. API
+
+Contrato oficial em `docs/api/openapi.yaml`:
+- `POST /auth/register`
+- `POST /auth/verify-email`
+- `POST /auth/verification/resend`
+- `POST /auth/login`
+- `POST /auth/logout`
+- `GET /auth/me`
+- `POST /auth/password-recovery`
+- `POST /auth/password-recovery/confirm`
+- `POST /legal/acceptances`
+
+Cadastro, verificação, login e recuperação são públicos; `logout`, `me` e aceite exigem sessão. CSRF permanece habilitado para operações mutáveis, inclusive login/logout conforme a configuração Spring Security adotada. Não inventar endpoint para expor token ou credenciais.
+
+## 6. Validações e erros
+
+- E-mail válido, até 254 caracteres e normalizado.
+- Senha nunca retornada; aplicar hash seguro.
+- Token inválido, expirado ou já usado gera erro de domínio sem revelar dados sensíveis.
+- Falha de login usa mensagem genérica e não revela se e-mail existe.
+- Usar Problem Details RFC 9457 e códigos estáveis.
+- 401 para sessão ausente/expirada; 403 para conta ainda não verificada ou operação proibida, sem vazar detalhes.
+- 429 apenas para limites específicos aprovados.
+
+## 7. Segurança e isolamento
+
+- `JSESSIONID` HttpOnly; CSRF com `XSRF-TOKEN` e `X-XSRF-TOKEN`.
+- CORS com origens explícitas e credentials; SameSite fica pendente da topologia frontend/backend.
+- Tokens não aparecem em logs, respostas ou mensagens de erro.
+- Não registrar senhas, cookies, conteúdo de autenticação ou dados pessoais desnecessários.
+- Cadastro de e-mail já existente deve disparar aviso ao titular, conforme D-013, sem revelar a existência na resposta ao solicitante.
+
+## 8. Transações e dependências
+
+- Cadastro coordenado com módulo professor: conta e perfil inicial devem ser persistidos atomicamente; envio de e-mail somente após commit via `EmailSender`.
+- Persistir token antes do envio. Falha no envio não desfaz a persistência; usuário pode solicitar reenvio.
+- Aceite legal é persistido em transação própria.
+- Encerramento de conta é caso transversal coordenado em `application`; cada módulo mantém sua responsabilidade de anonimização/retensão.
+- `usuario` não depende de módulos de negócio. Não criar dependência de professor para autenticar; a coordenação de cadastro ocorre por application.
+
+## 9. Testes e critérios de aceite
+
+- Conta não verificada não autentica; após token válido, autentica.
+- Token expirado/reutilizado não confirma e-mail nem redefine senha.
+- Cadastro e recuperação não revelam existência de e-mail.
+- Cinco falhas geram bloqueio por 15 minutos, independentemente da existência da conta.
+- Reenvio de recuperação aplica 45 segundos e cinco por hora.
+- Logout invalida sessão; sessão expira após 30 minutos inativa.
+- Reinício da aplicação encerra sessões.
+- `/auth/me` não retorna dados completos de professor.
+- Aceite registra versão e timestamp gerado pelo servidor.
+- Testar CSRF, CORS e acesso sem sessão.
+
+## 10. Pendências
+
+- Provedor de e-mail e templates finais.
+- Política final de SameSite/origens quando a topologia de hospedagem for definida.
+- Detalhe de UX para token inválido/expirado, sem alterar a segurança definida.
