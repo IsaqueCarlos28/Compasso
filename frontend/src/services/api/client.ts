@@ -1,0 +1,63 @@
+import type { ApiError, ProblemDetails } from '../../types/api'
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '')
+const CSRF_COOKIE_NAME = 'XSRF-TOKEN'
+const CSRF_HEADER_NAME = 'X-XSRF-TOKEN'
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE'])
+
+function readCookie(name: string): string | null {
+  const prefix = `${name}=`
+  const cookie = document.cookie.split('; ').find((item) => item.startsWith(prefix))
+
+  if (!cookie) return null
+
+  try {
+    return decodeURIComponent(cookie.slice(prefix.length))
+  } catch {
+    return cookie.slice(prefix.length)
+  }
+}
+
+function createApiError(status: number, problem: ProblemDetails | null): ApiError {
+  const message = problem?.detail ?? problem?.title ?? `A API respondeu com HTTP ${status}.`
+  return Object.assign(new Error(message), { status, problem })
+}
+
+/** Central HTTP client. Session cookies are sent automatically; no bearer token is used. */
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase()
+  const headers = new Headers(init.headers)
+
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  if (!SAFE_METHODS.has(method)) {
+    const csrfToken = readCookie(CSRF_COOKIE_NAME)
+    if (csrfToken) headers.set(CSRF_HEADER_NAME, csrfToken)
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
+    ...init,
+    method,
+    headers,
+    credentials: 'include',
+  })
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') ?? ''
+    let problem: ProblemDetails | null = null
+
+    if (contentType.includes('application/problem+json')) {
+      problem = (await response.json()) as ProblemDetails
+    }
+
+    throw createApiError(response.status, problem)
+  }
+
+  if (response.status === 204 || response.headers.get('content-length') === '0') {
+    return undefined as T
+  }
+
+  return (await response.json()) as T
+}
