@@ -23,8 +23,7 @@ function createApiError(status: number, problem: ProblemDetails | null): ApiErro
   return Object.assign(new Error(message), { status, problem })
 }
 
-/** Central HTTP client. Session cookies are sent automatically; no bearer token is used. */
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function sendApiRequest(path: string, init: RequestInit): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase()
   const headers = new Headers(init.headers)
 
@@ -55,9 +54,25 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     throw createApiError(response.status, problem)
   }
 
-  if (response.status === 204 || response.headers.get('content-length') === '0') {
+  return response
+}
+
+/** JSON API client. Session cookies are sent automatically; no bearer token is used. */
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await sendApiRequest(path, init)
+
+  if (response.status === 204) return undefined as T
+
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json') && !contentType.includes('+json')) {
     return undefined as T
   }
 
   return (await response.json()) as T
+}
+
+/** Use for endpoints that return files or another non-JSON representation. */
+export async function apiDownload(path: string, init: RequestInit = {}): Promise<Blob> {
+  const response = await sendApiRequest(path, init)
+  return response.blob()
 }
