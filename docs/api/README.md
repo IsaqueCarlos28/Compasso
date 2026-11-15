@@ -1,0 +1,127 @@
+# Contrato da API — Compasso
+
+**Status:** primeira versão consolidada para revisão.  
+**Contrato formal:** [openapi.yaml](openapi.yaml) — OpenAPI 3.1.0.  
+**Escopo:** MVP vigente, conforme D-012, D-013, RF01–RF61 e RN01–RN37.
+
+## Autoridade e manutenção
+
+O arquivo `openapi.yaml` é a fonte oficial do contrato HTTP. As SPECs dos módulos explicam comportamento e critérios de aceite; não devem contradizer o OpenAPI. Se uma SPEC exigir mudança de rota, método, schema, status ou segurança, atualizar o contrato na mesma alteração.
+
+- Requisitos, regras de negócio, escopo e decisões de produto: Notion.
+- Código, testes e referência técnica: este repositório.
+- OpenAPI: fonte oficial dos contratos HTTP.
+- SPECs: especificação de comportamento e implementação por módulo.
+
+Decisões arquiteturais aprovadas não significam que as funcionalidades estejam implementadas.
+
+## Convenções gerais
+
+- Prefixo obrigatório: `/api/v1`.
+- JSON em UTF-8; propriedades em `camelCase`.
+- Recursos no plural; identificadores UUID em formato textual padrão.
+- IDs são gerados pelo backend.
+- Datas civis: `YYYY-MM-DD`. Instantes: ISO 8601 com offset. Persistência de instantes em UTC.
+- Regras de calendário e vencimento usam `America/Sao_Paulo`.
+- Sucesso sem envelope global: objeto ou array diretamente na raiz.
+- Operação concluída sem representação: `204 No Content`, sem corpo.
+- Coleções grandes usam paginação; coleções pequenas/estáticas podem retornar array direto quando indicado na operação.
+- Paginação: `page` inicia em 0; `size` padrão 20, máximo 100; `sort=campo,direcao`.
+- Empates de ordenação são desambiguados por UUID como critério secundário.
+- Filtros são query params específicos por endpoint.
+- Propriedades JSON desconhecidas são rejeitadas com `400 Bad Request`.
+- Enums são strings `UPPER_SNAKE_CASE`, independentes dos nomes Java.
+- DTOs de entrada e saída são distintos; Entities JPA nunca são expostas.
+
+## HTTP
+
+| Situação | Status |
+| --- | --- |
+| Consulta ou alteração com representação | 200 |
+| Criação de recurso | 201 |
+| Operação concluída sem conteúdo | 204 |
+| Entrada inválida / JSON inválido / propriedade desconhecida | 400 |
+| Ausência de sessão ou sessão expirada | 401 |
+| Autenticado, mas sem permissão para a operação | 403 |
+| Recurso inexistente ou pertencente a outro professor | 404 |
+| Conflito com estado atual ou regra de unicidade | 409 |
+| Limite específico excedido | 429 |
+| Erro inesperado | 500 |
+
+Não adotar 422 no MVP. Cada operação declara os status que realmente pode produzir; a tabela não significa que todo endpoint use todos eles.
+
+## Erros — RFC 9457
+
+Todos os erros são `application/problem+json`. Campos padrão: `type`, `title`, `status`, `detail`, `instance`; extensão `code` estável e, em erros de validação, `errors`.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Erro de validação",
+  "status": 400,
+  "detail": "Um ou mais campos são inválidos.",
+  "instance": "/api/v1/alunos",
+  "code": "VALIDATION_ERROR",
+  "requestId": "uuid",
+  "errors": [
+    {
+      "field": "email",
+      "code": "INVALID_FORMAT",
+      "message": "Informe um endereço de e-mail válido."
+    }
+  ]
+}
+```
+
+O servidor gera um identificador de correlação, devolve-o no header `X-Request-Id` e inclui o mesmo valor como `requestId` no Problem Details. Não aceitar identificador arbitrário do cliente como fonte confiável. Nunca incluir stack trace, SQL, classes internas, tokens ou credenciais.
+
+## Paginação
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 20,
+  "totalElements": 45,
+  "totalPages": 3,
+  "first": true,
+  "last": false
+}
+```
+
+Quando a operação for paginada, os metadados acima são obrigatórios. O critério UUID secundário garante ordenação estável entre páginas.
+
+## Autenticação e sessão
+
+- Spring Security stateful; cookie `JSESSIONID`, HttpOnly.
+- Sessão em memória, expiração após 30 minutos de inatividade, uma instância no MVP.
+- `POST /auth/logout` invalida a sessão.
+- Reinício da aplicação encerra sessões existentes.
+- JWT, Redis e sessões distribuídas estão fora do MVP.
+- Endpoints administrativos exigem sessão, salvo exceção explicitamente pública.
+- CSRF permanece habilitado: cookie `XSRF-TOKEN`, header `X-XSRF-TOKEN`.
+- CORS permite origens explícitas e credenciais; nunca wildcard com credenciais.
+- `SameSite` e origens definitivas dependem da topologia de hospedagem frontend/backend.
+- HTTPS obrigatório antes do lançamento público.
+
+## PATCH
+
+Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+json`.
+
+- Propriedade ausente: manter valor atual.
+- Propriedade com `null`: limpar quando o campo permitir.
+- Arrays são substituídos integralmente.
+- Cada schema de PATCH deve indicar quais propriedades podem ser limpas.
+- A implementação deve distinguir propriedade ausente de propriedade presente com null; DTO simples que perde essa distinção não atende ao contrato.
+
+## Validação e responsabilidade
+
+- Bean Validation: formato, presença, tamanho, limites e estrutura.
+- Services/casos de uso: regras de negócio, transições de estado, isolamento e conflitos.
+- Controllers: HTTP, binding e delegação.
+- Frontend pode validar para UX, mas backend é fonte de verdade.
+- Propriedades desconhecidas devem ser rejeitadas.
+
+## Fora do contrato MVP
+
+Não incluir endpoints de JWT/refresh, login de aluno, pagamentos online, estorno, MFA, upload de mídia, notificações automáticas, auditoria abrangente, Idempotency-Key genérico ou recursos de evoluções futuras.
