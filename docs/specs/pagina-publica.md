@@ -41,7 +41,7 @@ A14 v3.4:
 ## 5. API
 
 Contrato oficial em `docs/api/openapi.yaml`:
-- `GET /publico/perfil`: consulta autenticada da configuração completa do editor: conteúdo editorial, modalidades e canais públicos de contato lidos de `PROFESSOR`.
+- `GET /publico/perfil`: consulta autenticada da configuração editorial, modalidades e canais públicos de contato lidos de `PROFESSOR`. O frontend também consulta `GET /professor` para obter nome, razão social e CNPJ que compõem a prévia.
 - `POST /publico/perfil/publicacao`: recebe o snapshot completo aprovado (perfil, modalidades e canais públicos de contato) e persiste/publica tudo em uma única operação transacional coordenada por `application`.
 - `PATCH /professor` não altera os canais públicos de contato; evita contornar a aprovação da página. `GET /professor` pode retorná-los para consulta, mas a escrita é feita pelo caso de uso de publicação.
 - `GET /publico/{slug}`: consulta pública composta: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades vêm de `MODALIDADE_AULA`.
