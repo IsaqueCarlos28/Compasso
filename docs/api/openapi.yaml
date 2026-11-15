@@ -1137,15 +1137,21 @@ components:
       type: string
       enum: [PENDENTE, PAGO, CANCELADO]
     Cobranca:
-      allOf:
-        - $ref: '#/components/schemas/CobrancaCreate'
-        - type: object
-          required: [id, status]
-          properties:
-            id: { type: string, format: uuid }
-            status: { $ref: '#/components/schemas/StatusCobranca' }
-            recebidoEm: { type: [string, 'null'], format: date }
-            formaPagamento: { type: [string, 'null'] }
+      type: object
+      additionalProperties: false
+      required: [id, alunoId, planoId, aulaId, valor, periodoInicio, periodoFim, vencimentoEm, status, recebidoEm, formaPagamento]
+      properties:
+        id: { type: string, format: uuid }
+        alunoId: { type: string, format: uuid }
+        planoId: { type: string, format: uuid }
+        aulaId: { type: [string, 'null'], format: uuid }
+        valor: { type: number, minimum: 0 }
+        periodoInicio: { type: [string, 'null'], format: date }
+        periodoFim: { type: [string, 'null'], format: date }
+        vencimentoEm: { type: string, format: date }
+        status: { $ref: '#/components/schemas/StatusCobranca' }
+        recebidoEm: { type: [string, 'null'], format: date }
+        formaPagamento: { type: [string, 'null'] }
     PublicPage:
       type: object
       additionalProperties: false
