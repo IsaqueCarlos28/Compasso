@@ -1,6 +1,8 @@
 # Secrets and environment
 .env
 .env.*
+# The encrypted team environment is intentionally versioned; plaintext .env files remain ignored.
+!backend/.env.enc
 !.env.example
 *.pem
 *.key

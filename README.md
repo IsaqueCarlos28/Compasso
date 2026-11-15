@@ -25,7 +25,7 @@ Não duplique requisitos no README. Quando uma decisão do Notion afetar o códi
 
 ## Começando
 
-Consulte o [README do backend](backend/README.md) para instruções de execução local.
+Consulte o [guia de Setup Local](docs/SETUP.md) para preparar o ambiente e executar o backend pelo terminal, inclusive em Windows sem acesso de administrador. O [README do backend](backend/README.md) contém detalhes específicos da API.
 
 Outras referências:
 - [Contribuição](CONTRIBUTING.md)

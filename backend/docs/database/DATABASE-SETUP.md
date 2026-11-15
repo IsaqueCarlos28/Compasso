@@ -33,13 +33,11 @@ Não use Transaction Pooler para executar migrations Flyway que dependam de comp
 
 ## Configurar o Backend
 
-1. Copie `.env.example` para `.env` na pasta `backend`.
-2. Preencha `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
-3. Inicie a aplicação pela IDE ou pelo Maven Wrapper.
-4. O Spring Boot carrega o arquivo `.env` local quando presente.
-5. O arquivo `.env` é ignorado pelo Git e nunca deve ser enviado em commits.
+O arquivo `backend/.env.enc` é versionado no Git e contém as variáveis de desenvolvimento criptografadas com `age`. A senha é compartilhada separadamente com integrantes autorizados. Consulte o README do Backend para os passos completos de geração, atualização e inicialização com os scripts PowerShell 7.
 
-Variáveis do ambiente da máquina/IDE têm precedência sobre os valores do arquivo local.
+O script de inicialização descriptografa o arquivo em memória, define as variáveis no processo e inicia o Maven Wrapper sem criar `.env` em texto puro. Para configuração individual manual, copie `.env.example` para `.env` na pasta `backend`, preencha as variáveis e inicie a aplicação pela IDE ou pelo Maven Wrapper.
+
+O Spring Boot carrega o arquivo `.env` local quando presente. Variáveis do ambiente da máquina/IDE têm precedência sobre os valores do arquivo local. O `.env` em texto puro é ignorado pelo Git e nunca deve ser enviado em commits. O `backend/.env.enc` é a exceção intencional: deve ser versionado.
 
 **Build e execução:** use sempre o Maven Wrapper versionado em `backend/mvnw` e `backend/mvnw.cmd`, a partir da pasta `backend`. Não é necessário Maven global. O Wrapper baixa a distribuição Maven fixada no repositório, mas exige JDK 21 instalado e configurado.
 
@@ -89,7 +87,7 @@ Antes de aplicar uma migration no banco compartilhado:
 ## Segurança
 
 Nunca:
-- versione o arquivo `.env`;
+- versione o arquivo `.env` em texto puro;
 - compartilhe senha ou connection string em canais públicos;
 - use dados pessoais reais;
 - utilize credenciais de produção no ambiente de desenvolvimento;
