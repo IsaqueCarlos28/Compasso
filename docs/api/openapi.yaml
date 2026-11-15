@@ -103,6 +103,13 @@ components:
         type: string
         pattern: "^[A-Za-z][A-Za-z0-9]*,(asc|desc)$"
         example: "nome,asc"
+    CsrfToken:
+      name: X-XSRF-TOKEN
+      in: header
+      description: Token CSRF correspondente ao cookie XSRF-TOKEN; obrigatório em operações que alteram estado.
+      required: true
+      schema:
+        type: string
   responses:
     BadRequest:
       description: Requisição inválida ou falha de validação.
