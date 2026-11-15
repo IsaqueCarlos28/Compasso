@@ -51,7 +51,13 @@ public class TentativasEmailInexistente {
             }
 
             marcos.removeIf(momento -> !momento.plus(JANELA).isAfter(agora));
-            marcos.addLast(agora);
+
+            // Registra apenas enquanto a fila ainda está abaixo do limite de
+            // tentativas; com o limite atingido, a tentativa entra no fluxo de
+            // bloqueio sem acrescentar novo timestamp.
+            if (marcos.size() < Usuario.MAXIMO_TENTATIVAS) {
+                marcos.addLast(agora);
+            }
 
             if (marcos.size() >= Usuario.MAXIMO_TENTATIVAS) {
                 Instant liberaEm = marcos.peekFirst().plus(JANELA);
@@ -66,6 +72,17 @@ public class TentativasEmailInexistente {
     int entradasRegistradas() {
         synchronized (trava) {
             return tentativas.size();
+        }
+    }
+
+    /**
+     * Exposto apenas para os testes verificarem a quantidade de timestamps
+     * registrados para um e-mail específico.
+     */
+    int timestampsRegistrados(String email) {
+        synchronized (trava) {
+            Deque<Instant> marcos = tentativas.get(email);
+            return marcos == null ? 0 : marcos.size();
         }
     }
 

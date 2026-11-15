@@ -30,12 +30,31 @@ class TentativasEmailInexistenteTest {
         assertThatThrownBy(() -> tentativas.registrarFalha("a@exemplo.test", relogio.instant()))
                 .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
                     assertThat(excecao.code()).isEqualTo(ErrorCodes.ACCOUNT_LOCKED);
-                    assertThat(excecao.segundosDeEspera()).isGreaterThan(0L);
+                    assertThat(excecao.segundosDeEspera()).isEqualTo(900L);
                 });
+
+        assertThat(tentativas.timestampsRegistrados("a@exemplo.test")).isEqualTo(Usuario.MAXIMO_TENTATIVAS);
     }
 
     @Test
-    void liberaNovamenteDepoisDaJanelaDeBloqueio() {
+    void sextaTentativaDuranteBloqueioNaoAdicionaNovoTimestamp() {
+        for (int falha = 1; falha < Usuario.MAXIMO_TENTATIVAS; falha++) {
+            tentativas.registrarFalha("a@exemplo.test", relogio.instant());
+        }
+
+        assertThatThrownBy(() -> tentativas.registrarFalha("a@exemplo.test", relogio.instant()))
+                .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
+                    assertThat(excecao.code()).isEqualTo(ErrorCodes.ACCOUNT_LOCKED);
+                });
+
+        assertThatThrownBy(() -> tentativas.registrarFalha("a@exemplo.test", relogio.instant()))
+                .isInstanceOf(LimiteExcedidoException.class);
+
+        assertThat(tentativas.timestampsRegistrados("a@exemplo.test")).isEqualTo(Usuario.MAXIMO_TENTATIVAS);
+    }
+
+    @Test
+    void tentativasDuranteBloqueioMantemFilaEAlcanciamQuantidadeDeTimestamps() {
         for (int falha = 1; falha < Usuario.MAXIMO_TENTATIVAS; falha++) {
             tentativas.registrarFalha("b@exemplo.test", relogio.instant());
         }
@@ -43,15 +62,53 @@ class TentativasEmailInexistenteTest {
         assertThatThrownBy(() -> tentativas.registrarFalha("b@exemplo.test", relogio.instant()))
                 .isInstanceOf(LimiteExcedidoException.class);
 
+        for (int tentativa = 0; tentativa < 100; tentativa++) {
+            assertThatThrownBy(() -> tentativas.registrarFalha("b@exemplo.test", relogio.instant()))
+                    .isInstanceOf(LimiteExcedidoException.class);
+        }
+
+        assertThat(tentativas.timestampsRegistrados("b@exemplo.test")).isEqualTo(Usuario.MAXIMO_TENTATIVAS);
+    }
+
+    @Test
+    void bloqueioCalculaTempoRestanteAPartirDaTentativaMaisAntiga() {
+        for (int falha = 1; falha < Usuario.MAXIMO_TENTATIVAS; falha++) {
+            tentativas.registrarFalha("c@exemplo.test", relogio.instant());
+        }
+
+        assertThatThrownBy(() -> tentativas.registrarFalha("c@exemplo.test", relogio.instant()))
+                .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
+                    assertThat(excecao.segundosDeEspera()).isEqualTo(900L);
+                });
+
+        relogio.avancar(Duration.ofMinutes(10));
+
+        assertThatThrownBy(() -> tentativas.registrarFalha("c@exemplo.test", relogio.instant()))
+                .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
+                    assertThat(excecao.segundosDeEspera()).isEqualTo(300L);
+                });
+    }
+
+    @Test
+    void liberaNovamenteDepoisDaJanelaDeBloqueio() {
+        for (int falha = 1; falha < Usuario.MAXIMO_TENTATIVAS; falha++) {
+            tentativas.registrarFalha("d@exemplo.test", relogio.instant());
+        }
+
+        assertThatThrownBy(() -> tentativas.registrarFalha("d@exemplo.test", relogio.instant()))
+                .isInstanceOf(LimiteExcedidoException.class);
+
         relogio.avancar(Usuario.DURACAO_BLOQUEIO.plusSeconds(1));
 
-        assertThatCode(() -> tentativas.registrarFalha("b@exemplo.test", relogio.instant()))
+        assertThatCode(() -> tentativas.registrarFalha("d@exemplo.test", relogio.instant()))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void removeEntradasExpiradasAoAtingirOLimiteDeMemoria() {
-        preencherAteOLimite();
+        for (int indice = 0; indice < TentativasEmailInexistente.LIMITE_ENTRADAS; indice++) {
+            tentativas.registrarFalha("email-" + indice + "@exemplo.test", relogio.instant());
+        }
 
         assertThat(tentativas.entradasRegistradas()).isEqualTo(TentativasEmailInexistente.LIMITE_ENTRADAS);
 
@@ -65,7 +122,9 @@ class TentativasEmailInexistenteTest {
 
     @Test
     void recusaNovasChavesSemCrescerQuandoOLimiteEstaCheioENadaExpirou() {
-        preencherAteOLimite();
+        for (int indice = 0; indice < TentativasEmailInexistente.LIMITE_ENTRADAS; indice++) {
+            tentativas.registrarFalha("email-" + indice + "@exemplo.test", relogio.instant());
+        }
 
         assertThatThrownBy(() -> tentativas.registrarFalha("excedente@exemplo.test", relogio.instant()))
                 .isInstanceOfSatisfying(LimiteExcedidoException.class,
@@ -76,17 +135,13 @@ class TentativasEmailInexistenteTest {
 
     @Test
     void chavesJaRegistradasContinuamContandoMesmoComOMapaCheio() {
-        preencherAteOLimite();
+        for (int indice = 0; indice < TentativasEmailInexistente.LIMITE_ENTRADAS; indice++) {
+            tentativas.registrarFalha("email-" + indice + "@exemplo.test", relogio.instant());
+        }
 
         assertThatCode(() -> tentativas.registrarFalha("email-0@exemplo.test", relogio.instant()))
                 .doesNotThrowAnyException();
 
         assertThat(tentativas.entradasRegistradas()).isEqualTo(TentativasEmailInexistente.LIMITE_ENTRADAS);
-    }
-
-    private void preencherAteOLimite() {
-        for (int indice = 0; indice < TentativasEmailInexistente.LIMITE_ENTRADAS; indice++) {
-            tentativas.registrarFalha("email-" + indice + "@exemplo.test", relogio.instant());
-        }
     }
 }
