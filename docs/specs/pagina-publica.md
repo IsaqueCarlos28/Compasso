@@ -41,13 +41,14 @@ A14 v3.4:
 ## 5. API
 
 Contrato oficial em `docs/api/openapi.yaml`:
-- `GET /publico/perfil`: consulta autenticada da configuração editorial persistida (`PERFIL_PUBLICO` e modalidades), sem duplicar os canais de contato mantidos em `PROFESSOR`. O frontend consulta também `GET /professor` para montar o editor e a prévia com os canais gerais.
-- `POST /publico/perfil/publicacao`: recebe o conteúdo editorial completo aprovado (perfil e modalidades) e persiste/publica a configuração em uma única operação transacional. Os canais gerais de contato são editados em `PATCH /professor`.
+- `GET /publico/perfil`: consulta autenticada da configuração completa do editor: conteúdo editorial, modalidades e canais públicos de contato lidos de `PROFESSOR`.
+- `POST /publico/perfil/publicacao`: recebe o snapshot completo aprovado (perfil, modalidades e canais públicos de contato) e persiste/publica tudo em uma única operação transacional coordenada por `application`.
+- `PATCH /professor` não altera os canais públicos de contato; evita contornar a aprovação da página. `GET /professor` pode retorná-los para consulta, mas a escrita é feita pelo caso de uso de publicação.
 - `GET /publico/{slug}`: consulta pública composta: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades vêm de `MODALIDADE_AULA`.
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo.
 - `GET /publico/indicadores`: totais autenticados.
 
-Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui integralmente a configuração editorial e representa o snapshot completo das modalidades gerenciadas no editor. IDs informados identificam modalidades existentes do mesmo professor; modalidades sem ID são novas. Modalidades existentes omitidas do snapshot deixam de ser publicadas (`publicada=false`), sem exclusão física, pois podem estar referenciadas por aulas. Os canais gerais de contato são editados em `PATCH /professor`.
+Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui integralmente a configuração editorial e representa o snapshot completo das modalidades e dos canais públicos de contato gerenciados no editor. IDs informados identificam modalidades existentes do mesmo professor; modalidades sem ID são novas. Modalidades existentes omitidas do snapshot deixam de ser publicadas (`publicada=false`), sem exclusão física, pois podem estar referenciadas por aulas. Os canais gerais de contato ficam armazenados em `PROFESSOR`, mas só são alterados por esta operação de publicação.
 
 ## 6. Validações e erros
 
@@ -73,7 +74,8 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - Módulo pode consultar dados de professor via Service público.
 - Não expor repositórios de professor.
 - O frontend mantém localmente os valores editados e monta a prévia sem persistência. Rejeitar a prévia, cancelar a edição ou sair do editor descarta esse estado sem chamada de escrita.
-- Ao aprovar, o frontend envia o snapshot completo de perfil e modalidades para `POST /publico/perfil/publicacao`. O backend valida o snapshot e persiste perfil, modalidades e estado publicado em uma única transação. Canais gerais exibidos na prévia vêm de `GET /professor` e são salvos separadamente por `PATCH /professor`.
+- Os canais públicos (`email_contato`, `telefone_contato`, `instagram_url`) permanecem armazenados em `PROFESSOR`, mas são atualizados somente pela operação de publicação para não contornar RF09/RF10.
+- Ao aprovar, o frontend envia o snapshot completo de perfil, modalidades e canais públicos para `POST /publico/perfil/publicacao`. A camada `application` coordena, em uma única transação, a persistência do perfil e das modalidades no módulo `pagina_publica` e dos canais públicos no módulo `professor`. Se qualquer etapa falhar, tudo é revertido e a página anterior permanece disponível.
 - Se a validação ou persistência falhar, a transação inteira é revertida e a versão pública anterior permanece disponível.
 - Modalidades removidas do snapshot completo são despublicadas, não excluídas fisicamente, para preservar vínculos históricos com aulas.
 - Não existe histórico de versões nem restauração de publicação no MVP.
