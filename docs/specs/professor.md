@@ -12,7 +12,7 @@ Manter os dados cadastrais e de identificação do titular da conta. Conteúdo e
 
 - Consultar dados do professor autenticado.
 - Editar dados cadastrais permitidos.
-- Fornecer dados necessários ao conteúdo público, respeitando o que pode ser publicado.
+- Fornecer e permitir editar os canais públicos de contato definidos na A14: e-mail, telefone/WhatsApp e Instagram.
 - Manter vínculo único entre usuário e professor.
 
 ## 3. Regras de negócio
@@ -21,7 +21,8 @@ Manter os dados cadastrais e de identificação do titular da conta. Conteúdo e
 - O professor autenticado é identificado pela sessão; nunca aceitar `professorId` do cliente para escolher o titular dos dados.
 - O CNPJ é obrigatório, único, normalizado para 14 dígitos e validado inclusive por dígitos verificadores conforme A14.
 - Nome, razão social e CNPJ são dados do titular; e-mail/telefone de contato e Instagram são opcionais conforme A14.
-- Página pública só expõe os campos explicitamente previstos em RF32/RN33; dados internos do professor não são automaticamente públicos.
+- Na A14 v3.4, `email_contato`, `telefone_contato` e `instagram_url` são descritos como canais de contato destinados à exibição pública (RF08). Esses campos são mantidos neste módulo e editados por `PATCH /professor`; o módulo `pagina_publica` os consulta pelo Service público para compor o DTO da página.
+- A exposição pública é restrita aos campos explicitamente previstos em RF32/RN33 e ao conteúdo de contato configurado; não serializar a entidade `Professor` nem expor atributos internos.
 - O módulo não gerencia modalidades, publicação, slug ou analytics.
 
 ## 4. Modelo e persistência
@@ -61,6 +62,7 @@ Contrato detalhado em `docs/api/openapi.yaml`.
 - `usuario` não depende de `professor`; cadastro inicial que cria ambos é coordenado por `application`.
 - Outros módulos podem consultar professor por Services públicos.
 - Alterações cadastrais simples usam transação local.
+- `pagina_publica` pode consultar os dados de contato por Service público; `professor` não depende de `pagina_publica`.
 
 ## 9. Testes e critérios de aceite
 
