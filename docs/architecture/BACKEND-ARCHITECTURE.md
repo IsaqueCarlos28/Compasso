@@ -76,6 +76,7 @@ Exemplos de operações transversais:
 - Cancelar aula e cancelar cobrança pendente correspondente.
 - Criar plano e primeira cobrança, quando aplicável.
 - Criar aulas recorrentes e cobranças correspondentes, quando aplicável.
+- Publicar a página pública: atualizar conteúdo de `PERFIL_PUBLICO` e modalidades em `pagina_publica` e canais públicos de contato armazenados em `PROFESSOR`, na mesma transação. A prévia é local no frontend; a publicação aprovada é a única operação que persiste essas alterações.
 
 Respeitar a ordem de locks já definida no domínio, incluindo plano antes de aula. Não manter transação aberta durante chamadas externas.
 
