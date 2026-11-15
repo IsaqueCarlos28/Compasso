@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -79,10 +80,24 @@ public abstract class AbstractApiIntegrationTest {
         return CnpjTestFactory.gerar(SEQUENCIA.incrementAndGet());
     }
 
+    protected static String cnpjAlfanumericoUnico() {
+        return CnpjTestFactory.gerarAlfanumerico(SEQUENCIA.incrementAndGet());
+    }
+
     /** Obtém o par cookie/header CSRF a partir de uma requisição pública. */
     protected Csrf csrf() throws Exception {
-        MvcResult resultado = mockMvc.perform(get("/api/v1/auth/me")).andReturn();
-        Cookie cookie = resultado.getResponse().getCookie("XSRF-TOKEN");
+        return csrfDaResposta(mockMvc.perform(get("/api/v1/auth/me")).andReturn());
+    }
+
+    /**
+     * Extrai o último cookie CSRF emitido na resposta. O login rotaciona o
+     * token e pode acrescentar um novo Set-Cookie à resposta.
+     */
+    protected static Csrf csrfDaResposta(MvcResult resultado) {
+        Cookie cookie = Arrays.stream(resultado.getResponse().getCookies())
+                .filter(candidato -> "XSRF-TOKEN".equals(candidato.getName()))
+                .reduce((primeiro, segundo) -> segundo)
+                .orElse(null);
 
         assertThat(cookie).as("cookie XSRF-TOKEN").isNotNull();
         assertThat(cookie.isHttpOnly()).as("cookie CSRF legível pelo JavaScript do frontend").isFalse();
@@ -105,9 +120,39 @@ public abstract class AbstractApiIntegrationTest {
     }
 
     protected ResultActions postJsonSemCsrf(String caminho, Map<String, Object> corpo) throws Exception {
-        return mockMvc.perform(post(caminho)
+        return postJsonSemCsrf(caminho, corpo, null);
+    }
+
+    protected ResultActions postJsonSemCsrf(String caminho, Map<String, Object> corpo, MockHttpSession sessao)
+            throws Exception {
+        MockHttpServletRequestBuilder requisicao = post(caminho)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(corpo)));
+                .content(objectMapper.writeValueAsString(corpo));
+
+        if (sessao != null) {
+            requisicao.session(sessao);
+        }
+
+        return mockMvc.perform(requisicao);
+    }
+
+    /**
+     * Envia POST com cookie e header CSRF escolhidos individualmente, para
+     * cobrir cenários de par divergente.
+     */
+    protected ResultActions postJsonComTokensCsrf(String caminho, Map<String, Object> corpo,
+            String tokenCookie, String tokenHeader, MockHttpSession sessao) throws Exception {
+        MockHttpServletRequestBuilder requisicao = post(caminho)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(corpo))
+                .cookie(new Cookie("XSRF-TOKEN", tokenCookie))
+                .header("X-XSRF-TOKEN", tokenHeader);
+
+        if (sessao != null) {
+            requisicao.session(sessao);
+        }
+
+        return mockMvc.perform(requisicao);
     }
 
     protected ResultActions getJson(String caminho, MockHttpSession sessao) throws Exception {
@@ -145,19 +190,23 @@ public abstract class AbstractApiIntegrationTest {
         return ultimoToken(email, "Recuperação de senha do Compasso");
     }
 
-    protected MockHttpSession login(String email, String senha, Csrf csrf) throws Exception {
+    protected SessaoAutenticada login(String email, String senha, Csrf csrf) throws Exception {
         MvcResult resultado = postJson(CAMINHO_LOGIN, Map.of("email", email, "senha", senha), csrf, null)
                 .andExpect(status().isNoContent())
                 .andReturn();
 
-        return sessaoDo(resultado);
+        return new SessaoAutenticada(sessaoDo(resultado), csrfDaResposta(resultado));
     }
 
     /** Cadastra, confirma o e-mail e autentica a conta de teste. */
     protected ContaTeste contaAutenticada() throws Exception {
+        return contaAutenticada(cnpjUnico());
+    }
+
+    /** Variante que permite escolher o CNPJ, por exemplo alfanumérico. */
+    protected ContaTeste contaAutenticada(String cnpj) throws Exception {
         Csrf csrf = csrf();
         String email = emailUnico();
-        String cnpj = cnpjUnico();
 
         registrar(email, SENHA_PADRAO, cnpj, csrf);
 
@@ -165,13 +214,17 @@ public abstract class AbstractApiIntegrationTest {
         postJson("/api/v1/auth/verify-email", Map.of("token", tokenVerificacao), csrf, null)
                 .andExpect(status().isNoContent());
 
-        MockHttpSession sessao = login(email, SENHA_PADRAO, csrf);
+        SessaoAutenticada login = login(email, SENHA_PADRAO, csrf);
 
-        return new ContaTeste(email, SENHA_PADRAO, cnpj, sessao, csrf);
+        return new ContaTeste(email, SENHA_PADRAO, cnpj, login.sessao(), login.csrf());
     }
 
     protected void aceitarDocumentosLegais(ContaTeste conta) throws Exception {
-        postJson("/api/v1/legal/acceptances", versoesLegais(), conta.csrf(), conta.sessao())
+        aceitarDocumentosLegais(conta.sessao(), conta.csrf());
+    }
+
+    protected void aceitarDocumentosLegais(MockHttpSession sessao, Csrf csrf) throws Exception {
+        postJson("/api/v1/legal/acceptances", versoesLegais(), csrf, sessao)
                 .andExpect(status().isNoContent());
     }
 
@@ -209,6 +262,9 @@ public abstract class AbstractApiIntegrationTest {
     }
 
     protected record Csrf(String token) {
+    }
+
+    protected record SessaoAutenticada(MockHttpSession sessao, Csrf csrf) {
     }
 
     protected record ContaTeste(String email, String senha, String cnpj, MockHttpSession sessao, Csrf csrf) {

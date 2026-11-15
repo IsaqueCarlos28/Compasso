@@ -9,9 +9,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -324,6 +332,214 @@ class AuthApiTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("RESEND_TOO_SOON"))
                 .andExpect(header().exists("Retry-After"));
+    }
+
+    @Test
+    void registroComCnpjAlfanumericoValidoAceitaEConsultaLoNormalizado() throws Exception {
+        String cnpj = cnpjAlfanumericoUnico();
+
+        assertThat(cnpj).hasSize(14).containsPattern("[A-Z]");
+
+        ContaTeste conta = contaAutenticada(cnpj);
+        aceitarDocumentosLegais(conta);
+
+        getJson("/api/v1/professor", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cnpj").value(cnpj));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT cnpj FROM professor WHERE cnpj = ?", String.class, cnpj))
+                .isEqualTo(cnpj);
+    }
+
+    @Test
+    void registroComCnpjAlfanumericoComDigitoVerificadorInvalidoRetorna400() throws Exception {
+        String valido = cnpjAlfanumericoUnico();
+        char ultimoDigito = valido.charAt(13);
+        String invalido = valido.substring(0, 13) + (ultimoDigito == '0' ? '1' : '0');
+
+        postJson("/api/v1/auth/register", registro(emailUnico(), SENHA_PADRAO, invalido), csrf(), null)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("cnpj"))
+                .andExpect(jsonPath("$.errors[0].code").value("CNPJ_INVALID"));
+    }
+
+    @Test
+    void registroComCnpjAlfanumericoEmMinusculasRetorna400DeFormato() throws Exception {
+        String minusculo = cnpjAlfanumericoUnico().toLowerCase();
+
+        postJson("/api/v1/auth/register", registro(emailUnico(), SENHA_PADRAO, minusculo), csrf(), null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("cnpj"))
+                .andExpect(jsonPath("$.errors[0].code").value("INVALID_FORMAT"));
+    }
+
+    @Test
+    void registroComSenhaAcimaDeSetentaEDoisBytesRetorna400() throws Exception {
+        String senha = "Senha1" + "á".repeat(34);
+
+        assertThat(senha.getBytes(StandardCharsets.UTF_8)).hasSize(74);
+
+        postJson("/api/v1/auth/register", registro(emailUnico(), senha, cnpjUnico()), csrf(), null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("senha"))
+                .andExpect(jsonPath("$.errors[0].code").value("PASSWORD_TOO_LONG"));
+    }
+
+    @Test
+    void registroComSenhaMultibyteDentroDoLimiteEhAceitoEPodeAutenticar() throws Exception {
+        Csrf csrf = csrf();
+        String email = emailUnico();
+        String senha = "Senha1" + "á".repeat(33);
+
+        assertThat(senha).hasSizeLessThan(72);
+        assertThat(senha.getBytes(StandardCharsets.UTF_8)).hasSize(72);
+
+        registrar(email, senha, cnpjUnico(), csrf);
+        postJson("/api/v1/auth/verify-email", Map.of("token", tokenDeVerificacao(email)), csrf, null)
+                .andExpect(status().isNoContent());
+
+        login(email, senha, csrf);
+    }
+
+    @Test
+    void verificacaoComTokenJaConsumidoRetorna409() throws Exception {
+        Csrf csrf = csrf();
+        String email = emailUnico();
+        registrar(email, SENHA_PADRAO, cnpjUnico(), csrf);
+
+        String token = tokenDeVerificacao(email);
+        postJson("/api/v1/auth/verify-email", Map.of("token", token), csrf, null)
+                .andExpect(status().isNoContent());
+
+        postJson("/api/v1/auth/verify-email", Map.of("token", token), csrf, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID_OR_EXPIRED"));
+    }
+
+    @Test
+    void verificacaoComTokenExpiradoRetorna409() throws Exception {
+        Csrf csrf = csrf();
+        String email = emailUnico();
+        registrar(email, SENHA_PADRAO, cnpjUnico(), csrf);
+
+        String token = tokenDeVerificacao(email);
+        jdbcTemplate.update("""
+                UPDATE token_conta t
+                   SET expira_em = now() - interval '2 hours'
+                  FROM usuario u
+                 WHERE u.id_usuario = t.usuario_id
+                   AND u.email = ?
+                   AND t.tipo = 'verificacao_email'
+                """, email);
+
+        postJson("/api/v1/auth/verify-email", Map.of("token", token), csrf, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID_OR_EXPIRED"));
+    }
+
+    @Test
+    void consumoConcorrenteDoMesmoTokenAceitaApenasUmaRequisicao() throws Exception {
+        Csrf csrf = csrf();
+        String email = emailUnico();
+        registrar(email, SENHA_PADRAO, cnpjUnico(), csrf);
+        String token = tokenDeVerificacao(email);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch largada = new CountDownLatch(1);
+        try {
+            Callable<Integer> requisicao = () -> {
+                largada.await(10, TimeUnit.SECONDS);
+                return postJson("/api/v1/auth/verify-email", Map.of("token", token), csrf, null)
+                        .andReturn().getResponse().getStatus();
+            };
+
+            Future<Integer> primeira = executor.submit(requisicao);
+            Future<Integer> segunda = executor.submit(requisicao);
+            largada.countDown();
+
+            assertThat(List.of(
+                    primeira.get(20, TimeUnit.SECONDS),
+                    segunda.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(204, 409);
+        } finally {
+            largada.countDown();
+            executor.shutdownNow();
+        }
+
+        Integer verificados = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM usuario
+                 WHERE email = ? AND email_verificado_em IS NOT NULL
+                """, Integer.class, email);
+        assertThat(verificados).isEqualTo(1);
+    }
+
+    @Test
+    void loginRotacionaTokenCsrfEExigeNovoParEmOperacoesProtegidas() throws Exception {
+        Csrf csrfAntesDoLogin = csrf();
+        String email = emailUnico();
+        registrar(email, SENHA_PADRAO, cnpjUnico(), csrfAntesDoLogin);
+        postJson("/api/v1/auth/verify-email", Map.of("token", tokenDeVerificacao(email)),
+                csrfAntesDoLogin, null)
+                .andExpect(status().isNoContent());
+
+        MvcResult resultado = postJson(CAMINHO_LOGIN,
+                Map.of("email", email, "senha", SENHA_PADRAO), csrfAntesDoLogin, null)
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        MockHttpSession sessao = sessaoDo(resultado);
+        Csrf csrfDepoisDoLogin = csrfDaResposta(resultado);
+
+        assertThat(csrfDepoisDoLogin.token())
+                .as("login deve emitir um novo token CSRF")
+                .isNotEqualTo(csrfAntesDoLogin.token());
+
+        postJsonComTokensCsrf("/api/v1/legal/acceptances", versoesLegais(),
+                csrfDepoisDoLogin.token(), csrfAntesDoLogin.token(), sessao)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        postJson("/api/v1/legal/acceptances", versoesLegais(), csrfDepoisDoLogin, sessao)
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void operacaoProtegidaSemCsrfRetorna403() throws Exception {
+        ContaTeste conta = contaAutenticada();
+
+        postJsonSemCsrf("/api/v1/legal/acceptances", versoesLegais(), conta.sessao())
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void recuperacaoDeSenhaComTokenExpiradoRetorna409() throws Exception {
+        Csrf csrf = csrf();
+        ContaTeste conta = contaAutenticada();
+
+        postJson("/api/v1/auth/password-recovery", Map.of("email", conta.email()), csrf, null)
+                .andExpect(status().isAccepted());
+
+        String token = tokenDeRecuperacao(conta.email());
+        jdbcTemplate.update("""
+                UPDATE token_conta t
+                   SET expira_em = now() - interval '2 hours'
+                  FROM usuario u
+                 WHERE u.id_usuario = t.usuario_id
+                   AND u.email = ?
+                   AND t.tipo = 'recuperacao_senha'
+                """, conta.email());
+
+        postJson("/api/v1/auth/password-recovery/confirm",
+                Map.of("token", token, "novaSenha", "NovaSenha123"), csrf, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID_OR_EXPIRED"));
     }
 
     private void assertProblemaCompleto(MvcResult resultado) throws Exception {

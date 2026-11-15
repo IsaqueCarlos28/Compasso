@@ -29,11 +29,12 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - Respostas de cadastro, recuperação e reenvio não devem permitir enumeração de e-mails.
 - Após cinco tentativas inválidas consecutivas, bloquear por 15 minutos. O contador deve ser reiniciado conforme o comportamento de autenticação bem-sucedida/expiração do bloqueio definido no RF01; não ampliar para bloqueios permanentes.
 - Tokens de verificação e recuperação são de uso único, expiram e são armazenados de forma segura (hash conforme A14/A10). Nunca devolver token na resposta HTTP; entregar pelo e-mail.
-- Senhas aceitas têm de 8 a 72 caracteres e ao menos uma letra e um dígito; não há exigência de caractere especial (decisão A1).
+- Senhas aceitas têm no mínimo 8 caracteres e no máximo 72 bytes em UTF-8, com ao menos uma letra e um dígito; não há exigência de caractere especial (decisão A1). O limite em bytes evita truncamento silencioso pelo BCrypt quando há caracteres multibyte.
 - Tokens de verificação e de recuperação têm validade máxima de 1 hora (decisão A2). Emitir novo token do mesmo tipo invalida os pendentes.
 - Reenvio de recuperação e de verificação: mínimo 45 segundos entre envios e máximo cinco por hora, por e-mail e tipo de token.
 - Versões vigentes dos documentos legais são semeadas por migration (`termos_uso` e `politica_privacidade`, versão `1.0`, decisão B2); o aceite só é registrado para a versão vigente.
 - Sessão stateful por cookie `JSESSIONID`, expiração por 30 minutos de inatividade, memória da instância (D-014, complementar à SDA-006). Logout invalida no servidor. Reinício encerra sessões.
+- O login renova o token CSRF e devolve um novo cookie `XSRF-TOKEN`; o cliente deve usar esse novo par cookie/header nas operações mutáveis seguintes. O padrão double-submit não permite revogar server-side um cookie antigo, limitação aceita no MVP.
 - A tabela física `SESSAO` permanece no schema por compatibilidade, mas não é consultada, gravada ou invalidada pela aplicação no MVP.
 - Aceite registra versão e instante do servidor; cliente não escolhe timestamp.
 - A opção “Não aceito: encerrar conta” direciona ao mesmo fluxo de encerramento, sem contornar exportação, reautenticação ou confirmação.

@@ -11,6 +11,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -48,16 +50,19 @@ public class AuthController {
     private final UsuarioService usuarioService;
     private final LegalDocumentService legalDocumentService;
     private final SecurityContextRepository securityContextRepository;
+    private final CookieCsrfTokenRepository csrfTokenRepository;
 
     public AuthController(CadastroProfessorUseCase cadastroProfessorUseCase,
             AutenticacaoService autenticacaoService, ContaService contaService, UsuarioService usuarioService,
-            LegalDocumentService legalDocumentService, SecurityContextRepository securityContextRepository) {
+            LegalDocumentService legalDocumentService, SecurityContextRepository securityContextRepository,
+            CookieCsrfTokenRepository csrfTokenRepository) {
         this.cadastroProfessorUseCase = cadastroProfessorUseCase;
         this.autenticacaoService = autenticacaoService;
         this.contaService = contaService;
         this.usuarioService = usuarioService;
         this.legalDocumentService = legalDocumentService;
         this.securityContextRepository = securityContextRepository;
+        this.csrfTokenRepository = csrfTokenRepository;
     }
 
     @PostMapping("/register")
@@ -98,6 +103,14 @@ public class AuthController {
         SecurityContextHolder.setContext(contexto);
         securityContextRepository.saveContext(contexto, request, response);
         request.getSession(true);
+
+        // Renova o token CSRF depois de autenticar. O token emitido antes do
+        // login deixa de ser o par cookie/header válido para a nova sessão; o
+        // cliente recebe um novo XSRF-TOKEN no Set-Cookie desta resposta.
+        CsrfToken novoToken = csrfTokenRepository.generateToken(request);
+        csrfTokenRepository.saveToken(novoToken, request, response);
+        request.setAttribute(CsrfToken.class.getName(), novoToken);
+        request.setAttribute(novoToken.getParameterName(), novoToken);
     }
 
     @PostMapping("/logout")

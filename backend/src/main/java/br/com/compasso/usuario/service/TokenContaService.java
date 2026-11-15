@@ -55,7 +55,10 @@ public class TokenContaService {
     @Transactional
     public UUID consumir(String tokenBruto, TipoToken tipo) {
         Instant agora = clock.instant();
-        TokenConta token = tokenContaRepository.findByTokenHashAndTipo(hash(tokenBruto), tipo)
+        // O SELECT ... FOR UPDATE serializa consumos concorrentes do mesmo token.
+        // A transação externa mantém o bloqueio até o commit, garantindo que só
+        // uma requisição veja o token ainda não utilizado.
+        TokenConta token = tokenContaRepository.buscarParaConsumo(hash(tokenBruto), tipo)
                 .orElseThrow(TokenContaService::tokenInvalido);
 
         if (token.isUsado() || token.estaExpirado(agora)) {

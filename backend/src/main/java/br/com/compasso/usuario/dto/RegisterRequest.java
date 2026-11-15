@@ -23,7 +23,8 @@ public record RegisterRequest(
         String razaoSocial,
 
         @NotBlank(message = "O CNPJ é obrigatório.")
-        @Pattern(regexp = "^[0-9]{14}$", message = "O CNPJ deve conter 14 dígitos.")
+        @Pattern(regexp = "^[0-9A-Z]{12}[0-9]{2}$",
+                message = "O CNPJ deve ter 14 caracteres: 12 alfanuméricos (A-Z ou 0-9) e 2 dígitos verificadores.")
         String cnpj,
 
         @Email(message = "Informe um endereço de e-mail de contato válido.")

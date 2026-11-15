@@ -45,6 +45,8 @@ O Spring Boot carrega o arquivo `.env` local quando presente. Variáveis do ambi
 
 A migration inicial está em `src/main/resources/db/migration/V1__create_initial_schema.sql`. Flyway é a fonte de verdade do schema; `schema-reference.sql` é apenas uma cópia de consulta para quem configurar PostgreSQL local.
 
+A `V4__allow_alphanumeric_cnpj.sql` apenas substitui a constraint de formato de CNPJ para aceitar o padrão alfanumérico oficial (`^[0-9A-Z]{12}[0-9]{2}$`). A coluna `CHAR(14)` já comporta letras e não há reescrita de dados; CNPJs numéricos existentes continuam válidos. A conferência dos dígitos verificadores permanece na aplicação. Como qualquer migration, sua execução no banco compartilhado exige coordenação e aprovação prévias.
+
 Por padrão, Flyway fica desativado ao iniciar a API. Isso evita que qualquer integrante altere o schema compartilhado sem coordenação.
 
 A pessoa autorizada a aplicar migrations deve receber credenciais específicas de DDL, preencher localmente `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e ativar o perfil `migration` apenas durante a aplicação.

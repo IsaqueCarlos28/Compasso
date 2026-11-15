@@ -1,11 +1,15 @@
 package br.com.compasso.usuario.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import br.com.compasso.shared.error.ApiException;
+import br.com.compasso.shared.error.ErrorCodes;
 
 class PasswordPolicyTest {
 
@@ -39,8 +43,53 @@ class PasswordPolicyTest {
     }
 
     @Test
-    void rejeitaSenhaAcimaDoLimiteDoBcrypt() {
-        assertThatThrownBy(() -> PasswordPolicy.validar("a1".repeat(40)))
-                .isInstanceOf(ApiException.class);
+    void aceitaSenhaAsciiComExatamenteSetentaEDoisBytes() {
+        String senha = "a1" + "b".repeat(70);
+
+        assertThat(senha.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(72);
+        assertThatCode(() -> PasswordPolicy.validar(senha)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejeitaSenhaAsciiAcimaDeSetentaEDoisBytes() {
+        assertThatThrownBy(() -> PasswordPolicy.validar("a1" + "b".repeat(71)))
+                .isInstanceOfSatisfying(ApiException.class,
+                        excecao -> assertThat(excecao.errors())
+                                .extracting(br.com.compasso.shared.error.ValidationError::code)
+                                .contains(ErrorCodes.PASSWORD_TOO_LONG));
+    }
+
+    @Test
+    void aceitaSenhaComAcentosDentroDoLimiteEmBytes() {
+        String senha = "Senha1" + "á".repeat(33);
+
+        assertThat(senha).hasSizeLessThan(72);
+        assertThat(senha.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(72);
+        assertThatCode(() -> PasswordPolicy.validar(senha)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejeitaSenhaMultibyteAcimaDoLimiteMesmoComMenosDeSetentaEDoisCaracteres() {
+        String senha = "Senha1" + "á".repeat(34);
+
+        assertThat(senha).hasSizeLessThan(72);
+        assertThat(senha.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(74);
+        assertThatThrownBy(() -> PasswordPolicy.validar(senha))
+                .isInstanceOfSatisfying(ApiException.class,
+                        excecao -> assertThat(excecao.errors())
+                                .extracting(br.com.compasso.shared.error.ValidationError::code)
+                                .contains(ErrorCodes.PASSWORD_TOO_LONG));
+    }
+
+    @Test
+    void senhaAceitaPelaPoliticaPodeSerProcessadaPeloBcryptSemTruncamento() {
+        String senha = "Senha1" + "á".repeat(33);
+        PasswordEncoder encoder = new BCryptPasswordEncoder();
+
+        PasswordPolicy.validar(senha);
+        String hash = encoder.encode(senha);
+
+        assertThat(encoder.matches(senha, hash)).isTrue();
+        assertThat(encoder.matches("Senha1" + "á".repeat(32), hash)).isFalse();
     }
 }

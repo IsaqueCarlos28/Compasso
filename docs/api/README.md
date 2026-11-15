@@ -98,8 +98,8 @@ Códigos já publicados são estáveis: podem ser adicionados, mas não renomead
 | `ACCOUNT_LOCKED` | 429 | Bloqueio por tentativas de login; acompanha `Retry-After`. |
 | `RESEND_TOO_SOON` | 429 | Espera mínima de 45 segundos entre reenvios; acompanha `Retry-After`. |
 | `RESEND_LIMIT_EXCEEDED` | 429 | Limite de cinco reenvios por hora; acompanha `Retry-After`. |
-| `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORD_TOO_WEAK` | 400 | Política de senha: 8 a 72 caracteres, ao menos uma letra e um dígito. |
-| `CNPJ_INVALID` | 400 | CNPJ com tamanho, formato ou dígitos verificadores inválidos. |
+| `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORD_TOO_WEAK` | 400 | Política de senha: no mínimo 8 caracteres, no máximo 72 bytes em UTF-8, ao menos uma letra e um dígito. |
+| `CNPJ_INVALID` | 400 | CNPJ com tamanho, formato ou dígitos verificadores inválidos. Desde 31/07/2026 o formato aceito é alfanumérico: 12 caracteres `0-9`/`A-Z` e 2 dígitos verificadores. |
 | `INTERNAL_ERROR` | 500 | Falha inesperada; detalhes internos não são expostos. |
 
 Em erros de validação, o campo `errors[].code` usa códigos de campo: `REQUIRED`, `INVALID_FORMAT`, `INVALID_LENGTH`, `OUT_OF_RANGE` e `INVALID_VALUE`.
@@ -131,7 +131,8 @@ Quando a operação for paginada, os metadados acima são obrigatórios. O crit�
 - Endpoints administrativos exigem sessão, salvo exceção explicitamente pública.
 - CSRF permanece habilitado: cookie `XSRF-TOKEN`, header `X-XSRF-TOKEN`.
 - O cliente obtém o cookie `XSRF-TOKEN` em uma requisição `GET` (por exemplo `GET /auth/me`) e reenvia o valor no header `X-XSRF-TOKEN` em toda operação mutável. Sem o par cookie/header válido, a resposta é `403`.
-- O login troca o identificador da sessão antes de autenticar, mitigando fixação de sessão.
+- O login troca o identificador da sessão antes de autenticar, mitigando fixação de sessão, e renova o token CSRF. O cliente deve usar o par cookie/header devolvido na própria resposta de login nas operações seguintes.
+- Como o CSRF usa o padrão double-submit stateless, um par cookie/header antigo ainda é aceito enquanto o cookie existir. Revogação server-side exigiria vincular o token à sessão, decisão fora do MVP.
 - CORS permite origens explícitas e credenciais; nunca wildcard com credenciais.
 - `SameSite` e origens definitivas dependem da topologia de hospedagem frontend/backend.
 - HTTPS obrigatório antes do lançamento público.
