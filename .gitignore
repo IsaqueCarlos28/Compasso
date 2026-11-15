@@ -1,8 +1,8 @@
 # Secrets and environment
 .env
 .env.*
-# Explicit: shared encrypted development credentials stay out of Git too.
-backend/.env.enc
+# The encrypted team environment is intentionally versioned; plaintext .env files remain ignored.
+!backend/.env.enc
 !.env.example
 *.pem
 *.key
