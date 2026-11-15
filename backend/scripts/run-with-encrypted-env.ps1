@@ -25,7 +25,6 @@ if ($AgeExitCode -ne 0) {
     throw "Não foi possível descriptografar o arquivo. Confira a senha e a integridade do .env.enc."
 }
 
-$AllowedName = '^[A-Za-z_][A-Za-z0-9_]*$'
 $EnvironmentNames = @()
 $OriginalEnvironment = @{}
 try {
