@@ -869,9 +869,12 @@ paths:
       tags: [Página pública]
       summary: Persistir e publicar o conteúdo aprovado da página
       description: >
-        Recebe o snapshot completo aprovado pelo professor. A prévia é mantida
-        somente no frontend e nunca é persistida como rascunho. Perfil e modalidades
-        são substituídos atomicamente; em caso de falha, a publicação anterior é mantida.
+        Recebe o snapshot completo aprovado pelo professor, incluindo conteúdo editorial,
+        modalidades e canais públicos de contato. A prévia é mantida somente no frontend
+        e nunca é persistida como rascunho. A camada application coordena, em uma única
+        transação, as alterações em PERFIL_PUBLICO, MODALIDADE_AULA e nos campos de
+        contato correspondentes em PROFESSOR. Em caso de falha, tudo é revertido e a
+        publicação anterior é mantida.
       operationId: publishPublicProfile
       requestBody:
         required: true
