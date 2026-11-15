@@ -76,6 +76,34 @@ Todos os erros são `application/problem+json`. Campos padrão: `type`, `title`,
 
 O servidor gera um identificador de correlação, devolve-o no header `X-Request-Id` e inclui o mesmo valor como `requestId` no Problem Details. Não aceitar identificador arbitrário do cliente como fonte confiável. Nunca incluir stack trace, SQL, classes internas, tokens ou credenciais.
 
+### Catálogo de códigos de erro
+
+Códigos já publicados são estáveis: podem ser adicionados, mas não renomeados. Esta tabela lista os códigos implementados e deve acompanhar a evolução dos módulos.
+
+| `code` | Status | Situação |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | 400 | Um ou mais campos inválidos; `errors` detalha cada campo. |
+| `MALFORMED_JSON` | 400 | JSON ilegível ou propriedade desconhecida. |
+| `METHOD_NOT_ALLOWED` | 405 | Método HTTP não suportado pelo recurso. |
+| `UNAUTHORIZED` | 401 | Sessão ausente ou expirada. |
+| `INVALID_CREDENTIALS` | 401 | E-mail ou senha inválidos, sem revelar existência da conta. |
+| `FORBIDDEN` | 403 | Operação não permitida, incluindo falha de CSRF. |
+| `EMAIL_NOT_VERIFIED` | 403 | Conta ainda não confirmou o e-mail. |
+| `ACCOUNT_DISABLED` | 403 | Conta encerrada ou indisponível para acesso. |
+| `LEGAL_ACCEPTANCE_REQUIRED` | 403 | Aceite dos documentos legais pendente. |
+| `NOT_FOUND` | 404 | Recurso inexistente ou pertencente a outro professor. |
+| `LEGAL_VERSION_NOT_FOUND` | 404 | Versão de documento legal não vigente. |
+| `CONFLICT` | 409 | Conflito com o estado atual ou regra de unicidade. |
+| `TOKEN_INVALID_OR_EXPIRED` | 409 | Token de conta inválido, expirado ou já utilizado. |
+| `ACCOUNT_LOCKED` | 429 | Bloqueio por tentativas de login; acompanha `Retry-After`. |
+| `RESEND_TOO_SOON` | 429 | Espera mínima de 45 segundos entre reenvios; acompanha `Retry-After`. |
+| `RESEND_LIMIT_EXCEEDED` | 429 | Limite de cinco reenvios por hora; acompanha `Retry-After`. |
+| `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORD_TOO_WEAK` | 400 | Política de senha: 8 a 72 caracteres, ao menos uma letra e um dígito. |
+| `CNPJ_INVALID` | 400 | CNPJ com tamanho, formato ou dígitos verificadores inválidos. |
+| `INTERNAL_ERROR` | 500 | Falha inesperada; detalhes internos não são expostos. |
+
+Em erros de validação, o campo `errors[].code` usa códigos de campo: `REQUIRED`, `INVALID_FORMAT`, `INVALID_LENGTH`, `OUT_OF_RANGE` e `INVALID_VALUE`.
+
 ## Paginação
 
 ```json
@@ -102,6 +130,8 @@ Quando a operação for paginada, os metadados acima são obrigatórios. O crit�
 - JWT, Redis e sessões distribuídas estão fora do MVP.
 - Endpoints administrativos exigem sessão, salvo exceção explicitamente pública.
 - CSRF permanece habilitado: cookie `XSRF-TOKEN`, header `X-XSRF-TOKEN`.
+- O cliente obtém o cookie `XSRF-TOKEN` em uma requisição `GET` (por exemplo `GET /auth/me`) e reenvia o valor no header `X-XSRF-TOKEN` em toda operação mutável. Sem o par cookie/header válido, a resposta é `403`.
+- O login troca o identificador da sessão antes de autenticar, mitigando fixação de sessão.
 - CORS permite origens explícitas e credenciais; nunca wildcard com credenciais.
 - `SameSite` e origens definitivas dependem da topologia de hospedagem frontend/backend.
 - HTTPS obrigatório antes do lançamento público.
