@@ -944,8 +944,8 @@ components:
     Sort:
       name: sort
       in: query
-      description: Campo permitido pelo endpoint e direção asc ou desc. UUID é desempate secundário.
-      schema: { type: string, example: nome,asc }
+      description: Campo permitido pelo endpoint e direção asc ou desc. Padrão id,asc; UUID é desempate secundário quando o campo principal difere.
+      schema: { type: string, default: id,asc, example: nome,asc }
     AlunoId:
       name: alunoId
       in: path
