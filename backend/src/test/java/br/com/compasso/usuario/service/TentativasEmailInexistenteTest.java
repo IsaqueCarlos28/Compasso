@@ -171,14 +171,47 @@ class TentativasEmailInexistenteTest {
     }
 
     @Test
+    void limpezaPorCapacidadeNaoDescartaSequenciaParcialAindaRelevante() {
+        // Quatro falhas para a chave original: sequência parcial em aberto.
+        for (int falha = 0; falha < Usuario.MAXIMO_TENTATIVAS - 1; falha++) {
+            tentativas.registrarFalha("a@exemplo.test", relogio.instant());
+        }
+
+        // Preenche o mapa até o limite de 10.000 chaves.
+        while (tentativas.entradasRegistradas() < TentativasEmailInexistente.LIMITE_ENTRADAS) {
+            tentativas.registrarFalha("email-" + tentativas.entradasRegistradas() + "@exemplo.test", relogio.instant());
+        }
+
+        // Nova chave: condição real de capacidade dispara a limpeza.
+        assertThatThrownBy(() -> tentativas.registrarFalha("novo@exemplo.test", relogio.instant()))
+                .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
+                    assertThat(excecao.code()).isEqualTo(ErrorCodes.ACCOUNT_LOCKED);
+                });
+
+        // A sequência parcial da chave original não pode ter sido descartada:
+        // a quinta falha deve iniciar o bloqueio.
+        assertThatThrownBy(() -> tentativas.registrarFalha("a@exemplo.test", relogio.instant()))
+                .isInstanceOfSatisfying(LimiteExcedidoException.class, excecao -> {
+                    assertThat(excecao.code()).isEqualTo(ErrorCodes.ACCOUNT_LOCKED);
+                    assertThat(excecao.segundosDeEspera()).isEqualTo(900L);
+                });
+    }
+
+    @Test
     void removeEntradasExpiradasAoAtingirOLimiteDeMemoria() {
         for (int indice = 0; indice < TentativasEmailInexistente.LIMITE_ENTRADAS; indice++) {
-            tentativas.registrarFalha("email-" + indice + "@exemplo.test", relogio.instant());
+            String email = "email-" + indice + "@exemplo.test";
+            try {
+                for (int falha = 0; falha < Usuario.MAXIMO_TENTATIVAS; falha++) {
+                    tentativas.registrarFalha(email, relogio.instant());
+                }
+            } catch (LimiteExcedidoException excecao) {
+                // A quinta falha registra o bloqueio; a exceção faz parte do fluxo.
+            }
+            relogio.avancar(Usuario.DURACAO_BLOQUEIO.plusSeconds(1));
         }
 
         assertThat(tentativas.entradasRegistradas()).isEqualTo(TentativasEmailInexistente.LIMITE_ENTRADAS);
-
-        relogio.avancar(Usuario.DURACAO_BLOQUEIO.plusSeconds(1));
 
         assertThatCode(() -> tentativas.registrarFalha("novo@exemplo.test", relogio.instant()))
                 .doesNotThrowAnyException();

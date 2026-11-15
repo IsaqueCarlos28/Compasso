@@ -105,12 +105,22 @@ public class TentativasEmailInexistente {
 
     private void limparExpirados(Instant agora) {
         tentativas.entrySet().removeIf(entrada -> {
-            Deque<Instant> marcos = entrada.getValue();
-            marcos.removeIf(momento -> !momento.plus(JANELA).isAfter(agora));
-            if (marcos.isEmpty()) {
-                bloqueiosAte.remove(entrada.getKey());
+            Instant liberarEm = bloqueiosAte.get(entrada.getKey());
+            boolean bloqueado = liberarEm != null && liberarEm.isAfter(agora);
+
+            if (bloqueado) {
+                // Estados bloqueados não são removidos pela limpeza.
+                return false;
             }
-            return marcos.isEmpty();
+
+            if (liberarEm != null) {
+                // Bloqueio expirado: estado de sequência encerrada pode ser removido.
+                bloqueiosAte.remove(entrada.getKey());
+                return true;
+            }
+
+            // Sequência parcial (sem bloqueio ativo) permanece registrada.
+            return false;
         });
     }
 }
