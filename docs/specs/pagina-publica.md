@@ -21,8 +21,8 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 
 - Página apresenta modalidades previstas: violão individual, técnica vocal individual, aulas em grupo e personalizadas (RN31).
 - Valores são opcionais; chave mostrar valores desligada por padrão. Se desligada, não exibir valores nem data de atualização. Se ligada, mostrar valores e data de atualização (RN32).
-- Exibir nome ou razão social, CNPJ e contato do professor conforme RN33/RF32.
-- CTA abre conversa de WhatsApp com número e mensagem configurados pelo professor (RN34).
+- Exibir nome ou razão social, CNPJ e canais de contato conforme RN33/RF32. `email_contato`, `telefone_contato` e `instagram_url` pertencem a `PROFESSOR` e são editados no módulo `professor`.
+- CTA abre conversa de WhatsApp com `whatsapp_numero` e `whatsapp_mensagem` configurados em `PERFIL_PUBLICO` (RF07/RN34).
 - Página pública não exige login e deve funcionar desde 320 px.
 - Somente conteúdo efetivamente publicado é visível ao visitante. Prévia não altera a versão pública e não conta no analytics.
 - Não publicar dados de alunos, responsáveis, menores, agenda, pagamentos, credenciais ou dados internos.
@@ -41,9 +41,9 @@ A14 v3.4:
 ## 5. API
 
 Contrato oficial em `docs/api/openapi.yaml`:
-- `GET /publico/perfil`: consulta autenticada da configuração atualmente persistida, incluindo modalidades e indicador de publicação.
-- `POST /publico/perfil/publicacao`: recebe o conteúdo completo aprovado pelo professor e persiste/publica a configuração em uma única operação transacional.
-- `GET /publico/{slug}`: consulta pública da versão publicada, sem sessão.
+- `GET /publico/perfil`: consulta autenticada da configuração editorial persistida (`PERFIL_PUBLICO` e modalidades), sem duplicar os canais de contato mantidos em `PROFESSOR`.
+- `POST /publico/perfil/publicacao`: recebe o conteúdo editorial completo aprovado (perfil e modalidades) e persiste/publica a configuração em uma única operação transacional. Os canais gerais de contato são editados em `PATCH /professor`.
+- `GET /publico/{slug}`: consulta pública composta: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades vêm de `MODALIDADE_AULA`.
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo.
 - `GET /publico/indicadores`: totais autenticados.
 
@@ -94,6 +94,6 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 
 ## 10. Pendências
 
-- Durante a implementação, conferir os nomes, nulabilidade, limites e constraints dos campos diretamente na A14 v3.4 e nas migrations vigentes.
-- RF34 prevê número e mensagem do WhatsApp configuráveis, mas a A14 v3.4 consultada apresenta apenas o campo `whatsapp` em `PERFIL_PUBLICO`. Antes de implementar o editor, confirmar se esse campo armazena número ou URL completa, ou se a A14 deve ganhar um campo próprio para a mensagem. O contrato público não deve inventar uma origem para esse dado.
+- Durante a implementação, conferir limites e constraints diretamente na A14 v3.4 e nas migrations vigentes.
+- A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados.
 - A prévia temporária no frontend e a publicação transacional são decisões aprovadas para o MVP; não introduzir tabela de rascunho, versionamento ou endpoint de salvamento provisório sem nova decisão da equipe.
