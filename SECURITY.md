@@ -11,9 +11,11 @@ Como o repositório é privado, comunique imediatamente os responsáveis pelo pr
 - mitigação conhecida, se houver.
 
 ## Regras obrigatórias
-- Nunca commitar `.env`, `.env.enc`, tokens, senhas, chaves privadas, certificados ou credenciais.
-- Distribuir `.env.enc` somente a integrantes autorizados por canal privado; transmitir a senha por canal separado.
-- Ao remover alguém da equipe ou suspeitar de exposição, rotacionar as credenciais do Supabase e gerar/distribuir um novo `.env.enc` com uma nova senha.
+- Nunca commitar `.env` em texto puro, tokens, senhas, chaves privadas, certificados ou credenciais.
+- O arquivo `backend/.env.enc` é a única exceção: pode e deve ser versionado, pois contém apenas o ambiente criptografado com `age`.
+- Proteger o `.env.enc` com uma senha forte e de alta entropia, compartilhada com integrantes autorizados por canal separado do Git.
+- Ao remover alguém da equipe ou suspeitar de exposição da senha/arquivo, rotacionar as credenciais do Supabase, gerar um novo `.env.enc` e trocar a senha.
+- Antes de tornar o repositório público, rotacionar todas as credenciais contidas no ambiente, gerar e versionar um novo `.env.enc` com uma nova senha forte. A rotação invalida os valores antigos mesmo que versões criptografadas permaneçam no histórico.
 - Nunca incluir dados pessoais reais de alunos, responsáveis ou professores em código, logs, fixtures ou screenshots.
 - Usar variáveis de ambiente/secret manager nos ambientes.
 - Aplicar menor privilégio em tokens, contas e serviços.
