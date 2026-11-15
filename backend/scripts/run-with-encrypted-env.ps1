@@ -1,5 +1,9 @@
 $ErrorActionPreference = "Stop"
 
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    throw "Este script requer PowerShell 7 ou superior. Execute com: pwsh -NoProfile -File .\\backend\\scripts\\run-with-encrypted-env.ps1"
+}
+
 $BackendDir = Split-Path -Parent $PSScriptRoot
 $EncryptedEnvPath = Join-Path $BackendDir ".env.enc"
 $MavenWrapper = Join-Path $BackendDir "mvnw.cmd"
