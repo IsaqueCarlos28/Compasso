@@ -1142,6 +1142,7 @@ components:
       additionalProperties: false
       required: [nome, descricao, formato, valor, duracaoMinutos, ativa]
       properties:
+        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
         nome: { type: string, minLength: 1 }
         descricao: { type: string, nullable: true }
         formato: { type: string }
