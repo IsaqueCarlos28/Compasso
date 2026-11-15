@@ -97,6 +97,7 @@ Quando a operação for paginada, os metadados acima são obrigatórios. O crit�
 - Spring Security stateful; cookie `JSESSIONID`, HttpOnly.
 - Sessão em memória, expiração após 30 minutos de inatividade, uma instância no MVP.
 - `POST /auth/logout` invalida a sessão.
+- Cadastro com e-mail já existente retorna exatamente a mesma resposta genérica do cadastro novo; o titular recebe aviso de segurança conforme D-013.
 - Reinício da aplicação encerra sessões existentes.
 - JWT, Redis e sessões distribuídas estão fora do MVP.
 - Endpoints administrativos exigem sessão, salvo exceção explicitamente pública.
@@ -127,6 +128,18 @@ Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+jso
 - Na A14 v3.4, modalidades usam `publicada` e `valor_atualizado_em`; a API apresenta `publicada` e `valorAtualizadoEm`. A data de atualização é controlada pelo backend.
 - Não existe `PATCH /publico/perfil` nem endpoint de salvamento provisório.
 - Se a publicação falhar, a transação é revertida e o conteúdo público anterior permanece disponível.
+
+## Encerramento da conta
+
+- `POST /account/exportacao` exige reautenticação por senha e retorna CSV sem encerrar a sessão.
+- `POST /account/encerramento` exige nova autenticação e confirmação explícita; a camada `application` coordena exclusão/anonimização conforme retenção, invalida a sessão e solicita e-mail de confirmação após a conclusão.
+- A opção “Não aceito: encerrar conta” do aceite legal usa o mesmo fluxo, sem pular exportação ou confirmação.
+
+## Agenda: prévias sem mutação
+
+- `POST /aulas/previa` calcula a quantidade de aulas e cobranças previstas, incluindo valores e vencimentos para plano por aula, sem persistir.
+- `GET /aulas/{aulaId}/cancelamento/previa` apresenta o impacto financeiro do cancelamento sem mutação.
+- A operação efetiva sempre recalcula e valida as regras no backend; prévias não reservam nem garantem estado futuro.
 
 ## Geração de cobranças
 
