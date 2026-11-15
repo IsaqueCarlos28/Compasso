@@ -114,6 +114,15 @@ Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+jso
 - Cada schema de PATCH deve indicar quais propriedades podem ser limpas.
 - A implementação deve distinguir propriedade ausente de propriedade presente com null; DTO simples que perde essa distinção não atende ao contrato.
 
+## Publicação da página pública
+
+- A prévia de edição é mantida exclusivamente no estado local do frontend; não existe rascunho persistido no MVP.
+- Cancelar/rejeitar a prévia não realiza chamada de escrita e preserva a configuração publicada.
+- `GET /publico/perfil` consulta a configuração persistida.
+- `POST /publico/perfil/publicacao` recebe o snapshot completo aprovado (perfil e modalidades) e persiste/publica tudo em uma única transação.
+- Não existe `PATCH /publico/perfil` nem endpoint de salvamento provisório.
+- Se a publicação falhar, a transação é revertida e o conteúdo público anterior permanece disponível.
+
 ## Validação e responsabilidade
 
 - Bean Validation: formato, presença, tamanho, limites e estrutura.
