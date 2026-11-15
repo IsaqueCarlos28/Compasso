@@ -23,7 +23,11 @@ paths:
     post:
       tags: [Autenticação]
       summary: Cadastrar professor e iniciar verificação de e-mail
-      description: Cria a conta e os dados do professor; não libera sessão até a confirmação do e-mail. Resposta não revela se o e-mail já existe.
+      description: >
+        Cria a conta e os dados do professor; não libera sessão até a confirmação do e-mail.
+        Para e-mail já cadastrado, retorna exatamente o mesmo status, cabeçalhos e corpo
+        genérico, sem revelar a existência da conta; envia aviso de segurança ao titular
+        do endereço conforme D-013.
       security: []
       operationId: registerProfessor
       requestBody:
@@ -35,7 +39,6 @@ paths:
         '202':
           description: Solicitação recebida; instruções serão enviadas ao endereço informado quando aplicável.
         '400': { $ref: '#/components/responses/BadRequest' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/verify-email:
     post:
@@ -170,6 +173,58 @@ paths:
       responses:
         '204': { description: Senha redefinida. }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /account/exportacao:
+    post:
+      tags: [Usuário]
+      summary: Exportar dados da conta do professor em CSV antes do encerramento
+      description: Exige nova autenticação por senha. A exportação não encerra a conta nem invalida a sessão.
+      operationId: exportAccountCsv
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [senha]
+              properties:
+                senha: { type: string, format: password, minLength: 1 }
+      responses:
+        '200':
+          description: Arquivo CSV com os dados exportáveis da conta.
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /account/encerramento:
+    post:
+      tags: [Usuário]
+      summary: Confirmar encerramento da conta do professor
+      description: >
+        Exige nova autenticação por senha e confirmação explícita. Coordena exclusão
+        ou anonimização conforme prazos de retenção e obrigações legais. Ao concluir,
+        invalida a sessão e envia e-mail de confirmação ao endereço cadastrado.
+        Também é o destino da opção "Não aceito: encerrar conta" do aceite legal.
+      operationId: closeAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [senha, confirmar]
+              properties:
+                senha: { type: string, format: password, minLength: 1 }
+                confirmar: { type: boolean, const: true }
+      responses:
+        '204': { description: Conta encerrada, sessão invalidada e e-mail de confirmação solicitado após a conclusão. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
   /legal/acceptances:
     post:
@@ -452,6 +507,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /aulas/previa:
+    post:
+      tags: [Agenda]
+      summary: Pré-visualizar criação de aula única ou série semanal
+      description: >
+        Não persiste aulas nem cobranças. Retorna a quantidade de ocorrências e,
+        quando aplicável ao plano por aula, os valores e vencimentos previstos.
+        O POST /aulas deve recalcular e validar todas as regras antes de persistir.
+      operationId: previewAulasCreation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AulaCreate' }
+      responses:
+        '200':
+          description: Prévia sem efeitos colaterais.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AulaCreationPreview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /aulas:
     get:
       tags: [Agenda]
@@ -570,6 +648,38 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /aulas/{aulaId}/cancelamento/previa:
+    parameters:
+      - $ref: '#/components/parameters/AulaId'
+    get:
+      tags: [Agenda]
+      summary: Pré-visualizar efeitos do cancelamento de uma aula
+      description: Não altera aula nem cobrança; informa o impacto financeiro para a confirmação do professor.
+      operationId: previewAulaCancellation
+      responses:
+        '200':
+          description: Estado da aula e impacto sobre cobrança vinculada.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [aulaId, status, cobranca]
+                properties:
+                  aulaId: { type: string, format: uuid }
+                  status: { $ref: '#/components/schemas/StatusAula' }
+                  cobranca:
+                    oneOf:
+                      - type: object
+                        additionalProperties: false
+                        required: [status, valor, vencimentoEm]
+                        properties:
+                          status: { $ref: '#/components/schemas/StatusCobranca' }
+                          valor: { type: number, minimum: 0 }
+                          vencimentoEm: { type: string, format: date }
+                      - { type: 'null' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /aulas/{aulaId}/cancelamento:
     parameters:
       - $ref: '#/components/parameters/AulaId'
@@ -1095,6 +1205,24 @@ components:
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         observacoes: { type: [string, 'null'] }
+    AulaCreationPreview:
+      type: object
+      additionalProperties: false
+      required: [totalAulas, totalCobrancasPrevistas, cobrancasPrevistas]
+      properties:
+        totalAulas: { type: integer, minimum: 1 }
+        totalCobrancasPrevistas: { type: integer, minimum: 0 }
+        cobrancasPrevistas:
+          type: array
+          description: Vazia quando o aluno não utiliza plano por aula.
+          items:
+            type: object
+            additionalProperties: false
+            required: [inicioEm, valor, vencimentoEm]
+            properties:
+              inicioEm: { type: string, format: date-time }
+              valor: { type: number, minimum: 0 }
+              vencimentoEm: { type: string, format: date }
     AulaCreationResult:
       type: object
       additionalProperties: false
@@ -1129,9 +1257,15 @@ components:
             encerradoEm: { type: [string, 'null'], format: date }
     PlanoPatch:
       type: object
+      description: >
+        Permitido somente enquanto o plano estiver ativo e ainda não tiver gerado
+        nenhuma cobrança. Após a primeira cobrança, inclusive cancelada, todos
+        estes campos ficam imutáveis.
       additionalProperties: false
       properties:
+        periodicidade: { $ref: '#/components/schemas/PeriodicidadePlano' }
         valor: { type: number, minimum: 0 }
+        inicioEm: { type: string, format: date }
         diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
         prazoVencimentoDias: { type: [integer, 'null'], minimum: 0 }
     StatusCobranca:
@@ -1215,743 +1349,6 @@ components:
     ModalidadePublicada:
       type: object
       description: Quando mostrarValores=false no perfil, valor e valorAtualizadoEm são retornados como null e não devem ser exibidos.
-      additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid }
-        nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-    ModalidadePublica:
-      allOf:
-        - $ref: '#/components/schemas/ModalidadePublicada'
-    ModalidadePublicacao:
-      type: object
-      additionalProperties: false
-      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
-        nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-  responses:
-    BadRequest:
-      description: Entrada inválida, JSON malformado ou propriedade desconhecida.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: Sessão ausente ou expirada.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Forbidden:
-      description: Sessão válida, mas operação não permitida.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    NotFound:
-      description: Recurso inexistente ou pertencente a outro professor.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Conflict:
-      description: Conflito com o estado atual ou regra de negócio.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TooManyRequests:
-      description: Limite específico do fluxo excedido.
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
- }
-        titulo: { type: [string, 'null'] }
-        apresentacao: { type: [string, 'null'] }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicada' }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean, const: true }
-        emailContato: { type: [string, 'null'], format: email }
-        telefoneContato: { type: [string, 'null'] }
-        instagramUrl: { type: [string, 'null'], format: uri }
-        whatsappNumero: { type: [string, 'null'] }
-        whatsappMensagem: { type: [string, 'null'] }
-    PublicProfile:
-      type: object
-      additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
-      properties:
-        id: { type: string, format: uuid }
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean }
-        publicadoEm: { type: [string, 'null'], format: date-time }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublica' }
-    PublicProfilePublicationRequest:
-      type: object
-      additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
-      properties:
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        modalidades:
-          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublicada:
-      type: object
-      additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid }
-        nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-    ModalidadePublica:
-      allOf:
-        - $ref: '#/components/schemas/ModalidadePublicada'
-    ModalidadePublicacao:
-      type: object
-      additionalProperties: false
-      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
-        nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-  responses:
-    BadRequest:
-      description: Entrada inválida, JSON malformado ou propriedade desconhecida.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: Sessão ausente ou expirada.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Forbidden:
-      description: Sessão válida, mas operação não permitida.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    NotFound:
-      description: Recurso inexistente ou pertencente a outro professor.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Conflict:
-      description: Conflito com o estado atual ou regra de negócio.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TooManyRequests:
-      description: Limite específico do fluxo excedido.
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
- }
-    PublicProfile:
-      type: object
-      additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
-      properties:
-        id: { type: string, format: uuid }
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean }
-        publicadoEm: { type: [string, 'null'], format: date-time }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublica' }
-    PublicProfilePublicationRequest:
-      type: object
-      additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
-      properties:
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        modalidades:
-          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublicada:
-      type: object
-      description: Quando mostrarValores=false no perfil, valor e valorAtualizadoEm são retornados como null e não devem ser exibidos.
-      additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid }
-        nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-    ModalidadePublica:
-      allOf:
-        - $ref: '#/components/schemas/ModalidadePublicada'
-    ModalidadePublicacao:
-      type: object
-      additionalProperties: false
-      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
-        nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-  responses:
-    BadRequest:
-      description: Entrada inválida, JSON malformado ou propriedade desconhecida.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: Sessão ausente ou expirada.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Forbidden:
-      description: Sessão válida, mas operação não permitida.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    NotFound:
-      description: Recurso inexistente ou pertencente a outro professor.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Conflict:
-      description: Conflito com o estado atual ou regra de negócio.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TooManyRequests:
-      description: Limite específico do fluxo excedido.
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
- }
-        titulo: { type: [string, 'null'] }
-        apresentacao: { type: [string, 'null'] }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicada' }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean, const: true }
-        emailContato: { type: [string, 'null'], format: email }
-        telefoneContato: { type: [string, 'null'] }
-        instagramUrl: { type: [string, 'null'], format: uri }
-        whatsappNumero: { type: [string, 'null'] }
-        whatsappMensagem: { type: [string, 'null'] }
-    PublicProfile:
-      type: object
-      additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
-      properties:
-        id: { type: string, format: uuid }
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean }
-        publicadoEm: { type: [string, 'null'], format: date-time }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublica' }
-    PublicProfilePublicationRequest:
-      type: object
-      additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
-      properties:
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        modalidades:
-          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublicada:
-      type: object
-      additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid }
-        nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-    ModalidadePublica:
-      allOf:
-        - $ref: '#/components/schemas/ModalidadePublicada'
-    ModalidadePublicacao:
-      type: object
-      additionalProperties: false
-      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
-        nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-  responses:
-    BadRequest:
-      description: Entrada inválida, JSON malformado ou propriedade desconhecida.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: Sessão ausente ou expirada.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Forbidden:
-      description: Sessão válida, mas operação não permitida.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    NotFound:
-      description: Recurso inexistente ou pertencente a outro professor.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Conflict:
-      description: Conflito com o estado atual ou regra de negócio.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TooManyRequests:
-      description: Limite específico do fluxo excedido.
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
- }
-    PublicProfile:
-      type: object
-      additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
-      properties:
-        id: { type: string, format: uuid }
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean }
-        publicadoEm: { type: [string, 'null'], format: date-time }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublica' }
-    PublicProfilePublicationRequest:
-      type: object
-      additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
-      properties:
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        modalidades:
-          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublicada:
-      type: object
-      description: Quando mostrarValores=false no perfil, valor e valorAtualizadoEm são retornados como null e não devem ser exibidos.
-      additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid }
-        nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-    ModalidadePublica:
-      allOf:
-        - $ref: '#/components/schemas/ModalidadePublicada'
-    ModalidadePublicacao:
-      type: object
-      additionalProperties: false
-      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
-        nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-  responses:
-    BadRequest:
-      description: Entrada inválida, JSON malformado ou propriedade desconhecida.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: Sessão ausente ou expirada.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Forbidden:
-      description: Sessão válida, mas operação não permitida.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    NotFound:
-      description: Recurso inexistente ou pertencente a outro professor.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Conflict:
-      description: Conflito com o estado atual ou regra de negócio.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TooManyRequests:
-      description: Limite específico do fluxo excedido.
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
- }
-        titulo: { type: [string, 'null'] }
-        apresentacao: { type: [string, 'null'] }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicada' }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean, const: true }
-        emailContato: { type: [string, 'null'], format: email }
-        telefoneContato: { type: [string, 'null'] }
-        instagramUrl: { type: [string, 'null'], format: uri }
-        whatsappNumero: { type: [string, 'null'] }
-        whatsappMensagem: { type: [string, 'null'] }
-    PublicProfile:
-      type: object
-      additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
-      properties:
-        id: { type: string, format: uuid }
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean }
-        publicadoEm: { type: [string, 'null'], format: date-time }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublica' }
-    PublicProfilePublicationRequest:
-      type: object
-      additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
-      properties:
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        modalidades:
-          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublicada:
-      type: object
-      additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid }
-        nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-    ModalidadePublica:
-      allOf:
-        - $ref: '#/components/schemas/ModalidadePublicada'
-    ModalidadePublicacao:
-      type: object
-      additionalProperties: false
-      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
-        nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-  responses:
-    BadRequest:
-      description: Entrada inválida, JSON malformado ou propriedade desconhecida.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: Sessão ausente ou expirada.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Forbidden:
-      description: Sessão válida, mas operação não permitida.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    NotFound:
-      description: Recurso inexistente ou pertencente a outro professor.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Conflict:
-      description: Conflito com o estado atual ou regra de negócio.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TooManyRequests:
-      description: Limite específico do fluxo excedido.
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
- }
-    PublicProfile:
-      type: object
-      additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
-      properties:
-        id: { type: string, format: uuid }
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean }
-        publicadoEm: { type: [string, 'null'], format: date-time }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublica' }
-    PublicProfilePublicationRequest:
-      type: object
-      additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
-      properties:
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        modalidades:
-          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublicada:
-      type: object
-      description: Quando mostrarValores=false no perfil, valor e valorAtualizadoEm são retornados como null e não devem ser exibidos.
-      additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid }
-        nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-    ModalidadePublica:
-      allOf:
-        - $ref: '#/components/schemas/ModalidadePublicada'
-    ModalidadePublicacao:
-      type: object
-      additionalProperties: false
-      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
-      properties:
-        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
-        nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        duracaoMinutos: { type: [integer, 'null'], minimum: 1 }
-        publicada: { type: boolean }
-  responses:
-    BadRequest:
-      description: Entrada inválida, JSON malformado ou propriedade desconhecida.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: Sessão ausente ou expirada.
-      headers:
-        X-Request-Id: { schema: { type: string, format: uuid } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Forbidden:
-      description: Sessão válida, mas operação não permitida.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    NotFound:
-      description: Recurso inexistente ou pertencente a outro professor.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Conflict:
-      description: Conflito com o estado atual ou regra de negócio.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TooManyRequests:
-      description: Limite específico do fluxo excedido.
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
- }
-        titulo: { type: [string, 'null'] }
-        apresentacao: { type: [string, 'null'] }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicada' }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean, const: true }
-        emailContato: { type: [string, 'null'], format: email }
-        telefoneContato: { type: [string, 'null'] }
-        instagramUrl: { type: [string, 'null'], format: uri }
-        whatsappNumero: { type: [string, 'null'] }
-        whatsappMensagem: { type: [string, 'null'] }
-    PublicProfile:
-      type: object
-      additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, modalidades]
-      properties:
-        id: { type: string, format: uuid }
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        publicado: { type: boolean }
-        publicadoEm: { type: [string, 'null'], format: date-time }
-        modalidades:
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublica' }
-    PublicProfilePublicationRequest:
-      type: object
-      additionalProperties: false
-      required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, modalidades]
-      properties:
-        slug: { type: string, minLength: 1, maxLength: 120 }
-        titulo: { type: [string, 'null'], maxLength: 150 }
-        apresentacao: { type: [string, 'null'] }
-        whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
-        whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
-        modalidades:
-          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
-          type: array
-          items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublicada:
-      type: object
       additionalProperties: false
       required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
       properties:
