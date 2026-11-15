@@ -30,7 +30,7 @@ No PowerShell:
 ```powershell
 java -version
 javac -version
-.\mvnw.cmd -version
+.\backend\mvnw.cmd -version
 pwsh --version
 age --version
 docker version
@@ -255,7 +255,7 @@ docker ps
 ```
 
 - `java -version` e `javac -version` devem indicar Java 21.
-- `.\backend\mvnw.cmd -version` deve indicar Maven 3.9.9 e Java 21.
+-`.\mvnw.cmd -version ` deve indicar Maven 3.9.9 e Java 21.
 - Deve existir uma forma válida de fornecer as variáveis: `.env` local ou `.env.enc` com `pwsh` e `age`.
 - `docker ps` precisa funcionar para os testes; não é requisito para iniciar a API normalmente com o Supabase.
 

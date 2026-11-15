@@ -87,11 +87,8 @@ Não criar verificações fictícias que retornem sucesso sem executar validaç�
 
 - Versão exata do Node.js comum aos computadores da equipe/faculdade.
 - Gerenciador de pacotes JavaScript.
-- Estratégia de autenticação e autorização.
-- Hospedagem, ambientes e estratégia de deploy de produção.
 - Modalidade de conexão Supabase (Direct ou Session Pooler) adequada à rede de cada integrante.
 - Hospedagem, ambientes e estratégia de deploy de produção.
-- Versão comum do Node.js e gerenciador de pacotes JavaScript.
 
 ## 6. Alterações nesta decisão
 
