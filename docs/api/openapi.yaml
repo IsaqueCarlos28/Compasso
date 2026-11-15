@@ -178,7 +178,9 @@ paths:
     post:
       tags: [Usuário]
       summary: Exportar dados da conta do professor em CSV antes do encerramento
-      description: Exige nova autenticação por senha. A exportação não encerra a conta nem invalida a sessão.
+      description: >
+        Exige nova autenticação por senha. A exportação não encerra a conta nem invalida a sessão.
+        É permitida mesmo com o aceite legal pendente, como parte do fluxo RF35 de recusa e encerramento.
       operationId: exportAccountCsv
       requestBody:
         required: true
@@ -207,7 +209,7 @@ paths:
         Exige nova autenticação por senha e confirmação explícita. Coordena exclusão
         ou anonimização conforme prazos de retenção e obrigações legais. Ao concluir,
         invalida a sessão e envia e-mail de confirmação ao endereço cadastrado.
-        Também é o destino da opção "Não aceito: encerrar conta" do aceite legal.
+        Também é o destino da opção "Não aceito: encerrar conta" do aceite legal e deve permanecer acessível mesmo com o aceite pendente.
       operationId: closeAccount
       requestBody:
         required: true
