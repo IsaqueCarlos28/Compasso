@@ -39,7 +39,7 @@ O agente deve obter autorização antes de:
 - fazer merge de qualquer PR;
 - fazer push direto em `main` ou outra branch protegida/de integração;
 - publicar deploy, release ou versão;
-- aplicar migrations, alterar schema ou modificar dados em banco compartilhado;
+- aplicar migrations ou alterar schema/dados em banco compartilhado;
 - executar scripts destrutivos, limpeza de dados ou operações de recuperação;
 - alterar segredos, credenciais, permissões, configurações de ambiente ou serviços externos;
 - enviar mensagens, e-mails ou notificações a terceiros;

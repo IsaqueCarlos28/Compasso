@@ -93,7 +93,7 @@ Além dos critérios de revisão, um PR está pronto para merge quando:
 - [ ] documentação e contrato afetados estão coerentes;
 - [ ] pendências não bloqueadoras estão descritas e aceitas;
 - [ ] nenhuma ação operacional pendente está sendo tratada como concluída;
-- [ ] revisão humana exigida pelo processo foi realizada.
+- [ ] revisão humana foi realizada conforme o fluxo de contribuição vigente.
 
 A aprovação técnica da IA ou a CI verde não substituem a revisão humana nem autorizam merge. O merge deve seguir a autorização do responsável e o fluxo de contribuição vigente.
 
