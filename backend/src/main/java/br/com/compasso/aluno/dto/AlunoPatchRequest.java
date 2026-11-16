@@ -18,7 +18,9 @@ import jakarta.validation.constraints.Size;
  * {@code null}. Por isso cada setter registra a presença do campo: ausente
  * mantém o valor atual; presente com {@code null} limpa o campo, quando
  * permitido. Campos obrigatórios (nome, telefone e data de nascimento) não
- * aceitam {@code null} e são validados pelo Service após a mesclagem.</p>
+ * aceitam {@code null} e são validados pelo Service após a mesclagem. O objeto
+ * {@code responsavelLegal} também é mesclado campo a campo: propriedades
+ * omitidas preservam os valores atuais.</p>
  */
 public class AlunoPatchRequest {
 
@@ -38,7 +40,7 @@ public class AlunoPatchRequest {
     private String observacoes;
 
     @Valid
-    private ResponsavelLegalRequest responsavelLegal;
+    private ResponsavelLegalPatchRequest responsavelLegal;
 
     private final Set<String> camposPresentes = new HashSet<>();
 
@@ -77,7 +79,7 @@ public class AlunoPatchRequest {
     }
 
     @JsonSetter("responsavelLegal")
-    public void setResponsavelLegal(ResponsavelLegalRequest responsavelLegal) {
+    public void setResponsavelLegal(ResponsavelLegalPatchRequest responsavelLegal) {
         this.responsavelLegal = responsavelLegal;
         camposPresentes.add("responsavelLegal");
     }
@@ -102,7 +104,7 @@ public class AlunoPatchRequest {
         return observacoes;
     }
 
-    public ResponsavelLegalRequest getResponsavelLegal() {
+    public ResponsavelLegalPatchRequest getResponsavelLegal() {
         return responsavelLegal;
     }
 }

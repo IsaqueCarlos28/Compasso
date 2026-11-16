@@ -18,11 +18,7 @@ public interface AlunoRepository extends JpaRepository<Aluno, AlunoId> {
     @Query("select a from Aluno a where a.id = :id and a.professorId = :professorId")
     Optional<Aluno> buscarPorIdEProfessor(@Param("id") UUID id, @Param("professorId") UUID professorId);
 
-    Page<Aluno> findByProfessorId(UUID professorId, Pageable pageable);
-
     Page<Aluno> findByProfessorIdAndAtivo(UUID professorId, boolean ativo, Pageable pageable);
-
-    Page<Aluno> findByProfessorIdAndNomeContainingIgnoreCase(UUID professorId, String nome, Pageable pageable);
 
     Page<Aluno> findByProfessorIdAndNomeContainingIgnoreCaseAndAtivo(UUID professorId, String nome, boolean ativo,
             Pageable pageable);

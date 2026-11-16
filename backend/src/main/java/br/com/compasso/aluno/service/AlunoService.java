@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.compasso.aluno.dto.AlunoCreateRequest;
 import br.com.compasso.aluno.dto.AlunoPatchRequest;
+import br.com.compasso.aluno.dto.ResponsavelLegalPatchRequest;
 import br.com.compasso.aluno.dto.ResponsavelLegalRequest;
 import br.com.compasso.aluno.entity.Aluno;
 import br.com.compasso.aluno.repository.AlunoRepository;
@@ -76,19 +77,13 @@ public class AlunoService {
     public Page<Aluno> listar(UUID usuarioId, String nome, Boolean ativo, Pageable pageable) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         String filtroNome = opcional(nome);
+        boolean somenteAtivos = ativo == null || ativo;
 
-        if (filtroNome == null && ativo == null) {
-            return alunoRepository.findByProfessorId(professor.getId(), pageable);
-        }
         if (filtroNome == null) {
-            return alunoRepository.findByProfessorIdAndAtivo(professor.getId(), ativo, pageable);
-        }
-        if (ativo == null) {
-            return alunoRepository.findByProfessorIdAndNomeContainingIgnoreCase(professor.getId(), filtroNome,
-                    pageable);
+            return alunoRepository.findByProfessorIdAndAtivo(professor.getId(), somenteAtivos, pageable);
         }
         return alunoRepository.findByProfessorIdAndNomeContainingIgnoreCaseAndAtivo(professor.getId(), filtroNome,
-                ativo, pageable);
+                somenteAtivos, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -117,14 +112,24 @@ public class AlunoService {
         if (dataNascimento == null) {
             erros.add(new ValidationError("dataNascimento", "REQUIRED", "A data de nascimento é obrigatória."));
         }
+        validarDadosResponsavel(responsavel, erros);
         validarResponsavel(dataNascimento, responsavel, erros);
         if (!erros.isEmpty()) {
             throw Exceptions.requisicaoInvalida("Um ou mais campos são inválidos.", erros);
         }
 
-        Instant informadoEm = patch.possui("responsavelLegal")
-                ? (responsavel == null ? null : clock.instant())
-                : aluno.getResponsavelInformadoEm();
+        boolean responsavelAlterado = patch.possui("responsavelLegal")
+                && patch.getResponsavelLegal() != null
+                && patch.getResponsavelLegal().possuiDados();
+
+        Instant informadoEm;
+        if (responsavel == null) {
+            informadoEm = null;
+        } else if (responsavelAlterado) {
+            informadoEm = clock.instant();
+        } else {
+            informadoEm = aluno.getResponsavelInformadoEm();
+        }
 
         aluno.atualizarDados(
                 nome.trim(),
@@ -145,13 +150,38 @@ public class AlunoService {
     }
 
     private ResponsavelLegalRequest responsavelMesclado(Aluno aluno, AlunoPatchRequest patch) {
-        if (patch.possui("responsavelLegal")) {
-            return patch.getResponsavelLegal();
+        if (!patch.possui("responsavelLegal")) {
+            return responsavelAtual(aluno);
         }
-        if (aluno.getResponsavelNome() == null) {
+
+        ResponsavelLegalPatchRequest alteracao = patch.getResponsavelLegal();
+        if (alteracao == null) {
+            return null;
+        }
+        if (!alteracao.possuiDados()) {
+            return responsavelAtual(aluno);
+        }
+
+        String nome = alteracao.possui("nome") ? alteracao.getNome() : aluno.getResponsavelNome();
+        String contato = alteracao.possui("contato") ? alteracao.getContato() : aluno.getResponsavelContato();
+        return new ResponsavelLegalRequest(nome, contato);
+    }
+
+    private ResponsavelLegalRequest responsavelAtual(Aluno aluno) {
+        if (aluno.getResponsavelNome() == null && aluno.getResponsavelContato() == null) {
             return null;
         }
         return new ResponsavelLegalRequest(aluno.getResponsavelNome(), aluno.getResponsavelContato());
+    }
+
+    private void validarDadosResponsavel(ResponsavelLegalRequest responsavel, List<ValidationError> erros) {
+        if (responsavel == null) {
+            return;
+        }
+        exigirTexto(erros, "responsavelLegal.nome", responsavel.nome(),
+                "O nome do responsável legal é obrigatório.");
+        exigirTexto(erros, "responsavelLegal.contato", responsavel.contato(),
+                "O contato do responsável legal é obrigatório.");
     }
 
     private void validarResponsavel(LocalDate dataNascimento, ResponsavelLegalRequest responsavel,

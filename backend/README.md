@@ -169,7 +169,7 @@ Implementado nesta etapa:
 - segurança stateful com `JSESSIONID`, CSRF, CORS restrito, bloqueio de login e limite de reenvio de e-mail;
 - módulo `usuario`: cadastro, verificação de e-mail, login/logout, `/auth/me`, recuperação de senha, reenvio e aceite legal;
 - módulo `professor`: `GET /professor` para o titular autenticado e criação coordenada durante o cadastro;
-- módulo `aluno` (núcleo cadastral): `GET /alunos` com filtro por nome/ativo e paginação, `POST /alunos`, `GET /alunos/{alunoId}` e `PATCH /alunos/{alunoId}` com JSON Merge Patch, validações RN15/RN16 e isolamento pelo professor da sessão;
+- módulo `aluno` (núcleo cadastral): `GET /alunos` com filtro por nome/ativo (padrão somente ativos) e paginação, `POST /alunos`, `GET /alunos/{alunoId}` e `PATCH /alunos/{alunoId}` com JSON Merge Patch, validações RN15/RN16 e isolamento pelo professor da sessão;
 - testes unitários e testes de API com PostgreSQL real via Testcontainers.
 
 Ainda não implementado:

@@ -154,28 +154,22 @@ class AlunoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void listagemFiltraPorNomeEAtivoEPaginaComLimiteDoContrato() throws Exception {
+    void listagemPorPadraoRetornaSomenteAtivosEFiltraPorNomeEAtivo() throws Exception {
         ContaTeste conta = contaComAceite();
 
         JsonNode anaBeatriz = criarAluno(conta, alunoAdulto("ANA Beatriz"));
         criarAluno(conta, alunoAdulto("Ana Souza"));
         JsonNode bruno = criarAluno(conta, alunoAdulto("Bruno Lima"));
 
-        // O PR 1 ainda não expõe a inativação; o estado é semeado direto para
-        // exercitar o filtro `ativo` sobre a coluna persistida.
-        jdbcTemplate.update("UPDATE aluno SET ativo = false WHERE id_aluno = ? AND professor_id = ?",
-                UUID.fromString(bruno.get("id").asText()), professorIdDaConta(conta));
+        getJson(CAMINHO, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3));
 
-        getJson(CAMINHO + "?nome=ANA&ativo=true", conta.sessao())
+        getJson(CAMINHO + "?nome=ANA", conta.sessao())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.content[*].nome")
                         .value(containsInAnyOrder("ANA Beatriz", "Ana Souza")));
-
-        getJson(CAMINHO + "?ativo=false", conta.sessao())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.content[0].nome").value("Bruno Lima"));
 
         getJson(CAMINHO + "?page=0&size=1&sort=nome,asc", conta.sessao())
                 .andExpect(status().isOk())
@@ -191,6 +185,26 @@ class AlunoApiTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].nome").value("Bruno Lima"))
                 .andExpect(jsonPath("$.last").value(true));
+
+        // O PR 1 ainda não expõe a inativação; o estado é semeado direto para
+        // exercitar o filtro e o padrão da listagem sobre a coluna persistida.
+        jdbcTemplate.update("UPDATE aluno SET ativo = false WHERE id_aluno = ? AND professor_id = ?",
+                UUID.fromString(bruno.get("id").asText()), professorIdDaConta(conta));
+
+        getJson(CAMINHO, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[*].nome")
+                        .value(containsInAnyOrder("ANA Beatriz", "Ana Souza")));
+
+        getJson(CAMINHO + "?ativo=true&nome=ANA", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        getJson(CAMINHO + "?ativo=false", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].nome").value("Bruno Lima"));
 
         getJson(CAMINHO + "?size=1000", conta.sessao())
                 .andExpect(status().isOk())
@@ -339,6 +353,62 @@ class AlunoApiTest extends AbstractApiIntegrationTest {
                 .andReturn();
 
         assertThat(json(resultado).get("responsavelLegal").isNull()).isTrue();
+    }
+
+    @Test
+    void patchAtualizaResponsavelLegalParcialmenteEPreservaCamposOmitidos() throws Exception {
+        ContaTeste conta = contaComAceite();
+        Map<String, Object> corpo = alunoMenor("Caio Menor");
+        corpo.put("responsavelLegal", Map.of("nome", "Maria Souza", "contato", "11977776666"));
+        JsonNode criado = criarAluno(conta, corpo);
+        String caminho = CAMINHO + "/" + criado.get("id").asText();
+
+        patchJson(caminho, Map.of("responsavelLegal", Map.of("nome", "Maria Silva")), conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Caio Menor"))
+                .andExpect(jsonPath("$.responsavelLegal.nome").value("Maria Silva"))
+                .andExpect(jsonPath("$.responsavelLegal.contato").value("11977776666"));
+
+        patchJson(caminho, Map.of("responsavelLegal", Map.of("contato", "11966665555")), conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responsavelLegal.nome").value("Maria Silva"))
+                .andExpect(jsonPath("$.responsavelLegal.contato").value("11966665555"));
+
+        patchJson(caminho, Map.of("responsavelLegal", Map.of()), conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.responsavelLegal.nome").value("Maria Silva"))
+                .andExpect(jsonPath("$.responsavelLegal.contato").value("11966665555"));
+
+        Map<String, Object> responsavelNomeNulo = new HashMap<>();
+        responsavelNomeNulo.put("nome", null);
+        Map<String, Object> patchNomeNulo = new HashMap<>();
+        patchNomeNulo.put("responsavelLegal", responsavelNomeNulo);
+
+        patchJson(caminho, patchNomeNulo, conta)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("responsavelLegal.nome"))
+                .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+
+        Map<String, Object> removeResponsavel = new HashMap<>();
+        removeResponsavel.put("responsavelLegal", null);
+        patchJson(caminho, removeResponsavel, conta)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("responsavelLegal"))
+                .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+
+        Map<String, Object> voltaAdulto = new LinkedHashMap<>();
+        voltaAdulto.put("dataNascimento", "1990-05-10");
+        voltaAdulto.put("responsavelLegal", null);
+
+        MvcResult removido = patchJson(caminho, voltaAdulto, conta)
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(json(removido).get("responsavelLegal").isNull()).isTrue();
+
+        patchJson(caminho, Map.of("responsavelLegal", Map.of("nome", "João")), conta)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("responsavelLegal.contato"))
+                .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
     }
 
     @Test
