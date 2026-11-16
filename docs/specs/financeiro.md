@@ -1,4 +1,4 @@
-﻿# SPEC — Financeiro
+# SPEC — Financeiro
 
 **Status:** primeira versão consolidada.  
 **Módulo:** `financeiro`  
@@ -85,11 +85,11 @@ Contrato em `docs/api/openapi.yaml`:
 
 ## 8. Transações e dependências
 
-- Financeiro pode depender de professor/aluno; não depende de agenda.
-- Agenda chama Financeiro por Service público para operações por aula.
-- Casos transversais em application coordenam criação de plano + primeira cobrança, inativação e operações indivisíveis.
-- Geração mensal por `@Scheduled` diário em `America/Sao_Paulo`, que delega para application; recuperar períodos não processados após indisponibilidade.
-- Constraints PostgreSQL evitam duplicidade; locks em ordem plano → aula → cobrança.
+- **Direção arquitetural e dependências:** Financeiro pode depender de professor/aluno; não depende de agenda. A integração prevista é que Agenda invoque o Financeiro por Service público para operações relacionadas a aulas.
+- **Integração atual vs. futura (Agenda):** o Financeiro disponibiliza o serviço público `GeracaoCobrancaService` (geração de cobranças por aula) para integração futura. Isso **não** significa que a integração completa com o módulo Agenda já esteja implementada. O bloqueio mínimo da linha de Aula é realizado diretamente pela implementação atual (`bloquearAulaSeAplicavel()`, quando aplicável) para aproximar a ordem de bloqueios, mas **não equivale** à integração completa do domínio Agenda (revalidação completa de elegibilidade/estado da aula na aplicação permanece limitada).
+- **Operações transversais implementadas:** casos transversais já implementados no módulo Financeiro (ex.: criação/gestão de plano e operações financeiras indivisíveis no próprio contexto) continuam coordenados em application/transações conforme implementado. A coordenação transacional de **remarcação e cancelamento de aula com suas cobranças** depende da integração adequada com Agenda; quando essa coordenação ocorrer, deve respeitar atualização na mesma transação e as garantias das triggers.
+- **Geração mensal:** agendamento por `@Scheduled` diário em `America/Sao_Paulo`, delegando para application; recuperação de períodos não processados após indisponibilidade.
+- **Concorrência e integridade:** constraints PostgreSQL evitam duplicidade. Ordem de bloqueios adotada na aplicação: **Plano → Aula (quando aplicável) → Cobrança** (com limitações de integração de domínio Agenda descritas na seção 10 e em `backend/docs/database/INTEGRITY-RULES.md`). As triggers do PostgreSQL (`validar_e_proteger_pagamento`/`trg_pagamento_validar_integridade` e `verificar_integridade_aula_pagamento`/`trg_aula_integridade_pagamento`) continuam impondo as garantias de integridade descritas em `backend/docs/database/INTEGRITY-RULES.md`.
 - Não manter transação aberta durante envio de e-mail ou chamadas externas.
 - Sem Quartz, fila, Outbox ou infraestrutura distribuída no MVP.
 
