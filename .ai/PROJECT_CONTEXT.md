@@ -7,7 +7,7 @@
 - **Objetivo geral:** apoiar a organização da atividade de aulas particulares, conforme escopo e MVP documentados no Notion.
 
 ## Estado do projeto
-O bootstrap técnico do Backend e a preparação do ambiente foram integrados à `main`. As migrations Flyway V1 e V2 foram criadas, aplicadas e validadas no Supabase Dev. A implementação dos módulos de domínio, casos de uso, autenticação e endpoints funcionais ainda está pendente; não confunda schema inicial disponível com domínio implementado.
+O bootstrap técnico do Backend e a preparação do ambiente foram integrados à `main`. As migrations Flyway V1 e V2 foram criadas, aplicadas e validadas no Supabase Dev. A implementação dos módulos de domínio, casos de uso, autenticação e endpoints funcionais ainda está pendente; não confunda schema inicial disponível com domínio implementado. Consulte o código, as SPECs e o contrato OpenAPI para distinguir decisões aprovadas de funcionalidades já entregues.
 
 A fundação do Frontend está sendo preparada na branch `feature/frontend-fundacao-typescript`. O frontend utiliza React + TypeScript + Vite 8, conforme `docs/development/TECH-STACK.md`. A integração dessa fundação à `main` ainda depende da revisão e do merge do PR #9.
 
