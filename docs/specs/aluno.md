@@ -23,6 +23,7 @@ Administrar o cadastro e o ciclo de vida dos alunos do professor, incluindo cons
 - CPF e RG não são exigidos; não solicitar dados sensíveis desnecessários.
 - Menor de 18 anos exige nome e contato do responsável legal (RN16). Validação considera data de nascimento no momento da operação.
 - Aluno pertence a um único professor; identidade do professor vem da sessão.
+- A listagem padrão considera somente alunos ativos; inativos são consultados com `ativo=false`.
 - Inativar: ocultar da lista ativa, registrar data, cancelar aulas futuras e cobranças pendentes ligadas a essas aulas, encerrar o plano. Cobranças pagas ligadas a aulas futuras não são alteradas; demais cobranças pendentes continuam disponíveis para baixa/cancelamento (RN17, RF15).
 - Antes de confirmar inativação, apresentar resumo de quantas aulas/cobranças serão canceladas e avisar sobre cobranças pagas relacionadas (RF15). A operação efetiva deve revalidar os dados dentro da transação.
 - Reativar não recria aulas canceladas nem reativa plano encerrado.
@@ -39,10 +40,10 @@ A14 v3.4:
 
 ## 5. API
 
-- `GET /alunos`: lista paginada e filtro por nome/ativo.
+- `GET /alunos`: lista paginada e filtro por nome/ativo; sem o parâmetro `ativo`, retorna somente alunos ativos.
 - `POST /alunos`: cadastro.
 - `GET /alunos/{alunoId}`: detalhe.
-- `PATCH /alunos/{alunoId}`: atualização parcial.
+- `PATCH /alunos/{alunoId}`: atualização parcial (JSON Merge Patch, RFC 7396); campos omitidos preservam o valor atual, inclusive dentro de `responsavelLegal`, e `null` limpa o campo quando permitido, revalidando RN16.
 - `GET /alunos/{alunoId}/historico-aulas`: histórico paginado.
 - `GET /alunos/{alunoId}/inativacao/previa`: apresentar contagens de aulas futuras, cobranças pendentes canceláveis e cobranças pagas relacionadas; não altera dados.
 - `POST /alunos/{alunoId}/inativacao`: executar inativação; retorno informa contagens efetivamente processadas. A operação revalida os dados dentro da transação.

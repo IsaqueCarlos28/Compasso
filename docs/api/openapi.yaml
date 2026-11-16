@@ -301,7 +301,8 @@ paths:
           schema: { type: string }
         - name: ativo
           in: query
-          schema: { type: boolean }
+          description: Filtra por situação. Quando omitido, retorna somente alunos ativos.
+          schema: { type: boolean, default: true }
       responses:
         '200':
           description: Página de alunos do professor autenticado.
@@ -353,6 +354,7 @@ paths:
     patch:
       tags: [Alunos]
       summary: Atualizar parcialmente aluno
+      description: Aplica JSON Merge Patch (RFC 7396). Propriedades omitidas preservam os valores atuais; `responsavelLegal` é mesclado campo a campo e `null` remove o responsável, respeitando RN16.
       operationId: updateAluno
       requestBody:
         required: true
@@ -1148,6 +1150,13 @@ components:
       properties:
         nome: { type: string, maxLength: 150 }
         contato: { type: string, maxLength: 30 }
+    ResponsavelLegalPatch:
+      description: Trecho de `responsavelLegal` em JSON Merge Patch. Campos omitidos preservam os valores atuais; `null` remove o campo, respeitando RN16.
+      type: object
+      additionalProperties: false
+      properties:
+        nome: { type: [string, 'null'], maxLength: 150 }
+        contato: { type: [string, 'null'], maxLength: 30 }
     AlunoCreate:
       type: object
       additionalProperties: false
@@ -1181,7 +1190,7 @@ components:
         observacoes: { type: [string, 'null'] }
         responsavelLegal:
           oneOf:
-            - { $ref: '#/components/schemas/ResponsavelLegal' }
+            - { $ref: '#/components/schemas/ResponsavelLegalPatch' }
             - { type: 'null' }
     StatusAula:
       type: string
