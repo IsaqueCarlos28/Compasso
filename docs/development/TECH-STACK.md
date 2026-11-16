@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal definida; bootstrap do Backend integrado à `main`; fundação do Frontend em implementação na branch `feature/frontend-fundacao-typescript`.
+**Status:** stack principal definida; bootstrap e preparação técnica do Backend integrados à `main`. A fundação do Frontend está sendo preparada na branch `feature/frontend-fundacao-typescript`; a implementação funcional dos módulos continua pendente.
 
 ## 1. Front-end
 
@@ -71,7 +71,7 @@ Dependências do bootstrap:
 - Spring Boot Test para testes.
 - Testcontainers PostgreSQL e integração Spring Boot para testes de integração com PostgreSQL real.
 
-A estratégia de autenticação stateful com Spring Security e sessão HTTP está aprovada (D-014/SDA-006), mas a dependência e os fluxos ainda precisam ser implementados no backend. O contrato OpenAPI 3.1 está definido em `docs/api/openapi.yaml`; isso não significa que os endpoints estejam implementados.
+A estratégia de autenticação stateful com Spring Security e sessão HTTP está aprovada (D-014/SDA-006), mas a dependência e os fluxos ainda precisam ser implementados no backend. O contrato OpenAPI 3.1 está definido em `docs/api/openapi.yaml` e validado por lint na CI; isso não significa que os endpoints estejam implementados. As convenções de erro também estão especificadas no contrato.
 
 ## 3. Banco de dados
 
@@ -89,7 +89,9 @@ A aplicação acessa PostgreSQL convencional por JDBC. O Backend não deve depen
 
 O projeto Supabase de desenvolvimento deve ser separado de qualquer ambiente de produção. Usar somente dados fictícios. Não versionar credenciais nem usar credenciais administrativas como acesso permanente da aplicação.
 
-A CI atual executa os testes de persistência com PostgreSQL 17.11, correspondente ao Supabase Dev. PostgreSQL 16 não faz parte da matriz atual, portanto essa compatibilidade não deve ser descrita como validada.
+A CI atual executa os testes de persistência com PostgreSQL 17.11, correspondente ao Supabase Dev. PostgreSQL 16 não faz parte da matriz atual, portanto essa compatibilidade não deve ser descrita como validada. Se a equipe ainda precisar de uma validação adicional em PostgreSQL 16 por exigência da versão vigente da A14, ela deverá ser confirmada e planejada separadamente.
+
+O modelo de dados e as regras de integridade estão descritos na Atividade 14 do Notion. As estruturas serão implementadas por migrations Flyway e validadas com testes de integração no PostgreSQL.
 
 UUIDv7 deverá ser gerado pela aplicação Java por biblioteca compatível, conforme a A14. Não utilizar `UUID.randomUUID()` para as chaves do domínio.
 
@@ -97,7 +99,8 @@ UUIDv7 deverá ser gerado pela aplicação Java por biblioteca compatível, conf
 
 - Plataforma: GitHub Actions.
 - Back-end: compilação, testes unitários e testes de integração.
-- Front-end: instalação reproduzível via `npm ci`, typecheck, lint, testes e build.
+- Contrato OpenAPI 3.1: lint do arquivo oficial `docs/api/openapi.yaml`.
+- Front-end: instalação reproduzível via `npm ci`, typecheck, lint, testes Vitest, E2E Playwright e build.
 - Banco de CI: PostgreSQL temporário, com dados exclusivamente fictícios.
 - Pull Requests para `main` devem passar pelas verificações antes do merge.
 
