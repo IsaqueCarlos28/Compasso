@@ -4,7 +4,7 @@ Frontend do Compasso, construído com React, TypeScript e Vite.
 
 ## Requisitos
 
-- Node.js **22.12.0 ou superior na linha 22.x** (`.nvmrc` registra a versão mínima adotada).
+- Node.js **22.22.2 ou superior na linha 22.x** (a versão recomendada do projeto está registrada em `.nvmrc`).
 - npm 10.x.
 
 Confira as versões:
