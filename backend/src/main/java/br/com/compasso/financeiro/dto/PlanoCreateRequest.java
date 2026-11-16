@@ -1,0 +1,25 @@
+package br.com.compasso.financeiro.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import br.com.compasso.financeiro.entity.PeriodicidadePlano;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
+/** Criação de plano de pagamento conforme o schema {@code PlanoCreate}. */
+public record PlanoCreateRequest(
+        @NotNull(message = "A periodicidade é obrigatória.")
+        PeriodicidadePlano periodicidade,
+
+        @NotNull(message = "O valor é obrigatório.")
+        @DecimalMin(value = "0", message = "O valor não pode ser negativo.")
+        BigDecimal valor,
+
+        @NotNull(message = "O início do plano é obrigatório.")
+        LocalDate inicioEm,
+
+        Integer diaVencimento,
+
+        Integer prazoVencimentoDias) {
+}
