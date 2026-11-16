@@ -27,6 +27,9 @@ Administrar o cadastro e o ciclo de vida dos alunos do professor, incluindo cons
 - Inativar: ocultar da lista ativa, registrar data, cancelar aulas futuras e cobranças pendentes ligadas a essas aulas, encerrar o plano. Cobranças pagas ligadas a aulas futuras não são alteradas; demais cobranças pendentes continuam disponíveis para baixa/cancelamento (RN17, RF15).
 - Antes de confirmar inativação, apresentar resumo de quantas aulas/cobranças serão canceladas e avisar sobre cobranças pagas relacionadas (RF15). A operação efetiva deve revalidar os dados dentro da transação.
 - Reativar não recria aulas canceladas nem reativa plano encerrado.
+- Reativação limpa a data de inativação e exige que o aluno esteja inativo e não anonimizado; caso contrário retorna 409.
+- Exportação CSV (RF39) exige a senha do professor e inclui `id`, `nome`, `telefone`, `email`, `dataNascimento`, `observacoes`, `responsavelNome`, `responsavelContato`, `ativo`, `inativadoEm`, `anonimizadoEm`, `criadoEm` e `atualizadoEm`, em UTF-8 com escaping RFC 4180; senha inválida retorna 403.
+- Anonimização (RF40) exige senha e confirmação explícita. Substitui o nome por `Aluno anonimizado`, limpa telefone, e-mail, data de nascimento, observações e responsável legal, preenche `anonimizado_em` e marca o aluno como inativo. Preserva identificador, professor, aulas, planos e cobranças; é estado final e bloqueia edição, reativação e nova anonimização com 409.
 - Histórico de aulas é consultado em `AULA`; não criar tabela de histórico.
 - Aluno não pode acessar a API administrativa.
 
@@ -94,4 +97,5 @@ A14 v3.4:
 ## 10. Pendências
 
 - Confirmar nomes, nulabilidade e limites finais dos campos do aluno diretamente na A14 e nas migrations ao implementar DTOs.
-- Confirmar com os requisitos legais do projeto os detalhes do conteúdo exportável e dos dados que devem ser anonimizados ou preservados; não ampliar nem reduzir retenções por decisão técnica.
+- Inativação (prévia e execução) e histórico de aulas dependem dos Services públicos de Financeiro (etapa 5) e Agenda (etapa 6); não implementar versões parciais com contagens vazias.
+- O conteúdo exportável e as regras de anonimização foram definidos e aprovados para o MVP; a revisão legal final permanece pendente antes do lançamento público.

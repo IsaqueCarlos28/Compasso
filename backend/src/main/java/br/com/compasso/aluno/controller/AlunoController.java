@@ -1,6 +1,7 @@
 package br.com.compasso.aluno.controller;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -10,6 +11,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,10 +24,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import br.com.compasso.aluno.dto.AlunoAnonimizacaoPreviaResponse;
+import br.com.compasso.aluno.dto.AlunoAnonimizacaoRequest;
 import br.com.compasso.aluno.dto.AlunoCreateRequest;
+import br.com.compasso.aluno.dto.AlunoCsv;
+import br.com.compasso.aluno.dto.AlunoExportacaoRequest;
 import br.com.compasso.aluno.dto.AlunoPatchRequest;
 import br.com.compasso.aluno.dto.AlunoResponse;
 import br.com.compasso.aluno.entity.Aluno;
@@ -85,6 +95,48 @@ public class AlunoController {
             @Valid @RequestBody AlunoPatchRequest requisicao) {
 
         return AlunoResponse.de(alunoService.atualizar(usuario.id(), alunoId, requisicao));
+    }
+
+    @PostMapping("/{alunoId}/reativacao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reativar(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID alunoId) {
+
+        alunoService.reativar(usuario.id(), alunoId);
+    }
+
+    @PostMapping(value = "/{alunoId}/exportacao", consumes = MediaType.APPLICATION_JSON_VALUE, produces = "text/csv")
+    public ResponseEntity<byte[]> exportar(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID alunoId,
+            @Valid @RequestBody AlunoExportacaoRequest requisicao) {
+
+        AlunoCsv arquivo = alunoService.exportarCsv(usuario.id(), alunoId, requisicao.senha());
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(arquivo.nomeArquivo()).build().toString())
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(arquivo.conteudo());
+    }
+
+    @GetMapping("/{alunoId}/anonimizacao/previa")
+    public AlunoAnonimizacaoPreviaResponse previaAnonimizacao(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID alunoId) {
+
+        return alunoService.previaAnonimizacao(usuario.id(), alunoId);
+    }
+
+    @PostMapping("/{alunoId}/anonimizacao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void anonimizar(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID alunoId,
+            @Valid @RequestBody AlunoAnonimizacaoRequest requisicao) {
+
+        alunoService.anonimizar(usuario.id(), alunoId, requisicao);
     }
 
     /**

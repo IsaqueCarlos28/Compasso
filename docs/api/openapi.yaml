@@ -1172,13 +1172,22 @@ components:
             - { $ref: '#/components/schemas/ResponsavelLegal' }
             - { type: 'null' }
     Aluno:
-      allOf:
-        - $ref: '#/components/schemas/AlunoCreate'
-        - type: object
-          required: [id, ativo]
-          properties:
-            id: { type: string, format: uuid }
-            ativo: { type: boolean }
+      description: Dados do aluno. Após a anonimização, os campos pessoais ficam nulos e `nome` recebe o marcador `Aluno anonimizado`.
+      type: object
+      additionalProperties: false
+      required: [id, nome, ativo]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string, maxLength: 150 }
+        telefone: { type: [string, 'null'], maxLength: 30 }
+        email: { type: [string, 'null'], format: email }
+        dataNascimento: { type: [string, 'null'], format: date }
+        observacoes: { type: [string, 'null'] }
+        responsavelLegal:
+          oneOf:
+            - { $ref: '#/components/schemas/ResponsavelLegal' }
+            - { type: 'null' }
+        ativo: { type: boolean }
     AlunoPatch:
       type: object
       additionalProperties: false

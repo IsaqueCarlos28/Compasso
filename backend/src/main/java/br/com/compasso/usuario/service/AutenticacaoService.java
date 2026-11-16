@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,6 +73,16 @@ public class AutenticacaoService {
 
         usuario.registrarAcessoBemSucedido(agora);
         return usuario;
+    }
+
+    /**
+     * Confirma a senha do usuário autenticado para operações sensíveis sem
+     * alterar contadores de tentativa ou bloqueio de login.
+     */
+    @Transactional(readOnly = true)
+    public boolean confirmarSenha(UUID usuarioId, String senha) {
+        Usuario usuario = usuarioService.obterPorId(usuarioId);
+        return usuarioService.senhaConfere(senha, usuario.getSenhaHash());
     }
 
     private LimiteExcedidoException bloqueado(Instant agora, Instant bloqueadoAte) {
