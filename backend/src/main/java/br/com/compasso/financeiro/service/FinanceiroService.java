@@ -265,6 +265,12 @@ public class FinanceiroService implements GeracaoCobrancaService {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "A baixa só pode ser registrada para uma cobrança pendente.");
         }
 
+        LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
+        if (requisicao.recebidoEm().isAfter(hoje)) {
+            throw Exceptions.requisicaoInvalida("A data de recebimento não pode ser futura.",
+                    List.of(new ValidationError("recebidoEm", "INVALID_VALUE",
+                            "A data de recebimento não pode ser posterior à data atual.")));
+        }
         cobranca.baixar(requisicao.recebidoEm(), requisicao.formaPagamento());
         return CobrancaResponse.de(cobrancaRepository.save(cobranca), clock);
     }
@@ -299,42 +305,56 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     private void gerarCobrancasMensaisParaPlano(PlanoPagamento plano, LocalDate hoje) {
         // Calculate all missing billing cycles up to today
-        LocalDate cicloInicio = plano.getInicioEm();
-        while (cicloInicio.isBefore(hoje) || cicloInicio.isEqual(hoje)) {
-            LocalDate cicloFim = cicloInicio.plusMonths(1).minusDays(1);
-            if (cicloFim.isAfter(hoje)) {
-                // Don't generate future cycles
+        // Anchor on the original plan start date
+        LocalDate anchor = plano.getInicioEm();
+        int cycleNumber = 0;
+        while (true) {
+            // Calculate cycle start from original anchor, not from previous cycle
+            LocalDate cicloInicio = anchor.plusMonths(cycleNumber);
+            if (cicloInicio.isAfter(hoje)) {
                 break;
             }
 
-            // Check if charge already exists for this period
-            if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), cicloInicio)) {
-                // Calculate due date
-                LocalDate vencimento = calcularVencimentoMensal(plano, cicloInicio);
+            // Calculate cycle end (day before next cycle)
+            LocalDate cicloFim = anchor.plusMonths(cycleNumber + 1).minusDays(1);
 
-                Cobranca cobranca = new Cobranca(
-                        plano.getProfessorId(),
-                        plano.getAlunoId(),
-                        plano.getId(),
-                        null,
-                        plano.getValor(),
-                        vencimento,
-                        cicloInicio,
-                        cicloFim,
-                        CobrancaStatus.PENDENTE);
-                cobrancaRepository.save(cobranca);
+            // Only generate if cycle has started (cicloInicio <= hoje)
+            if (!cicloInicio.isAfter(hoje)) {
+                // Check if charge already exists for this period
+                if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), cicloInicio)) {
+                    // Calculate due date
+                    LocalDate vencimento = calcularVencimentoMensal(plano, cicloInicio);
+
+                    // Don't generate future cycles (only generate up to today)
+                    if (!cicloInicio.isAfter(hoje)) {
+                        Cobranca cobranca = new Cobranca(
+                                plano.getProfessorId(),
+                                plano.getAlunoId(),
+                                plano.getId(),
+                                null,
+                                plano.getValor(),
+                                vencimento,
+                                cicloInicio,
+                                cicloFim,
+                                CobrancaStatus.PENDENTE);
+                        cobrancaRepository.save(cobranca);
+                    }
+                }
             }
 
-            cicloInicio = cicloInicio.plusMonths(1);
+            cycleNumber++;
+            // Safety check to prevent infinite loop
+            if (cycleNumber > 120) {
+                break;
+            }
         }
     }
 
     private LocalDate calcularVencimentoMensal(PlanoPagamento plano, LocalDate cicloInicio) {
         int diaVencimento = plano.getDiaVencimento() != null ? plano.getDiaVencimento() : 1;
-        int ano = cicloInicio.getYear();
-        int mes = cicloInicio.getMonthValue();
+        // Adjust day for month end (e.g., Jan 31 -> Feb 28)
         int dia = Math.min(diaVencimento, cicloInicio.lengthOfMonth());
-        LocalDate vencimento = LocalDate.of(ano, mes, dia);
+        LocalDate vencimento = LocalDate.of(cicloInicio.getYear(), cicloInicio.getMonth(), dia);
         // Ensure vencimento is not before plan start
         if (vencimento.isBefore(plano.getInicioEm())) {
             vencimento = plano.getInicioEm();
@@ -353,8 +373,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
             return; // No active plan or not per-class
         }
 
-        // Check for duplicate
-        if (cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), dataAula)) {
+        // Check for duplicate by aula_id
+        if (cobrancaRepository.existsByAulaId(aulaId)) {
             return;
         }
 
@@ -387,18 +407,27 @@ public class FinanceiroService implements GeracaoCobrancaService {
         List<Cobranca> cobrancas = cobrancaRepository.buscarPagasPorMes(
                 professor.getId(), periodo[0], periodo[1]);
 
+        // Build CSV with approved columns: Aluno, Valor, Vencimento, Recebimento, Período inicial, Período final, Forma de pagamento, Descrição
         StringBuilder csv = new StringBuilder();
-        csv.append("id,alunoId,planoId,valor,vencimentoEm,periodoInicio,periodoFim,recebidoEm,formaPagamento\n");
+        // BOM UTF-8
+        csv.append("\uFEFF");
+        csv.append("Aluno,Valor,Vencimento,Recebimento,Periodo inicial,Periodo final,Forma de pagamento,Descricao\r\n");
         for (Cobranca c : cobrancas) {
-            csv.append(csvEscape(c.getId().toString())).append(",");
-            csv.append(csvEscape(c.getAlunoId().toString())).append(",");
-            csv.append(csvEscape(c.getPlanoId().toString())).append(",");
-            csv.append(csvEscape(c.getValor().toString())).append(",");
+            String nomeAluno = "";
+            try {
+                Aluno aluno = alunoService.obter(usuarioId, c.getAlunoId());
+                nomeAluno = aluno.getNome();
+            } catch (Exception e) {
+                nomeAluno = c.getAlunoId().toString();
+            }
+            csv.append(csvEscape(nomeAluno)).append(",");
+            csv.append(csvEscape(c.getValor().toPlainString())).append(",");
             csv.append(csvEscape(c.getVencimentoEm().toString())).append(",");
-            csv.append(csvEscape(c.getPeriodoInicio().toString())).append(",");
-            csv.append(csvEscape(c.getPeriodoFim().toString())).append(",");
             csv.append(csvEscape(c.getDataPagamento() != null ? c.getDataPagamento().toString() : "")).append(",");
-            csv.append(csvEscape(c.getFormaPagamento() != null ? c.getFormaPagamento() : "")).append("\n");
+            csv.append(csvEscape(c.getPeriodoInicio() != null ? c.getPeriodoInicio().toString() : "")).append(",");
+            csv.append(csvEscape(c.getPeriodoFim() != null ? c.getPeriodoFim().toString() : "")).append(",");
+            csv.append(csvEscape(c.getFormaPagamento() != null ? c.getFormaPagamento() : "")).append(",");
+            csv.append(csvEscape(c.getDescricao() != null ? c.getDescricao() : "")).append("\r\n");
         }
 
         String nomeArquivo = "cobrancas-" + mes + ".csv";
@@ -409,10 +438,13 @@ public class FinanceiroService implements GeracaoCobrancaService {
     /** Escapes a value for CSV, protecting against CSV injection. */
     private String csvEscape(String value) {
         if (value == null) return "";
+        // Protect against CSV injection: check trimmed value for dangerous prefixes
         String trimmed = value.trim();
-        if (trimmed.startsWith("=") || trimmed.startsWith("+") || trimmed.startsWith("-") || trimmed.startsWith("@")) {
+        if (trimmed.startsWith("=") || trimmed.startsWith("+") || trimmed.startsWith("-") || trimmed.startsWith("@")
+                || trimmed.startsWith("\t") || trimmed.startsWith("\r") || trimmed.startsWith("\n")) {
             value = "\t" + value;
         }
+        // RFC 4180 escaping
         if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
             value = "\"" + value.replace("\"", "\"\"") + "\"";
         }

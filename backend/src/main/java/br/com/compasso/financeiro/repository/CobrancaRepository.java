@@ -20,6 +20,8 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
 
     boolean existsByPlanoIdAndPeriodoInicio(UUID planoId, LocalDate periodoInicio);
 
+    boolean existsByAulaId(UUID aulaId);
+
     Optional<Cobranca> findByIdAndProfessorId(UUID id, UUID professorId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -35,6 +37,6 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
     @Query(value = "SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = :status")
     List<Cobranca> findByProfessorIdAndStatus(@Param("professorId") UUID professorId, @Param("status") String status);
 
-    @Query(value = "SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = 'PAGO' AND c.vencimentoEm >= :inicioMes AND c.vencimentoEm <= :fimMes", nativeQuery = true)
+    @Query(value = "SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = 'PAGO' AND c.dataPagamento >= :inicioMes AND c.dataPagamento <= :fimMes")
     List<Cobranca> buscarPagasPorMes(@Param("professorId") UUID professorId, @Param("inicioMes") LocalDate inicioMes, @Param("fimMes") LocalDate fimMes);
 }
