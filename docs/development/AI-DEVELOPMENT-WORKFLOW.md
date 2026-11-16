@@ -14,7 +14,7 @@ Antes de trabalhar, identifique as fontes aplicáveis:
 - **Repositório:** código, testes, arquitetura técnica, instruções de desenvolvimento, SPECs técnicas e contrato OpenAPI.
 - **GitHub:** estado real das branches, commits, PRs, revisões e CI.
 
-Siga a matriz de leitura em `AGENTS.md`. Não leia indiscriminadamente toda a documentação; consulte os documentos obrigatórios para o tipo de tarefa e amplie a leitura quando as dependências exigirem.
+Siga a matriz de leitura em [AGENTS.md](../../AGENTS.md). Não leia indiscriminadamente toda a documentação; consulte os documentos obrigatórios para o tipo de tarefa e amplie a leitura quando as dependências exigirem.
 
 Em caso de conflito, lacuna ou fonte indisponível:
 1. registre exatamente o que está em conflito ou faltando;
@@ -118,7 +118,7 @@ Antes de abrir ou atualizar o PR, faça uma autorrevisão independente:
 6. Revise mensagens de commit, arquivos gerados e conteúdo sensível.
 7. Confirme que os resultados relatados correspondem a comandos realmente executados.
 
-O PR deve ter um objetivo principal, descrição clara, evidências úteis e pendências explícitas. Use o modelo em `.github/PULL_REQUEST_TEMPLATE.md`.
+O PR deve ter um objetivo principal, descrição clara, evidências úteis e pendências explícitas. Use o [modelo de Pull Request](../../.github/PULL_REQUEST_TEMPLATE.md).
 
 ### 3.7. Acompanhar revisão e CI
 

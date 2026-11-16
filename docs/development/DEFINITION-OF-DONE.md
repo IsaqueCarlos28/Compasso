@@ -87,7 +87,7 @@ A lista é condicional: marque como não aplicável o que não tiver relação c
 Além dos critérios de revisão, um PR está pronto para merge quando:
 
 - [ ] atende à DoD aplicável;
-- [ ] CI obrigatória está verde;
+- [ ] CI aplicável está verde; se não houver workflow/check aplicável, isso foi registrado no PR;
 - [ ] não há comentários de revisão pendentes sem resposta;
 - [ ] não há bloqueios conhecidos de segurança, integridade ou requisito;
 - [ ] documentação e contrato afetados estão coerentes;

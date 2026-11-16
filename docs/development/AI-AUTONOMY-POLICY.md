@@ -4,7 +4,7 @@
 
 Definir o que agentes de IA podem fazer durante o desenvolvimento do Compasso, o que depende de autorização explícita e quais decisões permanecem sob responsabilidade humana.
 
-Esta política complementa `.ai/DECISION_POLICY.md`, `AGENTS.md` e `CONTRIBUTING.md`. Ela trata da autonomia operacional dos agentes; não substitui as fontes de verdade de requisitos, decisões funcionais ou arquitetura.
+Esta política complementa [`.ai/DECISION_POLICY.md`](../../.ai/DECISION_POLICY.md), [AGENTS.md](../../AGENTS.md) e [CONTRIBUTING.md](../../CONTRIBUTING.md). Ela trata da autonomia operacional dos agentes; não substitui as fontes de verdade de requisitos, decisões funcionais ou arquitetura.
 
 ## 2. Princípios
 

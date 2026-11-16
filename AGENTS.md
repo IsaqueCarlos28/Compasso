@@ -4,10 +4,11 @@ Este arquivo é a entrada principal para qualquer agente de IA que trabalhe nest
 
 ## Antes de agir
 
-1. Leia `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md` e `docs/development/TECH-STACK.md`.
-2. Identifique o tipo de tarefa e consulte os documentos obrigatórios da matriz abaixo antes de propor ou editar arquivos.
-3. Consulte o Notion para requisitos, escopo do MVP, regras de negócio, UX e decisões funcionais vigentes.
-4. Se uma fonte estiver indisponível, truncada ou em conflito, informe a limitação e peça esclarecimento antes de assumir uma regra.
+1. Leia [o fluxo de desenvolvimento com IA](docs/development/AI-DEVELOPMENT-WORKFLOW.md) e [a política de autonomia](docs/development/AI-AUTONOMY-POLICY.md).
+2. Leia `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md` e `docs/development/TECH-STACK.md`.
+3. Identifique o tipo de tarefa e consulte os documentos obrigatórios da matriz abaixo antes de propor ou editar arquivos.
+4. Consulte o Notion para requisitos, escopo do MVP, regras de negócio, UX e decisões funcionais vigentes.
+5. Se uma fonte estiver indisponível, truncada ou em conflito, informe a limitação e peça esclarecimento antes de assumir uma regra.
 
 ## Matriz de leitura por tarefa
 
