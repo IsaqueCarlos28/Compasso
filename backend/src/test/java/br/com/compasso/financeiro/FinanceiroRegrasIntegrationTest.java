@@ -413,14 +413,17 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         ContaTesteDados dono = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
         ContaTesteDados outro = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
 
-        // Aula pertence a outro professor/aluno: violação de integridade (não mascarada).
+        // Aula pertence a outro professor/aluno: bloqueio/revalidação na aplicação impede geração inconsistente.
         UUID aulaOutroProfessor = inserirAula(outro.professorId, outro.alunoId, LocalDate.of(2026, 2, 10));
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
                 geracaoCobrancaService.gerarCobrancaPorAula(dono.professorId, dono.alunoId, aulaOutroProfessor, LocalDate.of(2026, 2, 10)))
-                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+                .isInstanceOfSatisfying(br.com.compasso.shared.error.ApiException.class, ex -> {
+                    assertThat(ex.status().value()).isEqualTo(404);
+                    assertThat(ex.code()).isEqualTo(br.com.compasso.shared.error.ErrorCodes.NOT_FOUND);
+                });
         assertThat(cobrancaRepository.findByProfessorId(dono.professorId)).isEmpty();
 
-        // Aluno diferente do mesmo professor: tentativa deve falhar por integridade e não gerar cobrança para o plano do aluno A.
+        // Aluno diferente do mesmo professor: tentativa não deve gerar cobrança para o plano do aluno A.
         ContaTeste conta = contaComAceite();
         JsonNode alunoA = criarAluno(conta, alunoAdulto("MesmoProf A"));
         JsonNode alunoB = criarAluno(conta, alunoAdulto("MesmoProf B"));
@@ -433,7 +436,10 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         UUID aulaDoAlunoB = inserirAula(professorId, alunoBId, LocalDate.of(2026, 3, 10));
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
                 geracaoCobrancaService.gerarCobrancaPorAula(professorId, alunoAId, aulaDoAlunoB, LocalDate.of(2026, 3, 10)))
-                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+                .isInstanceOfSatisfying(br.com.compasso.shared.error.ApiException.class, ex -> {
+                    assertThat(ex.status().value()).isEqualTo(404);
+                    assertThat(ex.code()).isEqualTo(br.com.compasso.shared.error.ErrorCodes.NOT_FOUND);
+                });
         assertThat(cobrancaRepository.findByProfessorId(professorId)).isEmpty();
     }
 
@@ -557,6 +563,108 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         assertThat(csv).contains("'  +PIX");
         assertThat(csv).contains("'  @cmd");
         assertThat(csv).contains("\"Ana \"\"A\"\" \nB\"");
+    }
+
+    @Test
+    void cobrancaMensalCanceladaNaoPodeSerGeradaNovamenteAutomaticamente() {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 1, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            List<Cobranca> antes = cobrancaRepository.findByProfessorId(dados.professorId);
+            assertThat(antes).hasSize(1);
+            Cobranca cobranca = antes.get(0);
+            cobranca.cancelar();
+            cobrancaRepository.saveAndFlush(cobranca);
+
+            // Nova execução do gerador automático não deve recriar cobrança para o mesmo plano/período.
+            geracaoCobrancaService.gerarCobrancasMensais();
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            List<Cobranca> depois = cobrancaRepository.findByProfessorId(dados.professorId);
+            assertThat(depois).hasSize(1);
+            assertThat(depois.get(0).getId()).isEqualTo(cobranca.getId());
+            assertThat(depois.get(0).getStatus()).isEqualTo(CobrancaStatus.CANCELADO);
+            assertThat(depois.get(0).getPeriodoInicio()).isEqualTo(LocalDate.of(2026, 1, 10));
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void criacaoConcorrenteDePlanoAtivoMantemUnicoPlanoEConflitoEspecifico() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Concorrente Plano"));
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID professorId = professorIdDaConta(conta);
+
+        java.util.concurrent.atomic.AtomicInteger conflitos = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger sucessos = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<String> mensagemConflito = new java.util.concurrent.atomic.AtomicReference<>();
+
+        executarConcorrente(2, () -> {
+            try {
+                postJson("/api/v1/alunos/" + alunoId + "/planos", planoMensal(), conta.csrf(), conta.sessao())
+                        .andExpect(result -> {
+                            int status = result.getResponse().getStatus();
+                            if (status == 201) {
+                                sucessos.incrementAndGet();
+                            } else if (status == 409) {
+                                conflitos.incrementAndGet();
+                                String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+                                mensagemConflito.set(body);
+                            } else {
+                                throw new AssertionError("Status inesperado: " + status);
+                            }
+                        });
+                return null;
+            } catch (Exception e) {
+                throw e;
+            }
+        });
+
+        assertThat(sucessos.get() + conflitos.get()).isEqualTo(2);
+        assertThat(planoRepository.findByAlunoIdAndProfessorId(alunoId, professorId)).hasSize(1);
+        // Pelo menos uma tentativa deve ter criado; a outra, se conflitante, deve ser conflito de plano ativo.
+        if (conflitos.get() > 0) {
+            assertThat(mensagemConflito.get()).contains("plano ativo");
+        }
+    }
+
+    @Test
+    void concorrenciaFinanceiroEAlteracaoOuCancelamentoDeAulaMantemConsistencia() throws Exception {
+        ContaTesteDados dados = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
+        UUID aulaId = inserirAula(dados.professorId, dados.alunoId, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aulaId, LocalDate.of(2026, 2, 10));
+        assertThat(cobrancaRepository.findByProfessorId(dados.professorId)).hasSize(1);
+
+        // Concorrência: baixa financeira vs atualização/cancelamento de aula (operações reais no banco/PostgreSQL).
+        // Triggers/locks devem evitar estado inconsistente e deadlock.
+        UUID cobrancaId = cobrancaRepository.findByProfessorId(dados.professorId).get(0).getId();
+        UUID usuarioId = jdbcTemplate.queryForObject(
+                "SELECT u.id_usuario FROM professor p JOIN usuario u ON u.id_usuario = p.id_usuario WHERE p.id_professor = ?",
+                UUID.class, dados.professorId);
+
+        executarConcorrenteDistintoIgnorandoConflitos(
+                () -> {
+                    financeiroService.baixar(usuarioId, cobrancaId,
+                            new br.com.compasso.financeiro.dto.CobrancaBaixaRequest(LocalDate.now(ZONA), "PIX"));
+                    return null;
+                },
+                () -> {
+                    jdbcTemplate.update("UPDATE aula SET status = 'cancelada' WHERE id_aula = ?", aulaId);
+                    return null;
+                });
+
+        Cobranca finalCobranca = cobrancaRepository.findById(cobrancaId).orElseThrow();
+        // Estado final deve ser consistente (pago conforme baixa bem-sucedida, ou pendente se baixa não prevaleceu)
+        assertThat(finalCobranca.getStatus()).isIn(CobrancaStatus.PAGO, CobrancaStatus.PENDENTE, CobrancaStatus.CANCELADO);
+        // Nunca deve restar combinação inconsistente proibida; se aula cancelada persistiu, cobrança pendente não pode permanecer.
+        String statusAula = jdbcTemplate.queryForObject("SELECT status FROM aula WHERE id_aula = ?", String.class, aulaId);
+        if ("cancelada".equals(statusAula)) {
+            assertThat(finalCobranca.getStatus()).isNotEqualTo(CobrancaStatus.PENDENTE);
+        }
     }
 
     // --- helpers ---

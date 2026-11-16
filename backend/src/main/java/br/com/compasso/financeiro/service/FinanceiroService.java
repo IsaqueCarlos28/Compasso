@@ -16,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.Predicate;
 
 import br.com.compasso.aluno.entity.Aluno;
@@ -59,19 +60,22 @@ public class FinanceiroService implements GeracaoCobrancaService {
     private final CobrancaRepository cobrancaRepository;
     private final AutenticacaoService autenticacaoService;
     private final Clock clock;
+    private final EntityManager entityManager;
 
     public FinanceiroService(ProfessorService professorService,
             AlunoService alunoService,
             PlanoPagamentoRepository planoRepository,
             CobrancaRepository cobrancaRepository,
             AutenticacaoService autenticacaoService,
-            Clock clock) {
+            Clock clock,
+            EntityManager entityManager) {
         this.professorService = professorService;
         this.alunoService = alunoService;
         this.planoRepository = planoRepository;
         this.cobrancaRepository = cobrancaRepository;
         this.autenticacaoService = autenticacaoService;
         this.clock = clock;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -97,11 +101,32 @@ public class FinanceiroService implements GeracaoCobrancaService {
                 requisicao.prazoVencimentoDias());
 
         try {
-            return PlanoResponse.de(planoRepository.save(plano));
+            // flush imediato para capturar violação de unicidade dentro do try e não continuar após erro de constraint
+            return PlanoResponse.de(planoRepository.saveAndFlush(plano));
         } catch (DataIntegrityViolationException e) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT,
-                    "O aluno já possui um plano ativo. Para nova contratação, encerre o plano anterior.");
+            if (violacaoPlanoAtivoDuplicado(e)) {
+                throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                        "O aluno já possui um plano ativo. Para nova contratação, encerre o plano anterior.");
+            }
+            throw e; // outras violações de integridade não são convertidas em conflito de plano ativo
         }
+    }
+
+    private boolean violacaoPlanoAtivoDuplicado(DataIntegrityViolationException e) {
+        Throwable atual = e;
+        while (atual != null) {
+            if (atual instanceof org.hibernate.exception.ConstraintViolationException cve) {
+                if ("23505".equals(cve.getSQLState()) && "uq_plano_ativo_por_aluno".equals(cve.getConstraintName())) {
+                    return true;
+                }
+            }
+            String msg = atual.getMessage();
+            if (msg != null && msg.contains("uq_plano_ativo_por_aluno")) {
+                return true;
+            }
+            atual = atual.getCause();
+        }
+        return false;
     }
 
     @Transactional(readOnly = true)
@@ -268,13 +293,16 @@ public class FinanceiroService implements GeracaoCobrancaService {
         planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
-        // Step 3 (Aula): sem integração de Agenda não há repositório/bloqueio explícito de aula na aplicação.
-        // Para cobrança por aula, a trigger validar_e_proteger_pagamento (V2) adquire FOR UPDATE na aula e
-        // revalida vínculo/status ao atualizar status/campos financeiros, fornecendo serialização/consistência no banco.
+        // Step 3 (Aula): tentativa de lock explícito no banco entre Plano e Cobrança quando aplicável
+        // (integração mínima sem dependência Java do módulo Agenda). Revalida vínculo após locks.
+        bloquearAulaSeAplicavel(cobrancaInicial.getAulaId(), cobrancaInicial.getAlunoId(), professor.getId());
 
         // Step 4: Lock da cobrança.
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+        if (!java.util.Objects.equals(cobranca.getAulaId(), cobrancaInicial.getAulaId())) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A cobrança foi alterada durante a operação.");
+        }
 
         // Step 5: Revalidate after locks
         if (cobranca.getStatus() != CobrancaStatus.PENDENTE) {
@@ -303,13 +331,16 @@ public class FinanceiroService implements GeracaoCobrancaService {
         planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
-        // Step 3 (Aula): lock explícito de aula indisponível na aplicação sem integração Agenda.
-        // Garantias de vínculo/status de aula em cobranças por aula são aplicadas no banco pela trigger
-        // validar_e_proteger_pagamento durante a atualização de status.
+        // Step 3 (Aula): tentativa de lock explícito no banco entre Plano e Cobrança quando aplicável
+        // (integração mínima sem dependência Java do módulo Agenda). Revalida vínculo após locks.
+        bloquearAulaSeAplicavel(cobrancaInicial.getAulaId(), cobrancaInicial.getAlunoId(), professor.getId());
 
         // Step 4: Lock da cobrança.
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+        if (!java.util.Objects.equals(cobranca.getAulaId(), cobrancaInicial.getAulaId())) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A cobrança foi alterada durante a operação.");
+        }
 
         // Step 4: Revalidate after locks
         if (cobranca.getStatus() == CobrancaStatus.PAGO) {
@@ -388,16 +419,17 @@ public class FinanceiroService implements GeracaoCobrancaService {
     @Override
     @Transactional
     public void gerarCobrancaPorAula(UUID professorId, UUID alunoId, UUID aulaId, LocalDate dataAula) {
-        // Lock do plano primeiro (ordem parcial na aplicação: Plano → [Aula] → Cobrança).
-        // Sem integração de Agenda não há lock/consulta explícita de Aula na aplicação; a consistência do vínculo
-        // aula/aluno/professor, período e status da aula é validada e serializada pelo banco em
-        // validar_e_proteger_pagamento (INSERT) com FOR UPDATE na aula.
+        // Ordem na aplicação: Plano → Aula (quando aplicável) → Cobrança, com integração mínima via lock de linha no banco.
+        // Sem serviço de domínio Agenda, a revalidação completa de elegibilidade/estado da aula na aplicação é limitada;
+        // validar_e_proteger_pagamento (INSERT) continua como garantia definitiva de consistência.
         PlanoPagamento plano = planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId)
                 .orElse(null);
 
         if (plano == null || plano.getPeriodicidade() != PeriodicidadePlano.POR_AULA) {
             return; // No active plan or not per-class
         }
+
+        bloquearAulaSeAplicavel(aulaId, alunoId, professorId);
 
         // Não duplicar cobrança para a mesma aula (inclui cobrança cancelada/final existente).
         if (cobrancaRepository.existsByAulaId(aulaId)) {
@@ -420,6 +452,23 @@ public class FinanceiroService implements GeracaoCobrancaService {
                 dataAula,
                 dataAula,
                 CobrancaStatus.PENDENTE.valorBanco());
+    }
+
+    private void bloquearAulaSeAplicavel(UUID aulaId, UUID alunoId, UUID professorId) {
+        if (aulaId == null) {
+            return;
+        }
+        // Integração mínima: lock da linha da aula para aproximar a ordem Plano → Aula → Cobrança na aplicação.
+        // Sem módulo Agenda integrado, a validação completa de pertencimento/estado é delegada às triggers do banco.
+        List<?> resultado = entityManager.createNativeQuery(
+                        "SELECT id_aula FROM aula WHERE id_aula = :aulaId AND aluno_id = :alunoId AND professor_id = :professorId FOR UPDATE")
+                .setParameter("aulaId", aulaId)
+                .setParameter("alunoId", alunoId)
+                .setParameter("professorId", professorId)
+                .getResultList();
+        if (resultado.isEmpty()) {
+            throw Exceptions.naoEncontrado("Aula não encontrada.");
+        }
     }
 
     /** Exporta cobranças pagas de um mês em CSV após confirmar a senha (RF39). */
