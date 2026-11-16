@@ -9,9 +9,13 @@
 ## Estado do projeto
 O bootstrap técnico do Backend e a preparação do ambiente foram integrados à `main`. As migrations Flyway V1 e V2 foram criadas, aplicadas e validadas no Supabase Dev. A implementação dos módulos de domínio, casos de uso, autenticação e endpoints funcionais ainda está pendente; não confunda schema inicial disponível com domínio implementado. Consulte o código, as SPECs e o contrato OpenAPI para distinguir decisões aprovadas de funcionalidades já entregues.
 
+A fundação do Frontend está sendo preparada na branch `feature/frontend-fundacao-typescript`. O frontend utiliza React + TypeScript + Vite 8, conforme `docs/development/TECH-STACK.md`. A integração dessa fundação à `main` ainda depende da revisão e do merge do PR #9.
+
 ## Stack aprovada
-- **Front-end:** React com JavaScript.
+- **Front-end:** React com TypeScript em modo strict.
 - **Build e desenvolvimento:** Vite 8.0.0.
+- **Runtime do frontend:** Node.js 22 LTS, mínimo 22.22.2, recomendado 22.23.5.
+- **Gerenciador do frontend:** npm 10.x.
 - **Back-end:** Java 21 LTS com Spring Boot 4.1.2.
 - **Build do backend:** Maven Wrapper 3.3.4 com distribuição Maven 3.9.9; empacotamento JAR.
 - **Banco de dados:** PostgreSQL.
@@ -19,7 +23,7 @@ O bootstrap técnico do Backend e a preparação do ambiente foram integrados à
 - **Conexão JDBC:** Session Pooler do Supabase, porta 5432.
 - **Migrations:** Flyway.
 - **Credenciais:** `compasso_runtime` para runtime e `compasso_migrator` para migrations.
-- **Testes de integração:** Testcontainers com PostgreSQL 17.
+- **Testes de integração do backend:** Testcontainers com PostgreSQL 17.
 - **Repositório:** monorepo.
 - **CI:** GitHub Actions.
 

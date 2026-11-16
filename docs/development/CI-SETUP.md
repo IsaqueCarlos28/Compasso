@@ -3,31 +3,35 @@
 ## Estado
 
 - **Backend:** workflow implementado em `.github/workflows/backend-ci.yml`.
-- **Front-end:** workflow ainda pendente da confirmação da versão comum do Node.js, gerenciador de pacotes e scripts de validação.
+- **Frontend:** workflow implementado em `.github/workflows/frontend-ci.yml`; execução validada com sucesso no PR #9 (run #6).
 
 ## Backend — `backend-ci.yml`
 
 O workflow do Backend:
-
 - Executa em Pull Requests para `main` e em pushes para `main`, quando há alterações em `backend/**`, `docs/api/**` ou no próprio workflow.
 - Configura Java 21 (Temurin).
 - Usa o Maven Wrapper versionado no repositório.
 - Executa `./mvnw --batch-mode --no-transfer-progress verify`.
-- Executa testes de integração com PostgreSQL 17.11 efêmero via Testcontainers, reproduzindo a versão do Supabase Dev. PostgreSQL 16 não está na matriz atual; não declarar essa compatibilidade como verificada pela CI.
+- Executa testes de integração com PostgreSQL 17.11 efêmero via Testcontainers. PostgreSQL 16 não faz parte da matriz atual e não deve ser descrito como compatibilidade verificada.
 - Não acessa o Supabase compartilhado e não depende de credenciais externas.
 - Declara permissões mínimas de leitura do conteúdo do repositório.
 - Usa concorrência por referência para cancelar execuções antigas da mesma branch.
 
 A CI deve falhar se compilação, migrations ou testes falharem. Não adicionar passos que apenas simulem sucesso.
 
-## Front-end — workflow planejado
+## Frontend — `frontend-ci.yml`
 
-- Configurar a versão de Node.js aprovada e fixada pelo projeto.
-- Instalar dependências de forma reproduzível usando o lockfile (`npm ci`, se npm for confirmado).
-- Executar lint, quando configurado.
-- Executar testes automatizados.
-- Executar build de produção.
-- Fixar Vite em **8.0.0**; não usar `latest` nem atualizar automaticamente.
+O frontend utiliza:
+- Node.js 22 LTS, mínimo **22.22.2**, recomendado **22.23.5** (fixado em `frontend/.nvmrc`).
+- npm 10.x e `frontend/package-lock.json`.
+- `npm ci` para instalação reproduzível.
+- `npm run typecheck` para verificação TypeScript.
+- `npm run lint` para ESLint.
+- `npm run test:run` para testes unitários/componentes com Vitest.
+- `npm run build` para build de produção.
+- `npx playwright install --with-deps chromium` e `npm run test:e2e` para testes E2E.
+
+O workflow executa em Pull Requests para `main` e pushes para `main`, com filtros para alterações no frontend, documentação de stack/CI e o próprio workflow. O job usa somente permissões de leitura e instala dependências a partir do lockfile versionado.
 
 ## Segurança e dependências
 
@@ -40,11 +44,11 @@ A CI deve falhar se compilação, migrations ou testes falharem. Não adicionar 
 - Não conceder `write-all`.
 - PostgreSQL de CI deve ser efêmero e conter somente dados fictícios.
 
-## Pendências para completar CI/CD
+## Pendência não bloqueante
 
-1. Confirmar a versão de Node.js instalada nos computadores da faculdade e adotá-la como versão comum, respeitando o mínimo do Vite 8.
-2. Confirmar o gerenciador de pacotes JavaScript e criar o lockfile.
-3. Criar o workflow de CI do Front-end após os comandos reais de lint, teste e build estarem disponíveis.
+- Confirmar a versão de Node.js instalada nos computadores da faculdade. Ambientes abaixo de 22.22.2 devem atualizar para uma versão compatível da linha 22 LTS.
+
+Antes de cada merge, revisar os checks aplicáveis e exigir CI verde, além da revisão humana.
 
 ## GitHub Free / repositório privado
 
