@@ -60,7 +60,7 @@ Contrato em `docs/api/openapi.yaml`:
 - `GET /cobrancas/{cobrancaId}`
 - `POST /cobrancas/{cobrancaId}/baixa`
 - `POST /cobrancas/{cobrancaId}/cancelamento`
-- `GET /cobrancas/exportacao?mes=YYYY-MM`
+- `POST /cobrancas/exportacao` com corpo `{ "mes": "YYYY-MM", "senha": "..." }`
 
 ## 6. Validações e erros
 
