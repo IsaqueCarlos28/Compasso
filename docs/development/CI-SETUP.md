@@ -3,7 +3,7 @@
 ## Estado
 
 - **Backend:** workflow implementado em `.github/workflows/backend-ci.yml`.
-- **Frontend:** workflow implementado em `.github/workflows/frontend-ci.yml`; sua primeira execução neste PR deve validar a configuração.
+- **Frontend:** workflow implementado em `.github/workflows/frontend-ci.yml`; execução validada com sucesso no PR #9 (run #6).
 
 ## Backend — `backend-ci.yml`
 
@@ -44,11 +44,11 @@ O workflow executa em Pull Requests para `main` e pushes para `main`, com filtro
 - Não conceder `write-all`.
 - PostgreSQL de CI deve ser efêmero e conter somente dados fictícios.
 
-## Pendências para completar CI/CD
+## Pendência não bloqueante
 
-1. Confirmar a versão instalada de Node.js nos computadores da faculdade (não bloqueante; mínimo 22.22.2).
-2. Acompanhar a primeira execução do workflow frontend e corrigir eventuais falhas de ambiente/configuração.
-3. Validar os checks no PR antes de concluir o merge.
+- Confirmar a versão de Node.js instalada nos computadores da faculdade. Ambientes abaixo de 22.22.2 devem atualizar para uma versão compatível da linha 22 LTS.
+
+Antes de cada merge, revisar os checks aplicáveis e exigir CI verde, além da revisão humana.
 
 ## GitHub Free / repositório privado
 
