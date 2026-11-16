@@ -22,6 +22,8 @@ import jakarta.persistence.Table;
 @IdClass(AlunoId.class)
 public class Aluno {
 
+    private static final String NOME_ANONIMIZADO = "Aluno anonimizado";
+
     @Id
     @Column(name = "id_aluno", nullable = false)
     private UUID id;
@@ -115,6 +117,37 @@ public class Aluno {
         this.responsavelNome = responsavelNome;
         this.responsavelContato = responsavelContato;
         this.responsavelInformadoEm = responsavelInformadoEm;
+    }
+
+    /**
+     * Reativa o aluno sem recriar aulas canceladas nem reativar plano encerrado.
+     * A data de inativação é limpa porque representa o estado atual do cadastro.
+     */
+    public void reativar() {
+        this.ativo = true;
+        this.inativadoEm = null;
+    }
+
+    /**
+     * Remove os dados pessoais mantendo identificador, vínculo com o professor e
+     * registros históricos de aulas, planos e cobranças. A anonimização é um
+     * estado final: não há operação de reversão.
+     */
+    public void anonimizar(Instant agora) {
+        this.nome = NOME_ANONIMIZADO;
+        this.telefone = null;
+        this.email = null;
+        this.dataNascimento = null;
+        this.observacoes = null;
+        this.responsavelNome = null;
+        this.responsavelContato = null;
+        this.responsavelInformadoEm = null;
+        this.ativo = false;
+        this.anonimizadoEm = agora;
+    }
+
+    public boolean isAnonimizado() {
+        return anonimizadoEm != null;
     }
 
     @PrePersist

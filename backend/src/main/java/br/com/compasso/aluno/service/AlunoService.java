@@ -1,11 +1,13 @@
 package br.com.compasso.aluno.service;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,7 +16,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.compasso.aluno.dto.AlunoAnonimizacaoPreviaResponse;
+import br.com.compasso.aluno.dto.AlunoAnonimizacaoRequest;
 import br.com.compasso.aluno.dto.AlunoCreateRequest;
+import br.com.compasso.aluno.dto.AlunoCsv;
 import br.com.compasso.aluno.dto.AlunoPatchRequest;
 import br.com.compasso.aluno.dto.ResponsavelLegalPatchRequest;
 import br.com.compasso.aluno.dto.ResponsavelLegalRequest;
@@ -22,8 +27,10 @@ import br.com.compasso.aluno.entity.Aluno;
 import br.com.compasso.aluno.repository.AlunoRepository;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
+import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import br.com.compasso.usuario.service.AutenticacaoService;
 
 /**
  * Regras do módulo aluno. Todas as operações resolvem o professor pela sessão
@@ -36,13 +43,30 @@ public class AlunoService {
     private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");
     private static final int IDADE_MAIORIDADE = 18;
 
+    private static final List<String> COLUNAS_CSV = List.of(
+            "id", "nome", "telefone", "email", "dataNascimento", "observacoes",
+            "responsavelNome", "responsavelContato", "ativo", "inativadoEm",
+            "anonimizadoEm", "criadoEm", "atualizadoEm");
+
+    private static final List<String> REGISTROS_PRESERVADOS = List.of(
+            "identificador do aluno", "professor", "aulas", "planos", "cobranças");
+
+    /** Terminador de registro exigido pelo RFC 4180. */
+    private static final String TERMINADOR_LINHA = "\r\n";
+
+    /** Inícios de célula que planilhas podem interpretar como fórmula. */
+    private static final String MARCADORES_FORMULA = "=+-@";
+
     private final AlunoRepository alunoRepository;
     private final ProfessorService professorService;
+    private final AutenticacaoService autenticacaoService;
     private final Clock clock;
 
-    public AlunoService(AlunoRepository alunoRepository, ProfessorService professorService, Clock clock) {
+    public AlunoService(AlunoRepository alunoRepository, ProfessorService professorService,
+            AutenticacaoService autenticacaoService, Clock clock) {
         this.alunoRepository = alunoRepository;
         this.professorService = professorService;
+        this.autenticacaoService = autenticacaoService;
         this.clock = clock;
     }
 
@@ -96,6 +120,9 @@ public class AlunoService {
     public Aluno atualizar(UUID usuarioId, UUID alunoId, AlunoPatchRequest patch) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
+        if (aluno.isAnonimizado()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno anonimizado não pode ser alterado.");
+        }
 
         String nome = patch.possui("nome") ? patch.getNome() : aluno.getNome();
         String telefone = patch.possui("telefone") ? patch.getTelefone() : aluno.getTelefone();
@@ -142,6 +169,151 @@ public class AlunoService {
                 informadoEm);
 
         return alunoRepository.save(aluno);
+    }
+
+    /**
+     * Reativa o aluno. A operação altera somente o estado do cadastro; aulas
+     * canceladas e plano encerrado permanecem como estão.
+     */
+    @Transactional
+    public void reativar(UUID usuarioId, UUID alunoId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
+
+        if (aluno.isAnonimizado()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno anonimizado não pode ser reativado.");
+        }
+        if (aluno.isAtivo()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno já está ativo.");
+        }
+
+        aluno.reativar();
+        alunoRepository.save(aluno);
+    }
+
+    /** Exporta os dados pessoais do aluno em CSV após confirmar a senha (RF39). */
+    @Transactional(readOnly = true)
+    public AlunoCsv exportarCsv(UUID usuarioId, UUID alunoId, String senha) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
+        exigirSenha(usuarioId, senha);
+
+        byte[] conteudo = montarCsv(aluno).getBytes(StandardCharsets.UTF_8);
+        return new AlunoCsv("aluno-" + aluno.getId() + ".csv", conteudo);
+    }
+
+    /** Descreve os dados que serão anonimizados sem alterar o cadastro (RF40). */
+    @Transactional(readOnly = true)
+    public AlunoAnonimizacaoPreviaResponse previaAnonimizacao(UUID usuarioId, UUID alunoId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
+
+        List<String> dadosPessoais = new ArrayList<>();
+        if (!aluno.isAnonimizado()) {
+            dadosPessoais.add("nome");
+            adicionarSePresente(dadosPessoais, "telefone", aluno.getTelefone());
+            adicionarSePresente(dadosPessoais, "email", aluno.getEmail());
+            adicionarSePresente(dadosPessoais, "dataNascimento", aluno.getDataNascimento());
+            adicionarSePresente(dadosPessoais, "observacoes", aluno.getObservacoes());
+            adicionarSePresente(dadosPessoais, "responsavelLegal.nome", aluno.getResponsavelNome());
+            adicionarSePresente(dadosPessoais, "responsavelLegal.contato", aluno.getResponsavelContato());
+            adicionarSePresente(dadosPessoais, "responsavelLegal.informadoEm", aluno.getResponsavelInformadoEm());
+        }
+
+        return new AlunoAnonimizacaoPreviaResponse(dadosPessoais, REGISTROS_PRESERVADOS);
+    }
+
+    /**
+     * Anonimiza os dados pessoais preservando identificador, vínculo e registros
+     * históricos. Exige senha e confirmação explícita (RF40).
+     */
+    @Transactional
+    public void anonimizar(UUID usuarioId, UUID alunoId, AlunoAnonimizacaoRequest requisicao) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
+        exigirSenha(usuarioId, requisicao.senha());
+
+        if (aluno.isAnonimizado()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Os dados do aluno já foram anonimizados.");
+        }
+
+        aluno.anonimizar(clock.instant());
+        alunoRepository.save(aluno);
+    }
+
+    private void exigirSenha(UUID usuarioId, String senha) {
+        if (!autenticacaoService.confirmarSenha(usuarioId, senha)) {
+            throw Exceptions.acessoNegado(ErrorCodes.FORBIDDEN, "Senha inválida.");
+        }
+    }
+
+    private String montarCsv(Aluno aluno) {
+        List<String> valores = Arrays.asList(
+                texto(aluno.getId()),
+                texto(aluno.getNome()),
+                texto(aluno.getTelefone()),
+                texto(aluno.getEmail()),
+                texto(aluno.getDataNascimento()),
+                texto(aluno.getObservacoes()),
+                texto(aluno.getResponsavelNome()),
+                texto(aluno.getResponsavelContato()),
+                Boolean.toString(aluno.isAtivo()),
+                texto(aluno.getInativadoEm()),
+                texto(aluno.getAnonimizadoEm()),
+                texto(aluno.getCriadoEm()),
+                texto(aluno.getAtualizadoEm()));
+
+        StringBuilder csv = new StringBuilder();
+        csv.append(String.join(",", COLUNAS_CSV)).append(TERMINADOR_LINHA);
+        csv.append(String.join(",", valores.stream().map(this::campoCsv).toList())).append(TERMINADOR_LINHA);
+        return csv.toString();
+    }
+
+    private String texto(Object valor) {
+        return valor == null ? null : valor.toString();
+    }
+
+    /**
+     * Serializa um campo segundo o RFC 4180 e neutraliza fórmulas de planilha. O
+     * valor original permanece intacto no banco; somente a representação
+     * exportada recebe um apóstrofo quando o primeiro caractere significativo é
+     * {@code =}, {@code +}, {@code -} ou {@code @}, ignorando espaços e
+     * caracteres de controle anteriores. Aspas, vírgulas e quebras de linha
+     * continuam escapadas pelo padrão.
+     */
+    private String campoCsv(String valor) {
+        if (valor == null) {
+            return "";
+        }
+        String conteudo = neutralizarFormula(valor);
+        boolean precisaAspas = conteudo.indexOf(',') >= 0 || conteudo.indexOf('"') >= 0
+                || conteudo.indexOf('\n') >= 0 || conteudo.indexOf('\r') >= 0;
+        if (!precisaAspas) {
+            return conteudo;
+        }
+        return '"' + conteudo.replace("\"", "\"\"") + '"';
+    }
+
+    private String neutralizarFormula(String valor) {
+        int inicio = 0;
+        while (inicio < valor.length() && ehEspacoOuControle(valor.charAt(inicio))) {
+            inicio++;
+        }
+        if (inicio < valor.length() && MARCADORES_FORMULA.indexOf(valor.charAt(inicio)) >= 0) {
+            return "'" + valor;
+        }
+        return valor;
+    }
+
+    private boolean ehEspacoOuControle(char caractere) {
+        return Character.isWhitespace(caractere) || Character.isSpaceChar(caractere)
+                || Character.isISOControl(caractere);
+    }
+
+    private void adicionarSePresente(List<String> campos, String campo, Object valor) {
+        if (valor != null) {
+            campos.add(campo);
+        }
     }
 
     private Aluno buscarDoProfessor(UUID professorId, UUID alunoId) {
