@@ -37,6 +37,6 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
     @Query(value = "SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = :status")
     List<Cobranca> findByProfessorIdAndStatus(@Param("professorId") UUID professorId, @Param("status") String status);
 
-    @Query(value = "SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = 'PAGO' AND c.dataPagamento >= :inicioMes AND c.dataPagamento <= :fimMes")
+    @Query("SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PAGO AND c.dataPagamento >= :inicioMes AND c.dataPagamento <= :fimMes")
     List<Cobranca> buscarPagasPorMes(@Param("professorId") UUID professorId, @Param("inicioMes") LocalDate inicioMes, @Param("fimMes") LocalDate fimMes);
 }

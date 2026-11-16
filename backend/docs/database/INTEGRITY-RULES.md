@@ -38,6 +38,8 @@ Para reduzir o risco de deadlocks, a aplicação deve seguir a mesma ordem ao tr
 3. Se a cobrança já existir, bloquear a cobrança com `SELECT ... FOR UPDATE`.
 4. Executar as alterações necessárias dentro da mesma transação.
 
+Enquanto o módulo Agenda não expuser entidade/repositório/serviço de Aula para integração no código da aplicação, o bloqueio explícito da aula na camada de aplicação pode não estar disponível em todos os fluxos (ex.: geração pública de cobrança por aula). Nesses casos, as triggers do banco continuam validando vínculos/consistência e adquirindo bloqueios necessários durante a operação de pagamento; a integração futura deve completar o bloqueio/aplicação explícita na ordem definida.
+
 Na remarcação, a aplicação deve atualizar a aula e a cobrança pendente na mesma transação. A trigger adiada verifica a consistência no commit; se uma das atualizações faltar ou terminar com datas divergentes, toda a transação é revertida.
 
 Na operação de cancelamento da aula, a aplicação deve atualizar o status da aula e cancelar a cobrança pendente na mesma transação.
