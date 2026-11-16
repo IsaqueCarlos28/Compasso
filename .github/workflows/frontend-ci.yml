@@ -30,7 +30,7 @@ concurrency:
 jobs:
   validate:
     name: Validate frontend
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
