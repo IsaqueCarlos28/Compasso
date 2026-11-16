@@ -110,4 +110,13 @@ Contrato em `docs/api/openapi.yaml`:
 ## 10. Pendências
 
 - Criação manual de cobrança está fora do MVP; não reintroduzir `POST /cobrancas` sem revisão explícita do escopo D-012.
-- Detalhar cabeçalho e colunas finais do CSV com base no RF42/tela, antes da implementação.
+- Geração automática mensal implementada via `@Scheduled` diário em `America/Sao_Paulo`, delegando para `GeracaoCobrancaService`. Recuperação de ciclos não processados após indisponibilidade.
+- Serviço público `GeracaoCobrancaService` disponível para integração futura com Agenda (sem integração neste PR).
+- Colunas do CSV definidas: Aluno, Valor, Vencimento, Recebimento, Período inicial, Período final, Forma de pagamento, Descrição.
+- Exportação via `POST /api/v1/cobrancas/exportacao` com mês e senha no corpo da requisição.
+- Mês da exportação baseado em `data_pagamento` (mês de recebimento).
+- CSV com BOM UTF-8, vírgula, CRLF, escaping RFC 4180 e proteção contra CSV Injection.
+- Precisão monetária: `NUMERIC(10,2)`, valor zero permitido, valores futuros de recebimento proibidos.
+- Ordem de bloqueios: Plano → Aula → Cobrança (conforme INTEGRITY-RULES.md).
+- Índice único parcial `uq_plano_ativo_por_aluno` garante um plano ativo por aluno.
+- Índice único parcial `uq_pagamento_aula_ativo` garante uma cobrança por aula.
