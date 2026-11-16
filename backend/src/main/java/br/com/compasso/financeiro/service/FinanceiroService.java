@@ -258,9 +258,23 @@ public class FinanceiroService implements GeracaoCobrancaService {
     @Transactional
     public CobrancaResponse baixar(UUID usuarioId, UUID cobrancaId, CobrancaBaixaRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
+
+        // Step 1: Find cobrança (read-only) to get planoId and aulaId
+        Cobranca cobrancaInicial = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+
+        // Step 2: Lock plano first (order: Plano → Aula → Cobrança)
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
+
+        // Step 3: Lock aula if applicable
+        // (Aula locking would go here if we had aula repository lock method)
+
+        // Step 4: Lock cobrança
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
+        // Step 5: Revalidate after locks
         if (cobranca.getStatus() != CobrancaStatus.PENDENTE) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "A baixa só pode ser registrada para uma cobrança pendente.");
         }
@@ -278,9 +292,20 @@ public class FinanceiroService implements GeracaoCobrancaService {
     @Transactional
     public void cancelar(UUID usuarioId, UUID cobrancaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
+
+        // Step 1: Find cobrança (read-only) to get planoId
+        Cobranca cobrancaInicial = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+
+        // Step 2: Lock plano first (order: Plano → Aula → Cobrança)
+        planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
+
+        // Step 3: Lock cobrança
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
+        // Step 4: Revalidate after locks
         if (cobranca.getStatus() == CobrancaStatus.PAGO) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "Uma cobrança paga não pode ser cancelada.");
         }
@@ -298,55 +323,50 @@ public class FinanceiroService implements GeracaoCobrancaService {
         LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
         List<PlanoPagamento> planosAtivos = planoRepository.findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
 
-        for (PlanoPagamento plano : planosAtivos) {
-            gerarCobrancasMensaisParaPlano(plano, hoje);
+        for (PlanoPagamento planoResumo : planosAtivos) {
+            gerarCobrancasMensaisParaPlano(planoResumo.getId(), planoResumo.getProfessorId(), hoje);
         }
     }
 
-    private void gerarCobrancasMensaisParaPlano(PlanoPagamento plano, LocalDate hoje) {
-        // Calculate all missing billing cycles up to today
-        // Anchor on the original plan start date
+    private void gerarCobrancasMensaisParaPlano(UUID planoId, UUID professorId, LocalDate hoje) {
+        // Lock plano first (order: Plano → Aula → Cobrança)
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professorId).orElse(null);
+        if (plano == null || plano.getEncerradoEm() != null || plano.getPeriodicidade() != PeriodicidadePlano.MENSAL) {
+            return;
+        }
+
+        // Calculate all missing billing cycles up to today, anchored on original plan start date
         LocalDate anchor = plano.getInicioEm();
         int cycleNumber = 0;
         while (true) {
-            // Calculate cycle start from original anchor, not from previous cycle
             LocalDate cicloInicio = anchor.plusMonths(cycleNumber);
             if (cicloInicio.isAfter(hoje)) {
                 break;
             }
 
-            // Calculate cycle end (day before next cycle)
-            LocalDate cicloFim = anchor.plusMonths(cycleNumber + 1).minusDays(1);
+            LocalDate proximoCiclo = anchor.plusMonths(cycleNumber + 1);
+            LocalDate cicloFim = proximoCiclo.minusDays(1);
 
-            // Only generate if cycle has started (cicloInicio <= hoje)
-            if (!cicloInicio.isAfter(hoje)) {
-                // Check if charge already exists for this period
-                if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), cicloInicio)) {
-                    // Calculate due date
-                    LocalDate vencimento = calcularVencimentoMensal(plano, cicloInicio);
-
-                    // Don't generate future cycles (only generate up to today)
-                    if (!cicloInicio.isAfter(hoje)) {
-                        Cobranca cobranca = new Cobranca(
-                                plano.getProfessorId(),
-                                plano.getAlunoId(),
-                                plano.getId(),
-                                null,
-                                plano.getValor(),
-                                vencimento,
-                                cicloInicio,
-                                cicloFim,
-                                CobrancaStatus.PENDENTE);
-                        cobrancaRepository.save(cobranca);
-                    }
+            if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), cicloInicio)) {
+                LocalDate vencimento = calcularVencimentoMensal(plano, cicloInicio);
+                try {
+                    Cobranca cobranca = new Cobranca(
+                            plano.getProfessorId(),
+                            plano.getAlunoId(),
+                            plano.getId(),
+                            null,
+                            plano.getValor(),
+                            vencimento,
+                            cicloInicio,
+                            cicloFim,
+                            CobrancaStatus.PENDENTE);
+                    cobrancaRepository.saveAndFlush(cobranca);
+                } catch (DataIntegrityViolationException e) {
+                    // Already exists (concurrent execution or prior committed cycle) - idempotent
                 }
             }
 
             cycleNumber++;
-            // Safety check to prevent infinite loop
-            if (cycleNumber > 120) {
-                break;
-            }
         }
     }
 
@@ -381,17 +401,21 @@ public class FinanceiroService implements GeracaoCobrancaService {
         int prazo = plano.getPrazoVencimentoDias() != null ? plano.getPrazoVencimentoDias() : 0;
         LocalDate vencimento = dataAula.plusDays(prazo);
 
-        Cobranca cobranca = new Cobranca(
-                professorId,
-                alunoId,
-                plano.getId(),
-                aulaId,
-                plano.getValor(),
-                vencimento,
-                dataAula,
-                dataAula,
-                CobrancaStatus.PENDENTE);
-        cobrancaRepository.save(cobranca);
+        try {
+            Cobranca cobranca = new Cobranca(
+                    professorId,
+                    alunoId,
+                    plano.getId(),
+                    aulaId,
+                    plano.getValor(),
+                    vencimento,
+                    dataAula,
+                    dataAula,
+                    CobrancaStatus.PENDENTE);
+            cobrancaRepository.save(cobranca);
+        } catch (DataIntegrityViolationException e) {
+            // Already exists (concurrent execution) - treat as idempotent
+        }
     }
 
     /** Exporta cobranças pagas de um mês em CSV após confirmar a senha (RF39). */
@@ -407,21 +431,26 @@ public class FinanceiroService implements GeracaoCobrancaService {
         List<Cobranca> cobrancas = cobrancaRepository.buscarPagasPorMes(
                 professor.getId(), periodo[0], periodo[1]);
 
-        // Build CSV with approved columns: Aluno, Valor, Vencimento, Recebimento, Período inicial, Período final, Forma de pagamento, Descrição
+        // Build CSV with approved columns in exact order
         StringBuilder csv = new StringBuilder();
         // BOM UTF-8
         csv.append("\uFEFF");
-        csv.append("Aluno,Valor,Vencimento,Recebimento,Periodo inicial,Periodo final,Forma de pagamento,Descricao\r\n");
+        csv.append("Aluno,Valor,Vencimento,Recebimento,Período inicial,Período final,Forma de pagamento,Descrição\r\n");
         for (Cobranca c : cobrancas) {
-            String nomeAluno = "";
+            String nomeAluno;
             try {
                 Aluno aluno = alunoService.obter(usuarioId, c.getAlunoId());
                 nomeAluno = aluno.getNome();
-            } catch (Exception e) {
-                nomeAluno = c.getAlunoId().toString();
+            } catch (br.com.compasso.shared.error.ApiException e) {
+                if (ErrorCodes.NOT_FOUND.equals(e.code())) {
+                    // Situação esperada apenas se o vínculo estiver inconsistente; preserva isolamento sem expor UUID.
+                    nomeAluno = "";
+                } else {
+                    throw e;
+                }
             }
             csv.append(csvEscape(nomeAluno)).append(",");
-            csv.append(csvEscape(c.getValor().toPlainString())).append(",");
+            csv.append(csvEscape(c.getValor().setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString())).append(",");
             csv.append(csvEscape(c.getVencimentoEm().toString())).append(",");
             csv.append(csvEscape(c.getDataPagamento() != null ? c.getDataPagamento().toString() : "")).append(",");
             csv.append(csvEscape(c.getPeriodoInicio() != null ? c.getPeriodoInicio().toString() : "")).append(",");
@@ -435,14 +464,16 @@ public class FinanceiroService implements GeracaoCobrancaService {
         return new CobrancaCsv(nomeArquivo, conteudo);
     }
 
-    /** Escapes a value for CSV, protecting against CSV injection. */
+    /** Escapes a value for CSV (RFC 4180) and neutralizes spreadsheet formulas. */
     private String csvEscape(String value) {
         if (value == null) return "";
-        // Protect against CSV injection: check trimmed value for dangerous prefixes
-        String trimmed = value.trim();
-        if (trimmed.startsWith("=") || trimmed.startsWith("+") || trimmed.startsWith("-") || trimmed.startsWith("@")
-                || trimmed.startsWith("\t") || trimmed.startsWith("\r") || trimmed.startsWith("\n")) {
-            value = "\t" + value;
+        // Neutralize CSV/formula injection, including values with leading whitespace before dangerous prefixes.
+        String trimmed = value.stripLeading();
+        if (!trimmed.isEmpty()) {
+            char primeiro = trimmed.charAt(0);
+            if (primeiro == '=' || primeiro == '+' || primeiro == '-' || primeiro == '@' || primeiro == '\t' || primeiro == '\r') {
+                value = "'" + value;
+            }
         }
         // RFC 4180 escaping
         if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {

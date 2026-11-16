@@ -22,5 +22,6 @@ public record PlanoCreateRequest(
 
         Integer diaVencimento,
 
+        @jakarta.validation.constraints.Min(value = 0, message = "O prazo de vencimento deve ser maior ou igual a zero.")
         Integer prazoVencimentoDias) {
 }
