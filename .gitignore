@@ -29,6 +29,8 @@ target/
 build/
 .gradle/
 *.class
+# Maven Wrapper 3.3.4 baixa o JAR a partir de wrapperUrl; não versionar o binário.
+backend/.mvn/wrapper/maven-wrapper.jar
 
 # Node / frontend
 node_modules/

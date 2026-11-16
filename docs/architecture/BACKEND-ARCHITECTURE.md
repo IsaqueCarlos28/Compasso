@@ -119,6 +119,8 @@ Limitação aceita: a aplicação pode cair depois do commit e antes do envio, c
 - Credenciais habilitadas; nunca usar wildcard com credenciais.
 - CSRF habilitado com `CookieCsrfTokenRepository`.
 - Cookie CSRF: `XSRF-TOKEN`; header: `X-XSRF-TOKEN`.
+- O login gera um novo token CSRF e o devolve em `Set-Cookie`; o cliente deve usar esse novo par nas operações seguintes.
+- Limitação aceita no MVP: o padrão double-submit é stateless e não revoga server-side um cookie antigo. Bloqueio imediato de um par antigo exigiria armazenar o token vinculado à sessão, decisão arquitetural fora do escopo atual.
 - `JSESSIONID` com `HttpOnly`.
 - Definir `SameSite` quando a topologia de hospedagem frontend/backend for conhecida.
 - HTTPS obrigatório antes do lançamento público.

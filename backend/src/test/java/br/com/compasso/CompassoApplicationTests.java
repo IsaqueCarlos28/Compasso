@@ -789,6 +789,25 @@ class CompassoApplicationTests {
         }
     }
 
+    @Test
+    void databaseAcceptsAlphanumericCnpjAndRejectsInvalidFormats() {
+        insertProfessor(uuid(300), uuid(301), "prof-cnpj-alfanumerico@example.test", "12ABC34501DE35");
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT cnpj FROM professor WHERE id_professor = ?",
+                String.class,
+                uuid(301)
+        )).isEqualTo("12ABC34501DE35");
+
+        assertThatThrownBy(() -> insertProfessor(
+                uuid(302), uuid(303), "prof-cnpj-minusculo@example.test", "12abc34501de35"))
+                .isInstanceOf(DataAccessException.class);
+
+        assertThatThrownBy(() -> insertProfessor(
+                uuid(304), uuid(305), "prof-cnpj-letra-final@example.test", "12ABC34501DE3A"))
+                .isInstanceOf(DataAccessException.class);
+    }
+
     private boolean tableExists(String tableName) {
         Integer count = jdbcTemplate.queryForObject(
                 """

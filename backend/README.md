@@ -66,6 +66,17 @@ Use os valores de host, porta e usuário correspondentes ao método de conexão 
 
 Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SETUP.md) para detalhes e cuidados.
 
+### Variáveis opcionais da aplicação
+
+| Variável | Padrão | Uso |
+| --- | --- | --- |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Origens permitidas, separadas por vírgula. Não usar wildcard com credenciais. |
+| `EMAIL_PROVIDER` | `noop` | Provedor de e-mail. `noop` apenas registra o assunto, sem enviar. O adaptador Resend ainda não foi implementado. |
+| `EMAIL_FROM` | `nao-responder@compasso.local` | Remetente das mensagens transacionais. |
+| `APP_PUBLIC_URL` | `http://localhost:5173` | URL pública usada para montar os links de verificação e recuperação enviados por e-mail. |
+
+Com `EMAIL_PROVIDER=noop`, tokens de verificação e recuperação não são expostos em resposta HTTP, log ou console: sem provedor real, o fluxo de confirmação por e-mail não pode ser concluído manualmente.
+
 ## Executar
 
 Execute os comandos a partir da pasta `backend`.
@@ -121,7 +132,7 @@ Apenas os endpoints `health` e `info` são expostos via HTTP. Detalhes internos 
 - Não edite migrations já aplicadas; crie uma nova migration corretiva.
 - Não execute testes automatizados destrutivos no banco compartilhado.
 
-A V1 foi criada a partir da A14 versão 3.3. A V2 adiciona as regras de integridade de planos, aulas e cobranças, preservando a V1 já aplicada. A CI atual valida o schema em PostgreSQL 17.11, versão utilizada pelo Supabase Dev. PostgreSQL 16 não faz parte da matriz atual e não deve ser apresentado como validado pela CI. Os testes usam containers efêmeros e nunca acessam o banco compartilhado.
+A V1 foi criada a partir da A14 versão 3.3. A V2 adiciona as regras de integridade de planos, aulas e cobranças, preservando a V1 já aplicada. A V3 semeia as versões `1.0` vigentes de Termos de Uso e Política de Privacidade usadas pelo aceite legal (RF35); novas versões exigem nova migration. A CI atual valida o schema em PostgreSQL 17.11, versão utilizada pelo Supabase Dev. PostgreSQL 16 não faz parte da matriz atual e não deve ser apresentado como validado pela CI. Os testes usam containers efêmeros e nunca acessam o banco compartilhado.
 
 Por padrão, Flyway não executa migrations ao iniciar a API. Para uma alteração aprovada no banco compartilhado, somente a pessoa autorizada deve configurar `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar uma vez com o perfil `migration`:
 
@@ -153,11 +164,19 @@ Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcio
 
 ## Estado do Backend
 
-Este é o bootstrap inicial. Ainda não foram adicionados:
-- entidades e repositórios dos módulos de domínio;
-- autenticação e autorização (a estratégia de sessão HTTP está definida, mas ainda não implementada nos fluxos da aplicação);
-- controllers e casos de uso funcionais conforme o contrato OpenAPI já aprovado.
+Implementado nesta etapa:
+- fundação compartilhada: Problem Details, validação, correlação por `X-Request-Id`, geração de UUIDv7, contrato de e-mail e envio após o commit;
+- segurança stateful com `JSESSIONID`, CSRF, CORS restrito, bloqueio de login e limite de reenvio de e-mail;
+- módulo `usuario`: cadastro, verificação de e-mail, login/logout, `/auth/me`, recuperação de senha, reenvio e aceite legal;
+- módulo `professor`: `GET /professor` para o titular autenticado e criação coordenada durante o cadastro;
+- testes unitários e testes de API com PostgreSQL real via Testcontainers.
 
-A V1 e a V2 foram aplicadas e validadas no Supabase Dev. O ambiente está na versão 2 do schema, registrada pelo Flyway em `flyway_schema_history`. O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que os endpoints já estejam implementados.
+Ainda não implementado:
+- `PATCH /professor` e endpoints de aluno, agenda, financeiro e página pública;
+- exportação e encerramento de conta;
+- integração com provedor de e-mail real (Resend) e templates definitivos;
+- demais fluxos previstos no contrato OpenAPI.
+
+A V1 e a V2 foram aplicadas e validadas no Supabase Dev. A V3 ainda não foi aplicada no ambiente compartilhado e deve ser executada pelo fluxo de migration quando autorizada. O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que todos os endpoints já estejam implementados.
 
 As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion. Não invente campos ou regras de negócio durante a implementação.

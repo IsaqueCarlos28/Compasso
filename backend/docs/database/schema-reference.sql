@@ -36,7 +36,7 @@ CREATE TABLE professor (
     atualizado_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_professor_usuario UNIQUE (id_usuario),
     CONSTRAINT uq_professor_cnpj UNIQUE (cnpj),
-    CONSTRAINT ck_professor_cnpj CHECK (BTRIM(cnpj) ~ '^[0-9]{14}$'),
+    CONSTRAINT ck_professor_cnpj CHECK (BTRIM(cnpj) ~ '^[0-9A-Z]{12}[0-9]{2}$'),
     CONSTRAINT fk_professor_usuario
         FOREIGN KEY (id_usuario) REFERENCES usuario (id_usuario)
 );
