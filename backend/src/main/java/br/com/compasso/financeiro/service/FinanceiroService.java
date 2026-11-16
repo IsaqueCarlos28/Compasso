@@ -362,6 +362,9 @@ public class FinanceiroService implements GeracaoCobrancaService {
                             CobrancaStatus.PENDENTE);
                     cobrancaRepository.saveAndFlush(cobranca);
                 } catch (DataIntegrityViolationException e) {
+                    if (!violacaoDeUnicidade(e)) {
+                        throw e;
+                    }
                     // Already exists (concurrent execution or prior committed cycle) - idempotent
                 }
             }
@@ -412,9 +415,12 @@ public class FinanceiroService implements GeracaoCobrancaService {
                     dataAula,
                     dataAula,
                     CobrancaStatus.PENDENTE);
-            cobrancaRepository.save(cobranca);
+            cobrancaRepository.saveAndFlush(cobranca);
         } catch (DataIntegrityViolationException e) {
-            // Already exists (concurrent execution) - treat as idempotent
+            if (!violacaoDeUnicidade(e)) {
+                throw e;
+            }
+            // Já existe cobrança para a mesma aula (execução concorrente/repetida) - idempotente
         }
     }
 
@@ -501,6 +507,25 @@ public class FinanceiroService implements GeracaoCobrancaService {
             throw Exceptions.requisicaoInvalida("A situação informada é inválida.", List.of(
                     new ValidationError("status", "INVALID_VALUE", "A situação deve ser PENDENTE, PAGO ou CANCELADO.")));
         }
+    }
+
+    private boolean violacaoDeUnicidade(DataIntegrityViolationException e) {
+        Throwable atual = e;
+        while (atual != null) {
+            if (atual instanceof org.hibernate.exception.ConstraintViolationException cve) {
+                String state = cve.getSQLState();
+                if ("23505".equals(state)) {
+                    return true;
+                }
+            }
+            String msg = atual.getMessage();
+            if (msg != null && (msg.contains("duplicate key") || msg.contains("uq_pagamento_aula_ativo")
+                    || msg.contains("uq_pagamento_aluno_periodo_ativo"))) {
+                return true;
+            }
+            atual = atual.getCause();
+        }
+        return false;
     }
 
     private void validarConfiguracao(PeriodicidadePlano periodicidade,

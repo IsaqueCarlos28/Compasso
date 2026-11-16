@@ -52,6 +52,9 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
     private GeracaoCobrancaService geracaoCobrancaService;
 
     @Autowired
+    private br.com.compasso.financeiro.service.FinanceiroService financeiroService;
+
+    @Autowired
     private PlanoPagamentoRepository planoRepository;
 
     @Autowired
@@ -321,6 +324,155 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         }
     }
 
+    @Test
+    void geracaoMensalCobreDias29e30EAnoBissextoEComum() {
+        try {
+            // 29 em ano bissexto
+            ContaTesteDados bissexto = criarContaAlunoPlanoMensal(LocalDate.of(2024, 1, 29), 28, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2024, 3, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+            // ciclo 2024-03-29 inicia após 2024-03-15, portanto não deve ser gerado
+            assertThat(cobrancaRepository.findByProfessorId(bissexto.professorId))
+                    .extracting(Cobranca::getPeriodoInicio)
+                    .containsExactlyInAnyOrder(LocalDate.of(2024, 1, 29), LocalDate.of(2024, 2, 29));
+
+            // 29 em ano comum e 30
+            ContaTesteDados comum29 = criarContaAlunoPlanoMensal(LocalDate.of(2025, 1, 29), 28, new BigDecimal("100.00"));
+            ContaTesteDados dia30 = criarContaAlunoPlanoMensal(LocalDate.of(2025, 1, 30), 28, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2025, 4, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+            // ciclos com início após 2025-04-15 não devem ser gerados
+            assertThat(cobrancaRepository.findByProfessorId(comum29.professorId))
+                    .extracting(Cobranca::getPeriodoInicio)
+                    .containsExactlyInAnyOrder(LocalDate.of(2025, 1, 29), LocalDate.of(2025, 2, 28), LocalDate.of(2025, 3, 29));
+            assertThat(cobrancaRepository.findByProfessorId(dia30.professorId))
+                    .extracting(Cobranca::getPeriodoInicio)
+                    .containsExactlyInAnyOrder(LocalDate.of(2025, 1, 30), LocalDate.of(2025, 2, 28), LocalDate.of(2025, 3, 30));
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void geracaoMensalRecuperaVariosCiclosEDoisPlanosSimultaneos() throws Exception {
+        try {
+            ContaTesteDados p1 = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            ContaTesteDados p2 = criarContaAlunoPlanoMensal(LocalDate.of(2026, 2, 5), 5, new BigDecimal("90.00"));
+            fixarClock(LocalDate.of(2026, 6, 20));
+
+            executarConcorrente(2, () -> {
+                geracaoCobrancaService.gerarCobrancasMensais();
+                return null;
+            });
+
+            assertThat(cobrancaRepository.findByProfessorId(p1.professorId)).hasSize(6); // jan-jun
+            assertThat(cobrancaRepository.findByProfessorId(p2.professorId)).hasSize(5); // fev-jun
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void geracaoPorAulaRespeitaRegrasDePlanoEVencimento() throws Exception {
+        ContaTesteDados porAula = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
+        UUID aulaPrazo0 = inserirAula(porAula.professorId, porAula.alunoId, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(porAula.professorId, porAula.alunoId, aulaPrazo0, LocalDate.of(2026, 2, 10));
+        assertThat(cobrancaRepository.findByProfessorId(porAula.professorId)).singleElement()
+                .satisfies(c -> assertThat(c.getVencimentoEm()).isEqualTo(LocalDate.of(2026, 2, 10)));
+
+        ContaTesteDados prazoPositivo = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 3, new BigDecimal("80.00"));
+        UUID aulaPrazo3 = inserirAula(prazoPositivo.professorId, prazoPositivo.alunoId, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(prazoPositivo.professorId, prazoPositivo.alunoId, aulaPrazo3, LocalDate.of(2026, 2, 10));
+        assertThat(cobrancaRepository.findByProfessorId(prazoPositivo.professorId)).singleElement()
+                .satisfies(c -> assertThat(c.getVencimentoEm()).isEqualTo(LocalDate.of(2026, 2, 13)));
+
+        // plano mensal não gera
+        ContaTesteDados mensal = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 1), 10, new BigDecimal("100.00"));
+        UUID aulaMensal = inserirAula(mensal.professorId, mensal.alunoId, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(mensal.professorId, mensal.alunoId, aulaMensal, LocalDate.of(2026, 2, 10));
+        assertThat(cobrancaRepository.findByProfessorId(mensal.professorId)).isEmpty();
+
+        // plano encerrado não gera
+        ContaTesteDados encerrado = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
+        PlanoPagamento plano = planoRepository.findById(encerrado.planoId).orElseThrow();
+        plano.encerrar(LocalDate.of(2026, 1, 20));
+        planoRepository.saveAndFlush(plano);
+        UUID aulaEnc = inserirAula(encerrado.professorId, encerrado.alunoId, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(encerrado.professorId, encerrado.alunoId, aulaEnc, LocalDate.of(2026, 2, 10));
+        assertThat(cobrancaRepository.findByProfessorId(encerrado.professorId)).isEmpty();
+    }
+
+    @Test
+    void geracaoPorAulaRejeitaAulaDeOutroAlunoOuProfessor() {
+        ContaTesteDados dono = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
+        ContaTesteDados outroAluno = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
+
+        // aula pertence a outro aluno (mesmo professor/dados isolados por conta separada? contas diferentes => professores diferentes)
+        UUID aulaOutroAluno = inserirAula(outroAluno.professorId, outroAluno.alunoId, LocalDate.of(2026, 2, 10));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                geracaoCobrancaService.gerarCobrancaPorAula(dono.professorId, dono.alunoId, aulaOutroAluno, LocalDate.of(2026, 2, 10)))
+                .isInstanceOf(Exception.class);
+        assertThat(cobrancaRepository.findByProfessorId(dono.professorId)).isEmpty();
+    }
+
+    @Test
+    void baixaConcorrenteECancelamentoConcorrenteNaoGeramEstadoInconsistente() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Concorrencia"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+        UUID professorId = professorIdDaConta(conta);
+        UUID usuarioId = usuarioIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = UUID.fromString(plano.get("id").asText());
+
+        // duas baixas simultâneas
+        UUID cBaixa = inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PENDENTE, null, null, null);
+        executarConcorrenteIgnorandoConflitos(2, () -> {
+            financeiroService.baixar(usuarioId, cBaixa,
+                    new br.com.compasso.financeiro.dto.CobrancaBaixaRequest(LocalDate.now(ZONA), "PIX"));
+            return null;
+        });
+        Cobranca aposBaixas = cobrancaRepository.findById(cBaixa).orElseThrow();
+        assertThat(aposBaixas.getStatus()).isEqualTo(CobrancaStatus.PAGO);
+
+        // baixa x cancelamento simultâneos
+        UUID cMix = inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 10), LocalDate.of(2026, 3, 9),
+                CobrancaStatus.PENDENTE, null, null, null);
+        executarConcorrenteDistintoIgnorandoConflitos(
+                () -> { financeiroService.baixar(usuarioId, cMix,
+                        new br.com.compasso.financeiro.dto.CobrancaBaixaRequest(LocalDate.now(ZONA), "PIX")); return null; },
+                () -> { financeiroService.cancelar(usuarioId, cMix); return null; });
+        Cobranca aposMix = cobrancaRepository.findById(cMix).orElseThrow();
+        assertThat(aposMix.getStatus()).isIn(CobrancaStatus.PAGO, CobrancaStatus.CANCELADO);
+    }
+
+    @Test
+    void exportacaoCsvNeutralizaFormulaComEspacosEEscapaCampos() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana \"A\" \nB"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = UUID.fromString(plano.get("id").asText());
+
+        inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PAGO, LocalDate.of(2026, 2, 5), "  +PIX", "  @cmd");
+
+        MvcResult resultado = postJson("/api/v1/cobrancas/exportacao",
+                Map.of("mes", "2026-02", "senha", SENHA_PADRAO), conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String csv = resultado.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(csv).contains("'  +PIX");
+        assertThat(csv).contains("'  @cmd");
+        assertThat(csv).contains("\"Ana \"\"A\"\" \nB\"");
+    }
+
     // --- helpers ---
 
     private void fixarClock(LocalDate hojeSaoPaulo) {
@@ -428,6 +580,77 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
                   JOIN usuario u ON u.id_usuario = p.id_usuario
                  WHERE u.email = ?
                 """, UUID.class, conta.email());
+    }
+
+    private UUID usuarioIdDaConta(ContaTeste conta) {
+        return jdbcTemplate.queryForObject("SELECT id_usuario FROM usuario WHERE email = ?", UUID.class, conta.email());
+    }
+
+    private void executarConcorrenteIgnorandoConflitos(int threads, Callable<Void> tarefa) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            CountDownLatch pronto = new CountDownLatch(threads);
+            CountDownLatch iniciar = new CountDownLatch(1);
+            List<Future<Void>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(executor.submit(() -> {
+                    pronto.countDown();
+                    iniciar.await(10, TimeUnit.SECONDS);
+                    try {
+                        return tarefa.call();
+                    } catch (br.com.compasso.shared.error.ApiException e) {
+                        if (br.com.compasso.shared.error.ErrorCodes.CONFLICT.equals(e.code())) {
+                            return null;
+                        }
+                        throw e;
+                    } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                        // corrida perdida: proteção de integridade/estado impediu transição inconsistente
+                        return null;
+                    }
+                }));
+            }
+            assertThat(pronto.await(10, TimeUnit.SECONDS)).isTrue();
+            iniciar.countDown();
+            for (Future<Void> f : futures) {
+                f.get(20, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @SafeVarargs
+    private void executarConcorrenteDistintoIgnorandoConflitos(Callable<Void>... tarefas) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(tarefas.length);
+        try {
+            CountDownLatch pronto = new CountDownLatch(tarefas.length);
+            CountDownLatch iniciar = new CountDownLatch(1);
+            List<Future<Void>> futures = new ArrayList<>();
+            for (Callable<Void> tarefa : tarefas) {
+                futures.add(executor.submit(() -> {
+                    pronto.countDown();
+                    iniciar.await(10, TimeUnit.SECONDS);
+                    try {
+                        return tarefa.call();
+                    } catch (br.com.compasso.shared.error.ApiException e) {
+                        if (br.com.compasso.shared.error.ErrorCodes.CONFLICT.equals(e.code())) {
+                            return null;
+                        }
+                        throw e;
+                    } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                        // corrida perdida: proteção de integridade/estado impediu transição inconsistente
+                        return null;
+                    }
+                }));
+            }
+            assertThat(pronto.await(10, TimeUnit.SECONDS)).isTrue();
+            iniciar.countDown();
+            for (Future<Void> f : futures) {
+                f.get(20, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     private ContaTeste contaComAceite() throws Exception {
