@@ -7,6 +7,7 @@ on:
       - "frontend/**"
       - "docs/development/TECH-STACK.md"
       - "docs/development/CI-SETUP.md"
+      - ".ai/PROJECT_CONTEXT.md"
       - ".github/workflows/README.md"
       - ".github/workflows/frontend-ci.yml"
   push:
