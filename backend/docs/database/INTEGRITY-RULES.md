@@ -38,22 +38,11 @@ Para reduzir o risco de deadlocks, a aplicação deve seguir a mesma ordem ao tr
 3. Se a cobrança já existir, bloquear a cobrança com `SELECT ... FOR UPDATE`.
 4. Executar as alterações necessárias dentro da mesma transação.
 
-### Garantias envolvendo Aula por fluxo (estado atual)
-
-- **Geração de cobrança por aula (`INSERT` em `pagamento`):** a aplicação bloqueia o plano e insere de forma atômica/idempotente (`ON CONFLICT DO NOTHING`). Sem integração Java da Agenda, não há lock/consulta explícita de Aula na aplicação; porém `validar_e_proteger_pagamento` (V2, trigger `BEFORE INSERT/UPDATE` em `pagamento`) executa `SELECT ... FOR UPDATE` na aula vinculada e valida pertencimento (aluno/professor), plano ativo/origem, status da aula (não cancelada), período e vencimento. Isso impede inserir cobrança inconsistente com a aula no momento da operação e serializa contra alterações concorrentes na mesma linha de aula/pagamento no banco. **Limitação:** sem integração Agenda, a aplicação não aplica explicitamente a ordem completa Plano→Aula→Cobrança antes do insert (o lock de aula ocorre dentro da trigger). Cenários de coordenação mais amplos entre operações de Agenda e geração por aula devem ser validados quando houver integração/serviço de Agenda.
-- **Baixa e cancelamento de cobrança vinculada a aula (`UPDATE` de status em `pagamento`):** a aplicação adquire locks de plano e cobrança (nessa ordem) e revalida estado. Ao persistir a alteração de status, `validar_e_proteger_pagamento` volta a bloquear a aula (`FOR UPDATE`) e validar que a aula permanece consistente/não cancelada para o vínculo financeiro, fornecendo garantia no banco para a operação financeira. `proteger_aula_com_cobrancas` (V2) restringe mutações na aula quando há cobranças ativas e exige coordenação transacional adequada para cancelamento/remarcação com cobrança pendente (regra de aplicação/Agenda). **Limitação:** sem integração Agenda na aplicação, não há lock explícito de Aula no serviço financeiro antes da cobrança; a proteção depende das triggers/locks do PostgreSQL e de que operações de Agenda respeitem as regras/transações definidas.
-- **Operações de Agenda (cancelamento/remarcação de aula):** dependem da implementação/integração do módulo Agenda; este PR não integra Agenda de forma ampla.
-
 Na remarcação, a aplicação deve atualizar a aula e a cobrança pendente na mesma transação. A trigger adiada verifica a consistência no commit; se uma das atualizações faltar ou terminar com datas divergentes, toda a transação é revertida.
 
 Na operação de cancelamento da aula, a aplicação deve atualizar o status da aula e cancelar a cobrança pendente na mesma transação.
 
 Esses bloqueios duram até o fim da transação. Não devem ser mantidos enquanto a aplicação aguarda interação do usuário ou realiza chamadas externas.
-
-### Idempotência e unicidade estrutural de cobranças
-
-- **Mensal:** geração idempotente via inserção atômica `INSERT ... ON CONFLICT DO NOTHING` sobre `uq_pagamento_plano_periodo_inicio_mensal (plano_id, periodo_inicio) WHERE aula_id IS NULL` (V5), que torna explícita a unicidade por plano/início de período para cobranças mensais (qualquer status). `uq_pagamento_aluno_periodo_ativo` (V1, ativa e sem aula, por aluno/período) permanece como proteção complementar contra sobreposição no escopo do aluno.
-- **Por aula:** idempotência para cobranças ativas por `uq_pagamento_aula_ativo (aula_id) WHERE status IN ('pendente','pago')` com inserção atômica; cobranças já existentes para a aula (inclusive canceladas) são tratadas como não geráveis novamente no serviço. Conflitos/violações de integridade não relacionados à idempotência esperada não são convertidos em sucesso.
 
 ## Escopo
 

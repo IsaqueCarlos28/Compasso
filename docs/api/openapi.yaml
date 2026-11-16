@@ -899,7 +899,7 @@ paths:
               required: [recebidoEm]
               properties:
                 recebidoEm: { type: string, format: date }
-                formaPagamento: { type: [string, 'null'], maxLength: 30 }
+                formaPagamento: { type: [string, 'null'], maxLength: 40 }
       responses:
         '200':
           description: Cobrança baixada integralmente.
@@ -926,21 +926,15 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /cobrancas/exportacao:
-    post:
+    get:
       tags: [Financeiro]
       summary: Exportar cobranças pagas de um mês em CSV
       operationId: exportCobrancasCsv
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [mes, senha]
-              properties:
-                mes: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
-                senha: { type: string, minLength: 1 }
+      parameters:
+        - name: mes
+          in: query
+          required: true
+          schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
       responses:
         '200':
           description: Arquivo CSV do mês, contendo somente cobranças pagas.
@@ -949,7 +943,6 @@ paths:
               schema: { type: string, format: binary }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
   /publico/{slug}:
     get:
       tags: [Página pública]
@@ -1339,9 +1332,8 @@ components:
         periodoFim: { type: [string, 'null'], format: date }
         vencimentoEm: { type: string, format: date }
         status: { $ref: '#/components/schemas/StatusCobranca' }
-        situacao: { type: string, enum: [PENDENTE, EM_ATRASO, PAGO, CANCELADO] }
         recebidoEm: { type: [string, 'null'], format: date }
-        formaPagamento: { type: [string, 'null'], maxLength: 30 }
+        formaPagamento: { type: [string, 'null'] }
     PublicPage:
       type: object
       description: DTO público composto de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente.
