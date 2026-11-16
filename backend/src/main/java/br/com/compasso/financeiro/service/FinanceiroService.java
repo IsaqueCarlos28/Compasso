@@ -36,6 +36,7 @@ import br.com.compasso.financeiro.repository.PlanoPagamentoRepository;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
+import br.com.compasso.shared.uuid.UuidV7;
 import br.com.compasso.usuario.service.AutenticacaoService;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
@@ -259,18 +260,19 @@ public class FinanceiroService implements GeracaoCobrancaService {
     public CobrancaResponse baixar(UUID usuarioId, UUID cobrancaId, CobrancaBaixaRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
 
-        // Step 1: Find cobrança (read-only) to get planoId and aulaId
+        // Step 1: Busca cobrança para obter plano/aula (escopo do professor).
         Cobranca cobrancaInicial = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
-        // Step 2: Lock plano first (order: Plano → Aula → Cobrança)
-        PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
+        // Step 2: Lock do plano primeiro (ordem de aplicação: Plano → Aula → Cobrança).
+        planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
-        // Step 3: Lock aula if applicable
-        // (Aula locking would go here if we had aula repository lock method)
+        // Step 3 (Aula): sem integração de Agenda não há repositório/bloqueio explícito de aula na aplicação.
+        // Para cobrança por aula, a trigger validar_e_proteger_pagamento (V2) adquire FOR UPDATE na aula e
+        // revalida vínculo/status ao atualizar status/campos financeiros, fornecendo serialização/consistência no banco.
 
-        // Step 4: Lock cobrança
+        // Step 4: Lock da cobrança.
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
@@ -293,15 +295,19 @@ public class FinanceiroService implements GeracaoCobrancaService {
     public void cancelar(UUID usuarioId, UUID cobrancaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
 
-        // Step 1: Find cobrança (read-only) to get planoId
+        // Step 1: Busca cobrança para obter plano/aula (escopo do professor).
         Cobranca cobrancaInicial = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
-        // Step 2: Lock plano first (order: Plano → Aula → Cobrança)
+        // Step 2: Lock do plano primeiro (ordem de aplicação: Plano → Aula → Cobrança).
         planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
-        // Step 3: Lock cobrança
+        // Step 3 (Aula): lock explícito de aula indisponível na aplicação sem integração Agenda.
+        // Garantias de vínculo/status de aula em cobranças por aula são aplicadas no banco pela trigger
+        // validar_e_proteger_pagamento durante a atualização de status.
+
+        // Step 4: Lock da cobrança.
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
@@ -347,26 +353,20 @@ public class FinanceiroService implements GeracaoCobrancaService {
             LocalDate proximoCiclo = anchor.plusMonths(cycleNumber + 1);
             LocalDate cicloFim = proximoCiclo.minusDays(1);
 
+            // Inserção atômica e idempotente: evita abortar a transação em conflito de unicidade esperado.
+            // A verificação prévia é otimização; o ON CONFLICT garante segurança sob concorrência.
             if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), cicloInicio)) {
                 LocalDate vencimento = calcularVencimentoMensal(plano, cicloInicio);
-                try {
-                    Cobranca cobranca = new Cobranca(
-                            plano.getProfessorId(),
-                            plano.getAlunoId(),
-                            plano.getId(),
-                            null,
-                            plano.getValor(),
-                            vencimento,
-                            cicloInicio,
-                            cicloFim,
-                            CobrancaStatus.PENDENTE);
-                    cobrancaRepository.saveAndFlush(cobranca);
-                } catch (DataIntegrityViolationException e) {
-                    if (!violacaoDeUnicidade(e)) {
-                        throw e;
-                    }
-                    // Already exists (concurrent execution or prior committed cycle) - idempotent
-                }
+                cobrancaRepository.inserirMensalSeNaoExistir(
+                        UuidV7.generate(),
+                        plano.getProfessorId(),
+                        plano.getAlunoId(),
+                        plano.getId(),
+                        plano.getValor(),
+                        vencimento,
+                        cicloInicio,
+                        cicloFim,
+                        CobrancaStatus.PENDENTE.valorBanco());
             }
 
             cycleNumber++;
@@ -388,7 +388,10 @@ public class FinanceiroService implements GeracaoCobrancaService {
     @Override
     @Transactional
     public void gerarCobrancaPorAula(UUID professorId, UUID alunoId, UUID aulaId, LocalDate dataAula) {
-        // Lock the plan first
+        // Lock do plano primeiro (ordem parcial na aplicação: Plano → [Aula] → Cobrança).
+        // Sem integração de Agenda não há lock/consulta explícita de Aula na aplicação; a consistência do vínculo
+        // aula/aluno/professor, período e status da aula é validada e serializada pelo banco em
+        // validar_e_proteger_pagamento (INSERT) com FOR UPDATE na aula.
         PlanoPagamento plano = planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId)
                 .orElse(null);
 
@@ -396,7 +399,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
             return; // No active plan or not per-class
         }
 
-        // Check for duplicate by aula_id
+        // Não duplicar cobrança para a mesma aula (inclui cobrança cancelada/final existente).
         if (cobrancaRepository.existsByAulaId(aulaId)) {
             return;
         }
@@ -404,24 +407,19 @@ public class FinanceiroService implements GeracaoCobrancaService {
         int prazo = plano.getPrazoVencimentoDias() != null ? plano.getPrazoVencimentoDias() : 0;
         LocalDate vencimento = dataAula.plusDays(prazo);
 
-        try {
-            Cobranca cobranca = new Cobranca(
-                    professorId,
-                    alunoId,
-                    plano.getId(),
-                    aulaId,
-                    plano.getValor(),
-                    vencimento,
-                    dataAula,
-                    dataAula,
-                    CobrancaStatus.PENDENTE);
-            cobrancaRepository.saveAndFlush(cobranca);
-        } catch (DataIntegrityViolationException e) {
-            if (!violacaoDeUnicidade(e)) {
-                throw e;
-            }
-            // Já existe cobrança para a mesma aula (execução concorrente/repetida) - idempotente
-        }
+        // Inserção atômica e idempotente: ON CONFLICT DO NOTHING evita abortar a transação em conflito de unicidade
+        // esperado sob concorrência/repetição; violações de outras constraints (FK/trigger/regras) propagam.
+        cobrancaRepository.inserirPorAulaSeNaoExistir(
+                UuidV7.generate(),
+                professorId,
+                alunoId,
+                plano.getId(),
+                aulaId,
+                plano.getValor(),
+                vencimento,
+                dataAula,
+                dataAula,
+                CobrancaStatus.PENDENTE.valorBanco());
     }
 
     /** Exporta cobranças pagas de um mês em CSV após confirmar a senha (RF39). */
@@ -509,24 +507,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
         }
     }
 
-    private boolean violacaoDeUnicidade(DataIntegrityViolationException e) {
-        Throwable atual = e;
-        while (atual != null) {
-            if (atual instanceof org.hibernate.exception.ConstraintViolationException cve) {
-                String state = cve.getSQLState();
-                if ("23505".equals(state)) {
-                    return true;
-                }
-            }
-            String msg = atual.getMessage();
-            if (msg != null && (msg.contains("duplicate key") || msg.contains("uq_pagamento_aula_ativo")
-                    || msg.contains("uq_pagamento_aluno_periodo_ativo"))) {
-                return true;
-            }
-            atual = atual.getCause();
-        }
-        return false;
-    }
+    // Conflitos de unicidade esperados na geração são tratados de forma atômica no banco
+    // (INSERT ... ON CONFLICT DO NOTHING), evitando abortar a transação PostgreSQL.
 
     private void validarConfiguracao(PeriodicidadePlano periodicidade,
             java.math.BigDecimal valor,

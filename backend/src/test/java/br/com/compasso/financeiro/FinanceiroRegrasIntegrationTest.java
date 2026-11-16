@@ -31,7 +31,10 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import br.com.compasso.financeiro.entity.Cobranca;
 import br.com.compasso.financeiro.entity.CobrancaStatus;
@@ -62,6 +65,9 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
 
     @Autowired
     private MutableClock mutableClock;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @TestConfiguration
     static class ClockTestConfig {
@@ -403,16 +409,96 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void geracaoPorAulaRejeitaAulaDeOutroAlunoOuProfessor() {
+    void geracaoPorAulaRejeitaAulaDeOutroAlunoOuProfessor() throws Exception {
         ContaTesteDados dono = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
-        ContaTesteDados outroAluno = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
+        ContaTesteDados outro = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
 
-        // aula pertence a outro aluno (mesmo professor/dados isolados por conta separada? contas diferentes => professores diferentes)
-        UUID aulaOutroAluno = inserirAula(outroAluno.professorId, outroAluno.alunoId, LocalDate.of(2026, 2, 10));
+        // Aula pertence a outro professor/aluno: violação de integridade (não mascarada).
+        UUID aulaOutroProfessor = inserirAula(outro.professorId, outro.alunoId, LocalDate.of(2026, 2, 10));
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                geracaoCobrancaService.gerarCobrancaPorAula(dono.professorId, dono.alunoId, aulaOutroAluno, LocalDate.of(2026, 2, 10)))
-                .isInstanceOf(Exception.class);
+                geracaoCobrancaService.gerarCobrancaPorAula(dono.professorId, dono.alunoId, aulaOutroProfessor, LocalDate.of(2026, 2, 10)))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThat(cobrancaRepository.findByProfessorId(dono.professorId)).isEmpty();
+
+        // Aluno diferente do mesmo professor: tentativa deve falhar por integridade e não gerar cobrança para o plano do aluno A.
+        ContaTeste conta = contaComAceite();
+        JsonNode alunoA = criarAluno(conta, alunoAdulto("MesmoProf A"));
+        JsonNode alunoB = criarAluno(conta, alunoAdulto("MesmoProf B"));
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoAId = UUID.fromString(alunoA.get("id").asText());
+        UUID alunoBId = UUID.fromString(alunoB.get("id").asText());
+        Map<String, Object> planoAlunoA = new LinkedHashMap<>(planoPorAula());
+        planoAlunoA.put("prazoVencimentoDias", 0);
+        criarPlano(conta, alunoA, planoAlunoA);
+        UUID aulaDoAlunoB = inserirAula(professorId, alunoBId, LocalDate.of(2026, 3, 10));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                geracaoCobrancaService.gerarCobrancaPorAula(professorId, alunoAId, aulaDoAlunoB, LocalDate.of(2026, 3, 10)))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(cobrancaRepository.findByProfessorId(professorId)).isEmpty();
+    }
+
+    @Test
+    void geracaoMensalConflitoUnicidadeAtomicoMantemTransacaoConsistente() {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            // Repetição após já existir: idempotente (inserção atômica, sem abortar transação PostgreSQL).
+            geracaoCobrancaService.gerarCobrancasMensais();
+            List<Cobranca> cobrancas = cobrancaRepository.findByProfessorId(dados.professorId);
+            assertThat(cobrancas).hasSize(2);
+            assertThat(cobrancas).extracting(Cobranca::getPeriodoInicio)
+                    .containsExactlyInAnyOrder(LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 10));
+
+            // Conflito real de unicidade no banco tratado atomicamente; mesma transação segue consistente.
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            Integer count = tx.execute(status -> {
+                Cobranca existente = cobrancaRepository.findByProfessorId(dados.professorId).get(0);
+                int inseridos = cobrancaRepository.inserirMensalSeNaoExistir(
+                        UUID.randomUUID(), existente.getProfessorId(), existente.getAlunoId(), existente.getPlanoId(),
+                        existente.getValor(), existente.getVencimentoEm(), existente.getPeriodoInicio(), existente.getPeriodoFim(),
+                        br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE.valorBanco());
+                assertThat(inseridos).isZero();
+                return cobrancaRepository.findByProfessorId(dados.professorId).size();
+            });
+            assertThat(count).isEqualTo(2);
+            assertThat(cobrancaRepository.findByProfessorId(dados.professorId)).hasSize(2);
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void geracaoPorAulaConflitoUnicidadeAtomicoENaoMascaraOutrasViolacoes() {
+        ContaTesteDados dados = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
+        UUID aulaId = inserirAula(dados.professorId, dados.alunoId, LocalDate.of(2026, 2, 10));
+
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aulaId, LocalDate.of(2026, 2, 10));
+        // Repetição após já existir.
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aulaId, LocalDate.of(2026, 2, 10));
+        assertThat(cobrancaRepository.findByProfessorId(dados.professorId)).hasSize(1);
+
+        // Conflito de unicidade esperado tratado atomicamente (ON CONFLICT DO NOTHING) sem invalidar transação.
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        Integer count = tx.execute(status -> {
+            int inseridos = cobrancaRepository.inserirPorAulaSeNaoExistir(
+                    UUID.randomUUID(), dados.professorId, dados.alunoId, dados.planoId, aulaId,
+                    new BigDecimal("80.00"), LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 10),
+                    br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE.valorBanco());
+            assertThat(inseridos).isZero();
+            return cobrancaRepository.findByProfessorId(dados.professorId).size();
+        });
+        assertThat(count).isEqualTo(1);
+
+        // Outra violação de integridade (FK de aula inexistente) não deve ser mascarada como idempotência/sucesso.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                tx.execute(status -> cobrancaRepository.inserirPorAulaSeNaoExistir(
+                        UUID.randomUUID(), dados.professorId, dados.alunoId, dados.planoId, UUID.randomUUID(),
+                        new BigDecimal("80.00"), LocalDate.of(2026, 2, 11), LocalDate.of(2026, 2, 11), LocalDate.of(2026, 2, 11),
+                        br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE.valorBanco())))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(cobrancaRepository.findByProfessorId(dados.professorId)).hasSize(1);
     }
 
     @Test

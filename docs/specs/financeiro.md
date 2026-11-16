@@ -39,6 +39,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Exportação mensal inclui somente cobranças pagas.
 - Não processar pagamento, não oferecer parcial, estorno ou integração bancária.
 - Não existe criação manual/avulsa de cobrança no MVP (D-012). Toda cobrança nasce de um caso de uso previsto: geração mensal do plano ou agendamento de aula em plano por aula. O professor pode consultar, baixar ou cancelar cobranças existentes.
+- **Idempotência de geração (PostgreSQL-safe):** geração mensal e por aula utilizam inserção atômica `INSERT ... ON CONFLICT DO NOTHING` para conflitos de unicidade esperados, evitando abortar a transação. Chamadas repetidas/concorrentes não duplicam cobranças. Violações de outras constraints (FK, triggers, regras de negócio no banco) propagam como erro.
 
 ## 4. Modelo e persistência
 
@@ -120,4 +121,6 @@ Contrato em `docs/api/openapi.yaml`:
 - Ordem de bloqueios: Plano → Aula → Cobrança (conforme INTEGRITY-RULES.md).
 - Índice único parcial `uq_plano_ativo_por_aluno` garante um plano ativo por aluno.
 - Índice único parcial `uq_pagamento_aula_ativo` garante uma cobrança ativa por aula; `uq_pagamento_aluno_periodo_ativo` protege cobranças mensais ativas por período do aluno.
-- Limitação conhecida: sem integração com Agenda neste PR, o serviço público `gerarCobrancaPorAula` não bloqueia/consulta a entidade Aula na aplicação; a validação de pertencimento e consistência da aula é garantida pelos vínculos e triggers do PostgreSQL quando a aula existe. Requer integração futura para bloqueio/aplicação explícita da ordem Plano → Aula → Cobrança no código.
+- Índice único parcial `uq_pagamento_plano_periodo_inicio_mensal (plano_id, periodo_inicio) WHERE aula_id IS NULL` (V5) torna explícita a unicidade estrutural de cobranças mensais por plano/início de período (idempotência de geração), complementando `uq_pagamento_aluno_periodo_ativo` (que continua protegendo sobreposição por aluno/período).
+- **Garantias de Aula (5ª rodada):** geração por aula insere com plano bloqueado e idempotência atômica; consistência/vínculo/status da aula são validados no banco por `validar_e_proteger_pagamento` (lock/validação de aula na trigger). Baixa/cancelamento bloqueiam plano e cobrança na aplicação e dependem da mesma trigger para revalidar/serializar regras de cobrança vinculada à aula no `UPDATE`. Sem integração Java da Agenda, não há lock/consulta explícita de Aula na aplicação nesses serviços (ordem completa Plano→Aula→Cobrança não é aplicada integralmente no código); operações concorrentes entre Agenda e Financeiro permanecem dependentes das triggers/transações do banco e da futura integração Agenda para coordenação explícita. Detalhes em `backend/docs/database/INTEGRITY-RULES.md`.
+- **PATCH de plano (merge patch):** propriedade ausente preserva valor; campos não limpáveis (`periodicidade`, `valor`, `inicioEm`) rejeitam `null`; `diaVencimento`/`prazoVencimentoDias` podem ser limpos com `null` quando compatível com o estado final da periodicidade/validação. Alterações permitidas apenas para plano ativo sem cobranças.

@@ -15,10 +15,13 @@ import jakarta.validation.constraints.Pattern;
  * Documento JSON Merge Patch (RFC 7396) de plano de pagamento.
  *
  * <p>Permite alterar periodicidade, valor, início, dia de vencimento e prazo de
- * vencimento somente enquanto o plano estiver ativo e sem cobranças geradas. Como
- * as propriedades financeiras não admitem limpeza via {@code null}, propriedade
- * ausente mantém o valor atual; propriedade presente com {@code null} é tratada
- * como ausente nesta primeira implementação.</p>
+ * vencimento somente enquanto o plano estiver ativo e sem cobranças geradas.</p>
+ *
+ * <p>Semântica de presença: propriedade ausente preserva o valor atual; propriedade
+ * presente participa da atualização. Campos que não admitem limpeza ({@code periodicidade},
+ * {@code valor}, {@code inicioEm}) rejeitam {@code null}. Campos dependentes da
+ * periodicidade ({@code diaVencimento}, {@code prazoVencimentoDias}) aceitam {@code null}
+ * para limpeza quando compatível com o estado final validado (ex.: troca de periodicidade).</p>
  */
 public class PlanoPatchRequest {
 
