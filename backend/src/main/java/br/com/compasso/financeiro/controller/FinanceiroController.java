@@ -1,12 +1,16 @@
 package br.com.compasso.financeiro.controller;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +24,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
+import br.com.compasso.financeiro.dto.CobrancaCsv;
+import br.com.compasso.financeiro.dto.CobrancaExportacaoRequest;
 import br.com.compasso.financeiro.dto.CobrancaResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
 import br.com.compasso.financeiro.dto.PlanoPatchRequest;
@@ -118,5 +124,19 @@ public class FinanceiroController {
             @PathVariable UUID cobrancaId) {
 
         financeiroService.cancelar(usuario.id(), cobrancaId);
+    }
+
+    @PostMapping(value = "/cobrancas/exportacao", consumes = MediaType.APPLICATION_JSON_VALUE, produces = "text/csv")
+    public ResponseEntity<byte[]> exportarCsv(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @Valid @RequestBody CobrancaExportacaoRequest requisicao) {
+
+        CobrancaCsv arquivo = financeiroService.exportarCsv(usuario.id(), requisicao.mes(), requisicao.senha());
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(arquivo.nomeArquivo()).build().toString())
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(arquivo.conteudo());
     }
 }

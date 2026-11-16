@@ -14,6 +14,7 @@ public record PlanoCreateRequest(
 
         @NotNull(message = "O valor é obrigatório.")
         @DecimalMin(value = "0", message = "O valor não pode ser negativo.")
+        @jakarta.validation.constraints.Digits(integer = 8, fraction = 2, message = "O valor deve ter no máximo 8 dígitos inteiros e 2 decimais.")
         BigDecimal valor,
 
         @NotNull(message = "O início do plano é obrigatório.")

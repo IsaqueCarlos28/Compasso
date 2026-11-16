@@ -19,7 +19,9 @@ import jakarta.persistence.criteria.Predicate;
 
 import br.com.compasso.aluno.entity.Aluno;
 import br.com.compasso.aluno.service.AlunoService;
+import java.math.BigDecimal;
 import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
+import br.com.compasso.financeiro.dto.CobrancaCsv;
 import br.com.compasso.financeiro.dto.CobrancaResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
 import br.com.compasso.financeiro.dto.PlanoPatchRequest;
@@ -33,6 +35,7 @@ import br.com.compasso.financeiro.repository.PlanoPagamentoRepository;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
+import br.com.compasso.usuario.service.AutenticacaoService;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
 import br.com.compasso.shared.web.PageResponse;
@@ -52,17 +55,20 @@ public class FinanceiroService {
     private final AlunoService alunoService;
     private final PlanoPagamentoRepository planoRepository;
     private final CobrancaRepository cobrancaRepository;
+    private final AutenticacaoService autenticacaoService;
     private final Clock clock;
 
     public FinanceiroService(ProfessorService professorService,
             AlunoService alunoService,
             PlanoPagamentoRepository planoRepository,
             CobrancaRepository cobrancaRepository,
+            AutenticacaoService autenticacaoService,
             Clock clock) {
         this.professorService = professorService;
         this.alunoService = alunoService;
         this.planoRepository = planoRepository;
         this.cobrancaRepository = cobrancaRepository;
+        this.autenticacaoService = autenticacaoService;
         this.clock = clock;
     }
 
@@ -71,7 +77,7 @@ public class FinanceiroService {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obter(usuarioId, alunoId);
 
-        if (planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNull(alunoId, professor.getId()).isPresent()) {
+        if (planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professor.getId()).isPresent()) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT,
                     "O aluno já possui um plano ativo. Para nova contratação, encerre o plano anterior.");
         }
@@ -113,7 +119,7 @@ public class FinanceiroService {
     @Transactional
     public PlanoResponse atualizar(UUID usuarioId, UUID planoId, PlanoPatchRequest patch) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        PlanoPagamento plano = planoRepository.findByIdAndProfessorId(planoId, professor.getId())
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
         if (plano.getEncerradoEm() != null) {
@@ -129,17 +135,47 @@ public class FinanceiroService {
         boolean camposAlteraveis = patch.possui("periodicidade") || patch.possui("valor")
                 || patch.possui("inicioEm") || patch.possui("diaVencimento") || patch.possui("prazoVencimentoDias");
         if (camposAlteraveis) {
-            PeriodicidadePlano periodicidade = patch.getPeriodicidade() == null
-                    ? plano.getPeriodicidade()
-                    : PeriodicidadePlano.valueOf(patch.getPeriodicidade());
-            plano.alterarConfiguracao(
-                    periodicidade,
-                    patch.getValor() == null ? plano.getValor() : patch.getValor(),
-                    patch.getInicioEm() == null ? plano.getInicioEm() : patch.getInicioEm(),
-                    patch.getDiaVencimento() == null ? plano.getDiaVencimento() : patch.getDiaVencimento(),
-                    patch.getPrazoVencimentoDias() == null ? plano.getPrazoVencimentoDias() : patch.getPrazoVencimentoDias());
-            validarConfiguracao(plano.getPeriodicidade(), plano.getValor(), plano.getInicioEm(), plano.getDiaVencimento(),
-                    plano.getPrazoVencimentoDias());
+            // Compute final state without modifying entity first
+            PeriodicidadePlano periodicidadeFinal = plano.getPeriodicidade();
+            if (patch.possui("periodicidade")) {
+                if (patch.getPeriodicidade() == null) {
+                    throw Exceptions.requisicaoInvalida("A periodicidade não pode ser nula.",
+                            List.of(new ValidationError("periodicidade", "INVALID_VALUE",
+                                    "A periodicidade deve ser informada.")));
+                }
+                periodicidadeFinal = PeriodicidadePlano.valueOf(patch.getPeriodicidade());
+            }
+            BigDecimal valorFinal = plano.getValor();
+            if (patch.possui("valor")) {
+                if (patch.getValor() == null) {
+                    throw Exceptions.requisicaoInvalida("O valor não pode ser nulo.",
+                            List.of(new ValidationError("valor", "INVALID_VALUE",
+                                    "O valor deve ser informado.")));
+                }
+                valorFinal = patch.getValor();
+            }
+            LocalDate inicioFinal = plano.getInicioEm();
+            if (patch.possui("inicioEm")) {
+                if (patch.getInicioEm() == null) {
+                    throw Exceptions.requisicaoInvalida("A data de início não pode ser nula.",
+                            List.of(new ValidationError("inicioEm", "INVALID_VALUE",
+                                    "A data de início deve ser informada.")));
+                }
+                inicioFinal = patch.getInicioEm();
+            }
+            Integer diaVencimentoFinal = plano.getDiaVencimento();
+            if (patch.possui("diaVencimento")) {
+                // Present with null clears the value
+                diaVencimentoFinal = patch.getDiaVencimento();
+            }
+            Integer prazoFinal = plano.getPrazoVencimentoDias();
+            if (patch.possui("prazoVencimentoDias")) {
+                // Present with null clears the value
+                prazoFinal = patch.getPrazoVencimentoDias();
+            }
+            // Validate final state before applying
+            validarConfiguracao(periodicidadeFinal, valorFinal, inicioFinal, diaVencimentoFinal, prazoFinal);
+            plano.alterarConfiguracao(periodicidadeFinal, valorFinal, inicioFinal, diaVencimentoFinal, prazoFinal);
         }
 
         return PlanoResponse.de(planoRepository.save(plano));
@@ -148,7 +184,7 @@ public class FinanceiroService {
     @Transactional
     public void encerrar(UUID usuarioId, UUID planoId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        PlanoPagamento plano = planoRepository.findByIdAndProfessorId(planoId, professor.getId())
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
         if (plano.getEncerradoEm() != null) {
@@ -175,7 +211,7 @@ public class FinanceiroService {
 
         Page<Cobranca> pagina = cobrancaRepository.findAll(filtro, pageable);
 
-        return PageResponse.de(pagina, CobrancaResponse::de);
+        return PageResponse.de(pagina, c -> CobrancaResponse.de(c, clock));
     }
 
     /**
@@ -210,13 +246,13 @@ public class FinanceiroService {
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
-        return CobrancaResponse.de(cobranca);
+        return CobrancaResponse.de(cobranca, clock);
     }
 
     @Transactional
     public CobrancaResponse baixar(UUID usuarioId, UUID cobrancaId, CobrancaBaixaRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        Cobranca cobranca = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
+        Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
         if (cobranca.getStatus() != CobrancaStatus.PENDENTE) {
@@ -224,13 +260,13 @@ public class FinanceiroService {
         }
 
         cobranca.baixar(requisicao.recebidoEm(), requisicao.formaPagamento());
-        return CobrancaResponse.de(cobrancaRepository.save(cobranca));
+        return CobrancaResponse.de(cobrancaRepository.save(cobranca), clock);
     }
 
     @Transactional
     public void cancelar(UUID usuarioId, UUID cobrancaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        Cobranca cobranca = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
+        Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
         if (cobranca.getStatus() == CobrancaStatus.PAGO) {
@@ -241,6 +277,52 @@ public class FinanceiroService {
         }
 
         cobranca.cancelar();
+        cobrancaRepository.save(cobranca);
+    }
+
+    /** Exporta cobranças pagas de um mês em CSV após confirmar a senha (RF39). */
+    @Transactional(readOnly = true)
+    public CobrancaCsv exportarCsv(UUID usuarioId, String mes, String senha) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+
+        if (!autenticacaoService.confirmarSenha(usuarioId, senha)) {
+            throw Exceptions.acessoNegado(ErrorCodes.FORBIDDEN, "Senha inválida.");
+        }
+
+        LocalDate[] periodo = mesDo(mes);
+        List<Cobranca> cobrancas = cobrancaRepository.buscarPagasPorMes(
+                professor.getId(), periodo[0], periodo[1]);
+
+        StringBuilder csv = new StringBuilder();
+        csv.append("id,alunoId,planoId,valor,vencimentoEm,periodoInicio,periodoFim,recebidoEm,formaPagamento\n");
+        for (Cobranca c : cobrancas) {
+            csv.append(csvEscape(c.getId().toString())).append(",");
+            csv.append(csvEscape(c.getAlunoId().toString())).append(",");
+            csv.append(csvEscape(c.getPlanoId().toString())).append(",");
+            csv.append(csvEscape(c.getValor().toString())).append(",");
+            csv.append(csvEscape(c.getVencimentoEm().toString())).append(",");
+            csv.append(csvEscape(c.getPeriodoInicio().toString())).append(",");
+            csv.append(csvEscape(c.getPeriodoFim().toString())).append(",");
+            csv.append(csvEscape(c.getDataPagamento() != null ? c.getDataPagamento().toString() : "")).append(",");
+            csv.append(csvEscape(c.getFormaPagamento() != null ? c.getFormaPagamento() : "")).append("\n");
+        }
+
+        String nomeArquivo = "cobrancas-" + mes + ".csv";
+        byte[] conteudo = csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return new CobrancaCsv(nomeArquivo, conteudo);
+    }
+
+    /** Escapes a value for CSV, protecting against CSV injection. */
+    private String csvEscape(String value) {
+        if (value == null) return "";
+        String trimmed = value.trim();
+        if (trimmed.startsWith("=") || trimmed.startsWith("+") || trimmed.startsWith("-") || trimmed.startsWith("@")) {
+            value = "\t" + value;
+        }
+        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+            value = "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 
     private LocalDate[] mesDo(String mes) {

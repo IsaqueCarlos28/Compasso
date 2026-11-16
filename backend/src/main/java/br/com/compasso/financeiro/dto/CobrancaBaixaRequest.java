@@ -10,5 +10,6 @@ public record CobrancaBaixaRequest(
         @NotNull(message = "A data de recebimento é obrigatória.")
         LocalDate recebidoEm,
 
+        @jakarta.validation.constraints.Size(max = 30, message = "A forma de pagamento deve ter no máximo 30 caracteres.")
         String formaPagamento) {
 }
