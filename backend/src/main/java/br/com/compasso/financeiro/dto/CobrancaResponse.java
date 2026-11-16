@@ -4,24 +4,38 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import br.com.compasso.financeiro.entity.Cobranca;
-import br.com.compasso.financeiro.entity.CobrancaStatus;
-
 /** Representação de cobrança conforme o schema {@code Cobranca} do contrato. */
-public record CobrancaResponse(
-        UUID id,
-        UUID alunoId,
-        UUID planoId,
-        UUID aulaId,
-        BigDecimal valor,
-        LocalDate periodoInicio,
-        LocalDate periodoFim,
-        LocalDate vencimentoEm,
-        CobrancaStatus status,
-        LocalDate recebidoEm,
-        String formaPagamento) {
+public class CobrancaResponse {
 
-    public static CobrancaResponse de(Cobranca cobranca) {
+    private final UUID id;
+    private final UUID alunoId;
+    private final UUID planoId;
+    private final UUID aulaId;
+    private final BigDecimal valor;
+    private final LocalDate periodoInicio;
+    private final LocalDate periodoFim;
+    private final LocalDate vencimentoEm;
+    private final String status;
+    private final LocalDate recebidoEm;
+    private final String formaPagamento;
+
+    public CobrancaResponse(UUID id, UUID alunoId, UUID planoId, UUID aulaId,
+            BigDecimal valor, LocalDate periodoInicio, LocalDate periodoFim,
+            LocalDate vencimentoEm, String status, LocalDate recebidoEm, String formaPagamento) {
+        this.id = id;
+        this.alunoId = alunoId;
+        this.planoId = planoId;
+        this.aulaId = aulaId;
+        this.valor = valor;
+        this.periodoInicio = periodoInicio;
+        this.periodoFim = periodoFim;
+        this.vencimentoEm = vencimentoEm;
+        this.status = status;
+        this.recebidoEm = recebidoEm;
+        this.formaPagamento = formaPagamento;
+    }
+
+    public static CobrancaResponse de(br.com.compasso.financeiro.entity.Cobranca cobranca) {
         return new CobrancaResponse(
                 cobranca.getId(),
                 cobranca.getAlunoId(),
@@ -31,8 +45,20 @@ public record CobrancaResponse(
                 cobranca.getPeriodoInicio(),
                 cobranca.getPeriodoFim(),
                 cobranca.getVencimentoEm(),
-                cobranca.getStatus(),
+                cobranca.getStatus().toString(),
                 cobranca.getDataPagamento(),
                 cobranca.getFormaPagamento());
     }
+
+    public UUID getId() { return id; }
+    public UUID getAlunoId() { return alunoId; }
+    public UUID getPlanoId() { return planoId; }
+    public UUID getAulaId() { return aulaId; }
+    public BigDecimal getValor() { return valor; }
+    public LocalDate getPeriodoInicio() { return periodoInicio; }
+    public LocalDate getPeriodoFim() { return periodoFim; }
+    public LocalDate getVencimentoEm() { return vencimentoEm; }
+    public String getStatus() { return status; }
+    public LocalDate getRecebidoEm() { return recebidoEm; }
+    public String getFormaPagamento() { return formaPagamento; }
 }
