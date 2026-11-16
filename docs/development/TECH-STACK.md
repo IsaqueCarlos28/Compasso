@@ -9,7 +9,7 @@
 | Biblioteca de interface | React |
 | Linguagem | TypeScript com `strict: true` |
 | Ferramenta de desenvolvimento/build | Vite |
-| Versão do Vite | **8.0.0 (fixada)** |
+| Versão do Vite | **8.3.8 (fixada)** |
 | Plugin React | `@vitejs/plugin-react` 6.x |
 | Runtime | Node.js 22 LTS, mínimo **22.22.2**; versão recomendada **22.23.5** |
 | Gerenciador de pacotes | npm 10.x |
@@ -34,7 +34,7 @@ Fonte: [Documentação oficial — Vite 8](https://vite.dev/blog/announcing-vite
 - npm é o gerenciador oficial do frontend; utilizar npm 10.x.
 - Versionar `package-lock.json` e utilizar `npm ci` no CI.
 - Não versionar `node_modules`.
-- Fixar Vite em 8.0.0; atualizações de versões devem ocorrer por PR.
+- Fixar Vite em 8.3.8; atualizações de versões devem ocorrer por PR.
 - Restringir dependências de desenvolvimento e justificar novas bibliotecas.
 
 ### Convenções de arquitetura do frontend
