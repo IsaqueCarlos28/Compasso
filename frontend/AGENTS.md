@@ -5,7 +5,7 @@ Antes de alterar o frontend, leia o `AGENTS.md` da raiz do repositório, `.ai/PR
 ## Stack e comandos
 
 - React + TypeScript com `strict: true`.
-- Vite **8.0.0**; Node.js 22 LTS, mínimo **22.22.2**.
+- Vite **8.3.8**; Node.js 22 LTS, mínimo **22.22.2**.
 - npm é o único gerenciador de pacotes aprovado (linha 10.x).
 - `npm run dev`: desenvolvimento.
 - `npm run typecheck`: verificação TypeScript.
