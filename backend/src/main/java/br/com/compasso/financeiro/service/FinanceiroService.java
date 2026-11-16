@@ -1,20 +1,31 @@
 package br.com.compasso.financeiro.service;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.criteria.Predicate;
+
 import br.com.compasso.aluno.entity.Aluno;
 import br.com.compasso.aluno.service.AlunoService;
+import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
+import br.com.compasso.financeiro.dto.CobrancaResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
 import br.com.compasso.financeiro.dto.PlanoPatchRequest;
 import br.com.compasso.financeiro.dto.PlanoResponse;
+import br.com.compasso.financeiro.entity.Cobranca;
+import br.com.compasso.financeiro.entity.CobrancaStatus;
 import br.com.compasso.financeiro.entity.PeriodicidadePlano;
 import br.com.compasso.financeiro.entity.PlanoPagamento;
 import br.com.compasso.financeiro.repository.CobrancaRepository;
@@ -24,16 +35,18 @@ import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import br.com.compasso.shared.web.PageResponse;
 
 /**
- * Regras do módulo financeiro: planos de pagamento e impedimentos de edição
- * decorrentes da geração de cobranças. As operações resolvem o professor pela
- * sessão autenticada e tratam aluno de outro professor como inexistente.
+ * Regras do módulo financeiro: planos de pagamento e cobranças. As operações
+ * resolvem o professor pela sessão autenticada, tratam aluno de outro professor
+ * como inexistente (404) e restringem alterações ao escopo do proprietário.
  */
 @Service
 public class FinanceiroService {
 
     private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");
+    private static final Pattern MES_PATTERN = Pattern.compile("^([0-9]{4})-(0[1-9]|1[0-2])$");
 
     private final ProfessorService professorService;
     private final AlunoService alunoService;
@@ -63,8 +76,8 @@ public class FinanceiroService {
                     "O aluno já possui um plano ativo. Para nova contratação, encerre o plano anterior.");
         }
 
-        validarConfiguracao(requisicao.periodicidade(), requisicao.valor(), requisicao.inicioEm(),
-                requisicao.diaVencimento(), requisicao.prazoVencimentoDias());
+        validarConfiguracao(requisicao.periodicidade(), requisicao.valor(), requisicao.inicioEm(), requisicao.diaVencimento(),
+                requisicao.prazoVencimentoDias());
 
         PlanoPagamento plano = new PlanoPagamento(
                 professor.getId(),
@@ -146,8 +159,113 @@ public class FinanceiroService {
         planoRepository.save(plano);
     }
 
+    @Transactional(readOnly = true)
+    public PageResponse<CobrancaResponse> listarCobrancas(UUID usuarioId,
+            String mes,
+            String status,
+            UUID alunoId,
+            Pageable pageable) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+
+        LocalDate[] periodo = mes == null ? null : mesDo(mes);
+        CobrancaStatus situacao = status == null ? null : statusDo(status);
+
+        Specification<Cobranca> filtro = filtroDeListagem(professor.getId(), situacao, alunoId,
+                periodo == null ? null : periodo[0], periodo == null ? null : periodo[1]);
+
+        Page<Cobranca> pagina = cobrancaRepository.findAll(filtro, pageable);
+
+        return PageResponse.de(pagina, CobrancaResponse::de);
+    }
+
+    /**
+     * Monta a consulta dinâmica de cobranças do professor. Somente os filtros
+     * informados entram na cláusula, evitando predicados opcionais em parâmetros
+     * de SQL não tipados.
+     */
+    private Specification<Cobranca> filtroDeListagem(UUID professorId,
+            CobrancaStatus status,
+            UUID alunoId,
+            LocalDate inicioEm,
+            LocalDate fimEm) {
+        return (raiz, consulta, criterio) -> {
+            List<Predicate> predicados = new ArrayList<>();
+            predicados.add(criterio.equal(raiz.get("professorId"), professorId));
+            if (status != null) {
+                predicados.add(criterio.equal(raiz.get("status"), status));
+            }
+            if (alunoId != null) {
+                predicados.add(criterio.equal(raiz.get("alunoId"), alunoId));
+            }
+            if (inicioEm != null && fimEm != null) {
+                predicados.add(criterio.between(raiz.get("vencimentoEm"), inicioEm, fimEm));
+            }
+            return criterio.and(predicados.toArray(new Predicate[0]));
+        };
+    }
+
+    @Transactional(readOnly = true)
+    public CobrancaResponse obterCobranca(UUID usuarioId, UUID cobrancaId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Cobranca cobranca = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+
+        return CobrancaResponse.de(cobranca);
+    }
+
+    @Transactional
+    public CobrancaResponse baixar(UUID usuarioId, UUID cobrancaId, CobrancaBaixaRequest requisicao) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Cobranca cobranca = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+
+        if (cobranca.getStatus() != CobrancaStatus.PENDENTE) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A baixa só pode ser registrada para uma cobrança pendente.");
+        }
+
+        cobranca.baixar(requisicao.recebidoEm(), requisicao.formaPagamento());
+        return CobrancaResponse.de(cobrancaRepository.save(cobranca));
+    }
+
+    @Transactional
+    public void cancelar(UUID usuarioId, UUID cobrancaId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Cobranca cobranca = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+
+        if (cobranca.getStatus() == CobrancaStatus.PAGO) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Uma cobrança paga não pode ser cancelada.");
+        }
+        if (cobranca.getStatus() == CobrancaStatus.CANCELADO) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Uma cobrança cancelada é imutável.");
+        }
+
+        cobranca.cancelar();
+    }
+
+    private LocalDate[] mesDo(String mes) {
+        Matcher correspondencia = MES_PATTERN.matcher(mes);
+        if (!correspondencia.matches()) {
+            throw Exceptions.requisicaoInvalida("Informe o mês no formato YYYY-MM.", List.of(
+                    new ValidationError("mes", "INVALID_FORMAT", "O mês deve estar no formato YYYY-MM.")));
+        }
+
+        LocalDate inicio = LocalDate.of(Integer.parseInt(correspondencia.group(1)), Integer.parseInt(correspondencia.group(2)), 1);
+        LocalDate fim = inicio.plusMonths(1).minusDays(1);
+        return new LocalDate[] {inicio, fim};
+    }
+
+    private CobrancaStatus statusDo(String status) {
+        try {
+            return CobrancaStatus.valueOf(status);
+        } catch (IllegalArgumentException excecao) {
+            throw Exceptions.requisicaoInvalida("A situação informada é inválida.", List.of(
+                    new ValidationError("status", "INVALID_VALUE", "A situação deve ser PENDENTE, PAGO ou CANCELADO.")));
+        }
+    }
+
     private void validarConfiguracao(PeriodicidadePlano periodicidade,
-            BigDecimal valor,
+            java.math.BigDecimal valor,
             LocalDate inicioEm,
             Integer diaVencimento,
             Integer prazoVencimentoDias) {

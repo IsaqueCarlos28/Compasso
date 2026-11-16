@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import br.com.compasso.support.AbstractApiIntegrationTest;
+import br.com.compasso.financeiro.entity.CobrancaStatus;
 import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.JsonNode;
 
@@ -236,6 +237,185 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
 
         postJson(caminho, planoMensal(), outro.csrf(), outro.sessao())
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listarCobrancasRetornaCobrancasComFiltros() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+
+        UUID professorId = professorIdDaConta(conta);
+        UUID cobrancaId = inserirCobranca(professorId, UUID.fromString(aluno.get("id").asText()),
+                UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PAGO, LocalDate.of(2026, 1, 12), "PIX");
+
+        getJson("/api/v1/cobrancas", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(cobrancaId.toString()))
+                .andExpect(jsonPath("$.content[0].status").value("PAGO"))
+                .andExpect(jsonPath("$.content[0].recebidoEm").value("2026-01-12"))
+                .andExpect(jsonPath("$.content[0].formaPagamento").value("PIX"));
+
+        getJson("/api/v1/cobrancas?mes=2026-01&status=PAGO", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        getJson("/api/v1/cobrancas?mes=2026-03", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        getJson("/api/v1/cobrancas?mes=2026/01", conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        getJson("/api/v1/cobrancas?status=QUALQUER", conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void cobrancaInexistenteRetorna404() throws Exception {
+        ContaTeste conta = contaComAceite();
+
+        getJson("/api/v1/cobrancas/" + UUID.randomUUID(), conta.sessao())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void cobrancaDeOutroProfessorRetorna404() throws Exception {
+        ContaTeste dono = contaComAceite();
+        ContaTeste outro = contaComAceite();
+
+        JsonNode aluno = criarAluno(dono, alunoAdulto("Aluno do dono"));
+        JsonNode plano = criarPlano(dono, aluno, planoMensal());
+
+        UUID cobrancaId = inserirCobranca(professorIdDaConta(dono), UUID.fromString(aluno.get("id").asText()),
+                UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PENDENTE, null, null);
+
+        getJson("/api/v1/cobrancas/" + cobrancaId, outro.sessao())
+                .andExpect(status().isNotFound());
+
+        postJson("/api/v1/cobrancas/" + cobrancaId + "/baixa", Map.of("recebidoEm", "2026-01-12"), outro.csrf(),
+                outro.sessao())
+                .andExpect(status().isNotFound());
+
+        postJson("/api/v1/cobrancas/" + cobrancaId + "/cancelamento", Map.of(), outro.csrf(), outro.sessao())
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void baixaRegistraRecebimentoIntegral() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+
+        UUID cobrancaId = inserirCobranca(professorIdDaConta(conta), UUID.fromString(aluno.get("id").asText()),
+                UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PENDENTE, null, null);
+
+        postJson("/api/v1/cobrancas/" + cobrancaId + "/baixa",
+                Map.of("recebidoEm", "2026-01-12", "formaPagamento", "PIX"), conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAGO"))
+                .andExpect(jsonPath("$.recebidoEm").value("2026-01-12"))
+                .andExpect(jsonPath("$.formaPagamento").value("PIX"));
+
+        getJson("/api/v1/cobrancas/" + cobrancaId, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAGO"));
+    }
+
+    @Test
+    void baixaDeCobrancaJaBaixadaRetorna409() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+
+        UUID cobrancaId = inserirCobranca(professorIdDaConta(conta), UUID.fromString(aluno.get("id").asText()),
+                UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PAGO, LocalDate.of(2026, 1, 12), "PIX");
+
+        postJson("/api/v1/cobrancas/" + cobrancaId + "/baixa", Map.of("recebidoEm", "2026-01-15"), conta.csrf(),
+                conta.sessao())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
+    @Test
+    void cancelamentoRetorna204EAtualizaSituacao() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+
+        UUID cobrancaId = inserirCobranca(professorIdDaConta(conta), UUID.fromString(aluno.get("id").asText()),
+                UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PENDENTE, null, null);
+
+        postJson("/api/v1/cobrancas/" + cobrancaId + "/cancelamento", Map.of(), conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        getJson("/api/v1/cobrancas/" + cobrancaId, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELADO"));
+
+        postJson("/api/v1/cobrancas/" + cobrancaId + "/cancelamento", Map.of(), conta.csrf(), conta.sessao())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
+    @Test
+    void cancelamentoDeCobrancaPagaRetorna409() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+
+        UUID cobrancaId = inserirCobranca(professorIdDaConta(conta), UUID.fromString(aluno.get("id").asText()),
+                UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PAGO, LocalDate.of(2026, 1, 12), "PIX");
+
+        postJson("/api/v1/cobrancas/" + cobrancaId + "/cancelamento", Map.of(), conta.csrf(), conta.sessao())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
+    private JsonNode criarPlano(ContaTeste conta, JsonNode aluno, Map<String, Object> corpo) throws Exception {
+        MvcResult resultado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), corpo,
+                conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated())
+                .andReturn();
+        return json(resultado);
+    }
+
+    private UUID inserirCobranca(UUID professorId,
+            UUID alunoId,
+            UUID planoId,
+            java.math.BigDecimal valor,
+            LocalDate vencimentoEm,
+            LocalDate periodoInicio,
+            LocalDate periodoFim,
+            CobrancaStatus status,
+            LocalDate dataPagamento,
+            String formaPagamento) {
+
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO pagamento
+                    (id_pagamento, professor_id, aluno_id, plano_id, valor, vencimento_em,
+                     periodo_inicio, periodo_fim, status, data_pagamento, forma_pagamento)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING id_pagamento
+                """, UUID.class,
+                UUID.randomUUID(), professorId, alunoId, planoId, valor, vencimentoEm,
+                periodoInicio, periodoFim, status.valorBanco(), dataPagamento, formaPagamento);
     }
 
     private Map<String, Object> planoMensal() {

@@ -165,4 +165,16 @@ public class Cobranca {
     public Instant getAtualizadoEm() {
         return atualizadoEm;
     }
+
+    /** Baixa integral: marca a cobrança como paga e registra a data e forma de pagamento. */
+    public void baixar(LocalDate recebidoEm, String formaPagamento) {
+        this.status = CobrancaStatus.PAGO;
+        this.dataPagamento = recebidoEm;
+        this.formaPagamento = formaPagamento;
+    }
+
+    /** Cancela cobrança pendente; estado final e imutável. */
+    public void cancelar() {
+        this.status = CobrancaStatus.CANCELADO;
+    }
 }

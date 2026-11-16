@@ -3,6 +3,9 @@ package br.com.compasso.financeiro.controller;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,13 +15,17 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
+import br.com.compasso.financeiro.dto.CobrancaResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
 import br.com.compasso.financeiro.dto.PlanoPatchRequest;
 import br.com.compasso.financeiro.dto.PlanoResponse;
 import br.com.compasso.financeiro.service.FinanceiroService;
+import br.com.compasso.shared.web.PageResponse;
 import br.com.compasso.usuario.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 
@@ -74,5 +81,42 @@ public class FinanceiroController {
             @PathVariable UUID planoId) {
 
         financeiroService.encerrar(usuario.id(), planoId);
+    }
+
+    @GetMapping("/cobrancas")
+    public PageResponse<CobrancaResponse> listarCobrancas(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @RequestParam(required = false) String mes,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID alunoId,
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+
+        return financeiroService.listarCobrancas(usuario.id(), mes, status, alunoId, pageable);
+    }
+
+    @GetMapping("/cobrancas/{cobrancaId}")
+    public CobrancaResponse obterCobranca(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID cobrancaId) {
+
+        return financeiroService.obterCobranca(usuario.id(), cobrancaId);
+    }
+
+    @PostMapping("/cobrancas/{cobrancaId}/baixa")
+    public CobrancaResponse baixarCobranca(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID cobrancaId,
+            @Valid @RequestBody CobrancaBaixaRequest requisicao) {
+
+        return financeiroService.baixar(usuario.id(), cobrancaId, requisicao);
+    }
+
+    @PostMapping("/cobrancas/{cobrancaId}/cancelamento")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelarCobranca(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID cobrancaId) {
+
+        financeiroService.cancelar(usuario.id(), cobrancaId);
     }
 }
