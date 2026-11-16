@@ -11,8 +11,8 @@
 | Ferramenta de desenvolvimento/build | Vite |
 | Versão do Vite | **8.0.0 (fixada)** |
 | Plugin React | `@vitejs/plugin-react` 6.x |
-| Runtime | Node.js 22 LTS, mínimo **22.12.0** |
-| Gerenciador de pacotes | npm |
+| Runtime | Node.js 22 LTS, mínimo **22.22.2**; versão recomendada **22.23.5** |
+| Gerenciador de pacotes | npm 10.x |
 | Estilização | Tailwind CSS 4 com plugin oficial do Vite |
 | Rotas | Adicionar React Router quando os fluxos de navegação forem implementados |
 | Estado compartilhado | Context API; Providers criados sob demanda |
@@ -23,15 +23,15 @@
 
 ### Compatibilidade do Node.js
 
-Vite 8 exige Node.js **20.19+ ou 22.12+**. O projeto padroniza a linha Node 22 LTS e declara `>=22.12.0 <23` em `frontend/package.json`. O arquivo `.nvmrc` registra `22.12.0` como versão mínima reproduzível.
+Vite 8 exige Node.js **20.19+ ou 22.12+**. O projeto padroniza a linha Node 22 LTS, com mínimo **22.22.2** para atender também aos requisitos de runtime das dependências de desenvolvimento. O arquivo `.nvmrc` fixa a versão recomendada **22.23.5**, e `frontend/package.json` declara `>=22.22.2 <23`.
 
-**Pendência não bloqueante:** confirmar a versão instalada nos computadores da faculdade. Se algum ambiente estiver abaixo de 22.12.0, atualizar o Node dentro da linha 22 LTS; não rebaixar Vite sem decisão técnica.
+**Pendência não bloqueante:** confirmar a versão instalada nos computadores da faculdade. Ambientes abaixo de 22.22.2 devem atualizar o Node dentro da linha 22 LTS; não rebaixar Vite ou dependências sem decisão técnica.
 
 Fonte: [Documentação oficial — Vite 8](https://vite.dev/blog/announcing-vite8).
 
 ### Instalação reproduzível
 
-- npm é o gerenciador oficial do frontend.
+- npm é o gerenciador oficial do frontend; utilizar npm 10.x.
 - Versionar `package-lock.json` e utilizar `npm ci` no CI.
 - Não versionar `node_modules`.
 - Fixar Vite em 8.0.0; atualizações de versões devem ocorrer por PR.
