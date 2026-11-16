@@ -18,6 +18,8 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
 
     boolean existsByPlanoId(UUID planoId);
 
+    boolean existsByPlanoIdAndPeriodoInicio(UUID planoId, LocalDate periodoInicio);
+
     Optional<Cobranca> findByIdAndProfessorId(UUID id, UUID professorId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

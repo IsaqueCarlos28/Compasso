@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import br.com.compasso.financeiro.entity.PeriodicidadePlano;
 import br.com.compasso.financeiro.entity.PlanoPagamento;
 
 import jakarta.persistence.LockModeType;
@@ -28,4 +29,6 @@ public interface PlanoPagamentoRepository extends JpaRepository<PlanoPagamento, 
     Optional<PlanoPagamento> findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(@Param("alunoId") UUID alunoId, @Param("professorId") UUID professorId);
 
     List<PlanoPagamento> findByAlunoIdAndProfessorId(UUID alunoId, UUID professorId);
+
+    List<PlanoPagamento> findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano periodicidade);
 }

@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,7 +47,7 @@ import br.com.compasso.shared.web.PageResponse;
  * como inexistente (404) e restringem alterações ao escopo do proprietário.
  */
 @Service
-public class FinanceiroService {
+public class FinanceiroService implements GeracaoCobrancaService {
 
     private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");
     private static final Pattern MES_PATTERN = Pattern.compile("^([0-9]{4})-(0[1-9]|1[0-2])$");
@@ -94,7 +95,12 @@ public class FinanceiroService {
                 requisicao.diaVencimento(),
                 requisicao.prazoVencimentoDias());
 
-        return PlanoResponse.de(planoRepository.save(plano));
+        try {
+            return PlanoResponse.de(planoRepository.save(plano));
+        } catch (DataIntegrityViolationException e) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                    "O aluno já possui um plano ativo. Para nova contratação, encerre o plano anterior.");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -277,6 +283,94 @@ public class FinanceiroService {
         }
 
         cobranca.cancelar();
+        cobrancaRepository.save(cobranca);
+    }
+
+    @Override
+    @Transactional
+    public void gerarCobrancasMensais() {
+        LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
+        List<PlanoPagamento> planosAtivos = planoRepository.findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
+
+        for (PlanoPagamento plano : planosAtivos) {
+            gerarCobrancasMensaisParaPlano(plano, hoje);
+        }
+    }
+
+    private void gerarCobrancasMensaisParaPlano(PlanoPagamento plano, LocalDate hoje) {
+        // Calculate all missing billing cycles up to today
+        LocalDate cicloInicio = plano.getInicioEm();
+        while (cicloInicio.isBefore(hoje) || cicloInicio.isEqual(hoje)) {
+            LocalDate cicloFim = cicloInicio.plusMonths(1).minusDays(1);
+            if (cicloFim.isAfter(hoje)) {
+                // Don't generate future cycles
+                break;
+            }
+
+            // Check if charge already exists for this period
+            if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), cicloInicio)) {
+                // Calculate due date
+                LocalDate vencimento = calcularVencimentoMensal(plano, cicloInicio);
+
+                Cobranca cobranca = new Cobranca(
+                        plano.getProfessorId(),
+                        plano.getAlunoId(),
+                        plano.getId(),
+                        null,
+                        plano.getValor(),
+                        vencimento,
+                        cicloInicio,
+                        cicloFim,
+                        CobrancaStatus.PENDENTE);
+                cobrancaRepository.save(cobranca);
+            }
+
+            cicloInicio = cicloInicio.plusMonths(1);
+        }
+    }
+
+    private LocalDate calcularVencimentoMensal(PlanoPagamento plano, LocalDate cicloInicio) {
+        int diaVencimento = plano.getDiaVencimento() != null ? plano.getDiaVencimento() : 1;
+        int ano = cicloInicio.getYear();
+        int mes = cicloInicio.getMonthValue();
+        int dia = Math.min(diaVencimento, cicloInicio.lengthOfMonth());
+        LocalDate vencimento = LocalDate.of(ano, mes, dia);
+        // Ensure vencimento is not before plan start
+        if (vencimento.isBefore(plano.getInicioEm())) {
+            vencimento = plano.getInicioEm();
+        }
+        return vencimento;
+    }
+
+    @Override
+    @Transactional
+    public void gerarCobrancaPorAula(UUID professorId, UUID alunoId, UUID aulaId, LocalDate dataAula) {
+        // Lock the plan first
+        PlanoPagamento plano = planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId)
+                .orElse(null);
+
+        if (plano == null || plano.getPeriodicidade() != PeriodicidadePlano.POR_AULA) {
+            return; // No active plan or not per-class
+        }
+
+        // Check for duplicate
+        if (cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), dataAula)) {
+            return;
+        }
+
+        int prazo = plano.getPrazoVencimentoDias() != null ? plano.getPrazoVencimentoDias() : 0;
+        LocalDate vencimento = dataAula.plusDays(prazo);
+
+        Cobranca cobranca = new Cobranca(
+                professorId,
+                alunoId,
+                plano.getId(),
+                aulaId,
+                plano.getValor(),
+                vencimento,
+                dataAula,
+                dataAula,
+                CobrancaStatus.PENDENTE);
         cobrancaRepository.save(cobranca);
     }
 
