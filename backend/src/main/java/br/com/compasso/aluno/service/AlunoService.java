@@ -51,6 +51,12 @@ public class AlunoService {
     private static final List<String> REGISTROS_PRESERVADOS = List.of(
             "identificador do aluno", "professor", "aulas", "planos", "cobranças");
 
+    /** Terminador de registro exigido pelo RFC 4180. */
+    private static final String TERMINADOR_LINHA = "\r\n";
+
+    /** Inícios de célula que planilhas podem interpretar como fórmula. */
+    private static final String MARCADORES_FORMULA = "=+-@";
+
     private final AlunoRepository alunoRepository;
     private final ProfessorService professorService;
     private final AutenticacaoService autenticacaoService;
@@ -211,6 +217,7 @@ public class AlunoService {
             adicionarSePresente(dadosPessoais, "observacoes", aluno.getObservacoes());
             adicionarSePresente(dadosPessoais, "responsavelLegal.nome", aluno.getResponsavelNome());
             adicionarSePresente(dadosPessoais, "responsavelLegal.contato", aluno.getResponsavelContato());
+            adicionarSePresente(dadosPessoais, "responsavelLegal.informadoEm", aluno.getResponsavelInformadoEm());
         }
 
         return new AlunoAnonimizacaoPreviaResponse(dadosPessoais, REGISTROS_PRESERVADOS);
@@ -257,8 +264,8 @@ public class AlunoService {
                 texto(aluno.getAtualizadoEm()));
 
         StringBuilder csv = new StringBuilder();
-        csv.append(String.join(",", COLUNAS_CSV)).append('\n');
-        csv.append(String.join(",", valores.stream().map(this::campoCsv).toList())).append('\n');
+        csv.append(String.join(",", COLUNAS_CSV)).append(TERMINADOR_LINHA);
+        csv.append(String.join(",", valores.stream().map(this::campoCsv).toList())).append(TERMINADOR_LINHA);
         return csv.toString();
     }
 
@@ -266,16 +273,41 @@ public class AlunoService {
         return valor == null ? null : valor.toString();
     }
 
+    /**
+     * Serializa um campo segundo o RFC 4180 e neutraliza fórmulas de planilha. O
+     * valor original permanece intacto no banco; somente a representação
+     * exportada recebe um apóstrofo quando o primeiro caractere significativo é
+     * {@code =}, {@code +}, {@code -} ou {@code @}, ignorando espaços e
+     * caracteres de controle anteriores. Aspas, vírgulas e quebras de linha
+     * continuam escapadas pelo padrão.
+     */
     private String campoCsv(String valor) {
         if (valor == null) {
             return "";
         }
-        boolean precisaAspas = valor.indexOf(',') >= 0 || valor.indexOf('"') >= 0
-                || valor.indexOf('\n') >= 0 || valor.indexOf('\r') >= 0;
+        String conteudo = neutralizarFormula(valor);
+        boolean precisaAspas = conteudo.indexOf(',') >= 0 || conteudo.indexOf('"') >= 0
+                || conteudo.indexOf('\n') >= 0 || conteudo.indexOf('\r') >= 0;
         if (!precisaAspas) {
-            return valor;
+            return conteudo;
         }
-        return '"' + valor.replace("\"", "\"\"") + '"';
+        return '"' + conteudo.replace("\"", "\"\"") + '"';
+    }
+
+    private String neutralizarFormula(String valor) {
+        int inicio = 0;
+        while (inicio < valor.length() && ehEspacoOuControle(valor.charAt(inicio))) {
+            inicio++;
+        }
+        if (inicio < valor.length() && MARCADORES_FORMULA.indexOf(valor.charAt(inicio)) >= 0) {
+            return "'" + valor;
+        }
+        return valor;
+    }
+
+    private boolean ehEspacoOuControle(char caractere) {
+        return Character.isWhitespace(caractere) || Character.isSpaceChar(caractere)
+                || Character.isISOControl(caractere);
     }
 
     private void adicionarSePresente(List<String> campos, String campo, Object valor) {

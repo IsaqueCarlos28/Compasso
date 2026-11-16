@@ -465,7 +465,11 @@ paths:
                 senha: { type: string, format: password, minLength: 1 }
       responses:
         '200':
-          description: Arquivo CSV com os dados exportáveis do aluno.
+          description: >
+            Arquivo CSV em UTF-8, com terminador de registro CRLF e escaping RFC 4180.
+            Valores que começam com `=`, `+`, `-` ou `@`, após espaços ou caracteres
+            de controle, são prefixados com apóstrofo somente no arquivo exportado
+            para evitar injeção de fórmula. O conteúdo persistido não é alterado.
           content:
             text/csv:
               schema: { type: string, format: binary }
@@ -490,8 +494,16 @@ paths:
                 additionalProperties: false
                 required: [dadosPessoais, registrosPreservados]
                 properties:
-                  dadosPessoais: { type: array, items: { type: string } }
-                  registrosPreservados: { type: array, items: { type: string } }
+                  dadosPessoais:
+                    type: array
+                    description: >
+                      Nomes dos campos que serão limpos ou substituídos, incluindo
+                      `responsavelLegal.informadoEm` quando houver responsável.
+                    items: { type: string }
+                  registrosPreservados:
+                    type: array
+                    description: Registros históricos mantidos após a anonimização.
+                    items: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /alunos/{alunoId}/anonimizacao:

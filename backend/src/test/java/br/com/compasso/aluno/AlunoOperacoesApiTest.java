@@ -97,6 +97,84 @@ class AlunoOperacoesApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void exportacaoNeutralizaFormulasSemAlterarDadosPersistidos() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode criado = criarAluno(conta, alunoAdulto("Ana Souza"));
+        UUID alunoId = UUID.fromString(criado.get("id").asText());
+
+        jdbcTemplate.update("""
+                UPDATE aluno
+                   SET nome = ?,
+                       telefone = ?,
+                       email = ?,
+                       observacoes = ?,
+                       responsavel_nome = ?,
+                       responsavel_contato = ?
+                 WHERE id_aluno = ?
+                """,
+                "=1+1",
+                "+5511999999999",
+                "-soma@exemplo.test",
+                "=HYPERLINK(\"http://exemplo.test\",\"clique\"),fim",
+                "  @SUM(A1:A2)",
+                "\t@contato",
+                alunoId);
+
+        String csv = exportarCsv(conta, alunoId);
+
+        assertThat(csv).contains("'=1+1");
+        assertThat(csv).contains("'+5511999999999");
+        assertThat(csv).contains("'-soma@exemplo.test");
+        assertThat(csv).contains("\"'=HYPERLINK(\"\"http://exemplo.test\"\",\"\"clique\"\"),fim\"");
+        assertThat(csv).contains("'  @SUM(A1:A2)");
+        assertThat(csv).contains("'\t@contato");
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT nome FROM aluno WHERE id_aluno = ?", String.class, alunoId)).isEqualTo("=1+1");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT observacoes FROM aluno WHERE id_aluno = ?", String.class, alunoId))
+                .isEqualTo("=HYPERLINK(\"http://exemplo.test\",\"clique\"),fim");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT responsavel_nome FROM aluno WHERE id_aluno = ?", String.class, alunoId))
+                .isEqualTo("  @SUM(A1:A2)");
+    }
+
+    @Test
+    void exportacaoPreservaValoresComunsSemAlteracao() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode criado = criarAluno(conta, alunoAdulto("Ana Souza"));
+
+        String csv = exportarCsv(conta, UUID.fromString(criado.get("id").asText()));
+        String[] registros = csv.split("\r\n", -1);
+
+        assertThat(registros).hasSize(3);
+        assertThat(registros[1]).startsWith(criado.get("id").asText()
+                + ",Ana Souza,11988887777,ana@exemplo.test,1990-05-10,Prefere aulas à tarde.,,,true,");
+        assertThat(registros[1]).doesNotContain("'");
+        assertThat(registros[1]).doesNotContain("\"");
+    }
+
+    @Test
+    void exportacaoUsaCrlfEntreRegistrosEPreservaQuebrasInternas() throws Exception {
+        ContaTeste conta = contaComAceite();
+        Map<String, Object> corpo = alunoAdulto("Ana Souza");
+        corpo.put("observacoes", "Primeira linha\nSegunda linha");
+        JsonNode criado = criarAluno(conta, corpo);
+
+        String csv = exportarCsv(conta, UUID.fromString(criado.get("id").asText()));
+
+        assertThat(csv).endsWith("\r\n");
+        assertThat(csv).doesNotContain("\r\n\r\n");
+
+        String[] registros = csv.split("\r\n", -1);
+        assertThat(registros).hasSize(3);
+        assertThat(registros[0]).isEqualTo("id,nome,telefone,email,dataNascimento,observacoes,"
+                + "responsavelNome,responsavelContato,ativo,inativadoEm,anonimizadoEm,criadoEm,atualizadoEm");
+        assertThat(registros[1]).contains("\"Primeira linha\nSegunda linha\"");
+        assertThat(registros[2]).isEmpty();
+    }
+
+    @Test
     void previaAnonimizacaoDescreveCamposSemAlterarDados() throws Exception {
         ContaTeste conta = contaComAceite();
         Map<String, Object> corpo = alunoMenor("Caio Menor");
@@ -108,7 +186,8 @@ class AlunoOperacoesApiTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dadosPessoais", containsInAnyOrder(
                         "nome", "telefone", "email", "dataNascimento", "observacoes",
-                        "responsavelLegal.nome", "responsavelLegal.contato")))
+                        "responsavelLegal.nome", "responsavelLegal.contato",
+                        "responsavelLegal.informadoEm")))
                 .andExpect(jsonPath("$.registrosPreservados", containsInAnyOrder(
                         "identificador do aluno", "professor", "aulas", "planos", "cobranças")));
 
@@ -231,6 +310,14 @@ class AlunoOperacoesApiTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return json(resultado);
+    }
+
+    private String exportarCsv(ContaTeste conta, UUID alunoId) throws Exception {
+        MvcResult resultado = postJson(CAMINHO + "/" + alunoId + "/exportacao",
+                Map.of("senha", SENHA_PADRAO), conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+        return resultado.getResponse().getContentAsString(StandardCharsets.UTF_8);
     }
 
     private ResultActions patchJson(String caminho, Map<String, Object> corpo, ContaTeste conta) throws Exception {
