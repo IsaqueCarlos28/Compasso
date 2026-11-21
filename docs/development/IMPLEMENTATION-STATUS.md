@@ -14,7 +14,7 @@
 | Fundação backend | Implementada | Configuração Spring, infraestrutura compartilhada, Problem Details, validação, correlação e UUIDv7. |
 | Usuário/autenticação | Implementada com dependência externa pendente | Cadastro, verificação, login/logout, sessão, recuperação, reenvio e aceite legal. Provedor real de e-mail ainda não integrado; padrão `noop`. |
 | Professor | Parcial | Criação coordenada no cadastro e `GET /professor`; `PATCH /professor` não implementado. |
-| Aluno | Parcial | Cadastro, consulta, filtro, edição, reativação, exportação CSV e anonimização. Inativação/reativação e histórico de aulas continuam pendentes como casos de uso transversais de Aluno. |
+| Aluno | Parcial | Cadastro, consulta, filtro, edição, reativação cadastral, exportação CSV e anonimização. Permanecem pendentes a inativação e seus efeitos sobre aulas/Agenda/Financeiro, os efeitos transversais da reativação e o histórico de aulas. |
 | Financeiro | Núcleo implementado | Planos, cobranças, geração mensal, geração por aula via serviço público, baixa, cancelamento e exportação CSV. |
 | Agenda | Implementada e integrada à `main` (PR #22) | Endpoints e regras implementados conforme `docs/specs/agenda.md` (RN06 com transições reversíveis AGENDADA/DADA/FALTA; CANCELADA definitiva). 32 testes específicos da Agenda aprovados; integração com Financeiro via `GeracaoCobrancaService`. |
 | Integração Agenda/Financeiro | Implementada nos fluxos cobertos pelo PR #22 | Criação/recorrência, remarcação e cancelamento usam contrato público do Financeiro com atomicidade/locks conforme arquitetura; cenários transversais específicos permanecem em etapas separadas. |
@@ -43,7 +43,7 @@ O módulo Financeiro expõe operações de planos por aluno, consulta/atualizaç
 
 Na `main`, após o merge da PR #22, a integração Agenda ↔ Financeiro está implementada nos fluxos necessários à Agenda: criação/recorrência, remarcação e cancelamento coordenados transacionalmente com o Financeiro via `GeracaoCobrancaService`. Cobranças pagas são preservadas; alterações de status da aula não alteram cobranças. Testes de rollback e concorrência estão implementados; a execução #121 da CI do PR validou a suíte backend e OpenAPI no contexto do PR.
 
-**Pendências transversais (não concluídas pelo PR #22):** inativação/reativação de alunos e efeitos sobre aulas, histórico de aulas associado a fluxos de inativação e outros casos de uso transversais ainda não implementados conforme evidência do código/documentação. Não confundir integração necessária aos fluxos da Agenda com conclusão de todos os casos transversais do projeto.
+**Pendências transversais (não concluídas pelo PR #22):** implementar a inativação de alunos e seus efeitos sobre aulas, Agenda e Financeiro; definir e implementar os efeitos correspondentes nos fluxos de reativação; e disponibilizar o histórico de aulas. A operação cadastral básica de reativação já está implementada pelo núcleo de Aluno (PR #12). Não confundir essa operação isolada com a conclusão dos casos de uso transversais.
 
 A sexta rodada do Financeiro corrigiu coordenação de bloqueios e idempotência no PostgreSQL. Regra de bloqueio: Plano → Aula (quando aplicável) → Cobrança. A unicidade mensal foi reforçada pela migration V5 (versionada, não aplicada no Supabase compartilhado).
 
@@ -77,9 +77,9 @@ Não executar migrations no banco compartilhado apenas porque existem no reposit
 3. Desenvolver as telas/jornadas funcionais do frontend consumindo o contrato OpenAPI.
 4. Implementar página pública, prévia/publicação e analytics.
 5. Integrar provedor real de e-mail e concluir os ajustes de segurança necessários à topologia escolhida.
-6. Desenvolver a conteinerização Docker (imagens, configuração e execução reproduzível; Compose para os serviços necessários ao desenvolvimento/testes).
-7. Desenvolver CD: empacotamento/publicação versionada dos artefatos e pipeline de entrega com aprovação manual para produção. A automação de CD pode ser preparada antes, mas não deve efetuar deploy de produção antecipado.
-8. Executar testes ponta a ponta, regressão, acessibilidade e validação com o professor.
+6. Executar testes ponta a ponta, regressão, acessibilidade e validação com o professor após a integração funcional. A preparação de Docker/CD pode avançar em paralelo quando os componentes necessários estiverem estáveis.
+7. Desenvolver a conteinerização Docker (imagens, configuração e execução reproduzível; Compose para os serviços necessários ao desenvolvimento/testes).
+8. Desenvolver CD: empacotamento/publicação versionada dos artefatos e pipeline de entrega com aprovação manual para produção. Não efetuar deploy de produção antecipado.
 9. Na etapa de apresentação/entrega, configurar o ambiente final, autorizar e executar o deploy de produção, validar health checks e documentar rollback.
 10. Revisar e, mediante autorização explícita, aplicar V5 no Supabase Dev.
 
