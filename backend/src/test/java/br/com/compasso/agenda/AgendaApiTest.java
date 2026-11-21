@@ -283,7 +283,7 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
     }
 
     @Test
-    void statusSomenteDadaEFaltaEAposInicioSemAlterarCobranca() throws Exception {
+    void transicoesReversiveisDeStatusRespeitamHorarioENaoAlteramCobranca() throws Exception {
         ContaTeste conta = contaComAceite();
         JsonNode aluno = criarAluno(conta, "Ana Souza");
         UUID professorId = professorIdDaConta(conta);
@@ -297,9 +297,12 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
             JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
                     "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
             String aulaId = criacao.get("aulas").get(0).get("id").asText();
-            CobrancaAula cobrancaAntes = cobrancaDaAula(UUID.fromString(aulaId)).orElseThrow();
+            UUID aulaUuid = UUID.fromString(aulaId);
+            CobrancaAula cobrancaAntes = cobrancaDaAula(aulaUuid).orElseThrow();
 
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "DADA"), conta)
+                    .andExpect(status().isConflict());
+            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "FALTA"), conta)
                     .andExpect(status().isConflict());
 
             clock.fixar(instanteEmSaoPaulo(LocalDate.of(2026, 2, 10), 10, 0));
@@ -312,22 +315,70 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("FALTA"));
 
-            CobrancaAula cobrancaDepois = cobrancaDaAula(UUID.fromString(aulaId)).orElseThrow();
+            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "DADA"), conta)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("DADA"));
+
+            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "AGENDADA"), conta)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("AGENDADA"));
+
+            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "FALTA"), conta)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("FALTA"));
+
+            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "AGENDADA"), conta)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("AGENDADA"));
+
+            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "CANCELADA"), conta)
+                    .andExpect(status().isBadRequest());
+
+            CobrancaAula cobrancaDepois = cobrancaDaAula(aulaUuid).orElseThrow();
             assertThat(cobrancaDepois.status()).isEqualTo(cobrancaAntes.status());
             assertThat(cobrancaDepois.periodoInicio()).isEqualTo(cobrancaAntes.periodoInicio());
             assertThat(cobrancaDepois.periodoFim()).isEqualTo(cobrancaAntes.periodoFim());
             assertThat(cobrancaDepois.vencimentoEm()).isEqualTo(cobrancaAntes.vencimentoEm());
+            assertThat(contarCobrancas(professorId)).isEqualTo(1);
+        } finally {
+            clock.reset();
+        }
+    }
+
+    @Test
+    void statusNaoAlteraCobrancaPagaENaoGeraNovaCobrancaAoDesfazer() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, "Ana Souza");
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID modalidadeId = criarModalidade(professorId, "Pilates");
+        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+
+        try {
+            clock.fixar(instanteEmSaoPaulo(LocalDate.of(2026, 2, 10), 10, 0));
+
+            JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+                    "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
+            String aulaId = criacao.get("aulas").get(0).get("id").asText();
+            UUID aulaUuid = UUID.fromString(aulaId);
+            CobrancaAula cobranca = cobrancaDaAula(aulaUuid).orElseThrow();
+
+            baixarCobranca(conta, cobranca.id(), LocalDate.of(2026, 2, 10));
+
+            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "FALTA"), conta)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("FALTA"));
 
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "AGENDADA"), conta)
-                    .andExpect(status().isBadRequest());
-            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "CANCELADA"), conta)
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("AGENDADA"));
 
-            postSemCorpo(CAMINHO_AULAS + "/" + aulaId + "/cancelamento", conta.csrf(), conta.sessao())
-                    .andExpect(status().isNoContent());
-
-            patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "DADA"), conta)
-                    .andExpect(status().isConflict());
+            CobrancaAula aposStatus = cobrancaDaAula(aulaUuid).orElseThrow();
+            assertThat(aposStatus.status()).isEqualTo("pago");
+            assertThat(aposStatus.periodoInicio()).isEqualTo(cobranca.periodoInicio());
+            assertThat(aposStatus.periodoFim()).isEqualTo(cobranca.periodoFim());
+            assertThat(aposStatus.vencimentoEm()).isEqualTo(cobranca.vencimentoEm());
+            assertThat(contarCobrancas(professorId)).isEqualTo(1);
         } finally {
             clock.reset();
         }
@@ -360,6 +411,10 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
                 .andExpect(status().isConflict());
 
         patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "DADA"), conta)
+                .andExpect(status().isConflict());
+        patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "FALTA"), conta)
+                .andExpect(status().isConflict());
+        patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "AGENDADA"), conta)
                 .andExpect(status().isConflict());
 
         assertThat(cobrancaDaAula(UUID.fromString(aulaId))).isEmpty();

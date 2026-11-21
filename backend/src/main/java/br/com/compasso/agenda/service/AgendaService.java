@@ -286,17 +286,20 @@ public class AgendaService {
         Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
         recusarCancelada(aula);
 
-        if (requisicao.status() != StatusAula.DADA && requisicao.status() != StatusAula.FALTA) {
-            throw campoInvalido("status", "O status deve ser DADA ou FALTA; o cancelamento usa a operação específica.");
+        StatusAula novoStatus = requisicao.status();
+        if (novoStatus != StatusAula.AGENDADA && novoStatus != StatusAula.DADA && novoStatus != StatusAula.FALTA) {
+            throw campoInvalido("status",
+                    "O status deve ser AGENDADA, DADA ou FALTA; o cancelamento usa a operação específica.");
         }
 
-        if (clock.instant().isBefore(aula.getInicioEm())) {
+        if ((novoStatus == StatusAula.DADA || novoStatus == StatusAula.FALTA)
+                && clock.instant().isBefore(aula.getInicioEm())) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT,
-                    "Dada/falta só pode ser registrado a partir do horário de início da aula.");
+                    "Dada/falta só pode ser registrada a partir do horário de início da aula.");
         }
 
-        if (aula.getStatus() != requisicao.status()) {
-            aula.registrarStatus(requisicao.status());
+        if (aula.getStatus() != novoStatus) {
+            aula.registrarStatus(novoStatus);
             aulaRepository.save(aula);
         }
 

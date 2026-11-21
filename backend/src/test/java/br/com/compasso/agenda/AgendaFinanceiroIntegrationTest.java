@@ -285,40 +285,45 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         UUID aulaId = UUID.fromString(criacao.get("aulas").get(0).get("id").asText());
 
+        java.util.concurrent.atomic.AtomicInteger statusRemarcacao =
+                new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger statusCancelamento =
+                new java.util.concurrent.atomic.AtomicInteger();
+
         executarConcorrenteDistinto(
                 () -> {
                     postJson(CAMINHO_AULAS + "/" + aulaId + "/remarcacao",
                             Map.of("inicioEm", "2026-02-17T10:00:00-03:00",
                                     "fimEm", "2026-02-17T11:00:00-03:00"),
                             conta.csrf(), conta.sessao())
-                            .andExpect(result -> assertThat(result.getResponse().getStatus())
-                                    .isIn(200, 404, 409));
+                            .andExpect(result -> statusRemarcacao.set(result.getResponse().getStatus()));
                     return null;
                 },
                 () -> {
                     postSemCorpo(CAMINHO_AULAS + "/" + aulaId + "/cancelamento",
                             conta.csrf(), conta.sessao())
-                            .andExpect(result -> assertThat(result.getResponse().getStatus())
-                                    .isIn(204, 404, 409));
+                            .andExpect(result -> statusCancelamento.set(result.getResponse().getStatus()));
                     return null;
                 });
 
+        assertThat(statusRemarcacao.get()).as("remarcação não deve retornar 404 para aula existente")
+                .isIn(200, 409);
+        assertThat(statusCancelamento.get()).as("cancelamento deve prevalecer sobre disputa concorrente")
+                .isEqualTo(204);
+
         String statusAula = jdbcTemplate.queryForObject(
                 "SELECT status FROM aula WHERE id_aula = ?", String.class, aulaId);
+        assertThat(statusAula).isEqualTo("cancelada");
+
         CobrancaAula cobranca = cobrancaDaAula(aulaId).orElseThrow();
-        if ("cancelada".equals(statusAula)) {
-            assertThat(cobranca.status()).isNotEqualTo("pendente");
-        } else {
-            LocalDate dataAula = jdbcTemplate.queryForObject("""
-                    SELECT (inicio_em AT TIME ZONE 'America/Sao_Paulo')::date
-                      FROM aula WHERE id_aula = ?
-                    """, LocalDate.class, aulaId);
-            assertThat(cobranca.status()).isIn("pendente", "pago", "cancelado");
-            if ("pendente".equals(cobranca.status())) {
-                assertThat(cobranca.periodoInicio()).isEqualTo(dataAula);
-                assertThat(cobranca.periodoFim()).isEqualTo(dataAula);
-            }
-        }
+        assertThat(cobranca.status()).as("cobrança pendente vinculada deve ser cancelada")
+                .isEqualTo("cancelado");
+
+        Integer cobrancasPendentes = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM pagamento
+                 WHERE aula_id = ? AND status = 'pendente'
+                """, Integer.class, aulaId);
+        assertThat(cobrancasPendentes).isZero();
     }
 
     @Test

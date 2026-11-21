@@ -10,8 +10,7 @@
 - Persistência usa a tabela `AULA` existente (migrations V1/V2); nenhuma migration nova foi necessária.
 - Recorrência semanal materializa aulas independentes. Limite técnico de segurança: **520 ocorrências por comando** (`10 anos` de semanas), aplicado para evitar séries ilimitadas por erro de entrada. Não é limite de produto.
 - Integração com Financeiro feita exclusivamente via `GeracaoCobrancaService` (previsão, consulta, lock de plano, ajuste e cancelamento de cobrança pendente por aula).
-- `PATCH /aulas/{aulaId}/status` aceita somente `DADA` e `FALTA`, conforme OpenAPI vigente.
-- **Divergência pendente:** a SPEC prevê “desfazer” dada/falta (retorno a `AGENDADA`, RN06), mas o contrato OpenAPI não expõe esse estado nem endpoint de desfazer. A implementação não altera o contrato silenciosamente; a decisão de contrato permanece pendente (ver seção 10).
+- `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados conforme RN06/D-006; `CANCELADA` permanece definitiva e exclusiva do endpoint de cancelamento. Transições de status não alteram cobranças.
 
 ## 1. Objetivo e responsabilidade
 
@@ -64,7 +63,7 @@ Contrato em `docs/api/openapi.yaml`:
 - `POST /aulas/{aulaId}/remarcacao`.
 - `GET /aulas/{aulaId}/cancelamento/previa` informa se há cobrança vinculada e o impacto financeiro, sem mutação.
 - `POST /aulas/{aulaId}/cancelamento` executa o cancelamento após confirmação.
-- `PATCH /aulas/{aulaId}/status` aceita somente `DADA` e `FALTA`; cancelamento é realizado pela operação específica.
+- `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`; cancelamento é realizado pela operação específica.
 
 Não existe endpoint para reabrir aula cancelada nem para alterar toda uma série já criada.
 
@@ -74,8 +73,9 @@ Não existe endpoint para reabrir aula cancelada nem para alterar toda uma séri
 - Aluno e modalidade pertencem ao professor autenticado.
 - Série semanal exige data final válida e quantidade positiva; validar limite operacional razoável sem inventar máximo de produto, e registrar eventual limite técnico antes de aplicá-lo.
 - Aula cancelada não aceita edição/remarcação nem alteração de status.
-- O endpoint de status aceita somente `DADA` e `FALTA`; o cancelamento sempre usa o caso de uso específico, que aplica a mesma confirmação e os efeitos financeiros do RF20/RF21.
-- Dada/falta só a partir do início.
+- O endpoint de status aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados; `DADA` e `FALTA` só podem ser atribuídos a partir do horário de início. Retornar para `AGENDADA` não altera cobranças nem gera nova cobrança.
+- O cancelamento sempre usa o caso de uso específico, que aplica a mesma confirmação e os efeitos financeiros do RF20/RF21.
+- `CANCELADA` é definitiva e não pode ser reaberta por alteração de status.
 - 404 para aula de outro professor; 409 para transição inválida; 400 para estrutura/formato inválido.
 - Rejeitar propriedades desconhecidas.
 
@@ -105,13 +105,14 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 - Cobrança paga permanece inalterada.
 - Cancelamento mantém histórico e cancela cobrança pendente por aula atomicamente.
 - Trigger impede reabertura mesmo se atualização tentar contornar Service.
-- Dada/falta só a partir do início e não altera cobrança.
+- Transições reversíveis AGENDADA/DADA/FALTA cobertas, incluindo desfazer para AGENDADA; DADA/FALTA só a partir do início; nenhuma transição de status altera cobranças e desfazer não gera nova cobrança.
+- Concorrência remarcação x cancelamento coberta com assertivas rigorosas: sem 404 inesperado, cancelamento prevalece, aula termina CANCELADA e cobrança pendente cancelada.
+- Rollback financeiro comprovado por integração (PostgreSQL/Testcontainers): falha na geração de série, no ajuste de remarcação e no cancelamento financeiro não deixa estado parcial.
 - Reposição gera nova aula sem vínculo com origem.
 - Isolamento entre professores testado.
 
 ## 10. Pendências
 
-- **Desfazer status (RN06 x OpenAPI):** a SPEC menciona desfazer dada/falta, mas `PATCH /aulas/{aulaId}/status` só aceita `DADA` e `FALTA` e não existe endpoint/valor para retornar a `AGENDADA`. Decisão de contrato necessária antes de implementar; não alterar OpenAPI silenciosamente.
 - Limite técnico de recorrência definido em 520 ocorrências por comando e documentado como proteção operacional, não como regra de produto.
-- Validação local e CI concluídas: `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` (28 testes, PostgreSQL 17.11/Testcontainers), suíte completa do backend (185 testes), lint OpenAPI e checks do PR #22 verdes.
+- Validação local e CI devem ser reexecutadas após as correções de QA do PR #22; resultados finais devem ser registrados no PR.
 - Confirmar nomes exatos das colunas e enum no schema ao implementar (verificado: `aula.status` usa `agendada`, `dada`, `falta`, `cancelada`).

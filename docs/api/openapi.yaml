@@ -721,7 +721,12 @@ paths:
       - $ref: '#/components/parameters/AulaId'
     patch:
       tags: [Agenda]
-      summary: Registrar ou alterar status de dada/falta
+      summary: Alterar status da aula (agendada, dada ou falta)
+      description: >
+        Permite alternar entre AGENDADA, DADA e FALTA. Marcar como DADA ou FALTA exige que o horário
+        de início já tenha ocorrido. Retornar para AGENDADA é permitido conforme regras de negócio.
+        CANCELADA é definitiva e não aceita alteração por este endpoint. Alterações de status não
+        alteram cobranças. O cancelamento deve usar o endpoint específico /cancelamento.
       operationId: updateAulaStatus
       requestBody:
         required: true
@@ -732,10 +737,10 @@ paths:
               additionalProperties: false
               required: [status]
               properties:
-                status: { type: string, enum: [DADA, FALTA] }
+                status: { type: string, enum: [AGENDADA, DADA, FALTA] }
       responses:
         '200':
-          description: Status atualizado; somente DADA e FALTA são aceitos. Cancelamento usa a operação específica /cancelamento e aplica os mesmos efeitos definidos no RF20/RF21.
+          description: Status atualizado.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Aula' }
