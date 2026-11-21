@@ -132,7 +132,7 @@ Apenas os endpoints `health` e `info` são expostos via HTTP. Detalhes internos 
 - Não edite migrations já aplicadas; crie uma nova migration corretiva.
 - Não execute testes automatizados destrutivos no banco compartilhado.
 
-A cadeia versionada contém V1–V5: V1 cria o schema inicial; V2 adiciona garantias de integridade para planos, aulas e cobranças; V3 semeia as versões `1.0` dos Termos de Uso e da Política de Privacidade; V4 permite o formato alfanumérico de CNPJ; V5 garante a unicidade de cobranças mensais por plano e início do período. A V1 foi criada com base em uma versão anterior do modelo; a referência documental vigente é a A14 v3.4, e mudanças posteriores são registradas em novas migrations. A CI utiliza PostgreSQL 17.11 via Testcontainers. A última confirmação disponível do Supabase Dev registra V1 e V2 aplicadas; a aplicação de V3, V4 e V5 no banco compartilhado não está confirmada nesta revisão. Não deduza o estado do banco compartilhado apenas pela presença das migrations no Git.
+A cadeia versionada contém V1–V5: V1 cria o schema inicial; V2 adiciona garantias de integridade para planos, aulas e cobranças; V3 semeia as versões `1.0` dos Termos de Uso e da Política de Privacidade; V4 permite o formato alfanumérico de CNPJ; V5 garante a unicidade de cobranças mensais por plano e início do período. A V1 foi criada com base em uma versão anterior do modelo; a referência documental vigente é a A14 v3.4, e mudanças posteriores são registradas em novas migrations. A CI utiliza PostgreSQL 17.11 via Testcontainers. Auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. A V5 não foi aplicada no ambiente compartilhado; sua pré-validação encontrou zero duplicidades e a aplicação aguarda autorização explícita. Não deduza o estado do banco compartilhado apenas pela presença das migrations no Git.
 
 Por padrão, Flyway não executa migrations ao iniciar a API. Para uma alteração aprovada no banco compartilhado, somente a pessoa autorizada deve configurar `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar uma vez com o perfil `migration`:
 
@@ -186,8 +186,8 @@ Ainda não implementado ou incompleto:
 
 ### Validação recente
 
-O PR #17 registrou 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente em PostgreSQL 17.11/Testcontainers. O workflow **Backend CI** também concluiu com sucesso no commit atual da `main` (`703ca21b80cbfb072fdc88939daf43d7cfe4b97f`). Isso não significa que todos os módulos do contrato estejam implementados.
+O PR #17 registrou 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente em PostgreSQL 17.11/Testcontainers. A PR #18, que atualizou a documentação, teve seus checks de segurança, testes do backend e validação OpenAPI concluídos com sucesso. A consulta de status checks do commit de merge `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit; por isso, não se declara uma nova execução de CI nesse HEAD. Os 157/157 testes da suíte backend e 39/39 testes direcionados do Financeiro foram registrados como aprovados localmente no PR #17. Isso não significa que todos os módulos do contrato estejam implementados.
 
-A última confirmação disponível do Supabase Dev registra V1 e V2 aplicadas. A aplicação de V3–V5 no banco compartilhado ainda precisa ser verificada e coordenada antes de qualquer execução de migration.
+A auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes. A V5 permanece não aplicada e bloqueada até autorização explícita.
 
 O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que todos os endpoints já estejam implementados. As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion, sem inventar campos ou regras de negócio.
