@@ -133,23 +133,26 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         JsonNode aluno = criarAluno(conta, "Aluno Mensal");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
 
-        UUID planoId = criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
-
-        // Cobrança pendente mensal/avulsa sem aula_id: não deve ser cancelada pela inativação.
+        // Plano mensal encerrado com cobrança pendente sem aula_id (deve ser preservada).
+        UUID planoMensalId = criarPlanoMensal(conta, alunoId, "2026-02-01", 10, new BigDecimal("300.00"));
         UUID cobrancaMensalId = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO pagamento (id_pagamento, professor_id, aluno_id, plano_id, aula_id, valor, vencimento_em,
                                        periodo_inicio, periodo_fim, data_pagamento, status, forma_pagamento, descricao, criado_em, atualizado_em)
                 VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 'pendente', NULL, 'Mensalidade', now(), now())
-                """, cobrancaMensalId, professorId, alunoId, planoId, new BigDecimal("300.00"),
-                LocalDate.of(2026, 4, 10), LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 30));
+                """, cobrancaMensalId, professorId, alunoId, planoMensalId, new BigDecimal("300.00"),
+                LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31));
+        jdbcTemplate.update("UPDATE plano_pagamento SET encerrado_em = ? WHERE id_plano = ?",
+                LocalDate.of(2026, 3, 5), planoMensalId);
+
+        // Plano por aula ativo para gerar cobranças vinculadas a aulas.
+        criarPlanoPorAula(conta, alunoId, "2026-03-06", 0, new BigDecimal("50.00"));
 
         MvcResult aulaPendenteRes = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
         UUID aulaPendenteId = UUID.fromString(json(aulaPendenteRes).get("aulas").get(0).get("id").asText());
-        UUID cobrancaAulaPendenteId = cobrancaDaAula(aulaPendenteId).orElseThrow().id();
 
         MvcResult aulaPagaRes = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
                 emSaoPaulo(LocalDate.of(2026, 3, 21), 10, 0),
@@ -157,11 +160,13 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
                 .andExpect(status().isCreated()).andReturn();
         UUID aulaPagaId = UUID.fromString(json(aulaPagaRes).get("aulas").get(0).get("id").asText());
         UUID cobrancaAulaPagaId = cobrancaDaAula(aulaPagaId).orElseThrow().id();
-        baixarCobranca(conta, cobrancaAulaPagaId, LocalDate.of(2026, 3, 11));
+        baixarCobranca(conta, cobrancaAulaPagaId, LocalDate.of(2026, 3, 10));
 
         postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
                 .andExpect(status().isOk());
 
+        assertThat(statusAulaNoBanco(aulaPendenteId)).isEqualTo("cancelada");
+        assertThat(statusAulaNoBanco(aulaPagaId)).isEqualTo("cancelada");
         assertThat(cobrancaDaAula(aulaPendenteId).orElseThrow().status()).isEqualTo("cancelado");
         assertThat(cobrancaDaAula(aulaPagaId).orElseThrow().status()).isEqualTo("pago");
         String statusMensal = jdbcTemplate.queryForObject(

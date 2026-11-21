@@ -279,6 +279,9 @@ public class AgendaService {
     @Transactional
     public void cancelar(UUID usuarioId, UUID aulaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        // Consulta apenas o aluno: não carregue Aula antes dos locks, pois outra
+        // transação pode alterar/cancelar a linha enquanto esta aguarda o plano.
+        UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
         // Ordem de bloqueios: aluno → plano → aula → cobrança.
         alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
         geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
