@@ -66,7 +66,7 @@ A fundação React 19, TypeScript, Vite e Tailwind CSS está no repositório, co
 ### Banco de dados e contrato
 
 - PostgreSQL 17 é a versão de referência; os testes de integração usam PostgreSQL 17.11 via Testcontainers.
-- Flyway contém migrations V1 a V5. A última confirmação disponível do Supabase Dev registra V1 e V2 aplicadas; a aplicação de V3 a V5 no banco compartilhado precisa ser verificada, não presumida.
+- Flyway contém migrations V1 a V5. A auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes com os arquivos da `main`. A V5 está versionada e validada em PostgreSQL 17.11/Testcontainers, mas não foi aplicada no banco compartilhado e permanece bloqueada até autorização explícita. A pré-validação da V5 encontrou zero duplicidades. Não deduza o estado do banco compartilhado apenas pela presença das migrations no Git.
 - O contrato HTTP do MVP está especificado em [OpenAPI 3.1](docs/api/openapi.yaml), mas parte dos endpoints ainda não possui implementação.
 
 ## Integração recente
@@ -76,7 +76,7 @@ A fundação React 19, TypeScript, Vite e Tailwind CSS está no repositório, co
 - PRs #11 e #12: núcleo cadastral e operações de dados de alunos.
 - PR #17: núcleo financeiro e sexta rodada de correções, integrado à `main`.
 
-No commit de referência atual (`703ca21`), o workflow [Backend CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/43964854735) concluiu com sucesso. A descrição do PR #17 também registra 157/157 testes backend aprovados localmente em PostgreSQL 17.11/Testcontainers.
+A `main` está no commit `5eb2c0b27ecc325a72ec3337162eb0e661051069` (merge da PR #18, em 16/11/2026). A PR #17 registrou 157/157 testes backend aprovados localmente em PostgreSQL 17.11/Testcontainers. Os checks da PR #18 (segurança, testes do backend e validação OpenAPI) foram concluídos com sucesso. Não há status checks associados diretamente ao commit de merge `5eb2c0b` na consulta atual; portanto, não atribua a ele uma nova execução de CI sem evidência.
 
 ## Próximas entregas técnicas
 
