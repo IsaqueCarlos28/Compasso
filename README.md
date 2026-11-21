@@ -49,8 +49,8 @@ Implementado na `main`:
 - Núcleo financeiro: planos, cobranças, geração mensal, serviço público de geração por aula, baixa/cancelamento e exportação CSV.
 
 Ainda não implementado ou incompleto:
-- Agenda e integração transacional Agenda-Financeiro nos fluxos necessários à Agenda, integradas pelo PR #22. Permanecem casos transversais de Aluno (inativação/reativação e histórico de aulas).
-- Inativação e histórico de aulas de alunos.
+- Agenda e integração Agenda-Financeiro nos fluxos cobertos: implementadas e integradas pelo PR #22.
+- Casos transversais de Aluno: inativação e seus efeitos sobre aulas, Agenda e Financeiro; regras/efeitos da reativação nesses fluxos; e histórico de aulas.
 - Edição do perfil do professor.
 - Página pública e analytics.
 - Exportação/encerramento da conta do titular e integração com provedor real de e-mail.
@@ -81,15 +81,15 @@ A base funcional de referência inclui o merge da PR #22 (`39bd410eef6ef167420db
 
 ## Próximas entregas técnicas
 
-1. Completar operações transversais de aluno dependentes da Agenda (inativação/reativação e histórico).
+1. Completar operações transversais de Aluno dependentes da Agenda e do Financeiro.
 2. Finalizar operações pendentes do backend e integrar provedor real de e-mail.
 3. Desenvolver as jornadas funcionais do frontend.
 4. Implementar página pública e analytics.
-5. Desenvolver Docker e preparar CD com aprovação manual para produção.
-6. Realizar integração ponta a ponta, validação de segurança, acessibilidade e regressão.
+5. Fechar a integração funcional e executar testes ponta a ponta, regressão, segurança e acessibilidade.
+6. Desenvolver Docker e preparar CD com aprovação manual para produção; essa preparação pode ocorrer em paralelo às etapas funcionais, sem antecipar o deploy.
 7. Executar o deploy de produção somente na preparação para a apresentação e entrega do PI.
 
-Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional. Agenda, página pública e telas funcionais ainda são entregas pendentes.
+Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional. A Agenda está implementada na `main`; página pública e telas funcionais ainda são entregas pendentes.
 
 ## Planejamento
 
