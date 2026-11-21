@@ -170,7 +170,7 @@ Implementado:
 
 - **Fundação compartilhada:** configuração Spring Boot 4.1.2/Java 21, Problem Details, validação, correlação por `X-Request-Id`, UUIDv7, Actuator e contrato de e-mail com envio após commit.
 - **Usuário/autenticação:** cadastro, verificação, login/logout, sessão, `/auth/me`, recuperação de senha, reenvio e aceite legal.
-- **Professor:** criação coordenada no cadastro e `GET /professor`. A edição `PATCH /professor) ainda não está implementada.
+- **Professor:** criação coordenada no cadastro e `GET /professor`. A edição `PATCH /professor` ainda não está implementada.
 - **Alunos:** cadastro, consulta, filtros, edição, reativação, exportação CSV, anonimização, inativação com prévia e efeitos transversais, além do histórico de aulas.
 - **Financeiro:** planos (listar/criar/consultar/atualizar/encerrar), cobranças (listar/consultar/baixar/cancelar), geração mensal, geração de cobranças por aula e exportação CSV.
 - **Agenda:** criação/recorrência, consulta, edição, remarcação, cancelamento, status, prévias e histórico de aulas.
