@@ -22,6 +22,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 ## 3. Regras de negócio
 
 - Um plano ativo por aluno (RN20).
+- Aluno inativo não pode receber novos planos. A validação ocorre no backend, independentemente do frontend.
 - Somente periodicidade mensal ou por aula (RN20, D-012).
 - Mensal: valor fixo, adiantado, cobrança no início do ciclo; vencimento de 1 a 28.
 - Ciclo individual ancorado na data original do plano; ajustar fim de mês quando o dia não existir. Período termina no dia anterior ao próximo ciclo.
