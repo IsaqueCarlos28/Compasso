@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Map;
 import java.util.UUID;
@@ -17,7 +17,7 @@ import br.com.compasso.support.AbstractApiIntegrationTest;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Testes de API do módulo professor (SPEC professor, GET /professor): o titular
+ * Testes de API do módulo professor (SPEC professor, GET/PATCH /professor): o titular
  * é sempre resolvido pela sessão, nunca por identificador enviado pelo cliente.
  */
 class ProfessorApiTest extends AbstractApiIntegrationTest {
