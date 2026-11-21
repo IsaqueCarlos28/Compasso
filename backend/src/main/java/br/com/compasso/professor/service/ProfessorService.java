@@ -1,13 +1,13 @@
 package br.com.compasso.professor.service;
 
-import java.util.UUID;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.dto.ProfessorPatchRequest;
+import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.repository.ProfessorRepository;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
@@ -26,7 +26,6 @@ public class ProfessorService {
         return professorRepository.findByIdUsuario(idUsuario)
                 .orElseThrow(() -> Exceptions.naoEncontrado("Professor não encontrado para a conta autenticada."));
     }
-
 
     @Transactional
     public Professor atualizar(UUID idUsuario, ProfessorPatchRequest patch) {
