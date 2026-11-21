@@ -1,11 +1,11 @@
 # Docker, entrega contínua e deploy — Compasso
 
 **Status:** planejamento aprovado; implementação pendente.
-**Decisão vigente:** deploy de produção somente na preparação para a apresentação e entrega do PI.
+**Decisão vigente (SDA-010):** a primeira implantação hospedada do Backend pode ocorrer assim que estiver implementado, testado e preparado, independentemente da conclusão do Frontend. A apresentação final exige o sistema integrado implantado e validado.
 
 ## Objetivo
 
-Preparar uma forma reproduzível de construir, testar, empacotar e entregar o Compasso sem antecipar a publicação em produção.
+Preparar uma forma reproduzível de construir, testar, empacotar e entregar o Compasso. A primeira implantação hospedada do Backend poderá apoiar testes e integração antes da conclusão do Frontend; isso não define a infraestrutura permanente nem elimina a validação integrada exigida para a apresentação final.
 
 ## Docker
 
@@ -28,16 +28,9 @@ Preparar uma forma reproduzível de construir, testar, empacotar e entregar o Co
 
 ## Política de deploy
 
-O deploy de produção **não faz parte das etapas intermediárias de desenvolvimento**. Ele será executado apenas na preparação para a apresentação e entrega do PI, após:
+A **primeira implantação hospedada do Backend** pode ocorrer assim que o Backend estiver implementado, testado e preparado, sem aguardar a conclusão do Frontend. Ela pode ser temporária/migrável e serve a testes, integração, validação e apresentação. Exige configuração segura de secrets/variáveis, banco/migrations revisados, artefato validado e aprovação explícita.
 
-1. MVP funcional e integrado.
-2. Testes ponta a ponta, regressão e acessibilidade aprovados.
-3. Revisão de segurança e configuração de secrets/variáveis.
-4. Banco e migrations revisados e autorizados.
-5. Pipeline CD e artefatos validados.
-6. Aprovação explícita para publicar.
-
-Na janela de entrega, executar o deploy, verificar health/readiness, smoke tests e fluxos críticos; registrar versão implantada e procedimento de rollback.
+A **apresentação final** exige Backend e Frontend integrados, implantados e validados como sistema completo. Nessa etapa, verificar health/readiness, smoke tests e fluxos críticos; registrar a versão implantada e o procedimento de rollback.
 
 ## Decisões ainda abertas
 
@@ -52,5 +45,7 @@ Na janela de entrega, executar o deploy, verificar health/readiness, smoke tests
 - Execução por Compose documentada e testada.
 - Nenhum segredo embutido nas imagens.
 - CD produz artefatos versionados e rastreáveis.
-- Produção exige aprovação manual e permanece sem deploy até a apresentação/entrega.
+- A primeira implantação hospedada do Backend é feita com autorização explícita e não depende do Frontend.
+- A apresentação final ocorre com o sistema integrado implantado e validado.
+- Publicações permanecem protegidas por aprovação/acionamento manual.
 - Procedimento de publicação, health checks, smoke tests e rollback documentado.
