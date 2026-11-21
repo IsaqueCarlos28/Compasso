@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import java.util.Map;
 import java.util.UUID;
@@ -91,5 +92,109 @@ class ProfessorApiTest extends AbstractApiIntegrationTest {
         getJson("/api/v1/professor", segunda.sessao())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cnpj").value(segunda.cnpj()));
+    }
+
+    @Test
+    void patchAtualizaSomenteNomeEPreservaCamposOmitidosEProtegidos() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        patchJson("{\"nome\":\"Novo Nome\"}", conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Novo Nome"))
+                .andExpect(jsonPath("$.razaoSocial").value("Professor Teste ME"))
+                .andExpect(jsonPath("$.cnpj").value(conta.cnpj()))
+                .andExpect(jsonPath("$.emailContato").value("contato." + conta.email()))
+                .andExpect(jsonPath("$.telefoneContato").value("11999999999"));
+
+        Map<String, Object> banco = jdbcTemplate.queryForMap("""
+                SELECT nome, razao_social, cnpj, email_contato, telefone_contato
+                  FROM professor p JOIN usuario u ON u.id_usuario = p.id_usuario
+                 WHERE u.email = ?
+                """, conta.email());
+        assertThat(banco.get("nome")).isEqualTo("Novo Nome");
+        assertThat(banco.get("razao_social")).isEqualTo("Professor Teste ME");
+        assertThat(banco.get("cnpj")).isEqualTo(conta.cnpj());
+        assertThat(banco.get("email_contato")).isEqualTo("contato." + conta.email());
+        assertThat(banco.get("telefone_contato")).isEqualTo("11999999999");
+    }
+
+    @Test
+    void patchAtualizaRazaoSocialSemAlterarNome() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        patchJson("{\"razaoSocial\":\"Nova Razão Social\"}", conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Professor Teste"))
+                .andExpect(jsonPath("$.razaoSocial").value("Nova Razão Social"));
+    }
+
+    @Test
+    void patchVazioEhOperacaoSemAlteracoes() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        patchJson("{}", conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Professor Teste"))
+                .andExpect(jsonPath("$.razaoSocial").value("Professor Teste ME"));
+    }
+
+    @Test
+    void patchRejeitaNullTextoEmBrancoPropriedadesDesconhecidasETiposInvalidos() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        patchJson("{\"nome\":null}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"nome\":\"   \"}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"cnpj\":\"12345678901234\"}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"professorId\":\"00000000-0000-0000-0000-000000000000\"}", conta)
+                .andExpect(status().isBadRequest());
+        patchJson("{\"nome\":123}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"nome\":\"" + "N".repeat(151) + "\"}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"razaoSocial\":\"" + "R".repeat(201) + "\"}", conta).andExpect(status().isBadRequest());
+
+        getJson("/api/v1/professor", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Professor Teste"))
+                .andExpect(jsonPath("$.razaoSocial").value("Professor Teste ME"));
+    }
+
+    @Test
+    void patchIsolaAlteracaoNaContaDaSessao() throws Exception {
+        ContaTeste primeira = contaAutenticada();
+        ContaTeste segunda = contaAutenticada();
+        aceitarDocumentosLegais(primeira);
+        aceitarDocumentosLegais(segunda);
+
+        patchJson("{\"nome\":\"Titular Um\"}", primeira)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Titular Um"));
+
+        getJson("/api/v1/professor", segunda.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Professor Teste"));
+    }
+
+    @Test
+    void patchSemSessaoRetorna401() throws Exception {
+        Csrf csrf = csrf();
+        mockMvc.perform(patch("/api/v1/professor")
+                .contentType("application/merge-patch+json")
+                .content("{\"nome\":\"Tentativa\"}")
+                .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", csrf.token()))
+                .header("X-XSRF-TOKEN", csrf.token()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions patchJson(String corpo, ContaTeste conta)
+            throws Exception {
+        return mockMvc.perform(patch("/api/v1/professor")
+                .contentType("application/merge-patch+json")
+                .content(corpo)
+                .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", conta.csrf().token()))
+                .header("X-XSRF-TOKEN", conta.csrf().token())
+                .session(conta.sessao()));
     }
 }
