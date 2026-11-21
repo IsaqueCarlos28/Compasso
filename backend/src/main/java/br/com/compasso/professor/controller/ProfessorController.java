@@ -4,14 +4,14 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import br.com.compasso.professor.dto.ProfessorResponse;
 import br.com.compasso.professor.dto.ProfessorPatchRequest;
+import br.com.compasso.professor.dto.ProfessorResponse;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.usuario.security.UsuarioAutenticado;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/professor")
