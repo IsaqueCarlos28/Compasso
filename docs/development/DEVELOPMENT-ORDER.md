@@ -40,6 +40,7 @@
 - `application` não precisa ser construído como uma camada completa antecipadamente. Criar os casos de uso quando houver operação transversal real.
 - Página pública pode avançar em paralelo com financeiro/agenda após professor e decisões do perfil estarem estáveis, respeitando as dependências.
 - Exportações e encerramento de conta exigem integração dos módulos e devem ser validados como fluxos ponta a ponta.
+- O fechamento funcional e os testes ponta a ponta/regressão devem anteceder a conclusão da entrega conteinerizada. A preparação técnica de Docker e CD pode ocorrer em paralelo quando os componentes estiverem estáveis; isso não autoriza deploy antecipado em produção.
 
 ## Critério de conclusão de cada etapa
 
