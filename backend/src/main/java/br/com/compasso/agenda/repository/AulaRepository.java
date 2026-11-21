@@ -20,6 +20,14 @@ public interface AulaRepository extends JpaRepository<Aula, UUID>, JpaSpecificat
     Optional<Aula> findByIdAndProfessorId(UUID id, UUID professorId);
 
     /**
+     * Consulta somente o aluno vinculado, sem carregar a entidade Aula no contexto
+     * de persistência antes da aquisição dos bloqueios. Usado para respeitar a
+     * ordem plano → aula e evitar validar estado com uma entidade obsoleta.
+     */
+    @Query("select a.alunoId from Aula a where a.id = :id and a.professorId = :professorId")
+    Optional<UUID> findAlunoIdByIdAndProfessorId(@Param("id") UUID id, @Param("professorId") UUID professorId);
+
+    /**
      * Bloqueia a linha da aula para operações que alteram horário/status. A
      * aplicação adquire antes o bloqueio do plano quando houver cobrança
      * relacionada, respeitando a ordem plano → aula → cobrança.

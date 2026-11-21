@@ -171,13 +171,13 @@ Implementado nesta etapa:
 - **Professor:** criação coordenada no cadastro e `GET /professor` para o titular autenticado. A edição `PATCH /professor` ainda não está implementada.
 - **Alunos:** `GET /alunos` com filtro por nome/ativo e paginação, `POST /alunos`, `GET /alunos/{alunoId}`, `PATCH /alunos/{alunoId}` com JSON Merge Patch, reativação, exportação CSV e anonimização com senha/confirmação explícita.
 - **Financeiro:** planos de pagamento por aluno (listar/criar/consultar/atualizar/encerrar); cobranças (listar/consultar/baixar/cancelar); geração mensal agendada; serviço público para geração de cobranças por aula; exportação CSV com reautenticação por senha. Implementação e correções integradas pelo PR #17.
+- **Agenda:** implementada e integrada à `main` pelo PR #22, com endpoints, recorrência, remarcação, cancelamento, status e integração com Financeiro via `GeracaoCobrancaService`.
 - **Testes:** testes unitários e de API com PostgreSQL via Testcontainers.
 
 Ainda não implementado ou incompleto:
 
-- **Agenda:** implementada no PR #22 (pendente de merge/revisão) com endpoints, recorrência, remarcação, cancelamento, status e integração com Financeiro via GeracaoCobrancaService. Confirmar fechamento transacional completo em todos os cenários antes do merge.
-- **Integração Agenda ↔ Financeiro:** fluxos principais cobertos no PR #22 (criação/recorrência, remarcação, cancelamento) com atomicidade e locks; revisão final ainda pendente antes do merge.
-- **Alunos:** inativação (prévia e execução) e histórico de aulas dependem da integração com Agenda/Financeiro.
+- **Integração Agenda ↔ Financeiro:** criação/recorrência, remarcação e cancelamento coordenados transacionalmente nos fluxos cobertos estão implementados pelo PR #22.
+- **Alunos — casos transversais:** inativação (prévia e execução) e seus efeitos sobre aulas, Agenda e Financeiro ainda não estão implementados. A operação cadastral básica de reativação já existe; permanecem pendentes a definição/implementação dos efeitos da reativação sobre os fluxos transversais e o histórico de aulas.
 - **Professor:** `PATCH /professor`.
 - **Página pública:** perfil, modalidades, prévia/publicação, página pública e analytics.
 - **Conta:** exportação de dados do titular e encerramento de conta.
@@ -186,8 +186,13 @@ Ainda não implementado ou incompleto:
 
 ### Validação recente
 
-O PR #17 registrou 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente em PostgreSQL 17.11/Testcontainers. A PR #18, que atualizou a documentação, teve seus checks de segurança, testes do backend e validação OpenAPI concluídos com sucesso. A consulta de status checks do commit de merge `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit; por isso, não se declara uma nova execução de CI nesse HEAD. Os 157/157 testes da suíte backend e 39/39 testes direcionados do Financeiro foram registrados como aprovados localmente no PR #17. Isso não significa que todos os módulos do contrato estejam implementados.
+O PR #22 foi integrado em 21/11/2026. A execução #121 da CI validou 189 testes backend (0 falhas/erros/ignorados), incluindo 32 testes específicos da Agenda, em PostgreSQL 17.11/Testcontainers, além da validação OpenAPI. O GitGuardian não constou nessa execução. O PR #17 registrou anteriormente 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente em PostgreSQL 17.11/Testcontainers. A PR #18, que atualizou a documentação, teve seus checks de segurança, testes do backend e validação OpenAPI concluídos com sucesso. A consulta de status checks do commit de merge `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit; por isso, não se declara uma nova execução de CI nesse HEAD. Os 157/157 testes da suíte backend e 39/39 testes direcionados do Financeiro foram registrados como aprovados localmente no PR #17. Isso não significa que todos os módulos do contrato estejam implementados.
 
 A auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes. A V5 permanece não aplicada e bloqueada até autorização explícita.
 
 O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que todos os endpoints já estejam implementados. As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion, sem inventar campos ou regras de negócio.
+
+
+## Docker, CD e deploy de produção
+
+Docker será desenvolvido como parte do ciclo de engenharia para tornar a execução reproduzível e apoiar desenvolvimento/testes. A configuração deverá manter segredos fora das imagens e do repositório. A pipeline de CD deverá empacotar e versionar os artefatos; qualquer estágio de produção ficará protegido por aprovação/acionamento manual. Conforme decisão vigente do PI, o deploy de produção será executado somente na preparação para a apresentação e entrega. O provedor de hospedagem ainda não está definido.

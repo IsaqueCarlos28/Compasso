@@ -236,13 +236,14 @@ public class AgendaService {
     @Transactional
     public Aula remarcar(UUID usuarioId, UUID aulaId, RemarcacaoRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        Aula atual = buscarDoProfessor(professor.getId(), aulaId);
-        recusarCancelada(atual);
+        // Consulta apenas o aluno: não carregue Aula antes dos locks, pois outra
+        // transação pode alterar/cancelar a linha enquanto esta aguarda o plano.
+        UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
         validarPeriodo(requisicao.inicioEm(), requisicao.fimEm());
 
         // Ordem de bloqueios: aluno → plano → aula → cobrança.
-        alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), atual.getAlunoId());
-        geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), atual.getAlunoId(), aulaId);
+        alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
+        geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
 
         Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
         recusarCancelada(aula);
@@ -278,13 +279,11 @@ public class AgendaService {
     @Transactional
     public void cancelar(UUID usuarioId, UUID aulaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        Aula atual = buscarDoProfessor(professor.getId(), aulaId);
-        recusarCancelada(atual);
-
         // Ordem de bloqueios: aluno → plano → aula → cobrança.
-        alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), atual.getAlunoId());
-        geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), atual.getAlunoId(), aulaId);
+        alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
+        geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
 
+        // Revalida o estado sobre a versão atual da linha, já bloqueada.
         Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
         recusarCancelada(aula);
 
@@ -451,6 +450,11 @@ public class AgendaService {
             throw Exceptions.conflito(ErrorCodes.CONFLICT,
                     "Uma aula cancelada não pode ser editada, remarcada, cancelada novamente ou ter o status alterado.");
         }
+    }
+
+    private UUID buscarAlunoIdDoProfessor(UUID professorId, UUID aulaId) {
+        return aulaRepository.findAlunoIdByIdAndProfessorId(aulaId, professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Aula não encontrada."));
     }
 
     private Aula buscarDoProfessor(UUID professorId, UUID aulaId) {

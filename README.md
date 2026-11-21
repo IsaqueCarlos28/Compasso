@@ -49,8 +49,8 @@ Implementado na `main`:
 - Núcleo financeiro: planos, cobranças, geração mensal, serviço público de geração por aula, baixa/cancelamento e exportação CSV.
 
 Ainda não implementado ou incompleto:
-- Integração transacional completa Agenda-Financeiro em todos os cenários transversais ainda requer revisão de fechamento (Agenda implementada no PR #22, pendente de merge).
-- Inativação e histórico de aulas de alunos.
+- Agenda e integração Agenda-Financeiro nos fluxos cobertos: implementadas e integradas pelo PR #22.
+- Casos transversais de Aluno: inativação e seus efeitos sobre aulas, Agenda e Financeiro; regras/efeitos da reativação nesses fluxos; e histórico de aulas.
 - Edição do perfil do professor.
 - Página pública e analytics.
 - Exportação/encerramento da conta do titular e integração com provedor real de e-mail.
@@ -75,20 +75,22 @@ A fundação React 19, TypeScript, Vite e Tailwind CSS está no repositório, co
 - PR #9: fundação React + TypeScript.
 - PRs #11 e #12: núcleo cadastral e operações de dados de alunos.
 - PR #17: núcleo financeiro e sexta rodada de correções, integrado à `main`.
+- PR #22: módulo Agenda e integração com Financeiro nos fluxos cobertos, integrado à `main` em 21/11/2026.
 
-A base funcional de referência é o merge da PR #18 (`5eb2c0b27ecc325a72ec3337162eb0e661051069`, 16/11/2026), seguido pelos commits de sincronização documental desta atualização. A PR #17 registrou 157/157 testes backend aprovados localmente em PostgreSQL 17.11/Testcontainers. Os checks da PR #18 (segurança, testes do backend e validação OpenAPI) foram concluídos com sucesso. Não há status checks associados diretamente ao commit de merge `5eb2c0b` na consulta atual; portanto, não atribua a ele uma nova execução de CI sem evidência.
+A base funcional de referência inclui o merge da PR #22 (`39bd410eef6ef167420db39b5ad0cbc7e5b33bb4`, 21/11/2026), que integrou Agenda e os fluxos cobertos de Agenda/Financeiro. A PR #17 registrou 157/157 testes backend aprovados localmente em PostgreSQL 17.11/Testcontainers. Os checks da PR #18 (segurança, testes do backend e validação OpenAPI) foram concluídos com sucesso. Não há status checks associados diretamente ao commit de merge `5eb2c0b` na consulta atual; portanto, não atribua a ele uma nova execução de CI sem evidência.
 
 ## Próximas entregas técnicas
 
-1. Revisar e integrar o PR #22 (Agenda + integração Agenda-Financeiro) à main.
-2. Completar validações transversais remanescentes da integração Agenda-Financeiro e fechar pendências de revisão.
-3. Completar operações de aluno dependentes da Agenda.
-4. Desenvolver as jornadas funcionais do frontend.
-5. Implementar página pública e analytics.
-6. Realizar integração ponta a ponta, validação de segurança, acessibilidade e regressão.
+1. Completar operações transversais de Aluno dependentes da Agenda e do Financeiro.
+2. Finalizar operações pendentes do backend e integrar provedor real de e-mail.
+3. Desenvolver as jornadas funcionais do frontend.
+4. Implementar página pública e analytics.
+5. Fechar a integração funcional e executar testes ponta a ponta, regressão, segurança e acessibilidade.
+6. Desenvolver Docker e preparar CD com aprovação manual para produção; essa preparação pode ocorrer em paralelo às etapas funcionais, sem antecipar o deploy.
+7. Executar o deploy de produção somente na preparação para a apresentação e entrega do PI.
 
-Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional. Agenda, página pública e telas funcionais ainda são entregas pendentes.
+Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional. A Agenda está implementada na `main`; página pública e telas funcionais ainda são entregas pendentes.
 
 ## Planejamento
 
-A sequência e as dependências de implementação ficam em [docs/development/DEVELOPMENT-ORDER.md](docs/development/DEVELOPMENT-ORDER.md). O andamento detalhado de produto e acadêmico permanece no Notion.
+A sequência e as dependências de implementação ficam em [docs/development/DEVELOPMENT-ORDER.md](docs/development/DEVELOPMENT-ORDER.md). O andamento detalhado de produto e acadêmico permanece no Notion. A estratégia de conteinerização e entrega está em [docs/development/DEVELOPMENT-ORDER.md](docs/development/DEVELOPMENT-ORDER.md) e [docs/development/DEPLOYMENT-DOCKER-CD.md](docs/development/DEPLOYMENT-DOCKER-CD.md).
