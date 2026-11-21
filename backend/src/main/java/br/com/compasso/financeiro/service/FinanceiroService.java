@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Predicate;
 
 import br.com.compasso.aluno.entity.Aluno;
@@ -82,7 +83,11 @@ public class FinanceiroService implements GeracaoCobrancaService {
     @Transactional
     public PlanoResponse criar(UUID usuarioId, UUID alunoId, PlanoCreateRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        Aluno aluno = alunoService.obter(usuarioId, alunoId);
+        // Ordem de bloqueios: aluno → plano → aula → cobrança.
+        Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, alunoId);
+        if (!aluno.isAtivo()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novos planos.");
+        }
 
         if (planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professor.getId()).isPresent()) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT,
@@ -301,6 +306,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
         // Step 4: Lock da cobrança.
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+        entityManager.refresh(cobranca, LockModeType.PESSIMISTIC_WRITE);
         if (!java.util.Objects.equals(cobranca.getAulaId(), cobrancaInicial.getAulaId())) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "A cobrança foi alterada durante a operação.");
         }
@@ -339,6 +345,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
         // Step 4: Lock da cobrança.
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+        entityManager.refresh(cobranca, LockModeType.PESSIMISTIC_WRITE);
         if (!java.util.Objects.equals(cobranca.getAulaId(), cobrancaInicial.getAulaId())) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "A cobrança foi alterada durante a operação.");
         }
@@ -515,6 +522,9 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
         Cobranca pendente = cobrancaRepository.findPendenteByAulaIdAndProfessorIdForUpdate(aulaId, professorId)
                 .orElse(null);
+        if (pendente != null) {
+            entityManager.refresh(pendente, LockModeType.PESSIMISTIC_WRITE);
+        }
         if (pendente == null || plano.getPeriodicidade() != PeriodicidadePlano.POR_AULA) {
             return;
         }
@@ -540,12 +550,74 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
         Cobranca pendente = cobrancaRepository.findPendenteByAulaIdAndProfessorIdForUpdate(aulaId, professorId)
                 .orElse(null);
+        if (pendente != null) {
+            entityManager.refresh(pendente, LockModeType.PESSIMISTIC_WRITE);
+        }
         if (pendente == null) {
             return;
         }
 
         pendente.cancelar();
         cobrancaRepository.save(pendente);
+    }
+
+    /**
+     * Bloqueia todos os planos do aluno na ordem de plano (aluno → plano → aula → cobrança).
+     * Usado pela inativação para garantir que nenhuma operação financeira concorrente
+     * ultrapasse o bloqueio antes das aulas.
+     */
+    @Transactional
+    public void bloquearPlanosDoAluno(UUID professorId, UUID alunoId) {
+        planoRepository.findByAlunoIdAndProfessorIdForUpdate(alunoId, professorId);
+    }
+
+    @Transactional(readOnly = true)
+    public InativacaoCobrancasResumo contarCobrancasParaInativacao(UUID professorId, List<UUID> aulaIds) {
+        if (aulaIds == null || aulaIds.isEmpty()) {
+            return new InativacaoCobrancasResumo(0, 0);
+        }
+        int pendentes = cobrancaRepository.findPendentesByAulaIds(professorId, aulaIds).size();
+        int pagas = cobrancaRepository.findPagasByAulaIds(professorId, aulaIds).size();
+        return new InativacaoCobrancasResumo(pendentes, pagas);
+    }
+
+    /**
+     * Cancela cobranças pendentes vinculadas às aulas canceladas pela inativação.
+     * Pressupõe aluno e planos já bloqueados e aulas já bloqueadas/canceladas na
+     * mesma transação.
+     */
+    @Transactional
+    public int cancelarCobrancasPendentesPorAulasParaInativacao(UUID professorId, UUID alunoId, List<UUID> aulaIds) {
+        if (aulaIds == null || aulaIds.isEmpty()) {
+            return 0;
+        }
+        List<UUID> idsOrdenados = aulaIds.stream().distinct().sorted().toList();
+        int canceladas = 0;
+        for (UUID aulaId : idsOrdenados) {
+            bloquearAulaSeAplicavel(aulaId, alunoId, professorId);
+            Cobranca pendente = cobrancaRepository.findPendenteByAulaIdAndProfessorIdForUpdate(aulaId, professorId)
+                    .orElse(null);
+            if (pendente != null) {
+                entityManager.refresh(pendente, LockModeType.PESSIMISTIC_WRITE);
+            }
+            if (pendente != null && pendente.getStatus() == CobrancaStatus.PENDENTE) {
+                pendente.cancelar();
+                cobrancaRepository.save(pendente);
+                canceladas++;
+            }
+        }
+        return canceladas;
+    }
+
+    /** Encerra o plano ativo do aluno, se houver, durante a inativação. */
+    @Transactional
+    public void encerrarPlanoAtivoParaInativacao(UUID professorId, UUID alunoId, LocalDate dataEncerramento) {
+        PlanoPagamento plano = planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId)
+                .orElse(null);
+        if (plano != null && plano.getEncerradoEm() == null) {
+            plano.encerrar(dataEncerramento);
+            planoRepository.save(plano);
+        }
     }
 
     private void bloquearAulaSeAplicavel(UUID aulaId, UUID alunoId, UUID professorId) {
