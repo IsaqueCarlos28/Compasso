@@ -14,10 +14,10 @@
 | Fundação backend | Implementada | Configuração Spring, infraestrutura compartilhada, Problem Details, validação, correlação e UUIDv7. |
 | Usuário/autenticação | Implementada com dependência externa pendente | Cadastro, verificação, login/logout, sessão, recuperação, reenvio e aceite legal. Provedor real de e-mail ainda não integrado; padrão `noop`. |
 | Professor | Parcial | Criação coordenada no cadastro e `GET /professor`; `PATCH /professor` não implementado. |
-| Aluno | Parcial | Cadastro, consulta, filtro, edição, reativação, exportação CSV e anonimização. Inativação e histórico de aulas dependem da integração com Agenda/Financeiro. |
+| Aluno | Parcial | Cadastro, consulta, filtro, edição, reativação, exportação CSV e anonimização. Inativação/reativação e histórico de aulas continuam pendentes como casos de uso transversais de Aluno. |
 | Financeiro | Núcleo implementado | Planos, cobranças, geração mensal, geração por aula via serviço público, baixa, cancelamento e exportação CSV. |
 | Agenda | Implementada e integrada à `main` (PR #22) | Endpoints e regras implementados conforme `docs/specs/agenda.md` (RN06 com transições reversíveis AGENDADA/DADA/FALTA; CANCELADA definitiva). 32 testes específicos da Agenda aprovados; integração com Financeiro via `GeracaoCobrancaService`. |
-| Integração Agenda/Financeiro | Implementada nos fluxos cobertos pelo PR #22 | Criação/recorrência, remarcação e cancelamento usam contrato público do Financeiro com atomicidade/locks conforme arquitetura; validar cenários adicionais antes do merge. |
+| Integração Agenda/Financeiro | Implementada nos fluxos cobertos pelo PR #22 | Criação/recorrência, remarcação e cancelamento usam contrato público do Financeiro com atomicidade/locks conforme arquitetura; cenários transversais específicos permanecem em etapas separadas. |
 | Página pública | Não implementada | SPEC/contrato existem; perfil público, modalidades, prévia/publicação e analytics ainda pendentes. |
 | Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, strict mode, ferramentas de qualidade, testes, CI e cliente HTTP. Telas e jornadas do MVP ainda não implementadas. |
 
