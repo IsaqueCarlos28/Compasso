@@ -67,10 +67,13 @@ Escopo inicial:
 - Conferir DTOs, entidades, serviços, validações e contrato existentes.
 - Implementar JSON Merge Patch conforme SPEC e OpenAPI.
 - Garantir atualização apenas do professor associado à sessão.
-- Validar campos, CNPJ e propriedades desconhecidas conforme as regras vigentes.
-- Preservar campos omitidos e tratar `null` somente onde permitido.
+- Restringir o payload às propriedades declaradas em `ProfessorPatch` no OpenAPI vigente: `nome` e `razaoSocial`. Respeitar `additionalProperties: false` e rejeitar propriedades desconhecidas.
+- Validar os tamanhos e demais regras dos campos permitidos. Como ambos são não anuláveis no schema atual, rejeitar `null`; propriedades omitidas preservam os valores existentes.
+- O CNPJ não integra o payload de `PATCH /professor`: não o alterar nem ampliar o contrato para permitir sua edição nesta etapa. Sua validação permanece nos fluxos em que o CNPJ é recebido.
 - Não permitir que este endpoint altere `email_contato`, `telefone_contato` ou `instagram_url`; esses canais são atualizados pelo fluxo de publicação da página pública.
 - Adicionar testes unitários e de integração, inclusive isolamento e entradas inválidas.
+
+**Observação de consistência documental:** a tabela de PROFESSOR na A14 v3.4 ainda descreve CNPJ somente numérico, enquanto a SPEC de Professor, o OpenAPI e a migration V4 já contemplam CNPJ alfanumérico. Para esta etapa, não ampliar o PATCH por causa dessa divergência; qualquer alteração de CNPJ deve seguir a regra vigente da SPEC/contrato e a evolução de schema já aplicada. A harmonização da A14 deve ser tratada como correção documental própria.
 
 **Fora do escopo:** alteração dos canais públicos de contato, edição de conteúdo da página pública e mudanças de autenticação.
 
@@ -223,8 +226,8 @@ Manter este quadro atualizado ao final de cada etapa:
 
 | Etapa | Estado | Evidência/PR/commit | Pendências |
 |---|---|---|---|
-| 2.0 | Não iniciada | — | — |
-| 2.1 | Não iniciada | — | — |
+| 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
+| 2.1 | Em análise | [PR #27](https://github.com/IsaqueCarlos28/Compasso/pull/27) — correção de escopo | Aguardar revisão da correção e concluir a delimitação antes da implementação. |
 | 2.2 | Não iniciada | — | — |
 | 2.3.1 | Não iniciada | — | — |
 | 2.3.2 | Não iniciada | — | — |
