@@ -306,9 +306,11 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
                     return null;
                 });
 
-        assertThat(statusRemarcacao.get()).as("remarcação não deve retornar 404 para aula existente")
+        assertThat(statusRemarcacao.get())
+                .as("remarcação só pode concluir antes do cancelamento ou ser recusada após ele")
                 .isIn(200, 409);
-        assertThat(statusCancelamento.get()).as("cancelamento deve prevalecer sobre disputa concorrente")
+        assertThat(statusCancelamento.get())
+                .as("se a remarcação vencer primeiro, o cancelamento deve prosseguir; se o cancelamento vencer, deve concluir")
                 .isEqualTo(204);
 
         String statusAula = jdbcTemplate.queryForObject(
@@ -318,6 +320,11 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         CobrancaAula cobranca = cobrancaDaAula(aulaId).orElseThrow();
         assertThat(cobranca.status()).as("cobrança pendente vinculada deve ser cancelada")
                 .isEqualTo("cancelado");
+        assertThat(cobranca.periodoInicio())
+                .as("a cobrança deve refletir a remarcação somente quando ela adquiriu os locks primeiro")
+                .isEqualTo(statusRemarcacao.get() == 200
+                        ? LocalDate.of(2026, 2, 17)
+                        : LocalDate.of(2026, 2, 10));
 
         Integer cobrancasPendentes = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM pagamento
