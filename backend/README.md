@@ -175,8 +175,8 @@ Implementado nesta etapa:
 
 Ainda não implementado ou incompleto:
 
-- **Agenda:** o pacote existe como estrutura, mas os casos de uso e endpoints de aulas ainda não foram implementados.
-- **Integração Agenda ↔ Financeiro:** o Financeiro oferece o serviço público de geração por aula, mas isso não representa a integração completa de criação/recorrência, remarcação e cancelamento de aulas com cobranças na mesma transação.
+- **Agenda:** implementada no PR #22 (pendente de merge/revisão) com endpoints, recorrência, remarcação, cancelamento, status e integração com Financeiro via GeracaoCobrancaService. Confirmar fechamento transacional completo em todos os cenários antes do merge.
+- **Integração Agenda ↔ Financeiro:** fluxos principais cobertos no PR #22 (criação/recorrência, remarcação, cancelamento) com atomicidade e locks; revisão final ainda pendente antes do merge.
 - **Alunos:** inativação (prévia e execução) e histórico de aulas dependem da integração com Agenda/Financeiro.
 - **Professor:** `PATCH /professor`.
 - **Página pública:** perfil, modalidades, prévia/publicação, página pública e analytics.

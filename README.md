@@ -49,7 +49,7 @@ Implementado na `main`:
 - Núcleo financeiro: planos, cobranças, geração mensal, serviço público de geração por aula, baixa/cancelamento e exportação CSV.
 
 Ainda não implementado ou incompleto:
-- Agenda e integração transacional completa entre Agenda e Financeiro.
+- Integração transacional completa Agenda-Financeiro em todos os cenários transversais ainda requer revisão de fechamento (Agenda implementada no PR #22, pendente de merge).
 - Inativação e histórico de aulas de alunos.
 - Edição do perfil do professor.
 - Página pública e analytics.
@@ -80,8 +80,8 @@ A base funcional de referência é o merge da PR #18 (`5eb2c0b27ecc325a72ec33371
 
 ## Próximas entregas técnicas
 
-1. Implementar o módulo Agenda.
-2. Integrar Agenda e Financeiro nos fluxos de criação/recorrência, remarcação e cancelamento.
+1. Revisar e integrar o PR #22 (Agenda + integração Agenda-Financeiro) à main.
+2. Completar validações transversais remanescentes da integração Agenda-Financeiro e fechar pendências de revisão.
 3. Completar operações de aluno dependentes da Agenda.
 4. Desenvolver as jornadas funcionais do frontend.
 5. Implementar página pública e analytics.
