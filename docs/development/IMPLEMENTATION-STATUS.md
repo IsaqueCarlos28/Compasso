@@ -1,8 +1,8 @@
 # Estado da implementação — Compasso
 
 **Data de referência:** 21/11/2026  
-**Branch de referência:** `feature/backend-agenda` (PR #22, sincronizada com `main`)  
-**Commit funcional de referência na `main`:** `5eb2c0b27ecc325a72ec3337162eb0e661051069` (merge da PR #18). A branch `feature/backend-agenda` incorpora a `main` por merge e adiciona a implementação do módulo Agenda; validações locais e CI do PR #22 estão verdes, mas a integração à `main` depende de revisão/aprovação.  
+**Branch de referência:** `main`  
+**Commit funcional de referência:** `39bd410eef6ef167420db39b5ad0cbc7e5b33bb4` (merge da PR #22, em 21/11/2026). A implementação da Agenda e os fluxos de integração Agenda/Financeiro cobertos pela PR #22 já estão integrados à `main`.  
 **Escopo:** fotografia técnica do código e das validações disponíveis. Requisitos, MVP e decisões de produto continuam no Notion.
 
 > Este documento é um retrato datado. Atualize-o quando módulos forem integrados à `main`, e não apenas quando uma SPEC ou endpoint for planejado. Não confunda decisão documentada com funcionalidade implementada.
@@ -16,8 +16,8 @@
 | Professor | Parcial | Criação coordenada no cadastro e `GET /professor`; `PATCH /professor` não implementado. |
 | Aluno | Parcial | Cadastro, consulta, filtro, edição, reativação, exportação CSV e anonimização. Inativação e histórico de aulas dependem da integração com Agenda/Financeiro. |
 | Financeiro | Núcleo implementado | Planos, cobranças, geração mensal, geração por aula via serviço público, baixa, cancelamento e exportação CSV. |
-| Agenda | Implementada no PR #22 (pendente de merge) | Endpoints e regras implementados conforme `docs/specs/agenda.md` (RN06 com transições reversíveis AGENDADA/DADA/FALTA; CANCELADA definitiva). 32 testes específicos da Agenda aprovados; integração com Financeiro via `GeracaoCobrancaService`. |
-| Integração Agenda/Financeiro | Implementada nos fluxos cobertos pelo PR #22 (pendente de merge) | Criação/recorrência, remarcação e cancelamento usam contrato público do Financeiro com atomicidade/locks conforme arquitetura; validar cenários adicionais antes do merge. |
+| Agenda | Implementada e integrada à `main` (PR #22) | Endpoints e regras implementados conforme `docs/specs/agenda.md` (RN06 com transições reversíveis AGENDADA/DADA/FALTA; CANCELADA definitiva). 32 testes específicos da Agenda aprovados; integração com Financeiro via `GeracaoCobrancaService`. |
+| Integração Agenda/Financeiro | Implementada nos fluxos cobertos pelo PR #22 | Criação/recorrência, remarcação e cancelamento usam contrato público do Financeiro com atomicidade/locks conforme arquitetura; validar cenários adicionais antes do merge. |
 | Página pública | Não implementada | SPEC/contrato existem; perfil público, modalidades, prévia/publicação e analytics ainda pendentes. |
 | Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, strict mode, ferramentas de qualidade, testes, CI e cliente HTTP. Telas e jornadas do MVP ainda não implementadas. |
 
@@ -33,7 +33,7 @@
 | #16 | Reversão intermediária do PR #15 | Merged |
 | #17 | Restauração do Financeiro com sexta rodada de correções | Merged; Financeiro presente na `main` |
 | #18 | Sincronização documental com o estado do projeto | Merged; commit de referência atual |
-| #22 | Implementação do módulo Agenda com integração Financeiro | Aberto; CI verde; pendente revisão/aprovação antes do merge |
+| #22 | Implementação do módulo Agenda com integração Financeiro | Merged em 21/11/2026; merge commit `39bd410eef6ef167420db39b5ad0cbc7e5b33bb4` |
 
 A PR #18 atualizou documentação de entrada e estado técnico. Seus checks de segurança, testes do backend e validação OpenAPI foram reportados como aprovados. A consulta de status checks diretamente no commit de merge `5eb2c0b` não retornou status associado; portanto, não se declara uma nova execução de CI nesse HEAD.
 
@@ -41,7 +41,7 @@ A PR #18 atualizou documentação de entrada e estado técnico. Seus checks de s
 
 O módulo Financeiro expõe operações de planos por aluno, consulta/atualização/encerramento de plano, listagem/consulta de cobranças, baixa, cancelamento e exportação CSV. O serviço também oferece geração mensal agendada e contrato público para geração/ajuste/cancelamento de cobrança por aula.
 
-Na branch `feature/backend-agenda` (PR #22), a integração Agenda ↔ Financeiro está implementada nos fluxos necessários à Agenda: criação/recorrência, remarcação e cancelamento coordenados transacionalmente com o Financeiro via `GeracaoCobrancaService`. Cobranças pagas são preservadas; alterações de status da aula não alteram cobranças. Testes de rollback e concorrência estão implementados; a execução #121 da CI do PR validou a suíte backend e OpenAPI no contexto do PR.
+Na `main`, após o merge da PR #22, a integração Agenda ↔ Financeiro está implementada nos fluxos necessários à Agenda: criação/recorrência, remarcação e cancelamento coordenados transacionalmente com o Financeiro via `GeracaoCobrancaService`. Cobranças pagas são preservadas; alterações de status da aula não alteram cobranças. Testes de rollback e concorrência estão implementados; a execução #121 da CI do PR validou a suíte backend e OpenAPI no contexto do PR.
 
 **Pendências transversais (não concluídas pelo PR #22):** inativação/reativação de alunos e efeitos sobre aulas, histórico de aulas associado a fluxos de inativação e outros casos de uso transversais ainda não implementados conforme evidência do código/documentação. Não confundir integração necessária aos fluxos da Agenda com conclusão de todos os casos transversais do projeto.
 
@@ -72,16 +72,25 @@ Não executar migrations no banco compartilhado apenas porque existem no reposit
 
 ## 6. Próximas entregas técnicas
 
-1. Revisar e integrar o PR #22 (Agenda + integração Agenda/Financeiro) à main, após aprovação.
-2. Completar validações transversais remanescentes e cenários de integração Agenda/Financeiro não cobertos.
-3. Completar inativação e histórico de alunos, dependentes da integração com Agenda/Financeiro.
-4. Desenvolver as telas/jornadas do frontend consumindo o contrato.
-5. Implementar página pública, publicação e analytics.
-6. Integrar provedor real de e-mail e fechar topologia de hospedagem/CORS/CSRF/cookies.
-7. Validar a topologia real, executar testes ponta a ponta, regressão, acessibilidade e validação com o professor.
-8. Revisar e, mediante autorização explícita, aplicar V5 no Supabase Dev.
+1. Fechar os casos transversais remanescentes entre Aluno, Agenda e Financeiro, especialmente inativação/reativação e histórico de aulas.
+2. Completar operações pendentes do backend, incluindo edição do perfil do professor e fluxos de conta, conforme escopo do MVP.
+3. Desenvolver as telas/jornadas funcionais do frontend consumindo o contrato OpenAPI.
+4. Implementar página pública, prévia/publicação e analytics.
+5. Integrar provedor real de e-mail e concluir os ajustes de segurança necessários à topologia escolhida.
+6. Desenvolver a conteinerização Docker (imagens, configuração e execução reproduzível; Compose para os serviços necessários ao desenvolvimento/testes).
+7. Desenvolver CD: empacotamento/publicação versionada dos artefatos e pipeline de entrega com aprovação manual para produção. A automação de CD pode ser preparada antes, mas não deve efetuar deploy de produção antecipado.
+8. Executar testes ponta a ponta, regressão, acessibilidade e validação com o professor.
+9. Na etapa de apresentação/entrega, configurar o ambiente final, autorizar e executar o deploy de produção, validar health checks e documentar rollback.
+10. Revisar e, mediante autorização explícita, aplicar V5 no Supabase Dev.
 
-## 7. Fontes
+## 7. Entrega, Docker, CD e deploy
+
+- Docker é uma entrega de engenharia durante o desenvolvimento: criar imagens reproduzíveis para os componentes necessários e uma configuração Compose para desenvolvimento/testes, sem incluir segredos nas imagens ou no repositório.
+- CD (Continuous Delivery) deve automatizar a preparação, versionamento e disponibilização dos artefatos. A publicação de uma versão pronta pode ser automatizada, mas o deploy em produção deve permanecer protegido por aprovação/acionamento manual.
+- **Decisão de entrega:** o deploy de produção será realizado somente na preparação para a apresentação e entrega do PI. Até lá, priorizar execução local/dev, CI, testes, Docker e preparação da pipeline; não antecipar publicação em produção.
+- O provedor e a topologia de hospedagem permanecem a definir; esta decisão posterga o momento do deploy, não escolhe um fornecedor.
+
+## 8. Fontes
 
 - [README do backend](../../backend/README.md)
 - [Contrato OpenAPI](../api/openapi.yaml)
