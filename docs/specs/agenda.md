@@ -1,8 +1,17 @@
 # SPEC — Agenda
 
-**Status:** primeira versão consolidada.  
+**Status:** implementação de backend concluída (branch `feature/backend-agenda`).  
 **Módulo:** `agenda`  
 **Rastreabilidade:** RF16–RF21, RF61; RN01–RN14; A14; D-012.
+
+## 0. Status de implementação
+
+- Endpoints da seção 5 implementados em `AgendaController`, com regras em `AgendaService`.
+- Persistência usa a tabela `AULA` existente (migrations V1/V2); nenhuma migration nova foi necessária.
+- Recorrência semanal materializa aulas independentes. Limite técnico de segurança: **520 ocorrências por comando** (`10 anos` de semanas), aplicado para evitar séries ilimitadas por erro de entrada. Não é limite de produto.
+- Integração com Financeiro feita exclusivamente via `GeracaoCobrancaService` (previsão, consulta, lock de plano, ajuste e cancelamento de cobrança pendente por aula).
+- `PATCH /aulas/{aulaId}/status` aceita somente `DADA` e `FALTA`, conforme OpenAPI vigente.
+- **Divergência pendente:** a SPEC prevê “desfazer” dada/falta (retorno a `AGENDADA`, RN06), mas o contrato OpenAPI não expõe esse estado nem endpoint de desfazer. A implementação não altera o contrato silenciosamente; a decisão de contrato permanece pendente (ver seção 10).
 
 ## 1. Objetivo e responsabilidade
 
@@ -102,5 +111,7 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 ## 10. Pendências
 
-- Especificar limite técnico de quantidade de ocorrências por comando de recorrência se necessário, sem mudar a regra de produto.
-- Confirmar nomes exatos das colunas e enum no schema ao implementar.
+- **Desfazer status (RN06 x OpenAPI):** a SPEC menciona desfazer dada/falta, mas `PATCH /aulas/{aulaId}/status` só aceita `DADA` e `FALTA` e não existe endpoint/valor para retornar a `AGENDADA`. Decisão de contrato necessária antes de implementar; não alterar OpenAPI silenciosamente.
+- Limite técnico de recorrência definido em 520 ocorrências por comando e documentado como proteção operacional, não como regra de produto.
+- Testes de integração com PostgreSQL/Testcontainers implementados, mas não executados no ambiente de desenvolvimento por indisponibilidade de Docker; devem rodar em CI.
+- Confirmar nomes exatos das colunas e enum no schema ao implementar (verificado: `aula.status` usa `agendada`, `dada`, `falta`, `cancelada`).

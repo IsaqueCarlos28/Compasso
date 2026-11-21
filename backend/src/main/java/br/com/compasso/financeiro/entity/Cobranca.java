@@ -177,4 +177,14 @@ public class Cobranca {
     public void cancelar() {
         this.status = CobrancaStatus.CANCELADO;
     }
+
+    /**
+     * Acompanha a remarcação de uma aula por aula. Somente cobranças pendentes
+     * podem ser ajustadas; a trigger do banco valida o estado final no commit.
+     */
+    public void ajustarPeriodoEVencimento(LocalDate periodoInicio, LocalDate periodoFim, LocalDate vencimentoEm) {
+        this.periodoInicio = periodoInicio;
+        this.periodoFim = periodoFim;
+        this.vencimentoEm = vencimentoEm;
+    }
 }
