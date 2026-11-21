@@ -82,6 +82,12 @@ public class Professor {
         atualizadoEm = Instant.now();
     }
 
+    /** Atualiza somente os dados cadastrais permitidos pelo PATCH. */
+    public void atualizarDados(String nome, String razaoSocial) {
+        this.nome = nome;
+        this.razaoSocial = razaoSocial;
+    }
+
     public UUID getId() {
         return id;
     }
