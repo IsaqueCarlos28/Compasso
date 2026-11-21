@@ -120,6 +120,6 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 - SHA de referência: `bb074d6e9ee13a64d0d1e75d1cc71594dba2d79c` (PR #22, `feature/backend-agenda`).
 - Local (PostgreSQL 17.11/Testcontainers): `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` + `AgendaRollbackIntegrationTest` = **32 testes, 0 falhas, 0 erros, 0 ignorados**; suíte completa backend = **189 testes, 0 falhas, 0 erros, 0 ignorados**.
 - OpenAPI: `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml` — válido, 0 erros, 8 warnings preexistentes.
-- CI PR #22 no SHA `bb074d6`: Build and test backend (PostgreSQL 17.11) **pass**; Validate OpenAPI contract **pass**; GitGuardian Security Checks **pass**.
+- CI PR #22 — execução **#121** (21/11/2026), após o commit documental `3bdeb0740985a5da15259a56d59fef58a8d7c048`: Build and test backend (PostgreSQL 17.11) **pass** e Validate OpenAPI contract **pass**. A suíte executou **189 testes, 0 falhas, 0 erros e 0 ignorados**, incluindo os 32 testes específicos da Agenda (18 API, 11 integração Agenda/Financeiro e 3 rollback). O job GitGuardian não consta nessa execução; não declarar aprovação desse scanner com base nela.
 - Schema/enum verificados: `aula.status` usa `agendada`, `dada`, `falta`, `cancelada` (migrations V1/V2).
 
