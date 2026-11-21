@@ -1,0 +1,90 @@
+# Estado da implementação — Compasso
+
+**Data de referência:** 21/11/2026  
+**Branch de referência:** `main`  
+**Commit funcional de referência:** `5eb2c0b27ecc325a72ec3337162eb0e661051069` (merge da PR #18; os commits posteriores desta atualização alteram somente documentação)  
+**Escopo:** fotografia técnica do código e das validações disponíveis. Requisitos, MVP e decisões de produto continuam no Notion.
+
+> Este documento é um retrato datado. Atualize-o quando módulos forem integrados à `main`, e não apenas quando uma SPEC ou endpoint for planejado. Não confunda decisão documentada com funcionalidade implementada.
+
+## 1. Resumo por área
+
+| Área | Estado | Evidência e limite |
+|---|---|---|
+| Fundação backend | Implementada | Configuração Spring, infraestrutura compartilhada, Problem Details, validação, correlação e UUIDv7. |
+| Usuário/autenticação | Implementada com dependência externa pendente | Cadastro, verificação, login/logout, sessão, recuperação, reenvio e aceite legal. Provedor real de e-mail ainda não integrado; padrão `noop`. |
+| Professor | Parcial | Criação coordenada no cadastro e `GET /professor`; `PATCH /professor` não implementado. |
+| Aluno | Parcial | Cadastro, consulta, filtro, edição, reativação, exportação CSV e anonimização. Inativação e histórico de aulas dependem da integração com Agenda/Financeiro. |
+| Financeiro | Núcleo implementado | Planos, cobranças, geração mensal, geração por aula via serviço público, baixa, cancelamento e exportação CSV. |
+| Agenda | Não implementada | Há pacote/estrutura e SPEC; endpoints e casos de uso de aulas ainda não foram implementados. |
+| Integração Agenda/Financeiro | Pendente | O serviço de geração por aula não equivale à coordenação transacional completa de criação/recorrência, remarcação e cancelamento. |
+| Página pública | Não implementada | SPEC/contrato existem; perfil público, modalidades, prévia/publicação e analytics ainda pendentes. |
+| Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, strict mode, ferramentas de qualidade, testes, CI e cliente HTTP. Telas e jornadas do MVP ainda não implementadas. |
+
+## 2. Histórico de integração relevante
+
+| PR | Conteúdo | Situação |
+|---|---|---|
+| #8 | Fundação, autenticação e professor inicial | Merged |
+| #9 | Fundação React + TypeScript | Merged |
+| #11 | Núcleo cadastral de alunos | Merged |
+| #12 | Reativação, exportação e anonimização de alunos | Merged |
+| #15 | Primeira integração do núcleo financeiro | Revertido posteriormente pelo PR #16 |
+| #16 | Reversão intermediária do PR #15 | Merged |
+| #17 | Restauração do Financeiro com sexta rodada de correções | Merged; Financeiro presente na `main` |
+| #18 | Sincronização documental com o estado do projeto | Merged; commit de referência atual |
+
+A PR #18 atualizou documentação de entrada e estado técnico. Seus checks de segurança, testes do backend e validação OpenAPI foram reportados como aprovados. A consulta de status checks diretamente no commit de merge `5eb2c0b` não retornou status associado; portanto, não se declara uma nova execução de CI nesse HEAD.
+
+## 3. Financeiro — limites importantes
+
+O módulo expõe operações de planos por aluno, consulta/atualização/encerramento de plano, listagem/consulta de cobranças, baixa, cancelamento e exportação CSV. O serviço também oferece geração mensal agendada e geração de cobrança por aula para futura integração com Agenda.
+
+O módulo Agenda ainda não implementa os fluxos que chamariam esse serviço. O Financeiro não deve ser descrito como integrado à Agenda.
+
+A sexta rodada corrigiu a coordenação de bloqueios e a idempotência no PostgreSQL. A regra de bloqueio é Plano → Aula (quando aplicável) → Cobrança. A unicidade mensal foi reforçada pela migration V5. O bloqueio mínimo da linha de Aula no Financeiro é uma proteção de integridade, não substitui a integração do domínio Agenda.
+
+## 4. Banco de dados e migrations
+
+- PostgreSQL 17 é a versão de referência; Testcontainers utiliza PostgreSQL 17.11.
+- O repositório contém V1–V5:
+  - V1: schema inicial;
+  - V2: integridade de planos, aulas e cobranças;
+  - V3: versões legais iniciais;
+  - V4: CNPJ alfanumérico;
+  - V5: unicidade de cobrança mensal por plano e início de período.
+- Auditoria direta do Supabase Dev em **16/11/2026** confirmou V1–V4 aplicadas com sucesso e checksums coincidentes com os quatro arquivos SQL da `main`.
+- V5 **não está aplicada** no banco compartilhado. A pré-validação encontrou zero duplicidades; a aplicação continua bloqueada até autorização explícita.
+- A A14 vigente no Notion é a versão 3.4. A V1 tem origem em versão anterior do modelo; mudanças posteriores são registradas em migrations subsequentes. Não deduza o estado do banco compartilhado apenas pela presença das migrations no Git.
+
+Não executar migrations no banco compartilhado apenas porque existem no repositório. Conferir histórico do Flyway, compatibilidade e dados existentes e seguir o procedimento autorizado descrito em `backend/README.md`.
+
+## 5. Testes e CI
+
+- O PR #17 registrou 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente com PostgreSQL 17.11/Testcontainers.
+- Os checks de segurança, testes backend e validação OpenAPI da PR #18 foram concluídos com sucesso.
+- A consulta de status checks do commit de merge atual `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit. Não declarar CI do HEAD atual sem nova evidência.
+- As validações citadas não cobrem funcionalidades ainda não implementadas. Novos módulos exigirão seus próprios testes.
+- O contrato OpenAPI é a especificação HTTP; não prova, por si só, a existência dos endpoints.
+
+## 6. Próximas entregas técnicas
+
+1. Implementar Agenda conforme `docs/specs/agenda.md`.
+2. Integrar Agenda e Financeiro com atomicidade em criação/recorrência, remarcação e cancelamento.
+3. Completar inativação e histórico de alunos, dependentes da integração com Agenda/Financeiro.
+4. Desenvolver as telas/jornadas do frontend consumindo o contrato.
+5. Implementar página pública, publicação e analytics.
+6. Integrar provedor real de e-mail e fechar topologia de hospedagem/CORS/CSRF/cookies.
+7. Validar a topologia real, executar testes ponta a ponta, regressão, acessibilidade e validação com o professor.
+8. Revisar e, mediante autorização explícita, aplicar V5 no Supabase Dev.
+
+## 7. Fontes
+
+- [README do backend](../../backend/README.md)
+- [Contrato OpenAPI](../api/openapi.yaml)
+- [Ordem de desenvolvimento](DEVELOPMENT-ORDER.md)
+- [Arquitetura do backend](../architecture/BACKEND-ARCHITECTURE.md)
+- [SPEC Financeiro](../specs/financeiro.md)
+- [SPEC Agenda](../specs/agenda.md)
+- [PR #17](https://github.com/IsaqueCarlos28/Compasso/pull/17)
+- [PR #18](https://github.com/IsaqueCarlos28/Compasso/pull/18)

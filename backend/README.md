@@ -132,7 +132,7 @@ Apenas os endpoints `health` e `info` são expostos via HTTP. Detalhes internos 
 - Não edite migrations já aplicadas; crie uma nova migration corretiva.
 - Não execute testes automatizados destrutivos no banco compartilhado.
 
-A V1 foi criada a partir da A14 versão 3.3. A V2 adiciona as regras de integridade de planos, aulas e cobranças, preservando a V1 já aplicada. A V3 semeia as versões `1.0` vigentes de Termos de Uso e Política de Privacidade usadas pelo aceite legal (RF35); novas versões exigem nova migration. A CI atual valida o schema em PostgreSQL 17.11, versão utilizada pelo Supabase Dev. PostgreSQL 16 não faz parte da matriz atual e não deve ser apresentado como validado pela CI. Os testes usam containers efêmeros e nunca acessam o banco compartilhado.
+A cadeia versionada contém V1–V5: V1 cria o schema inicial; V2 adiciona garantias de integridade para planos, aulas e cobranças; V3 semeia as versões `1.0` dos Termos de Uso e da Política de Privacidade; V4 permite o formato alfanumérico de CNPJ; V5 garante a unicidade de cobranças mensais por plano e início do período. A V1 foi criada com base em uma versão anterior do modelo; a referência documental vigente é a A14 v3.4, e mudanças posteriores são registradas em novas migrations. A CI utiliza PostgreSQL 17.11 via Testcontainers. Auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. A V5 não foi aplicada no ambiente compartilhado; sua pré-validação encontrou zero duplicidades e a aplicação aguarda autorização explícita. Não deduza o estado do banco compartilhado apenas pela presença das migrations no Git.
 
 Por padrão, Flyway não executa migrations ao iniciar a API. Para uma alteração aprovada no banco compartilhado, somente a pessoa autorizada deve configurar `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar uma vez com o perfil `migration`:
 
@@ -165,20 +165,29 @@ Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcio
 ## Estado do Backend
 
 Implementado nesta etapa:
-- fundação compartilhada: Problem Details, validação, correlação por `X-Request-Id`, geração de UUIDv7, contrato de e-mail e envio após o commit;
-- segurança stateful com `JSESSIONID`, CSRF, CORS restrito, bloqueio de login e limite de reenvio de e-mail;
-- módulo `usuario`: cadastro, verificação de e-mail, login/logout, `/auth/me`, recuperação de senha, reenvio e aceite legal;
-- módulo `professor`: `GET /professor` para o titular autenticado e criação coordenada durante o cadastro;
-- módulo `aluno` (núcleo cadastral e operações de dados): `GET /alunos` com filtro por nome/ativo (padrão somente ativos) e paginação, `POST /alunos`, `GET /alunos/{alunoId}` e `PATCH /alunos/{alunoId}` com JSON Merge Patch, validações RN15/RN16, isolamento pelo professor da sessão, `POST /alunos/{alunoId}/reativacao`, exportação CSV com confirmação de senha e anonimização com senha e confirmação explícita;
-- testes unitários e testes de API com PostgreSQL real via Testcontainers.
 
-Ainda não implementado:
-- inativação de aluno (prévia e execução) e histórico de aulas, que dependem dos Services públicos de Agenda e Financeiro;
-- `PATCH /professor` e demais endpoints de agenda, financeiro e página pública;
-- exportação e encerramento de conta;
-- integração com provedor de e-mail real (Resend) e templates definitivos;
-- demais fluxos previstos no contrato OpenAPI.
+- **Fundação compartilhada:** Problem Details, validação, correlação por `X-Request-Id`, geração de UUIDv7, contrato de e-mail e envio após o commit.
+- **Segurança e autenticação:** Spring Security stateful com `JSESSIONID`, CSRF, CORS restrito, bloqueio de login e limites de reenvio; módulo `usuario` com cadastro, verificação de e-mail, login/logout, `/auth/me`, recuperação de senha, reenvio e aceite legal.
+- **Professor:** criação coordenada no cadastro e `GET /professor` para o titular autenticado. A edição `PATCH /professor` ainda não está implementada.
+- **Alunos:** `GET /alunos` com filtro por nome/ativo e paginação, `POST /alunos`, `GET /alunos/{alunoId}`, `PATCH /alunos/{alunoId}` com JSON Merge Patch, reativação, exportação CSV e anonimização com senha/confirmação explícita.
+- **Financeiro:** planos de pagamento por aluno (listar/criar/consultar/atualizar/encerrar); cobranças (listar/consultar/baixar/cancelar); geração mensal agendada; serviço público para geração de cobranças por aula; exportação CSV com reautenticação por senha. Implementação e correções integradas pelo PR #17.
+- **Testes:** testes unitários e de API com PostgreSQL via Testcontainers.
 
-A V1 e a V2 foram aplicadas e validadas no Supabase Dev. A V3 ainda não foi aplicada no ambiente compartilhado e deve ser executada pelo fluxo de migration quando autorizada. O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que todos os endpoints já estejam implementados.
+Ainda não implementado ou incompleto:
 
-As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion. Não invente campos ou regras de negócio durante a implementação.
+- **Agenda:** o pacote existe como estrutura, mas os casos de uso e endpoints de aulas ainda não foram implementados.
+- **Integração Agenda ↔ Financeiro:** o Financeiro oferece o serviço público de geração por aula, mas isso não representa a integração completa de criação/recorrência, remarcação e cancelamento de aulas com cobranças na mesma transação.
+- **Alunos:** inativação (prévia e execução) e histórico de aulas dependem da integração com Agenda/Financeiro.
+- **Professor:** `PATCH /professor`.
+- **Página pública:** perfil, modalidades, prévia/publicação, página pública e analytics.
+- **Conta:** exportação de dados do titular e encerramento de conta.
+- **E-mail:** adaptador de provedor real (Resend) e templates definitivos. O padrão `noop` não envia mensagens reais.
+- Outros fluxos do contrato OpenAPI que não estejam listados como implementados acima.
+
+### Validação recente
+
+O PR #17 registrou 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente em PostgreSQL 17.11/Testcontainers. A PR #18, que atualizou a documentação, teve seus checks de segurança, testes do backend e validação OpenAPI concluídos com sucesso. A consulta de status checks do commit de merge `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit; por isso, não se declara uma nova execução de CI nesse HEAD. Os 157/157 testes da suíte backend e 39/39 testes direcionados do Financeiro foram registrados como aprovados localmente no PR #17. Isso não significa que todos os módulos do contrato estejam implementados.
+
+A auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes. A V5 permanece não aplicada e bloqueada até autorização explícita.
+
+O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que todos os endpoints já estejam implementados. As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion, sem inventar campos ou regras de negócio.

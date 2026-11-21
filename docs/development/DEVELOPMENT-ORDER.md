@@ -3,6 +3,8 @@
 **Status:** ordem de desenvolvimento aprovada para o MVP.  
 **Base:** arquitetura aprovada em 14/11/2026, D-012, D-013, D-014, RF01–RF61 e SPECs desta pasta.
 
+**Acompanhamento de implementação:** a ordem abaixo representa dependências e sequência recomendada, não o progresso executado. Para o estado real por módulo, migrations, PRs e CI, consulte [IMPLEMENTATION-STATUS.md](IMPLEMENTATION-STATUS.md).
+
 ## Princípios
 
 - Implementar o menor fluxo vertical funcional sem antecipar evoluções futuras.
