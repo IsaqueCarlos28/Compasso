@@ -1,0 +1,12 @@
+package br.com.compasso.pagina_publica.repository;
+
+import java.util.UUID;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import br.com.compasso.pagina_publica.entity.ModalidadeAula;
+
+public interface ModalidadeAulaRepository extends JpaRepository<ModalidadeAula, UUID> {
+
+    boolean existsByIdAndProfessorId(UUID id, UUID professorId);
+}

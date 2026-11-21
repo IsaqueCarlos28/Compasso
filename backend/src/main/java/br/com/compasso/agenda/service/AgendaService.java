@@ -1,0 +1,436 @@
+package br.com.compasso.agenda.service;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import br.com.compasso.agenda.dto.AulaCreateRequest;
+import br.com.compasso.agenda.dto.AulaCreationPreviewResponse;
+import br.com.compasso.agenda.dto.AulaCreationResult;
+import br.com.compasso.agenda.dto.AulaPatchRequest;
+import br.com.compasso.agenda.dto.AulaResponse;
+import br.com.compasso.agenda.dto.AulaStatusPatchRequest;
+import br.com.compasso.agenda.dto.CancelamentoPreviaResponse;
+import br.com.compasso.agenda.dto.RemarcacaoRequest;
+import br.com.compasso.agenda.entity.Aula;
+import br.com.compasso.agenda.entity.StatusAula;
+import br.com.compasso.agenda.repository.AulaRepository;
+import br.com.compasso.aluno.entity.Aluno;
+import br.com.compasso.aluno.service.AlunoService;
+import br.com.compasso.financeiro.service.CobrancaAulaResumo;
+import br.com.compasso.financeiro.service.GeracaoCobrancaService;
+import br.com.compasso.financeiro.service.PrevisaoCobrancaAula;
+import br.com.compasso.pagina_publica.service.ModalidadeAulaService;
+import br.com.compasso.professor.entity.Professor;
+import br.com.compasso.professor.service.ProfessorService;
+import br.com.compasso.shared.error.ErrorCodes;
+import br.com.compasso.shared.error.Exceptions;
+import br.com.compasso.shared.error.ValidationError;
+import jakarta.persistence.criteria.Predicate;
+
+/**
+ * Regras do módulo Agenda. O professor é sempre resolvido pela sessão; aluno,
+ * modalidade e aula de outro professor são tratados como inexistentes (404).
+ *
+ * <p>Operações que afetam cobranças delegam ao serviço público do Financeiro e
+ * participam da mesma transação. A ordem de bloqueios é plano → aula →
+ * cobrança, conforme as regras de integridade do banco.</p>
+ */
+@Service
+public class AgendaService {
+
+    private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");
+
+    /**
+     * Limite técnico de segurança para uma única requisição de recorrência.
+     * Não é regra de produto: evita materializar um número ilimitado de aulas em
+     * uma transação. Registrado na SPEC do módulo.
+     */
+    private static final int LIMITE_TECNICO_OCORRENCIAS = 520;
+
+    private final AulaRepository aulaRepository;
+    private final ProfessorService professorService;
+    private final AlunoService alunoService;
+    private final ModalidadeAulaService modalidadeAulaService;
+    private final GeracaoCobrancaService geracaoCobrancaService;
+    private final Clock clock;
+
+    public AgendaService(AulaRepository aulaRepository,
+            ProfessorService professorService,
+            AlunoService alunoService,
+            ModalidadeAulaService modalidadeAulaService,
+            GeracaoCobrancaService geracaoCobrancaService,
+            Clock clock) {
+        this.aulaRepository = aulaRepository;
+        this.professorService = professorService;
+        this.alunoService = alunoService;
+        this.modalidadeAulaService = modalidadeAulaService;
+        this.geracaoCobrancaService = geracaoCobrancaService;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Aula> listar(UUID usuarioId,
+            OffsetDateTime inicio,
+            OffsetDateTime fim,
+            UUID alunoId,
+            StatusAula status,
+            Pageable pageable) {
+
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        validarIntervalo(inicio, fim);
+        return aulaRepository.findAll(filtro(professor.getId(), inicio.toInstant(), fim.toInstant(), alunoId, status),
+                pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public AulaCreationPreviewResponse previa(UUID usuarioId, AulaCreateRequest requisicao) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aluno aluno = alunoService.obter(usuarioId, requisicao.alunoId());
+        validarModalidade(professor.getId(), requisicao.modalidadeId());
+
+        List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
+        List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
+        List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
+                professor.getId(), aluno.getId(), datas);
+
+        List<AulaCreationPreviewResponse.CobrancaPrevista> cobrancas = new ArrayList<>();
+        for (int indice = 0; indice < ocorrencias.size() && indice < previsoes.size(); indice++) {
+            PrevisaoCobrancaAula previsao = previsoes.get(indice);
+            cobrancas.add(new AulaCreationPreviewResponse.CobrancaPrevista(
+                    ocorrencias.get(indice).inicio(), previsao.valor(), previsao.vencimentoEm()));
+        }
+
+        return new AulaCreationPreviewResponse(ocorrencias.size(), cobrancas.size(), cobrancas);
+    }
+
+    /**
+     * Cria a aula ou a série semanal. Os dados financeiros são recalculados
+     * depois do bloqueio do plano; o resultado de uma prévia anterior não é
+     * reutilizado como fonte de verdade.
+     */
+    @Transactional
+    public AulaCreationResult criar(UUID usuarioId, AulaCreateRequest requisicao) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aluno aluno = alunoService.obter(usuarioId, requisicao.alunoId());
+        validarModalidade(professor.getId(), requisicao.modalidadeId());
+
+        List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
+        List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
+
+        // Ordem de bloqueios: plano antes de materializar aulas/cobranças.
+        geracaoCobrancaService.bloquearPlanoAtivoDoAluno(professor.getId(), aluno.getId());
+
+        // Recalcula as cobranças previstas com o plano bloqueado.
+        List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
+                professor.getId(), aluno.getId(), datas);
+
+        List<Aula> aulas = new ArrayList<>();
+        for (Ocorrencia ocorrencia : ocorrencias) {
+            aulas.add(new Aula(
+                    professor.getId(),
+                    aluno.getId(),
+                    requisicao.modalidadeId(),
+                    ocorrencia.inicio().toInstant(),
+                    ocorrencia.fim().toInstant(),
+                    opcional(requisicao.observacoes())));
+        }
+
+        aulaRepository.saveAll(aulas);
+        aulaRepository.flush();
+
+        for (Aula aula : aulas) {
+            geracaoCobrancaService.gerarCobrancaPorAula(
+                    professor.getId(), aluno.getId(), aula.getId(), dataLocal(aula.getInicioEm()));
+        }
+
+        List<AulaResponse> respostas = aulas.stream().map(AulaResponse::de).toList();
+        return new AulaCreationResult(respostas, respostas.size(), previsoes.size());
+    }
+
+    @Transactional(readOnly = true)
+    public Aula obter(UUID usuarioId, UUID aulaId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        return buscarDoProfessor(professor.getId(), aulaId);
+    }
+
+    @Transactional
+    public Aula editar(UUID usuarioId, UUID aulaId, AulaPatchRequest patch) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aula atual = buscarDoProfessor(professor.getId(), aulaId);
+        recusarCancelada(atual);
+
+        if (patch.possui("modalidadeId")) {
+            if (patch.getModalidadeId() == null) {
+                throw campoInvalido("modalidadeId", "A modalidade não pode ser nula.");
+            }
+            validarModalidade(professor.getId(), patch.getModalidadeId());
+        }
+
+        boolean alteraHorario = patch.possui("inicioEm") || patch.possui("fimEm");
+
+        if (alteraHorario) {
+            geracaoCobrancaService.bloquearPlanoRelacionadoAAula(
+                    professor.getId(), atual.getAlunoId(), aulaId);
+        }
+
+        Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
+        recusarCancelada(aula);
+
+        // O estado final é calculado sobre a linha bloqueada, evitando sobrescrever
+        // alterações concorrentes com valores lidos antes do lock.
+        UUID modalidadeFinal = patch.possui("modalidadeId") ? patch.getModalidadeId() : aula.getModalidadeId();
+        OffsetDateTime inicioFinal = patch.possui("inicioEm")
+                ? exigirData(patch.getInicioEm(), "inicioEm")
+                : aula.getInicioEm().atZone(ZONA_CALENDARIO).toOffsetDateTime();
+        OffsetDateTime fimFinal = patch.possui("fimEm")
+                ? exigirData(patch.getFimEm(), "fimEm")
+                : aula.getFimEm().atZone(ZONA_CALENDARIO).toOffsetDateTime();
+        validarPeriodo(inicioFinal, fimFinal);
+
+        String observacoesFinal = patch.possui("observacoes")
+                ? opcional(patch.getObservacoes())
+                : aula.getObservacoes();
+
+        LocalDate dataAnterior = dataLocal(aula.getInicioEm());
+        aula.atualizarDados(modalidadeFinal, inicioFinal.toInstant(), fimFinal.toInstant(), observacoesFinal);
+
+        if (alteraHorario) {
+            aulaRepository.saveAndFlush(aula);
+            LocalDate novaData = dataLocal(aula.getInicioEm());
+            if (!novaData.equals(dataAnterior)) {
+                geracaoCobrancaService.ajustarCobrancaPendentePorAula(
+                        professor.getId(), aula.getAlunoId(), aulaId, novaData);
+            }
+        } else {
+            aulaRepository.save(aula);
+        }
+
+        return aula;
+    }
+
+    @Transactional
+    public Aula remarcar(UUID usuarioId, UUID aulaId, RemarcacaoRequest requisicao) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aula atual = buscarDoProfessor(professor.getId(), aulaId);
+        recusarCancelada(atual);
+        validarPeriodo(requisicao.inicioEm(), requisicao.fimEm());
+
+        geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), atual.getAlunoId(), aulaId);
+
+        Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
+        recusarCancelada(aula);
+
+        LocalDate dataAnterior = dataLocal(aula.getInicioEm());
+        aula.remarcar(requisicao.inicioEm().toInstant(), requisicao.fimEm().toInstant());
+        aulaRepository.saveAndFlush(aula);
+
+        LocalDate novaData = dataLocal(aula.getInicioEm());
+        if (!novaData.equals(dataAnterior)) {
+            geracaoCobrancaService.ajustarCobrancaPendentePorAula(
+                    professor.getId(), aula.getAlunoId(), aulaId, novaData);
+        }
+
+        return aula;
+    }
+
+    @Transactional(readOnly = true)
+    public CancelamentoPreviaResponse previaCancelamento(UUID usuarioId, UUID aulaId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aula aula = buscarDoProfessor(professor.getId(), aulaId);
+
+        Optional<CobrancaAulaResumo> resumo = geracaoCobrancaService.consultarCobrancaDaAula(
+                professor.getId(), aulaId);
+        CancelamentoPreviaResponse.CobrancaPrevia cobranca = resumo
+                .map(item -> new CancelamentoPreviaResponse.CobrancaPrevia(
+                        item.status(), item.valor(), item.vencimentoEm()))
+                .orElse(null);
+
+        return new CancelamentoPreviaResponse(aula.getId(), aula.getStatus(), cobranca);
+    }
+
+    @Transactional
+    public void cancelar(UUID usuarioId, UUID aulaId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aula atual = buscarDoProfessor(professor.getId(), aulaId);
+        recusarCancelada(atual);
+
+        geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), atual.getAlunoId(), aulaId);
+
+        Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
+        recusarCancelada(aula);
+
+        aula.cancelar();
+        aulaRepository.saveAndFlush(aula);
+        geracaoCobrancaService.cancelarCobrancaPendentePorAula(
+                professor.getId(), aula.getAlunoId(), aulaId);
+    }
+
+    @Transactional
+    public Aula registrarStatus(UUID usuarioId, UUID aulaId, AulaStatusPatchRequest requisicao) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
+        recusarCancelada(aula);
+
+        StatusAula novoStatus = requisicao.status();
+        if (novoStatus != StatusAula.AGENDADA && novoStatus != StatusAula.DADA && novoStatus != StatusAula.FALTA) {
+            throw campoInvalido("status",
+                    "O status deve ser AGENDADA, DADA ou FALTA; o cancelamento usa a operação específica.");
+        }
+
+        if ((novoStatus == StatusAula.DADA || novoStatus == StatusAula.FALTA)
+                && clock.instant().isBefore(aula.getInicioEm())) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                    "Dada/falta só pode ser registrada a partir do horário de início da aula.");
+        }
+
+        if (aula.getStatus() != novoStatus) {
+            aula.registrarStatus(novoStatus);
+            aulaRepository.save(aula);
+        }
+
+        return aula;
+    }
+
+    private Specification<Aula> filtro(UUID professorId,
+            Instant inicio,
+            Instant fim,
+            UUID alunoId,
+            StatusAula status) {
+
+        return (raiz, consulta, criterio) -> {
+            List<Predicate> predicados = new ArrayList<>();
+            predicados.add(criterio.equal(raiz.get("professorId"), professorId));
+            predicados.add(criterio.greaterThanOrEqualTo(raiz.get("inicioEm"), inicio));
+            predicados.add(criterio.lessThan(raiz.get("inicioEm"), fim));
+            if (alunoId != null) {
+                predicados.add(criterio.equal(raiz.get("alunoId"), alunoId));
+            }
+            if (status != null) {
+                predicados.add(criterio.equal(raiz.get("status"), status));
+            }
+            return criterio.and(predicados.toArray(new Predicate[0]));
+        };
+    }
+
+    private List<Ocorrencia> ocorrencias(AulaCreateRequest requisicao) {
+        validarPeriodo(requisicao.inicioEm(), requisicao.fimEm());
+
+        if (requisicao.repetirSemanalmente() == null) {
+            return List.of(new Ocorrencia(requisicao.inicioEm(), requisicao.fimEm()));
+        }
+
+        ZonedDateTime primeira = requisicao.inicioEm().atZoneSameInstant(ZONA_CALENDARIO);
+        Duration duracao = Duration.between(requisicao.inicioEm(), requisicao.fimEm());
+        LocalDate ate = requisicao.repetirSemanalmente().ate();
+
+        if (ate.isBefore(primeira.toLocalDate())) {
+            throw campoInvalido("repetirSemanalmente.ate",
+                    "A data final da repetição não pode ser anterior ao início da primeira aula.");
+        }
+
+        List<Ocorrencia> ocorrencias = new ArrayList<>();
+        for (int semana = 0;; semana++) {
+            ZonedDateTime inicio = primeira.plusWeeks(semana);
+            if (inicio.toLocalDate().isAfter(ate)) {
+                break;
+            }
+            if (ocorrencias.size() >= LIMITE_TECNICO_OCORRENCIAS) {
+                throw campoInvalido("repetirSemanalmente.ate",
+                        "A repetição excede o limite técnico de " + LIMITE_TECNICO_OCORRENCIAS + " aulas por comando.");
+            }
+            OffsetDateTime inicioOffset = inicio.toOffsetDateTime();
+            ocorrencias.add(new Ocorrencia(inicioOffset, inicioOffset.plus(duracao)));
+        }
+        return ocorrencias;
+    }
+
+    private void validarIntervalo(OffsetDateTime inicio, OffsetDateTime fim) {
+        if (inicio == null || fim == null) {
+            throw campoInvalido("inicio", "Os parâmetros inicio e fim são obrigatórios.");
+        }
+        if (!inicio.isBefore(fim)) {
+            throw campoInvalido("fim", "O fim do intervalo deve ser posterior ao início.");
+        }
+    }
+
+    private void validarPeriodo(OffsetDateTime inicio, OffsetDateTime fim) {
+        if (inicio == null) {
+            throw campoInvalido("inicioEm", "O início da aula é obrigatório.");
+        }
+        if (fim == null) {
+            throw campoInvalido("fimEm", "O término da aula é obrigatório.");
+        }
+        if (!inicio.isBefore(fim)) {
+            throw campoInvalido("fimEm", "O término da aula deve ser posterior ao início.");
+        }
+    }
+
+    private OffsetDateTime exigirData(OffsetDateTime valor, String campo) {
+        if (valor == null) {
+            throw campoInvalido(campo, "O campo " + campo + " não pode ser nulo.");
+        }
+        return valor;
+    }
+
+    private void validarModalidade(UUID professorId, UUID modalidadeId) {
+        if (modalidadeId == null || !modalidadeAulaService.pertenceAoProfessor(modalidadeId, professorId)) {
+            throw Exceptions.naoEncontrado("Modalidade não encontrada.");
+        }
+    }
+
+    private void recusarCancelada(Aula aula) {
+        if (aula.isCancelada()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                    "Uma aula cancelada não pode ser editada, remarcada, cancelada novamente ou ter o status alterado.");
+        }
+    }
+
+    private Aula buscarDoProfessor(UUID professorId, UUID aulaId) {
+        return aulaRepository.findByIdAndProfessorId(aulaId, professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Aula não encontrada."));
+    }
+
+    private Aula buscarParaAtualizacao(UUID professorId, UUID aulaId) {
+        return aulaRepository.findByIdAndProfessorIdForUpdate(aulaId, professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Aula não encontrada."));
+    }
+
+    private LocalDate dataLocal(Instant inicioEm) {
+        return inicioEm.atZone(ZONA_CALENDARIO).toLocalDate();
+    }
+
+    private LocalDate dataLocal(OffsetDateTime inicioEm) {
+        return inicioEm.atZoneSameInstant(ZONA_CALENDARIO).toLocalDate();
+    }
+
+    private String opcional(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String normalizado = valor.trim();
+        return normalizado.isEmpty() ? null : normalizado;
+    }
+
+    private br.com.compasso.shared.error.ApiException campoInvalido(String campo, String mensagem) {
+        return Exceptions.requisicaoInvalida("Um ou mais campos são inválidos.",
+                List.of(new ValidationError(campo, "INVALID_VALUE", mensagem)));
+    }
+
+    private record Ocorrencia(OffsetDateTime inicio, OffsetDateTime fim) {
+    }
+}

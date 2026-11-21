@@ -30,6 +30,37 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
     @Query("select c from Cobranca c where c.id = :id and c.professorId = :professorId")
     Optional<Cobranca> findByIdAndProfessorIdForUpdate(@Param("id") UUID id, @Param("professorId") UUID professorId);
 
+    @Query("""
+            select c from Cobranca c
+            where c.aulaId = :aulaId
+              and c.professorId = :professorId
+              and c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE
+            """)
+    Optional<Cobranca> findPendenteByAulaIdAndProfessorId(@Param("aulaId") UUID aulaId,
+            @Param("professorId") UUID professorId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select c from Cobranca c
+            where c.aulaId = :aulaId
+              and c.professorId = :professorId
+              and c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE
+            """)
+    Optional<Cobranca> findPendenteByAulaIdAndProfessorIdForUpdate(@Param("aulaId") UUID aulaId,
+            @Param("professorId") UUID professorId);
+
+    @Query("""
+            select c from Cobranca c
+            where c.aulaId = :aulaId
+              and c.professorId = :professorId
+              and c.status in (
+                  br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE,
+                  br.com.compasso.financeiro.entity.CobrancaStatus.PAGO
+              )
+            """)
+    Optional<Cobranca> findAtivaByAulaIdAndProfessorId(@Param("aulaId") UUID aulaId,
+            @Param("professorId") UUID professorId);
+
     List<Cobranca> findByProfessorId(UUID professorId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

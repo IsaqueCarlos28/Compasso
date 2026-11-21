@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -452,6 +453,99 @@ public class FinanceiroService implements GeracaoCobrancaService {
                 dataAula,
                 dataAula,
                 CobrancaStatus.PENDENTE.valorBanco());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PrevisaoCobrancaAula> preverCobrancasPorAula(UUID professorId, UUID alunoId, List<LocalDate> datasAula) {
+        PlanoPagamento plano = planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNull(alunoId, professorId)
+                .orElse(null);
+        if (plano == null || plano.getPeriodicidade() != PeriodicidadePlano.POR_AULA || datasAula.isEmpty()) {
+            return List.of();
+        }
+
+        int prazo = plano.getPrazoVencimentoDias() != null ? plano.getPrazoVencimentoDias() : 0;
+        return datasAula.stream()
+                .map(dataAula -> new PrevisaoCobrancaAula(dataAula, plano.getValor(), dataAula.plusDays(prazo)))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CobrancaAulaResumo> consultarCobrancaDaAula(UUID professorId, UUID aulaId) {
+        return cobrancaRepository.findAtivaByAulaIdAndProfessorId(aulaId, professorId)
+                .map(cobranca -> new CobrancaAulaResumo(
+                        cobranca.getStatus().toString(),
+                        cobranca.getValor(),
+                        cobranca.getVencimentoEm()));
+    }
+
+    @Override
+    @Transactional
+    public void bloquearPlanoRelacionadoAAula(UUID professorId, UUID alunoId, UUID aulaId) {
+        Optional<Cobranca> pendente = cobrancaRepository.findPendenteByAulaIdAndProfessorId(aulaId, professorId);
+        if (pendente.isPresent()) {
+            planoRepository.findByIdAndProfessorIdForUpdate(pendente.get().getPlanoId(), professorId)
+                    .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
+            return;
+        }
+
+        planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId);
+    }
+
+    @Override
+    @Transactional
+    public void bloquearPlanoAtivoDoAluno(UUID professorId, UUID alunoId) {
+        planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId);
+    }
+
+    @Override
+    @Transactional
+    public void ajustarCobrancaPendentePorAula(UUID professorId, UUID alunoId, UUID aulaId, LocalDate novaDataAula) {
+        Cobranca pendenteInicial = cobrancaRepository.findPendenteByAulaIdAndProfessorId(aulaId, professorId)
+                .orElse(null);
+        if (pendenteInicial == null) {
+            return;
+        }
+
+        // Ordem: plano (da cobrança pendente) → aula → cobrança.
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(pendenteInicial.getPlanoId(), professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
+        bloquearAulaSeAplicavel(aulaId, alunoId, professorId);
+
+        Cobranca pendente = cobrancaRepository.findPendenteByAulaIdAndProfessorIdForUpdate(aulaId, professorId)
+                .orElse(null);
+        if (pendente == null || plano.getPeriodicidade() != PeriodicidadePlano.POR_AULA) {
+            return;
+        }
+
+        int prazo = plano.getPrazoVencimentoDias() != null ? plano.getPrazoVencimentoDias() : 0;
+        pendente.ajustarPeriodoEVencimento(novaDataAula, novaDataAula, novaDataAula.plusDays(prazo));
+        cobrancaRepository.save(pendente);
+    }
+
+    @Override
+    @Transactional
+    public void cancelarCobrancaPendentePorAula(UUID professorId, UUID alunoId, UUID aulaId) {
+        Cobranca pendenteInicial = cobrancaRepository.findPendenteByAulaIdAndProfessorId(aulaId, professorId)
+                .orElse(null);
+        if (pendenteInicial == null) {
+            return;
+        }
+
+        // Ordem: plano (da cobrança pendente) → aula → cobrança.
+        planoRepository.findByIdAndProfessorIdForUpdate(pendenteInicial.getPlanoId(), professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
+        bloquearAulaSeAplicavel(aulaId, alunoId, professorId);
+
+        Cobranca pendente = cobrancaRepository.findPendenteByAulaIdAndProfessorIdForUpdate(aulaId, professorId)
+                .orElse(null);
+        if (pendente == null) {
+            return;
+        }
+
+        pendente.cancelar();
+        cobrancaRepository.save(pendente);
     }
 
     private void bloquearAulaSeAplicavel(UUID aulaId, UUID alunoId, UUID professorId) {
