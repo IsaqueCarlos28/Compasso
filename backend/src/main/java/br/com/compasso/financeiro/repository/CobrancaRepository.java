@@ -61,6 +61,37 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
     Optional<Cobranca> findAtivaByAulaIdAndProfessorId(@Param("aulaId") UUID aulaId,
             @Param("professorId") UUID professorId);
 
+    @Query("""
+            select c from Cobranca c
+            where c.professorId = :professorId
+              and c.aulaId in :aulaIds
+              and c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE
+            order by c.id asc
+            """)
+    List<Cobranca> findPendentesByAulaIds(@Param("professorId") UUID professorId,
+            @Param("aulaIds") List<UUID> aulaIds);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select c from Cobranca c
+            where c.professorId = :professorId
+              and c.aulaId in :aulaIds
+              and c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE
+            order by c.id asc
+            """)
+    List<Cobranca> findPendentesByAulaIdsForUpdate(@Param("professorId") UUID professorId,
+            @Param("aulaIds") List<UUID> aulaIds);
+
+    @Query("""
+            select c from Cobranca c
+            where c.professorId = :professorId
+              and c.aulaId in :aulaIds
+              and c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PAGO
+            order by c.id asc
+            """)
+    List<Cobranca> findPagasByAulaIds(@Param("professorId") UUID professorId,
+            @Param("aulaIds") List<UUID> aulaIds);
+
     List<Cobranca> findByProfessorId(UUID professorId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

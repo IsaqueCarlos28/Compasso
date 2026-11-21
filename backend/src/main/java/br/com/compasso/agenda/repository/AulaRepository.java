@@ -1,5 +1,7 @@
 package br.com.compasso.agenda.repository;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,4 +35,29 @@ public interface AulaRepository extends JpaRepository<Aula, UUID>, JpaSpecificat
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Aula a where a.id = :id and a.professorId = :professorId")
     Optional<Aula> findByIdAndProfessorIdForUpdate(@Param("id") UUID id, @Param("professorId") UUID professorId);
+
+    @Query("""
+            select a from Aula a
+            where a.professorId = :professorId
+              and a.alunoId = :alunoId
+              and a.status = br.com.compasso.agenda.entity.StatusAula.AGENDADA
+              and a.inicioEm >= :agora
+            order by a.inicioEm asc, a.id asc
+            """)
+    List<Aula> findFuturasAgendadasByAluno(@Param("professorId") UUID professorId,
+            @Param("alunoId") UUID alunoId,
+            @Param("agora") Instant agora);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from Aula a
+            where a.professorId = :professorId
+              and a.alunoId = :alunoId
+              and a.status = br.com.compasso.agenda.entity.StatusAula.AGENDADA
+              and a.inicioEm >= :agora
+            order by a.inicioEm asc, a.id asc
+            """)
+    List<Aula> findFuturasAgendadasByAlunoForUpdate(@Param("professorId") UUID professorId,
+            @Param("alunoId") UUID alunoId,
+            @Param("agora") Instant agora);
 }

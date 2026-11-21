@@ -129,6 +129,16 @@ public class Aluno {
     }
 
     /**
+     * Inativa o aluno preservando o histórico. Aulas futuras, cobranças
+     * elegíveis e plano ativo são tratados pelo caso de uso transacional de
+     * inativação.
+     */
+    public void inativar(Instant agora) {
+        this.ativo = false;
+        this.inativadoEm = agora;
+    }
+
+    /**
      * Remove os dados pessoais mantendo identificador, vínculo com o professor e
      * registros históricos de aulas, planos e cobranças. A anonimização é um
      * estado final: não há operação de reversão.

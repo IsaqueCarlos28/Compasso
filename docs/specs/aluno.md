@@ -1,6 +1,6 @@
 # SPEC — Aluno
 
-**Status:** primeira versão consolidada.  
+**Status:** núcleo, reativação, exportação, anonimização, inativação transversa e histórico de aulas implementados no backend (RF11–RF15, RF39–RF40).  
 **Módulo:** `aluno`  
 **Rastreabilidade:** RF11–RF15, RF37, RF39–RF40; RN15–RN19; A09; A14; D-012.
 
@@ -26,6 +26,7 @@ Administrar o cadastro e o ciclo de vida dos alunos do professor, incluindo cons
 - A listagem padrão considera somente alunos ativos; inativos são consultados com `ativo=false`.
 - Inativar: ocultar da lista ativa, registrar data, cancelar aulas futuras e cobranças pendentes ligadas a essas aulas, encerrar o plano. Cobranças pagas ligadas a aulas futuras não são alteradas; demais cobranças pendentes continuam disponíveis para baixa/cancelamento (RN17, RF15).
 - Antes de confirmar inativação, apresentar resumo de quantas aulas/cobranças serão canceladas e avisar sobre cobranças pagas relacionadas (RF15). A operação efetiva deve revalidar os dados dentro da transação.
+- Aluno inativo não pode receber novas aulas nem novos planos até ser reativado. A validação ocorre no backend, nos Services, sem confiar em estado enviado pelo cliente.
 - Reativar não recria aulas canceladas nem reativa plano encerrado.
 - Reativação limpa a data de inativação e exige que o aluno esteja inativo e não anonimizado; caso contrário retorna 409.
 - Exportação CSV (RF39) exige a senha do professor e inclui `id`, `nome`, `telefone`, `email`, `dataNascimento`, `observacoes`, `responsavelNome`, `responsavelContato`, `ativo`, `inativadoEm`, `anonimizadoEm`, `criadoEm` e `atualizadoEm`, em UTF-8, com terminador `\r\n` e escaping RFC 4180. Valores iniciados por `=`, `+`, `-` ou `@`, ignorando espaços e caracteres de controle anteriores, recebem um apóstrofo apenas na exportação para evitar injeção de fórmula; o conteúdo persistido não é alterado. Senha inválida retorna 403.
@@ -77,7 +78,8 @@ A14 v3.4:
 
 - Cadastro/edição simples em transação do módulo.
 - Inativação é operação transversal coordenada por `application`: aluno, agenda e financeiro devem confirmar ou reverter juntos.
-- Módulo aluno chama Services públicos de agenda/financeiro apenas conforme direção arquitetural aprovada; orquestração indivisível deve ficar em application.
+- A ordem global de bloqueios nos fluxos afetados pela inativação é **Aluno → Plano → Aula → Cobrança**, preservando a convenção Plano → Aula → Cobrança.
+- Módulo aluno não acessa Repositories de agenda/financeiro; a orquestração indivisível fica em `application`.
 - Histórico consulta o Service público de agenda; não acessar Repository de agenda.
 - Reativação altera somente estado do aluno.
 
@@ -97,5 +99,4 @@ A14 v3.4:
 ## 10. Pendências
 
 - Confirmar nomes, nulabilidade e limites finais dos campos do aluno diretamente na A14 e nas migrations ao implementar DTOs.
-- Inativação (prévia e execução) e histórico de aulas dependem dos Services públicos de Financeiro (etapa 5) e Agenda (etapa 6); não implementar versões parciais com contagens vazias.
 - O conteúdo exportável e as regras de anonimização foram definidos e aprovados para o MVP; a revisão legal final permanece pendente antes do lançamento público.

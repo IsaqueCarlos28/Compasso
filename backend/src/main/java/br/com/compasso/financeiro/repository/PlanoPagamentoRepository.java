@@ -30,5 +30,9 @@ public interface PlanoPagamentoRepository extends JpaRepository<PlanoPagamento, 
 
     List<PlanoPagamento> findByAlunoIdAndProfessorId(UUID alunoId, UUID professorId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PlanoPagamento p where p.alunoId = :alunoId and p.professorId = :professorId order by p.id asc")
+    List<PlanoPagamento> findByAlunoIdAndProfessorIdForUpdate(@Param("alunoId") UUID alunoId, @Param("professorId") UUID professorId);
+
     List<PlanoPagamento> findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano periodicidade);
 }

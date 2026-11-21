@@ -31,6 +31,8 @@ import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
 import br.com.compasso.usuario.service.AutenticacaoService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 /**
  * Regras do módulo aluno. Todas as operações resolvem o professor pela sessão
@@ -61,13 +63,15 @@ public class AlunoService {
     private final ProfessorService professorService;
     private final AutenticacaoService autenticacaoService;
     private final Clock clock;
+    private final EntityManager entityManager;
 
     public AlunoService(AlunoRepository alunoRepository, ProfessorService professorService,
-            AutenticacaoService autenticacaoService, Clock clock) {
+            AutenticacaoService autenticacaoService, Clock clock, EntityManager entityManager) {
         this.alunoRepository = alunoRepository;
         this.professorService = professorService;
         this.autenticacaoService = autenticacaoService;
         this.clock = clock;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -114,6 +118,45 @@ public class AlunoService {
     public Aluno obter(UUID usuarioId, UUID alunoId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         return buscarDoProfessor(professor.getId(), alunoId);
+    }
+
+    /**
+     * Bloqueia o aluno para atualizações e coordenação transversa, respeitando a
+     * ordem global de locks: aluno → plano → aula → cobrança.
+     */
+    @Transactional
+    public Aluno obterParaAtualizacao(UUID usuarioId, UUID alunoId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        Aluno aluno = alunoRepository.buscarPorIdEProfessorForUpdate(alunoId, professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Aluno não encontrado."));
+        entityManager.refresh(aluno, LockModeType.PESSIMISTIC_WRITE);
+        return aluno;
+    }
+
+    /** Bloqueia o aluno por ids já resolvidos no escopo do professor. */
+    @Transactional
+    public Aluno obterParaAtualizacaoDoProfessor(UUID professorId, UUID alunoId) {
+        Aluno aluno = alunoRepository.buscarPorIdEProfessorForUpdate(alunoId, professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Aluno não encontrado."));
+        entityManager.refresh(aluno, LockModeType.PESSIMISTIC_WRITE);
+        return aluno;
+    }
+
+    /**
+     * Marca o aluno como inativo. As etapas transversais (aulas, cobranças e
+     * plano) devem ter sido executadas pelo caso de uso coordenador antes desta
+     * chamada, na mesma transação.
+     */
+    @Transactional
+    public void inativar(Aluno aluno) {
+        if (aluno.isAnonimizado()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno anonimizado não pode ser inativado.");
+        }
+        if (!aluno.isAtivo()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno já está inativo.");
+        }
+        aluno.inativar(clock.instant());
+        alunoRepository.save(aluno);
     }
 
     @Transactional

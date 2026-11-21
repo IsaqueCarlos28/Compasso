@@ -34,6 +34,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 - Duração padrão 60 minutos; fim sugerido pelo início + 60 minutos e editável (RN01).
 - Cada aula pertence a um aluno. Aulas no mesmo horário são permitidas; não implementar bloqueio de sobreposição (RN02).
 - Local não é campo específico; professor registra em observações (RN04).
+- Aluno inativo não pode receber novas aulas. A validação ocorre no backend, independentemente do frontend.
 - Repetição cria uma aula por semana até a data final. Antes de confirmar, informar quantidade de aulas e, no plano por aula, quantidade de cobranças previstas (RF61).
 - Depois de criadas, ocorrências são independentes: editar/remarcar/cancelar uma não altera as demais (RN05).
 - Aula pode ser marcada dada/falta a partir do horário de início. Dada e falta podem ser trocadas entre si ou desfeitas (RN06).
@@ -113,7 +114,7 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 ## 10. Pendências
 
-- Não há pendências específicas do escopo da Agenda identificadas nesta SPEC após a implementação do PR #22. Pendências transversais (ex.: inativação/reativação de alunos e histórico de aulas associados a outros fluxos) permanecem rastreadas nas SPECs/documentos correspondentes.
+- Não há pendências específicas do escopo da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
 
 ## 11. Validações realizadas (referência)
 

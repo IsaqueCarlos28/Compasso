@@ -40,6 +40,8 @@ import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Predicate;
 
 /**
@@ -68,19 +70,22 @@ public class AgendaService {
     private final ModalidadeAulaService modalidadeAulaService;
     private final GeracaoCobrancaService geracaoCobrancaService;
     private final Clock clock;
+    private final EntityManager entityManager;
 
     public AgendaService(AulaRepository aulaRepository,
             ProfessorService professorService,
             AlunoService alunoService,
             ModalidadeAulaService modalidadeAulaService,
             GeracaoCobrancaService geracaoCobrancaService,
-            Clock clock) {
+            Clock clock,
+            EntityManager entityManager) {
         this.aulaRepository = aulaRepository;
         this.professorService = professorService;
         this.alunoService = alunoService;
         this.modalidadeAulaService = modalidadeAulaService;
         this.geracaoCobrancaService = geracaoCobrancaService;
         this.clock = clock;
+        this.entityManager = entityManager;
     }
 
     @Transactional(readOnly = true)
@@ -126,13 +131,16 @@ public class AgendaService {
     @Transactional
     public AulaCreationResult criar(UUID usuarioId, AulaCreateRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        Aluno aluno = alunoService.obter(usuarioId, requisicao.alunoId());
+        // Ordem de bloqueios: aluno → plano → aula → cobrança.
+        Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, requisicao.alunoId());
+        if (!aluno.isAtivo()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novas aulas.");
+        }
         validarModalidade(professor.getId(), requisicao.modalidadeId());
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
         List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
 
-        // Ordem de bloqueios: plano antes de materializar aulas/cobranças.
         geracaoCobrancaService.bloquearPlanoAtivoDoAluno(professor.getId(), aluno.getId());
 
         // Recalcula as cobranças previstas com o plano bloqueado.
@@ -184,6 +192,8 @@ public class AgendaService {
         boolean alteraHorario = patch.possui("inicioEm") || patch.possui("fimEm");
 
         if (alteraHorario) {
+            // Ordem de bloqueios: aluno → plano → aula → cobrança.
+            alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), atual.getAlunoId());
             geracaoCobrancaService.bloquearPlanoRelacionadoAAula(
                     professor.getId(), atual.getAlunoId(), aulaId);
         }
@@ -231,8 +241,8 @@ public class AgendaService {
         UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
         validarPeriodo(requisicao.inicioEm(), requisicao.fimEm());
 
-        // A primeira operação a obter plano → aula vence. O estado é validado
-        // novamente na entidade carregada sob lock.
+        // Ordem de bloqueios: aluno → plano → aula → cobrança.
+        alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
         geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
 
         Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
@@ -269,9 +279,11 @@ public class AgendaService {
     @Transactional
     public void cancelar(UUID usuarioId, UUID aulaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        // Não materialize Aula antes dos bloqueios: a leitura inicial serve
-        // somente para descobrir o aluno e manter a ordem plano → aula.
+        // Consulta apenas o aluno: não carregue Aula antes dos locks, pois outra
+        // transação pode alterar/cancelar a linha enquanto esta aguarda o plano.
         UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
+        // Ordem de bloqueios: aluno → plano → aula → cobrança.
+        alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
         geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
 
         // Revalida o estado sobre a versão atual da linha, já bloqueada.
@@ -287,6 +299,10 @@ public class AgendaService {
     @Transactional
     public Aula registrarStatus(UUID usuarioId, UUID aulaId, AulaStatusPatchRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
+        // Ordem de bloqueios: aluno → plano → aula → cobrança (sem plano/cobrança neste fluxo).
+        alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
+
         Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
         recusarCancelada(aula);
 
@@ -308,6 +324,45 @@ public class AgendaService {
         }
 
         return aula;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Aula> listarHistoricoAluno(UUID usuarioId, UUID alunoId, Pageable pageable) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        alunoService.obter(usuarioId, alunoId);
+        return aulaRepository.findAll(
+                (raiz, consulta, criterio) -> criterio.and(
+                        criterio.equal(raiz.get("professorId"), professor.getId()),
+                        criterio.equal(raiz.get("alunoId"), alunoId)),
+                pageable);
+    }
+
+    /** Prévia: lista aulas futuras agendadas que seriam canceladas na inativação. */
+    @Transactional(readOnly = true)
+    public List<Aula> listarFuturasAgendadasParaInativacao(UUID professorId, UUID alunoId) {
+        return aulaRepository.findFuturasAgendadasByAluno(professorId, alunoId, clock.instant());
+    }
+
+    /**
+     * Cancela aulas futuras agendadas do aluno durante a inativação. O chamador
+     * deve garantir a ordem de locks aluno → plano → aula → cobrança e executar
+     * na mesma transação da inativação.
+     */
+    @Transactional
+    public List<UUID> cancelarAulasFuturasAgendadasParaInativacao(UUID professorId, UUID alunoId) {
+        List<Aula> aulas = aulaRepository.findFuturasAgendadasByAlunoForUpdate(professorId, alunoId, clock.instant());
+        List<UUID> ids = new ArrayList<>();
+        for (Aula aula : aulas) {
+            if (!aula.isCancelada()) {
+                aula.cancelar();
+                ids.add(aula.getId());
+            }
+        }
+        if (!aulas.isEmpty()) {
+            aulaRepository.saveAll(aulas);
+            aulaRepository.flush();
+        }
+        return ids;
     }
 
     private Specification<Aula> filtro(UUID professorId,
@@ -415,8 +470,10 @@ public class AgendaService {
     }
 
     private Aula buscarParaAtualizacao(UUID professorId, UUID aulaId) {
-        return aulaRepository.findByIdAndProfessorIdForUpdate(aulaId, professorId)
+        Aula aula = aulaRepository.findByIdAndProfessorIdForUpdate(aulaId, professorId)
                 .orElseThrow(() -> Exceptions.naoEncontrado("Aula não encontrada."));
+        entityManager.refresh(aula, LockModeType.PESSIMISTIC_WRITE);
+        return aula;
     }
 
     private LocalDate dataLocal(Instant inicioEm) {
