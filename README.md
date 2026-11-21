@@ -75,6 +75,7 @@ A fundação React 19, TypeScript, Vite e Tailwind CSS está no repositório, co
 - PR #9: fundação React + TypeScript.
 - PRs #11 e #12: núcleo cadastral e operações de dados de alunos.
 - PR #17: núcleo financeiro e sexta rodada de correções, integrado à `main`.
+- PR #22: módulo Agenda e integração com Financeiro nos fluxos cobertos, integrado à `main` em 21/11/2026.
 
 A base funcional de referência inclui o merge da PR #22 (`39bd410eef6ef167420db39b5ad0cbc7e5b33bb4`, 21/11/2026), que integrou Agenda e os fluxos cobertos de Agenda/Financeiro. A PR #17 registrou 157/157 testes backend aprovados localmente em PostgreSQL 17.11/Testcontainers. Os checks da PR #18 (segurança, testes do backend e validação OpenAPI) foram concluídos com sucesso. Não há status checks associados diretamente ao commit de merge `5eb2c0b` na consulta atual; portanto, não atribua a ele uma nova execução de CI sem evidência.
 
