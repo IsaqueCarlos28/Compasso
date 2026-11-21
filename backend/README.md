@@ -176,8 +176,8 @@ Implementado nesta etapa:
 
 Ainda não implementado ou incompleto:
 
-- **Integração Agenda ↔ Financeiro:** criação/recorrência, remarcação e cancelamento coordenados transacionalmente nos fluxos cobertos; casos transversais de inativação/reativação e histórico de alunos permanecem pendentes.
-- **Alunos:** inativação (prévia e execução) e histórico de aulas ainda não implementados como casos transversais; considerar efeitos sobre Agenda e Financeiro.
+- **Integração Agenda ↔ Financeiro:** criação/recorrência, remarcação e cancelamento coordenados transacionalmente nos fluxos cobertos estão implementados pelo PR #22.
+- **Alunos — casos transversais:** inativação (prévia e execução) e seus efeitos sobre aulas, Agenda e Financeiro ainda não estão implementados. A operação cadastral básica de reativação já existe; permanecem pendentes a definição/implementação dos efeitos da reativação sobre os fluxos transversais e o histórico de aulas.
 - **Professor:** `PATCH /professor`.
 - **Página pública:** perfil, modalidades, prévia/publicação, página pública e analytics.
 - **Conta:** exportação de dados do titular e encerramento de conta.
