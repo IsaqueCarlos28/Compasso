@@ -164,35 +164,40 @@ Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcio
 
 ## Estado do Backend
 
-Implementado nesta etapa:
+Estado técnico de referência em 21/11/2026, após o merge da PR #24 na `main` (commit `73f7e26504787b5d857ab5b78bdc3fb242980cd9`).
 
-- **Fundação compartilhada:** Problem Details, validação, correlação por `X-Request-Id`, geração de UUIDv7, contrato de e-mail e envio após o commit.
-- **Segurança e autenticação:** Spring Security stateful com `JSESSIONID`, CSRF, CORS restrito, bloqueio de login e limites de reenvio; módulo `usuario` com cadastro, verificação de e-mail, login/logout, `/auth/me`, recuperação de senha, reenvio e aceite legal.
-- **Professor:** criação coordenada no cadastro e `GET /professor` para o titular autenticado. A edição `PATCH /professor` ainda não está implementada.
-- **Alunos:** `GET /alunos` com filtro por nome/ativo e paginação, `POST /alunos`, `GET /alunos/{alunoId}`, `PATCH /alunos/{alunoId}` com JSON Merge Patch, reativação, exportação CSV e anonimização com senha/confirmação explícita.
-- **Financeiro:** planos de pagamento por aluno (listar/criar/consultar/atualizar/encerrar); cobranças (listar/consultar/baixar/cancelar); geração mensal agendada; serviço público para geração de cobranças por aula; exportação CSV com reautenticação por senha. Implementação e correções integradas pelo PR #17.
-- **Agenda:** implementada e integrada à `main` pelo PR #22, com endpoints, recorrência, remarcação, cancelamento, status e integração com Financeiro via `GeracaoCobrancaService`.
-- **Testes:** testes unitários e de API com PostgreSQL via Testcontainers.
+Implementado:
+
+- **Fundação compartilhada:** configuração Spring Boot 4.1.2/Java 21, Problem Details, validação, correlação por `X-Request-Id`, UUIDv7, Actuator e contrato de e-mail com envio após commit.
+- **Usuário/autenticação:** cadastro, verificação, login/logout, sessão, `/auth/me`, recuperação de senha, reenvio e aceite legal.
+- **Professor:** criação coordenada no cadastro e `GET /professor`. A edição `PATCH /professor` ainda não está implementada.
+- **Alunos:** cadastro, consulta, filtros, edição, reativação, exportação CSV, anonimização, inativação com prévia e efeitos transversais, além do histórico de aulas.
+- **Financeiro:** planos (listar/criar/consultar/atualizar/encerrar), cobranças (listar/consultar/baixar/cancelar), geração mensal, geração de cobranças por aula e exportação CSV.
+- **Agenda:** criação/recorrência, consulta, edição, remarcação, cancelamento, status, prévias e histórico de aulas.
+- **Integração transversal:** Agenda ↔ Financeiro e inativação de aluno coordenada entre Aluno, Agenda e Financeiro, com transação, bloqueios e regras de preservação de cobranças.
+- **Testes:** CI executada no HEAD atual com PostgreSQL 17.11/Testcontainers: 201 testes, 0 falhas, 0 erros e 0 ignorados; validação OpenAPI aprovada.
 
 Ainda não implementado ou incompleto:
 
-- **Integração Agenda ↔ Financeiro:** criação/recorrência, remarcação e cancelamento coordenados transacionalmente nos fluxos cobertos estão implementados pelo PR #22.
-- **Alunos — casos transversais:** inativação (prévia e execução) e seus efeitos sobre aulas, Agenda e Financeiro ainda não estão implementados. A operação cadastral básica de reativação já existe; permanecem pendentes a definição/implementação dos efeitos da reativação sobre os fluxos transversais e o histórico de aulas.
 - **Professor:** `PATCH /professor`.
-- **Página pública:** perfil, modalidades, prévia/publicação, página pública e analytics.
-- **Conta:** exportação de dados do titular e encerramento de conta.
-- **E-mail:** adaptador de provedor real (Resend) e templates definitivos. O padrão `noop` não envia mensagens reais.
-- Outros fluxos do contrato OpenAPI que não estejam listados como implementados acima.
+- **E-mail:** adaptador real do provedor (Resend ainda não integrado). O padrão `noop` não envia mensagens; portanto, os fluxos dependentes de entrega real precisam ser validados após a integração.
+- **Página pública:** perfil, modalidades, publicação, consulta pública por slug e analytics. Há apenas estrutura inicial de persistência/consulta de propriedade; os handlers HTTP ainda não existem.
+- **Conta do titular:** exportação de dados e encerramento da conta. As rotas estão no OpenAPI, mas não há implementação correspondente no Backend.
+- **Segurança para hospedagem:** definir origens CORS reais, política final de cookies `SameSite`/`Secure`/domínio e HTTPS conforme a topologia.
+- **Docker/CD:** Dockerfiles, Compose e pipeline de entrega ainda não foram implementados.
+
+### Banco de dados
+
+A cadeia Flyway versionada contém V1–V5. A última auditoria direta registrada do Supabase Dev (16/11/2026) confirmou V1–V4 aplicadas e com checksums coincidentes. A V5 está no repositório, mas permanece pendente de autorização explícita para aplicação no banco compartilhado. Não deduza o estado do banco apenas pela presença de migrations no Git.
 
 ### Validação recente
 
-O PR #22 foi integrado em 21/11/2026. A execução #121 da CI validou 189 testes backend (0 falhas/erros/ignorados), incluindo 32 testes específicos da Agenda, em PostgreSQL 17.11/Testcontainers, além da validação OpenAPI. O GitGuardian não constou nessa execução. O PR #17 registrou anteriormente 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente em PostgreSQL 17.11/Testcontainers. A PR #18, que atualizou a documentação, teve seus checks de segurança, testes do backend e validação OpenAPI concluídos com sucesso. A consulta de status checks do commit de merge `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit; por isso, não se declara uma nova execução de CI nesse HEAD. Os 157/157 testes da suíte backend e 39/39 testes direcionados do Financeiro foram registrados como aprovados localmente no PR #17. Isso não significa que todos os módulos do contrato estejam implementados.
+A execução Backend CI #135, no commit `73f7e26504787b5d857ab5b78bdc3fb242980cd9` (merge da PR #24), concluiu com sucesso em 21/11/2026. O job de backend executou 201 testes em PostgreSQL 17.11/Testcontainers, sem falhas, erros ou testes ignorados; o job de validação OpenAPI também passou.
 
-A auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes. A V5 permanece não aplicada e bloqueada até autorização explícita.
+Os logs registraram um aviso do Spring Framework sobre a classe interna `ClockTestConfig` em `AbstractAgendaIntegrationTest` ser ignorada como configuração padrão em alguns testes da Agenda. Não bloqueou a CI, mas merece revisão futura.
 
-O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que todos os endpoints já estejam implementados. As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion, sem inventar campos ou regras de negócio.
+A existência de rotas no contrato OpenAPI não significa que estejam implementadas. Consulte `docs/development/IMPLEMENTATION-STATUS.md` para o inventário detalhado.
 
+## Docker, CD e deploy
 
-## Docker, CD e deploy de produção
-
-Docker será desenvolvido como parte do ciclo de engenharia para tornar a execução reproduzível e apoiar desenvolvimento/testes. A configuração deverá manter segredos fora das imagens e do repositório. A pipeline de CD deverá empacotar e versionar os artefatos; qualquer estágio de produção ficará protegido por aprovação/acionamento manual. Conforme decisão vigente do PI, o deploy de produção será executado somente na preparação para a apresentação e entrega. O provedor de hospedagem ainda não está definido.
+Docker e CD continuam planejados e pendentes de implementação. A primeira implantação hospedada do Backend poderá ocorrer assim que estiver implementado, testado e preparado, independentemente da conclusão do Frontend, para apoiar testes, integração e apresentação. Essa primeira hospedagem não define a infraestrutura permanente. Para a apresentação final, o Compasso deverá estar implantado e validado como sistema integrado. A publicação permanece protegida por aprovação/acionamento manual; provedor e topologia ainda estão em aberto.
