@@ -468,6 +468,113 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         }
     }
 
+    @Test
+    void concorrenciaInativacaoVsRegistroDeStatusRevalidaEstado() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 20));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Sax");
+        JsonNode aluno = criarAluno(conta, "Aluno Conc Status");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        UUID aulaId = UUID.fromString(json(criacao).get("aulas").get(0).get("id").asText());
+
+        // Avança o relógio para permitir DADA/FALTA; a aula deixa de ser "futura" para inativação.
+        clock.fixar("2026-03-20T13:30:00Z");
+
+        CountDownLatch inativacaoNoMeio = new CountDownLatch(1);
+        CountDownLatch liberarInativacao = new CountDownLatch(1);
+        doAnswer(inv -> {
+            inativacaoNoMeio.countDown();
+            liberarInativacao.await(10, TimeUnit.SECONDS);
+            return inv.callRealMethod();
+        }).when(financeiroServiceSpy).encerrarPlanoAtivoParaInativacao(any(), any(), any());
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<Integer> statusInativacao = new AtomicReference<>();
+            AtomicReference<Integer> statusRegistro = new AtomicReference<>();
+            Future<?> f1 = executor.submit(() -> {
+                try {
+                    statusInativacao.set(postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            assertThat(inativacaoNoMeio.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> f2 = executor.submit(() -> {
+                try {
+                    statusRegistro.set(patchJson("/api/v1/aulas/" + aulaId + "/status", Map.of("status", "DADA"),
+                            conta.csrf(), conta.sessao(), MERGE_PATCH).andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            Thread.sleep(300);
+            liberarInativacao.countDown();
+            f1.get(15, TimeUnit.SECONDS);
+            f2.get(15, TimeUnit.SECONDS);
+            assertThat(statusInativacao.get()).isEqualTo(200);
+            assertThat(statusRegistro.get()).isIn(200, 409);
+            // Aula já iniciada não é cancelada pela inativação (regra: cancelar aulas futuras agendadas).
+            assertThat(statusAulaNoBanco(aulaId)).isIn("agendada", "dada");
+        } finally {
+            liberarInativacao.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void concorrenciaInativacaoVsEncerramentoDePlanoRevalidaEstado() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        JsonNode aluno = criarAluno(conta, "Aluno Conc Plano Enc");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+
+        CountDownLatch inativacaoNoMeio = new CountDownLatch(1);
+        CountDownLatch liberarInativacao = new CountDownLatch(1);
+        doAnswer(inv -> {
+            inativacaoNoMeio.countDown();
+            liberarInativacao.await(10, TimeUnit.SECONDS);
+            return inv.callRealMethod();
+        }).when(financeiroServiceSpy).cancelarCobrancasPendentesPorAulasParaInativacao(any(), any(), anyList());
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<Integer> statusInativacao = new AtomicReference<>();
+            AtomicReference<Integer> statusEncerramento = new AtomicReference<>();
+            Future<?> f1 = executor.submit(() -> {
+                try {
+                    statusInativacao.set(postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            assertThat(inativacaoNoMeio.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> f2 = executor.submit(() -> {
+                try {
+                    statusEncerramento.set(postSemCorpo("/api/v1/planos/" + planoId + "/encerramento", conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            Thread.sleep(300);
+            liberarInativacao.countDown();
+            f1.get(15, TimeUnit.SECONDS);
+            f2.get(15, TimeUnit.SECONDS);
+            assertThat(statusInativacao.get()).isEqualTo(200);
+            assertThat(statusEncerramento.get()).isIn(204, 409);
+            Boolean planoEncerrado = jdbcTemplate.queryForObject(
+                    "SELECT encerrado_em IS NOT NULL FROM plano_pagamento WHERE id_plano = ?", Boolean.class, planoId);
+            assertThat(planoEncerrado).isTrue();
+            assertThat(jdbcTemplate.queryForObject("SELECT ativo FROM aluno WHERE id_aluno = ?", Boolean.class, alunoId)).isFalse();
+        } finally {
+            liberarInativacao.countDown();
+            executor.shutdownNow();
+        }
+    }
+
     private Map<String, Object> planoPorAula(String inicioEm, int prazoDias, BigDecimal valor) {
         Map<String, Object> plano = new LinkedHashMap<>();
         plano.put("periodicidade", "POR_AULA");
