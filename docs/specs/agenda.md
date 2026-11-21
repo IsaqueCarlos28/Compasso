@@ -114,5 +114,5 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 ## 10. Pendências
 
 - Limite técnico de recorrência definido em 520 ocorrências por comando e documentado como proteção operacional, não como regra de produto.
-- Validação local e CI devem ser reexecutadas após as correções de QA do PR #22; resultados finais devem ser registrados no PR.
+- Validação local reexecutada após correções de QA do PR #22: `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` + `AgendaRollbackIntegrationTest` (32 testes, 0 falhas) e suíte completa do backend (189 testes, 0 falhas, 0 erros, 0 skipped), PostgreSQL 17.11/Testcontainers. Lint OpenAPI: válido, 0 erros, 8 warnings preexistentes. CI do PR #22 verde após o push da correção.
 - Confirmar nomes exatos das colunas e enum no schema ao implementar (verificado: `aula.status` usa `agendada`, `dada`, `falta`, `cancelada`).

@@ -310,26 +310,33 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "DADA"), conta)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("DADA"));
+            assertThat(statusAulaNoBanco(aulaUuid)).isEqualTo("dada");
 
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "FALTA"), conta)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("FALTA"));
+            assertThat(statusAulaNoBanco(aulaUuid)).isEqualTo("falta");
+            assertThat(cobrancaDaAula(aulaUuid).orElseThrow().status()).isEqualTo(cobrancaAntes.status());
 
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "DADA"), conta)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("DADA"));
+            assertThat(statusAulaNoBanco(aulaUuid)).isEqualTo("dada");
 
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "AGENDADA"), conta)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("AGENDADA"));
+            assertThat(statusAulaNoBanco(aulaUuid)).isEqualTo("agendada");
 
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "FALTA"), conta)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("FALTA"));
+            assertThat(statusAulaNoBanco(aulaUuid)).isEqualTo("falta");
 
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "AGENDADA"), conta)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("AGENDADA"));
+            assertThat(statusAulaNoBanco(aulaUuid)).isEqualTo("agendada");
 
             patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "CANCELADA"), conta)
                     .andExpect(status().isBadRequest());

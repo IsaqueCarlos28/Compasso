@@ -271,6 +271,11 @@ abstract class AbstractAgendaIntegrationTest extends AbstractApiIntegrationTest 
                 Long.class, professorId);
     }
 
+    protected String statusAulaNoBanco(UUID aulaId) {
+        return jdbcTemplate.queryForObject("SELECT status FROM aula WHERE id_aula = ?",
+                String.class, aulaId);
+    }
+
     protected static String emSaoPaulo(LocalDate data, int hora, int minuto) {
         return ZonedDateTime.of(data.atTime(hora, minuto), ZONA).toOffsetDateTime().toString();
     }
