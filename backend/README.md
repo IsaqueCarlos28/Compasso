@@ -171,13 +171,13 @@ Implementado nesta etapa:
 - **Professor:** criação coordenada no cadastro e `GET /professor` para o titular autenticado. A edição `PATCH /professor` ainda não está implementada.
 - **Alunos:** `GET /alunos` com filtro por nome/ativo e paginação, `POST /alunos`, `GET /alunos/{alunoId}`, `PATCH /alunos/{alunoId}` com JSON Merge Patch, reativação, exportação CSV e anonimização com senha/confirmação explícita.
 - **Financeiro:** planos de pagamento por aluno (listar/criar/consultar/atualizar/encerrar); cobranças (listar/consultar/baixar/cancelar); geração mensal agendada; serviço público para geração de cobranças por aula; exportação CSV com reautenticação por senha. Implementação e correções integradas pelo PR #17.
+- **Agenda:** implementada e integrada à `main` pelo PR #22, com endpoints, recorrência, remarcação, cancelamento, status e integração com Financeiro via `GeracaoCobrancaService`.
 - **Testes:** testes unitários e de API com PostgreSQL via Testcontainers.
 
 Ainda não implementado ou incompleto:
 
-- **Agenda:** implementada e integrada à `main` pelo PR #22 (merge commit `39bd410eef6ef167420db39b5ad0cbc7e5b33bb4`), com endpoints, recorrência, remarcação, cancelamento, status e integração com Financeiro via `GeracaoCobrancaService`.
 - **Integração Agenda ↔ Financeiro:** criação/recorrência, remarcação e cancelamento coordenados transacionalmente nos fluxos cobertos; casos transversais de inativação/reativação e histórico de alunos permanecem pendentes.
-- **Alunos:** inativação (prévia e execução) e histórico de aulas dependem da integração com Agenda/Financeiro.
+- **Alunos:** inativação (prévia e execução) e histórico de aulas ainda não implementados como casos transversais; considerar efeitos sobre Agenda e Financeiro.
 - **Professor:** `PATCH /professor`.
 - **Página pública:** perfil, modalidades, prévia/publicação, página pública e analytics.
 - **Conta:** exportação de dados do titular e encerramento de conta.
