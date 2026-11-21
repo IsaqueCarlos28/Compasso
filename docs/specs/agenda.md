@@ -113,5 +113,5 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 - **Desfazer status (RN06 x OpenAPI):** a SPEC menciona desfazer dada/falta, mas `PATCH /aulas/{aulaId}/status` só aceita `DADA` e `FALTA` e não existe endpoint/valor para retornar a `AGENDADA`. Decisão de contrato necessária antes de implementar; não alterar OpenAPI silenciosamente.
 - Limite técnico de recorrência definido em 520 ocorrências por comando e documentado como proteção operacional, não como regra de produto.
-- Testes de integração com PostgreSQL/Testcontainers implementados, mas não executados no ambiente de desenvolvimento por indisponibilidade de Docker; devem rodar em CI.
+- Validação local e CI concluídas: `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` (28 testes, PostgreSQL 17.11/Testcontainers), suíte completa do backend (185 testes), lint OpenAPI e checks do PR #22 verdes.
 - Confirmar nomes exatos das colunas e enum no schema ao implementar (verificado: `aula.status` usa `agendada`, `dada`, `falta`, `cancelada`).
