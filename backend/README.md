@@ -175,8 +175,8 @@ Implementado nesta etapa:
 
 Ainda não implementado ou incompleto:
 
-- **Agenda:** implementada no PR #22 (pendente de merge/revisão) com endpoints, recorrência, remarcação, cancelamento, status e integração com Financeiro via GeracaoCobrancaService. Confirmar fechamento transacional completo em todos os cenários antes do merge.
-- **Integração Agenda ↔ Financeiro:** fluxos principais cobertos no PR #22 (criação/recorrência, remarcação, cancelamento) com atomicidade e locks; revisão final ainda pendente antes do merge.
+- **Agenda:** implementada e integrada à `main` pelo PR #22 (merge commit `39bd410eef6ef167420db39b5ad0cbc7e5b33bb4`), com endpoints, recorrência, remarcação, cancelamento, status e integração com Financeiro via `GeracaoCobrancaService`.
+- **Integração Agenda ↔ Financeiro:** criação/recorrência, remarcação e cancelamento coordenados transacionalmente nos fluxos cobertos; casos transversais de inativação/reativação e histórico de alunos permanecem pendentes.
 - **Alunos:** inativação (prévia e execução) e histórico de aulas dependem da integração com Agenda/Financeiro.
 - **Professor:** `PATCH /professor`.
 - **Página pública:** perfil, modalidades, prévia/publicação, página pública e analytics.
@@ -186,8 +186,13 @@ Ainda não implementado ou incompleto:
 
 ### Validação recente
 
-O PR #17 registrou 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente em PostgreSQL 17.11/Testcontainers. A PR #18, que atualizou a documentação, teve seus checks de segurança, testes do backend e validação OpenAPI concluídos com sucesso. A consulta de status checks do commit de merge `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit; por isso, não se declara uma nova execução de CI nesse HEAD. Os 157/157 testes da suíte backend e 39/39 testes direcionados do Financeiro foram registrados como aprovados localmente no PR #17. Isso não significa que todos os módulos do contrato estejam implementados.
+O PR #22 foi integrado em 21/11/2026. A execução #121 da CI validou 189 testes backend (0 falhas/erros/ignorados), incluindo 32 testes específicos da Agenda, em PostgreSQL 17.11/Testcontainers, além da validação OpenAPI. O GitGuardian não constou nessa execução. O PR #17 registrou anteriormente 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente em PostgreSQL 17.11/Testcontainers. A PR #18, que atualizou a documentação, teve seus checks de segurança, testes do backend e validação OpenAPI concluídos com sucesso. A consulta de status checks do commit de merge `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit; por isso, não se declara uma nova execução de CI nesse HEAD. Os 157/157 testes da suíte backend e 39/39 testes direcionados do Financeiro foram registrados como aprovados localmente no PR #17. Isso não significa que todos os módulos do contrato estejam implementados.
 
 A auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes. A V5 permanece não aplicada e bloqueada até autorização explícita.
 
 O contrato HTTP oficial do MVP está em `docs/api/openapi.yaml`; sua existência não significa que todos os endpoints já estejam implementados. As próximas estruturas devem seguir o modelo de dados e os requisitos aprovados no Notion, sem inventar campos ou regras de negócio.
+
+
+## Docker, CD e deploy de produção
+
+Docker será desenvolvido como parte do ciclo de engenharia para tornar a execução reproduzível e apoiar desenvolvimento/testes. A configuração deverá manter segredos fora das imagens e do repositório. A pipeline de CD deverá empacotar e versionar os artefatos; qualquer estágio de produção ficará protegido por aprovação/acionamento manual. Conforme decisão vigente do PI, o deploy de produção será executado somente na preparação para a apresentação e entrega. O provedor de hospedagem ainda não está definido.
