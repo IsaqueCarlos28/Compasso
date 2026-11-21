@@ -227,7 +227,7 @@ Manter este quadro atualizado ao final de cada etapa:
 | Etapa | Estado | Evidência/PR/commit | Pendências |
 |---|---|---|---|
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
-| 2.1 | Em análise | [PR #27](https://github.com/IsaqueCarlos28/Compasso/pull/27) — correção de escopo | Aguardar revisão da correção e concluir a delimitação antes da implementação. |
+| 2.1 | Em implementação | Branch `feature/backend-professor-patch` | PATCH cadastral em desenvolvimento; validar integração, testes e CI antes de concluir. |
 | 2.2 | Não iniciada | — | — |
 | 2.3.1 | Não iniciada | — | — |
 | 2.3.2 | Não iniciada | — | — |
