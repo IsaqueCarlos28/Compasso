@@ -296,6 +296,10 @@ public class AgendaService {
     @Transactional
     public Aula registrarStatus(UUID usuarioId, UUID aulaId, AulaStatusPatchRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
+        // Ordem de bloqueios: aluno → plano → aula → cobrança (sem plano/cobrança neste fluxo).
+        alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
+
         Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
         recusarCancelada(aula);
 

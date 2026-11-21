@@ -1,7 +1,13 @@
 package br.com.compasso.agenda;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -11,23 +17,47 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import br.com.compasso.aluno.service.AlunoService;
+import br.com.compasso.financeiro.service.FinanceiroService;
 import br.com.compasso.financeiro.service.GeracaoCobrancaService;
 import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.JsonNode;
 
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
 
     @Autowired
     private GeracaoCobrancaService geracaoCobrancaService;
+
+    @MockitoSpyBean
+    private AlunoService alunoServiceSpy;
+
+    @MockitoSpyBean
+    private FinanceiroService financeiroServiceSpy;
+
+    @AfterEach
+    void restaurarSpies() {
+        doCallRealMethod().when(alunoServiceSpy).inativar(any());
+        doCallRealMethod().when(financeiroServiceSpy).encerrarPlanoAtivoParaInativacao(any(), any(), any());
+        doCallRealMethod().when(financeiroServiceSpy).cancelarCobrancasPendentesPorAulasParaInativacao(any(), any(), anyList());
+    }
 
     @Test
     void inativacaoCancelaAulasFuturasECobrancasElegiveisPreservandoHistorico() throws Exception {
@@ -57,7 +87,6 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID cobrancaPassadaId = cobrancaDaAula(aulaPassadaId).orElseThrow().id();
         baixarCobranca(conta, cobrancaPassadaId, LocalDate.of(2026, 3, 6));
 
-        // cria outra aula futura paga para garantir preservação de cobrança paga
         MvcResult criacaoFuturaPaga = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
                 emSaoPaulo(LocalDate.of(2026, 3, 25), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 25), 11, 0)), conta.csrf(), conta.sessao())
@@ -93,6 +122,83 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         getJson("/api/v1/alunos/" + alunoId + "/historico-aulas", conta.sessao())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(3));
+    }
+
+    @Test
+    void inativacaoPreservaCobrancaMensalPendenteNaoVinculadaAAula() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Teclado");
+        JsonNode aluno = criarAluno(conta, "Aluno Mensal");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+
+        UUID planoId = criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+
+        // Cobrança pendente mensal/avulsa sem aula_id: não deve ser cancelada pela inativação.
+        UUID cobrancaMensalId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO pagamento (id_pagamento, professor_id, aluno_id, plano_id, aula_id, valor, vencimento_em,
+                                       periodo_inicio, periodo_fim, data_pagamento, status, forma_pagamento, descricao, criado_em, atualizado_em)
+                VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 'pendente', NULL, 'Mensalidade', now(), now())
+                """, cobrancaMensalId, professorId, alunoId, planoId, new BigDecimal("300.00"),
+                LocalDate.of(2026, 4, 10), LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 30));
+
+        MvcResult aulaPendenteRes = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        UUID aulaPendenteId = UUID.fromString(json(aulaPendenteRes).get("aulas").get(0).get("id").asText());
+        UUID cobrancaAulaPendenteId = cobrancaDaAula(aulaPendenteId).orElseThrow().id();
+
+        MvcResult aulaPagaRes = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                emSaoPaulo(LocalDate.of(2026, 3, 21), 10, 0),
+                emSaoPaulo(LocalDate.of(2026, 3, 21), 11, 0)), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        UUID aulaPagaId = UUID.fromString(json(aulaPagaRes).get("aulas").get(0).get("id").asText());
+        UUID cobrancaAulaPagaId = cobrancaDaAula(aulaPagaId).orElseThrow().id();
+        baixarCobranca(conta, cobrancaAulaPagaId, LocalDate.of(2026, 3, 11));
+
+        postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
+                .andExpect(status().isOk());
+
+        assertThat(cobrancaDaAula(aulaPendenteId).orElseThrow().status()).isEqualTo("cancelado");
+        assertThat(cobrancaDaAula(aulaPagaId).orElseThrow().status()).isEqualTo("pago");
+        String statusMensal = jdbcTemplate.queryForObject(
+                "SELECT status FROM pagamento WHERE id_pagamento = ?", String.class, cobrancaMensalId);
+        assertThat(statusMensal).isEqualTo("pendente");
+    }
+
+    @Test
+    void inativacaoFazRollbackIntegralQuandoFalhaAposAlteracoesParciais() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Bateria");
+        JsonNode aluno = criarAluno(conta, "Aluno Rollback");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        UUID aulaId = UUID.fromString(json(criacao).get("aulas").get(0).get("id").asText());
+        UUID cobrancaId = cobrancaDaAula(aulaId).orElseThrow().id();
+
+        doThrow(new RuntimeException("falha simulada na inativação"))
+                .when(alunoServiceSpy).inativar(any());
+
+        postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
+                .andExpect(status().is5xxServerError());
+
+        assertThat(jdbcTemplate.queryForObject("SELECT ativo FROM aluno WHERE id_aluno = ?", Boolean.class, alunoId)).isTrue();
+        assertThat(statusAulaNoBanco(aulaId)).isEqualTo("agendada");
+        assertThat(cobrancaDaAula(aulaId).orElseThrow().status()).isEqualTo("pendente");
+        Boolean planoEncerrado = jdbcTemplate.queryForObject(
+                "SELECT encerrado_em IS NOT NULL FROM plano_pagamento WHERE aluno_id = ? AND professor_id = ? AND encerrado_em IS NULL",
+                Boolean.class, alunoId, professorId);
+        assertThat(planoEncerrado).isFalse();
     }
 
     @Test
@@ -196,6 +302,165 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
 
         postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", dona.csrf(), dona.sessao()).andExpect(status().isOk());
         postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", dona.csrf(), dona.sessao()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void concorrenciaInativacaoVsCriacaoDeAulaBloqueiaCriacao() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Canto");
+        JsonNode aluno = criarAluno(conta, "Aluno Conc Aula");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+
+        CountDownLatch inativacaoNoMeio = new CountDownLatch(1);
+        CountDownLatch liberarInativacao = new CountDownLatch(1);
+        doAnswer(inv -> {
+            inativacaoNoMeio.countDown();
+            liberarInativacao.await(10, TimeUnit.SECONDS);
+            return inv.callRealMethod();
+        }).when(financeiroServiceSpy).cancelarCobrancasPendentesPorAulasParaInativacao(any(), any(), anyList());
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<Integer> statusInativacao = new AtomicReference<>();
+            AtomicReference<Integer> statusCriacao = new AtomicReference<>();
+            Future<?> f1 = executor.submit(() -> {
+                try {
+                    statusInativacao.set(postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            assertThat(inativacaoNoMeio.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> f2 = executor.submit(() -> {
+                try {
+                    statusCriacao.set(postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                            emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
+                            emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            Thread.sleep(300);
+            liberarInativacao.countDown();
+            f1.get(15, TimeUnit.SECONDS);
+            f2.get(15, TimeUnit.SECONDS);
+            assertThat(statusInativacao.get()).isEqualTo(200);
+            assertThat(statusCriacao.get()).isIn(409);
+            assertThat(jdbcTemplate.queryForObject("SELECT ativo FROM aluno WHERE id_aluno = ?", Boolean.class, alunoId)).isFalse();
+        } finally {
+            liberarInativacao.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void concorrenciaInativacaoVsCriacaoDePlanoBloqueiaCriacao() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        JsonNode aluno = criarAluno(conta, "Aluno Conc Plano");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+
+        CountDownLatch inativacaoNoMeio = new CountDownLatch(1);
+        CountDownLatch liberarInativacao = new CountDownLatch(1);
+        doAnswer(inv -> {
+            inativacaoNoMeio.countDown();
+            liberarInativacao.await(10, TimeUnit.SECONDS);
+            return inv.callRealMethod();
+        }).when(financeiroServiceSpy).encerrarPlanoAtivoParaInativacao(any(), any(), any());
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<Integer> statusInativacao = new AtomicReference<>();
+            AtomicReference<Integer> statusCriacaoPlano = new AtomicReference<>();
+            Future<?> f1 = executor.submit(() -> {
+                try {
+                    statusInativacao.set(postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            assertThat(inativacaoNoMeio.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> f2 = executor.submit(() -> {
+                try {
+                    statusCriacaoPlano.set(postJson("/api/v1/alunos/" + alunoId + "/planos", planoPorAula("2026-03-10", 0, new BigDecimal("30.00")), conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            Thread.sleep(300);
+            liberarInativacao.countDown();
+            f1.get(15, TimeUnit.SECONDS);
+            f2.get(15, TimeUnit.SECONDS);
+            assertThat(statusInativacao.get()).isEqualTo(200);
+            assertThat(statusCriacaoPlano.get()).isEqualTo(409);
+        } finally {
+            liberarInativacao.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void concorrenciaInativacaoVsCancelamentoOuRemarcacaoRevalidaEstado() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Cello");
+        JsonNode aluno = criarAluno(conta, "Aluno Conc Rem");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        UUID aulaId = UUID.fromString(json(criacao).get("aulas").get(0).get("id").asText());
+
+        CountDownLatch inativacaoNoMeio = new CountDownLatch(1);
+        CountDownLatch liberarInativacao = new CountDownLatch(1);
+        doAnswer(inv -> {
+            inativacaoNoMeio.countDown();
+            liberarInativacao.await(10, TimeUnit.SECONDS);
+            return inv.callRealMethod();
+        }).when(financeiroServiceSpy).cancelarCobrancasPendentesPorAulasParaInativacao(any(), any(), anyList());
+
+        ExecutorService executor = Executors.newFixedThreadPool(3);
+        try {
+            AtomicReference<Integer> statusInativacao = new AtomicReference<>();
+            AtomicReference<Integer> statusCancelamento = new AtomicReference<>();
+            AtomicReference<Integer> statusRemarcacao = new AtomicReference<>();
+            Future<?> f1 = executor.submit(() -> {
+                try {
+                    statusInativacao.set(postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            assertThat(inativacaoNoMeio.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> f2 = executor.submit(() -> {
+                try {
+                    statusCancelamento.set(postSemCorpo("/api/v1/aulas/" + aulaId + "/cancelamento", conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            Future<?> f3 = executor.submit(() -> {
+                try {
+                    statusRemarcacao.set(postJson("/api/v1/aulas/" + aulaId + "/remarcacao", Map.of(
+                            "inicioEm", emSaoPaulo(LocalDate.of(2026, 3, 22), 10, 0),
+                            "fimEm", emSaoPaulo(LocalDate.of(2026, 3, 22), 11, 0)), conta.csrf(), conta.sessao())
+                            .andReturn().getResponse().getStatus());
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            Thread.sleep(300);
+            liberarInativacao.countDown();
+            f1.get(15, TimeUnit.SECONDS);
+            f2.get(15, TimeUnit.SECONDS);
+            f3.get(15, TimeUnit.SECONDS);
+            assertThat(statusInativacao.get()).isEqualTo(200);
+            assertThat(statusCancelamento.get()).isIn(204, 409);
+            assertThat(statusRemarcacao.get()).isIn(200, 409);
+            assertThat(statusAulaNoBanco(aulaId)).isEqualTo("cancelada");
+        } finally {
+            liberarInativacao.countDown();
+            executor.shutdownNow();
+        }
     }
 
     private Map<String, Object> planoPorAula(String inicioEm, int prazoDias, BigDecimal valor) {
