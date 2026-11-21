@@ -16,7 +16,7 @@
 | Professor | Parcial | Criação coordenada no cadastro e `GET /professor`; `PATCH /professor` não implementado. |
 | Aluno | Parcial | Cadastro, consulta, filtro, edição, reativação, exportação CSV e anonimização. Inativação e histórico de aulas dependem da integração com Agenda/Financeiro. |
 | Financeiro | Núcleo implementado | Planos, cobranças, geração mensal, geração por aula via serviço público, baixa, cancelamento e exportação CSV. |
-| Agenda | Não implementada | Há pacote/estrutura e SPEC; endpoints e casos de uso de aulas ainda não foram implementados. |
+| Agenda | Implementada no PR #22 (pendente de merge) | Endpoints e regras implementados conforme `docs/specs/agenda.md` (RN06 com transições reversíveis AGENDADA/DADA/FALTA; CANCELADA definitiva). 32 testes específicos da Agenda aprovados; integração com Financeiro via `GeracaoCobrancaService`. |
 | Integração Agenda/Financeiro | Implementada nos fluxos cobertos pelo PR #22 (pendente de merge) | Criação/recorrência, remarcação e cancelamento usam contrato público do Financeiro com atomicidade/locks conforme arquitetura; validar cenários adicionais antes do merge. |
 | Página pública | Não implementada | SPEC/contrato existem; perfil público, modalidades, prévia/publicação e analytics ainda pendentes. |
 | Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, strict mode, ferramentas de qualidade, testes, CI e cliente HTTP. Telas e jornadas do MVP ainda não implementadas. |
@@ -37,13 +37,15 @@
 
 A PR #18 atualizou documentação de entrada e estado técnico. Seus checks de segurança, testes do backend e validação OpenAPI foram reportados como aprovados. A consulta de status checks diretamente no commit de merge `5eb2c0b` não retornou status associado; portanto, não se declara uma nova execução de CI nesse HEAD.
 
-## 3. Financeiro — limites importantes
+## 3. Financeiro e integração Agenda ↔ Financeiro
 
-O módulo expõe operações de planos por aluno, consulta/atualização/encerramento de plano, listagem/consulta de cobranças, baixa, cancelamento e exportação CSV. O serviço também oferece geração mensal agendada e geração de cobrança por aula para futura integração com Agenda.
+O módulo Financeiro expõe operações de planos por aluno, consulta/atualização/encerramento de plano, listagem/consulta de cobranças, baixa, cancelamento e exportação CSV. O serviço também oferece geração mensal agendada e contrato público para geração/ajuste/cancelamento de cobrança por aula.
 
-O módulo Agenda ainda não implementa os fluxos que chamariam esse serviço. O Financeiro não deve ser descrito como integrado à Agenda.
+Na branch `feature/backend-agenda` (PR #22), a integração Agenda ↔ Financeiro está implementada nos fluxos necessários à Agenda: criação/recorrência, remarcação e cancelamento coordenados transacionalmente com o Financeiro via `GeracaoCobrancaService`. Cobranças pagas são preservadas; alterações de status da aula não alteram cobranças. Testes de rollback e concorrência estão implementados e aprovados na CI atual.
 
-A sexta rodada corrigiu a coordenação de bloqueios e a idempotência no PostgreSQL. A regra de bloqueio é Plano → Aula (quando aplicável) → Cobrança. A unicidade mensal foi reforçada pela migration V5. O bloqueio mínimo da linha de Aula no Financeiro é uma proteção de integridade, não substitui a integração do domínio Agenda.
+**Pendências transversais (não concluídas pelo PR #22):** inativação/reativação de alunos e efeitos sobre aulas, histórico de aulas associado a fluxos de inativação e outros casos de uso transversais ainda não implementados conforme evidência do código/documentação. Não confundir integração necessária aos fluxos da Agenda com conclusão de todos os casos transversais do projeto.
+
+A sexta rodada do Financeiro corrigiu coordenação de bloqueios e idempotência no PostgreSQL. Regra de bloqueio: Plano → Aula (quando aplicável) → Cobrança. A unicidade mensal foi reforçada pela migration V5 (versionada, não aplicada no Supabase compartilhado).
 
 ## 4. Banco de dados e migrations
 
@@ -62,11 +64,11 @@ Não executar migrations no banco compartilhado apenas porque existem no reposit
 
 ## 5. Testes e CI
 
-- O PR #17 registrou 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente com PostgreSQL 17.11/Testcontainers.
-- Os checks de segurança, testes backend e validação OpenAPI da PR #18 foram concluídos com sucesso.
-- A consulta de status checks do commit de merge atual `5eb2c0b27ecc325a72ec3337162eb0e661051069` não retornou status associado diretamente ao commit. Não declarar CI do HEAD atual sem nova evidência.
-- As validações citadas não cobrem funcionalidades ainda não implementadas. Novos módulos exigirão seus próprios testes.
-- O contrato OpenAPI é a especificação HTTP; não prova, por si só, a existência dos endpoints.
+- Execução local/CI confirmada para o SHA `bb074d6e9ee13a64d0d1e75d1cc71594dba2d79c` (PR #22, branch `feature/backend-agenda`): **189 testes backend**, **0 falhas**, **0 erros**, **0 ignorados**; **32 testes específicos da Agenda** aprovados. Banco: **PostgreSQL 17.11/Testcontainers**. Validação OpenAPI aprovada (`redocly lint`, 0 erros, 8 warnings preexistentes).
+- Checks CI do PR #22 no SHA `bb074d6`: `Build and test backend (PostgreSQL 17.11)` pass, `Validate OpenAPI contract` pass, `GitGuardian Security Checks` pass.
+- O PR #17 registrou anteriormente 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente; esses números são históricos e não substituem a execução atual do PR #22.
+- As validações citadas não cobrem funcionalidades ainda não implementadas. Novos módulos/fluxos transversais exigirão seus próprios testes.
+- O contrato OpenAPI é a especificação HTTP; não prova, por si só, a existência de todos os endpoints fora do escopo implementado.
 
 ## 6. Próximas entregas técnicas
 

@@ -71,7 +71,7 @@ Não existe endpoint para reabrir aula cancelada nem para alterar toda uma séri
 
 - Início anterior ao fim; duração positiva.
 - Aluno e modalidade pertencem ao professor autenticado.
-- Série semanal exige data final válida e quantidade positiva; validar limite operacional razoável sem inventar máximo de produto, e registrar eventual limite técnico antes de aplicá-lo.
+- Série semanal exige data final válida e quantidade positiva; limite técnico de segurança de 520 ocorrências por comando (aprox. 10 anos de semanas), implementado como proteção operacional (não regra de produto).
 - Aula cancelada não aceita edição/remarcação nem alteração de status.
 - O endpoint de status aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados; `DADA` e `FALTA` só podem ser atribuídos a partir do horário de início. Retornar para `AGENDADA` não altera cobranças nem gera nova cobrança.
 - O cancelamento sempre usa o caso de uso específico, que aplica a mesma confirmação e os efeitos financeiros do RF20/RF21.
@@ -113,6 +113,13 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 ## 10. Pendências
 
-- Limite técnico de recorrência definido em 520 ocorrências por comando e documentado como proteção operacional, não como regra de produto.
-- Validação local reexecutada após correções de QA do PR #22: `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` + `AgendaRollbackIntegrationTest` (32 testes, 0 falhas) e suíte completa do backend (189 testes, 0 falhas, 0 erros, 0 skipped), PostgreSQL 17.11/Testcontainers. Lint OpenAPI: válido, 0 erros, 8 warnings preexistentes. CI do PR #22 verde após o push da correção.
-- Confirmar nomes exatos das colunas e enum no schema ao implementar (verificado: `aula.status` usa `agendada`, `dada`, `falta`, `cancelada`).
+- Não há pendências específicas do escopo da Agenda identificadas nesta SPEC após a implementação do PR #22. Pendências transversais (ex.: inativação/reativação de alunos e histórico de aulas associados a outros fluxos) permanecem rastreadas nas SPECs/documentos correspondentes.
+
+## 11. Validações realizadas (referência)
+
+- SHA de referência: `bb074d6e9ee13a64d0d1e75d1cc71594dba2d79c` (PR #22, `feature/backend-agenda`).
+- Local (PostgreSQL 17.11/Testcontainers): `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` + `AgendaRollbackIntegrationTest` = **32 testes, 0 falhas, 0 erros, 0 ignorados**; suíte completa backend = **189 testes, 0 falhas, 0 erros, 0 ignorados**.
+- OpenAPI: `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml` — válido, 0 erros, 8 warnings preexistentes.
+- CI PR #22 no SHA `bb074d6`: Build and test backend (PostgreSQL 17.11) **pass**; Validate OpenAPI contract **pass**; GitGuardian Security Checks **pass**.
+- Schema/enum verificados: `aula.status` usa `agendada`, `dada`, `falta`, `cancelada` (migrations V1/V2).
+
