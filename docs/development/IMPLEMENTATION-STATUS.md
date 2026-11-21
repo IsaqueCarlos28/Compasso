@@ -2,7 +2,7 @@
 
 **Data de referência:** 21/11/2026  
 **Branch de referência:** `main`  
-**Commit de referência:** `5eb2c0b27ecc325a72ec3337162eb0e661051069`  
+**Commit funcional de referência:** `5eb2c0b27ecc325a72ec3337162eb0e661051069` (merge da PR #18; os commits posteriores desta atualização alteram somente documentação)  
 **Escopo:** fotografia técnica do código e das validações disponíveis. Requisitos, MVP e decisões de produto continuam no Notion.
 
 > Este documento é um retrato datado. Atualize-o quando módulos forem integrados à `main`, e não apenas quando uma SPEC ou endpoint for planejado. Não confunda decisão documentada com funcionalidade implementada.
