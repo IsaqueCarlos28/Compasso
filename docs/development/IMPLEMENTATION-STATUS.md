@@ -41,7 +41,7 @@ A PR #18 atualizou documentação de entrada e estado técnico. Seus checks de s
 
 O módulo Financeiro expõe operações de planos por aluno, consulta/atualização/encerramento de plano, listagem/consulta de cobranças, baixa, cancelamento e exportação CSV. O serviço também oferece geração mensal agendada e contrato público para geração/ajuste/cancelamento de cobrança por aula.
 
-Na branch `feature/backend-agenda` (PR #22), a integração Agenda ↔ Financeiro está implementada nos fluxos necessários à Agenda: criação/recorrência, remarcação e cancelamento coordenados transacionalmente com o Financeiro via `GeracaoCobrancaService`. Cobranças pagas são preservadas; alterações de status da aula não alteram cobranças. Testes de rollback e concorrência estão implementados e aprovados na CI atual.
+Na branch `feature/backend-agenda` (PR #22), a integração Agenda ↔ Financeiro está implementada nos fluxos necessários à Agenda: criação/recorrência, remarcação e cancelamento coordenados transacionalmente com o Financeiro via `GeracaoCobrancaService`. Cobranças pagas são preservadas; alterações de status da aula não alteram cobranças. Testes de rollback e concorrência estão implementados; a execução #121 da CI do PR validou a suíte backend e OpenAPI no contexto do PR.
 
 **Pendências transversais (não concluídas pelo PR #22):** inativação/reativação de alunos e efeitos sobre aulas, histórico de aulas associado a fluxos de inativação e outros casos de uso transversais ainda não implementados conforme evidência do código/documentação. Não confundir integração necessária aos fluxos da Agenda com conclusão de todos os casos transversais do projeto.
 
@@ -65,7 +65,7 @@ Não executar migrations no banco compartilhado apenas porque existem no reposit
 ## 5. Testes e CI
 
 - Execução local/CI confirmada para o SHA `bb074d6e9ee13a64d0d1e75d1cc71594dba2d79c` (PR #22, branch `feature/backend-agenda`): **189 testes backend**, **0 falhas**, **0 erros**, **0 ignorados**; **32 testes específicos da Agenda** aprovados. Banco: **PostgreSQL 17.11/Testcontainers**. Validação OpenAPI aprovada (`redocly lint`, 0 erros, 8 warnings preexistentes).
-- Checks CI do PR #22 no SHA `bb074d6`: `Build and test backend (PostgreSQL 17.11)` pass, `Validate OpenAPI contract` pass, `GitGuardian Security Checks` pass.
+- CI do PR #22 — execução **#121** (21/11/2026), disparada após o commit documental `3bdeb0740985a5da15259a56d59fef58a8d7c048`: `Build and test backend (PostgreSQL 17.11)` **pass** e `Validate OpenAPI contract` **pass**. O job de backend executou **189 testes, 0 falhas, 0 erros e 0 ignorados**, incluindo 32 testes específicos da Agenda (`AgendaApiTest` 18, `AgendaFinanceiroIntegrationTest` 11, `AgendaRollbackIntegrationTest` 3). O job GitGuardian não consta nessa execução; não há aprovação desse scanner a registrar para ela.
 - O PR #17 registrou anteriormente 39/39 testes direcionados do Financeiro e 157/157 testes da suíte backend aprovados localmente; esses números são históricos e não substituem a execução atual do PR #22.
 - As validações citadas não cobrem funcionalidades ainda não implementadas. Novos módulos/fluxos transversais exigirão seus próprios testes.
 - O contrato OpenAPI é a especificação HTTP; não prova, por si só, a existência de todos os endpoints fora do escopo implementado.
