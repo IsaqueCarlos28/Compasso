@@ -71,8 +71,9 @@ Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SET
 | Variável | Padrão | Uso |
 | --- | --- | --- |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Origens permitidas, separadas por vírgula. Não usar wildcard com credenciais. |
-| `EMAIL_PROVIDER` | `noop` | Provedor de e-mail. `noop` apenas registra o assunto, sem enviar. O adaptador Resend ainda não foi implementado. |
+| `EMAIL_PROVIDER` | `noop` | Provedor de e-mail. `noop` apenas registra o assunto, sem enviar. `resend` envia pela API REST do Resend. |
 | `EMAIL_FROM` | `nao-responder@compasso.local` | Remetente das mensagens transacionais. |
+| `RESEND_API_KEY` | — | Obrigatória quando `EMAIL_PROVIDER=resend`. Chave da API Resend; não versione nem registre em log. |
 | `APP_PUBLIC_URL` | `http://localhost:5173` | URL pública usada para montar os links de verificação e recuperação enviados por e-mail. |
 
 Com `EMAIL_PROVIDER=noop`, tokens de verificação e recuperação não são expostos em resposta HTTP, log ou console: sem provedor real, o fluxo de confirmação por e-mail não pode ser concluído manualmente.
@@ -180,7 +181,7 @@ Implementado:
 Ainda não implementado ou incompleto:
 
 - **Professor:** `PATCH /professor`.
-- **E-mail:** adaptador real do provedor (Resend ainda não integrado). O padrão `noop` não envia mensagens; portanto, os fluxos dependentes de entrega real precisam ser validados após a integração.
+- **E-mail:** adaptador Resend implementado via API REST (`EMAIL_PROVIDER=resend`), com seleção por configuração e testes automatizados sem dependência de internet; a validação de entrega real, QA da etapa e configurações de deploy permanecem pendentes. O padrão `noop` não envia mensagens.
 - **Página pública:** perfil, modalidades, publicação, consulta pública por slug e analytics. Há apenas estrutura inicial de persistência/consulta de propriedade; os handlers HTTP ainda não existem.
 - **Conta do titular:** exportação de dados e encerramento da conta. As rotas estão no OpenAPI, mas não há implementação correspondente no Backend.
 - **Segurança para hospedagem:** definir origens CORS reais, política final de cookies `SameSite`/`Secure`/domínio e HTTPS conforme a topologia.
