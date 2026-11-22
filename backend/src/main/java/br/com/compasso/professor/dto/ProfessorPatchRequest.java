@@ -5,7 +5,9 @@ import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 
+import br.com.compasso.shared.jackson.StrictStringDeserializer;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Documento JSON Merge Patch de Professor.
@@ -16,9 +18,11 @@ import jakarta.validation.constraints.Size;
  */
 public class ProfessorPatchRequest {
 
+    @JsonDeserialize(using = StrictStringDeserializer.class)
     @Size(max = 150, message = "O nome deve ter no máximo 150 caracteres.")
     private String nome;
 
+    @JsonDeserialize(using = StrictStringDeserializer.class)
     @Size(max = 200, message = "A razão social deve ter no máximo 200 caracteres.")
     private String razaoSocial;
 

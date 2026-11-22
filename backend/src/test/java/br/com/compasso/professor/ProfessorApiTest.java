@@ -148,10 +148,19 @@ class ProfessorApiTest extends AbstractApiIntegrationTest {
 
         patchJson("{\"nome\":null}", conta).andExpect(status().isBadRequest());
         patchJson("{\"nome\":\"   \"}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"razaoSocial\":null}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"razaoSocial\":\"   \"}", conta).andExpect(status().isBadRequest());
         patchJson("{\"cnpj\":\"12345678901234\"}", conta).andExpect(status().isBadRequest());
         patchJson("{\"professorId\":\"00000000-0000-0000-0000-000000000000\"}", conta)
                 .andExpect(status().isBadRequest());
         patchJson("{\"nome\":123}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"nome\":true}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"nome\":[]}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"nome\":{}}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"razaoSocial\":123}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"razaoSocial\":true}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"razaoSocial\":[]}", conta).andExpect(status().isBadRequest());
+        patchJson("{\"razaoSocial\":{}}", conta).andExpect(status().isBadRequest());
         patchJson("{\"nome\":\"" + "N".repeat(151) + "\"}", conta).andExpect(status().isBadRequest());
         patchJson("{\"razaoSocial\":\"" + "R".repeat(201) + "\"}", conta).andExpect(status().isBadRequest());
 
