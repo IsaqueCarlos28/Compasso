@@ -78,6 +78,8 @@ Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SET
 
 Com `EMAIL_PROVIDER=noop`, tokens de verificação e recuperação não são expostos em resposta HTTP, log ou console: sem provedor real, o fluxo de confirmação por e-mail não pode ser concluído manualmente.
 
+**Limitação operacional conhecida (Resend):** enquanto o remetente for `onboarding@resend.dev` (sem domínio próprio verificado no Resend), a entrega real fica restrita ao endereço autorizado pela conta Resend. O envio para destinatários arbitrários depende da verificação de um domínio próprio e do uso de remetente desse domínio.
+
 ## Executar
 
 Execute os comandos a partir da pasta `backend`.
