@@ -1,15 +1,15 @@
 # Plano temporário de execução — Fase 2 do Backend
 
 > **Status:** planejamento operacional temporário  
-> **Data de referência:** 21/11/2026  
-> **Base:** `main` no commit `58e0a743c6786514ff271d859adca3dca146a98d` (merge da PR #25)  
+> **Data de referência:** 22/11/2026  
+> **Base:** `main` após o merge da PR #28 (`612478a4e3ef0db03dee305a680f8c39ce29727b`)  
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
 
 Registrar a decomposição da Fase 2 em entregas pequenas, verificáveis e com foco único, para preservar a continuidade do trabalho entre sessões e ferramentas de IA.
 
-A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico após a sincronização da PR #25. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
+A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #28. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
 
 Este arquivo é um **roteiro temporário de execução**, não uma nova fonte de requisitos. Em caso de divergência, não inventar comportamento: interromper o trecho afetado, localizar a fonte normativa (SPEC, A14, decisão registrada e/ou OpenAPI) e solicitar decisão quando necessário.
 
@@ -49,7 +49,7 @@ Se a análise encontrar requisito contraditório, migration inesperada, dependê
 **Natureza:** análise e planejamento; não é uma etapa de implementação funcional.
 
 Atividades:
-- Confirmar o estado atual de `main` após a PR #25.
+- Confirmar o estado atual de `main` após as PRs #25–#28.
 - Conferir `IMPLEMENTATION-STATUS.md`, README do Backend, SPECs relevantes, A14 v3.4, migrations e `docs/api/openapi.yaml`.
 - Verificar novamente, no código, quais handlers/serviços/testes realmente faltam; não presumir que o inventário anterior continua integralmente atualizado.
 - Mapear cada endpoint pendente à SPEC e aos critérios de aceite.
@@ -81,18 +81,73 @@ Escopo inicial:
 
 ### 2.2 — Entrega real de e-mails transacionais
 
-**Objetivo:** substituir o adaptador de envio NoOp por um provedor real nos fluxos de conta.
+**Objetivo:** substituir o adaptador de envio NoOp por um provedor real nos fluxos de conta, preservando a abstração interna e o comportamento transacional já existente.
 
-Subetapas:
-- **2.2.1 — Seleção e configuração:** avaliar opções compatíveis com o projeto e restrições de custo; decidir o provedor antes de codificar; definir configuração por variáveis de ambiente/secrets, sem credenciais no repositório.
-- **2.2.2 — Adaptador:** implementar a integração de envio mantendo a abstração existente e sem acoplar regras de negócio ao fornecedor.
-- **2.2.3 — Fluxos:** integrar verificação de e-mail, recuperação de senha, reenvios e notificações previstos nas SPECs.
-- **2.2.4 — Resiliência e segurança:** validar comportamento de falha, envio após commit, limites, respostas que evitem enumeração, tokens de uso único e ausência de tokens/segredos em logs.
-- **2.2.5 — Validação ponta a ponta:** executar testes automatizados e comprovar entrega em ambiente de teste controlado.
+#### 2.2.1 — Seleção e configuração (decisões aprovadas em 22/11/2026)
 
-**Observação:** Resend é apenas uma opção candidata mencionada anteriormente; não está aprovado como provedor definitivo.
+**Decisões fechadas:**
+- **Provedor:** Resend.
+- **Integração:** API REST oficial do Resend, sem utilizar o SDK Java.
+- **Cliente HTTP:** Spring `RestClient`, já compatível com a stack Spring do Backend.
+- **Abstração:** manter `EmailSender` como contrato interno; o restante do domínio não deve depender de classes ou modelos do Resend.
+- **Configuração:** chave da API por variável de ambiente `RESEND_API_KEY`; remetente por `RESEND_FROM`. Nenhum segredo ou valor sensível pode ser versionado.
+- **Domínio:** a equipe ainda não possui domínio próprio. Isso não bloqueia o desenvolvimento nem os testes iniciais, mas o envio real para destinatários externos ficará condicionado à verificação de um domínio próprio no Resend.
+- **Custo:** iniciar no plano gratuito, observando limites e condições vigentes do provedor. Não contratar plano pago nem assumir custos.
+- **Execução:** implementação e testes locais serão realizados pelo usuário e sua equipe; esta trilha registra decisões e orienta análise/QA.
 
-**Critério de conclusão:** fluxos aplicáveis entregam mensagens reais com configuração externa segura; falhas não comprometem transações já confirmadas nem expõem dados sensíveis; testes e documentação atualizados.
+**Configurações e cuidados a validar na implementação:**
+- Construir o cliente HTTP com endpoint oficial do Resend, autenticação Bearer e timeouts explícitos.
+- Validar a configuração necessária na inicialização do adaptador, sem imprimir credenciais.
+- Manter o remetente configurável para permitir trocar o endereço após a equipe obter/verificar domínio.
+- Não registrar chave, conteúdo sensível, links ou tokens de verificação/recuperação nos logs.
+- Mapear respostas HTTP e falhas de rede para erros internos seguros, sem expor detalhes do provedor ao cliente.
+- Evitar retentativas automáticas indiscriminadas, pois podem produzir mensagens duplicadas; avaliar idempotência apenas quando apropriado ao fluxo.
+- Os testes automatizados devem simular respostas HTTP e não depender de chamadas reais à Internet ou de credenciais do Resend.
+- O ambiente de teste do Resend possui limitações; a entrega externa real deve ser validada quando houver domínio próprio verificado.
+
+**Critério de conclusão:** decisões registradas; variáveis e responsabilidades de configuração definidas; nenhuma credencial no repositório; escopo do adaptador delimitado. Esta subetapa não implementa código.
+
+#### 2.2.2 — Adaptador Resend
+
+- Implementar um adaptador que implemente `EmailSender` e use Spring `RestClient` para chamar a API REST do Resend.
+- Manter os modelos internos (`EmailMessage`) e a composição de mensagens (`EmailsDeConta`) independentes do provedor.
+- Não mover regras de negócio, geração/validação de tokens ou decisões de conta para o adaptador.
+- Configurar autenticação, remetente, timeouts e tratamento de respostas/erros.
+- Definir explicitamente como o adaptador é selecionado por ambiente, preservando o uso de mocks nos testes e evitando que produção opere silenciosamente com NoOp.
+- Criar testes unitários/HTTP simulados para sucesso, erros 4xx/5xx, falha de conexão, timeout e configuração ausente/inválida.
+
+**Critério de conclusão:** adaptador isolado, configurável, testável sem rede externa e sem alteração indevida dos fluxos de negócio.
+
+#### 2.2.3 — Fluxos de conta
+
+- Integrar o adaptador aos fluxos já existentes de verificação de e-mail, reenvio, recuperação de senha e notificações previstas nas SPECs.
+- Preservar o envio após commit por meio do `EmailDispatcher`; não enviar antes da confirmação da transação.
+- Preservar os limites, expiração, uso único e políticas anti-enumeração já implementados.
+- Não alterar templates, conteúdo ou regras de negócio sem conferir as SPECs e o comportamento existente.
+- Garantir que falha de envio não reverta uma operação de conta já confirmada nem exponha se um endereço está cadastrado.
+
+**Critério de conclusão:** os fluxos usam o adaptador real quando configurado e mantêm seus contratos e regras existentes.
+
+#### 2.2.4 — Resiliência, segurança e observabilidade
+
+- Revisar timeouts, classificação de erros e comportamento diante de indisponibilidade/limites do provedor.
+- Garantir logs úteis para diagnóstico, sem credenciais, tokens, links de ação ou conteúdo sensível.
+- Não adicionar retries sem estratégia segura contra duplicidade.
+- Não expor respostas brutas do Resend aos clientes da API.
+- Verificar que falhas após commit são registradas e tratadas sem comprometer a transação original.
+
+**Critério de conclusão:** falhas do provedor são tratadas de forma previsível, segura e observável.
+
+#### 2.2.5 — Validação
+
+- Executar testes automatizados com HTTP simulado, além da suíte PostgreSQL 17.11/Testcontainers.
+- Validar os fluxos de cadastro/verificação, reenvio e recuperação de senha.
+- Fazer teste de entrega controlado conforme as limitações do ambiente Resend disponível.
+- Registrar explicitamente o que foi validado por simulação e o que depende de domínio próprio para comprovar entrega externa.
+
+**Critério de conclusão:** testes e CI aprovados; fluxos verificados; limitações de entrega externa documentadas.
+
+**Critério geral de conclusão da 2.2:** integração Resend funcional e segura, sem acoplamento do domínio ao provedor; testes automatizados e CI aprovados; entrega real validada até onde o ambiente de teste permitir, com dependência de domínio próprio claramente registrada.
 
 ### 2.3 — Administração e publicação da página pública
 
@@ -228,7 +283,7 @@ Manter este quadro atualizado ao final de cada etapa:
 |---|---|---|---|
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
-| 2.2 | Não iniciada | — | — |
+| 2.2 | Em análise | Decisões da subetapa 2.2.1 registradas nesta branch em 22/11/2026; integração escolhida: Resend via Spring RestClient. | Implementação local ainda não iniciada; envio real externo depende de domínio próprio verificado. |
 | 2.3.1 | Não iniciada | — | — |
 | 2.3.2 | Não iniciada | — | — |
 | 2.3.3 | Não iniciada | — | — |
@@ -275,4 +330,4 @@ Ao retomar o trabalho em outra conversa ou ferramenta:
 7. Nunca aplicar migrations no banco compartilhado, fazer merge, publicar ou alterar infraestrutura sem autorização explícita.
 8. Atualizar este roteiro e o inventário técnico ao encerrar cada etapa.
 
-**Próximo passo registrado:** iniciar a etapa **2.2 — Entrega real de e-mails transacionais**, começando pela subetapa **2.2.1 — Seleção e configuração**. Antes de qualquer implementação, avaliar os provedores compatíveis com as restrições de custo, confirmar limites do plano gratuito, domínio/remetente, autenticação, entregabilidade, API/SMTP, região, segurança e comportamento de testes; registrar a escolha explicitamente. Resend permanece apenas candidato, não decisão aprovada. A implementação continuará sendo feita localmente pelo usuário, com prompts e QA assistidos.
+**Próximo passo registrado:** a subetapa **2.2.1 — Seleção e configuração** está concluída quanto às decisões de provedor e cliente HTTP: Resend via API REST com Spring `RestClient`, chave em `RESEND_API_KEY` e remetente em `RESEND_FROM`. A equipe ainda não possui domínio próprio; portanto, o desenvolvimento e os testes simulados podem começar, mas a comprovação de entrega real a destinatários externos dependerá da verificação futura de um domínio. O próximo foco é **2.2.2 — Adaptador Resend**. Nenhum código foi implementado nesta branch. A implementação continuará sendo feita localmente pelo usuário e sua equipe, com análise e QA assistidos.
