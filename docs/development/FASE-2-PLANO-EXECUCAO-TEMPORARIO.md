@@ -13,6 +13,19 @@ A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam co
 
 Este arquivo é um **roteiro temporário de execução**, não uma nova fonte de requisitos. Em caso de divergência, não inventar comportamento: interromper o trecho afetado, localizar a fonte normativa (SPEC, A14, decisão registrada e/ou OpenAPI) e solicitar decisão quando necessário.
 
+## 1.1. Sequência individual de foco do projeto
+
+Esta sequência organiza o foco individual do desenvolvimento; não determina a ordem de trabalho da equipe.
+
+1. **Concluir funcionalmente o Backend:** revisar o estado integrado e concluir as operações pendentes, incluindo os fluxos de conta/e-mail, perfil do professor e página pública.
+2. **Fechamento técnico e integração:** revisar OpenAPI e SPECs; validar CORS, CSRF, cookies e sessões; resolver a migration V5 no Supabase Dev somente após conferência e autorização explícita; executar testes integrados, regressão e verificações de segurança aplicáveis.
+3. **Docker e conteinerização:** preparar Dockerfiles, Docker Compose, configuração por ambiente e validar a aplicação conteinerizada.
+4. **CD e preparação do deploy:** preparar build e publicação de artefatos versionados, pipeline, secrets/variáveis, health checks, smoke tests e procedimento de rollback.
+5. **Deploy de produção:** realizar somente na preparação para a apresentação e entrega do PI, conforme a SDA-010, mediante aprovação/acionamento explícito.
+6. **Desenvolvimento funcional do Frontend:** concentrar o foco individual no Frontend após a conclusão do Backend, consumindo a API concluída e disponibilizada.
+
+Enquanto o Backend é finalizado, UX/UI, protótipos e planejamento visual do Frontend podem avançar em paralelo. Essa sequência não antecipa a implementação funcional das telas. Backend pronto para consumo pelo Frontend não significa publicação em produção; Docker e CD são preparados antes, e o deploy de produção permanece reservado à janela definida pela SDA-010.
+
 ## 2. Princípios de execução
 
 1. **Uma etapa de foco por vez.** Não iniciar a implementação da etapa seguinte antes de concluir a validação e registrar o resultado da atual.
@@ -340,7 +353,7 @@ Este roteiro cobre a conclusão funcional do Backend. Não antecipa:
 
 Esses itens permanecem no planejamento de preparação/deploy do Backend e serão tratados nas fases próprias já registradas na documentação do projeto.
 
-A primeira implantação hospedada do Backend poderá ocorrer quando estiver implementado, testado, preparado e autorizado, independentemente da conclusão do Frontend. Isso não define infraestrutura permanente nem altera o trabalho paralelo dos demais integrantes.
+O deploy de produção do Backend fica reservado à preparação da apresentação e entrega do PI, conforme a SDA-010. A conclusão técnica do Backend deve deixá-lo funcional, integrado, testado e preparado para consumo pelo Frontend, mas não autoriza publicação antecipada em produção. Docker e CD serão preparados nas etapas próprias; a publicação final dependerá de aprovação/acionamento explícito na janela de entrega.
 
 ## 8. Como uma IA deve retomar este plano
 
