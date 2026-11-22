@@ -1,13 +1,16 @@
 package br.com.compasso.professor.service;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.compasso.professor.dto.ProfessorPatchRequest;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.repository.ProfessorRepository;
 import br.com.compasso.shared.error.Exceptions;
+import br.com.compasso.shared.error.ValidationError;
 
 @Service
 public class ProfessorService {
@@ -22,6 +25,30 @@ public class ProfessorService {
     public Professor obterPorUsuarioId(UUID idUsuario) {
         return professorRepository.findByIdUsuario(idUsuario)
                 .orElseThrow(() -> Exceptions.naoEncontrado("Professor não encontrado para a conta autenticada."));
+    }
+
+    @Transactional
+    public Professor atualizar(UUID idUsuario, ProfessorPatchRequest patch) {
+        Professor professor = obterPorUsuarioId(idUsuario);
+
+        String nome = patch.possui("nome")
+                ? exigirTexto(patch.getNome(), "nome", "O nome não pode ser nulo ou vazio.")
+                : professor.getNome();
+        String razaoSocial = patch.possui("razaoSocial")
+                ? exigirTexto(patch.getRazaoSocial(), "razaoSocial",
+                        "A razão social não pode ser nula ou vazia.")
+                : professor.getRazaoSocial();
+
+        professor.atualizarDados(nome, razaoSocial);
+        return professorRepository.save(professor);
+    }
+
+    private String exigirTexto(String valor, String campo, String mensagem) {
+        if (valor == null || valor.isBlank()) {
+            throw Exceptions.requisicaoInvalida("Um ou mais campos são inválidos.",
+                    List.of(new ValidationError(campo, "INVALID_VALUE", mensagem)));
+        }
+        return valor.trim();
     }
 
     @Transactional(readOnly = true)
