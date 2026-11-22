@@ -90,8 +90,8 @@ Escopo inicial:
 - **Cliente HTTP:** Spring `RestClient`, já disponível na stack Spring Boot 4.1.2 do projeto; não adicionar biblioteca HTTP ou dependência de SDK sem necessidade comprovada.
 - **Abstração interna:** manter `EmailSender` como contrato do Compasso. Serviços de domínio e fluxos de conta não devem depender de Resend nem de detalhes HTTP.
 - **Adaptador:** implementar `ResendEmailSender`, responsável por traduzir `EmailMessage` para a requisição da API e interpretar sua resposta.
-- **Endpoint externo:** `POST https://api.resend.com/emails`, com autenticação Bearer usando a chave de API e corpo JSON contendo os campos necessários (`from`, `to`, `subject` e `html`, conforme o modelo interno efetivamente existente).
-- **Configuração inicial:** `RESEND_API_KEY` e `RESEND_FROM`, fornecidas externamente por ambiente. Não fixar segredo nem endereço de remetente no código.
+- **Endpoint externo:** `POST https://api.resend.com/emails`, com autenticação Bearer usando a chave de API e corpo JSON contendo os campos necessários (`from`, `to`, `subject` e `text`, conforme o modelo interno efetivamente existente).
+- **Configuração inicial:** `RESEND_API_KEY` para autenticação e reutilização das propriedades genéricas já existentes `EMAIL_PROVIDER` e `EMAIL_FROM`. Selecionar `EMAIL_PROVIDER=resend`; definir `EMAIL_FROM=onboarding@resend.dev` durante os testes limitados à conta. Não criar `RESEND_FROM`, nem fixar segredo/endereço no código.
 - **Remetente de desenvolvimento:** `onboarding@resend.dev`, enquanto o projeto não possuir domínio próprio verificado.
 - **Limitação de destinatários:** com o remetente de teste `onboarding@resend.dev`, os testes de entrega real ficam limitados ao endereço autorizado/associado à conta Resend. Para enviar a destinatários arbitrários, será necessário verificar um domínio e utilizar um remetente pertencente a esse domínio.
 - **Domínio e custo:** não adquirir domínio nem contratar plano pago nesta etapa. A ausência de domínio não bloqueia a implementação, os testes automatizados ou a validação de entrega real para o endereço permitido pela conta.
@@ -105,7 +105,7 @@ Escopo inicial:
 #### 2.2.2 — Adaptador Resend
 
 - Implementar `ResendEmailSender` como adaptador de `EmailSender`, utilizando Spring `RestClient`.
-- Mapear destinatário, remetente, assunto e conteúdo a partir do modelo interno existente, sem transferir regras de negócio ou geração de tokens para o adaptador.
+- Mapear destinatário, remetente (`EMAIL_FROM`), assunto e conteúdo em texto (`text`) a partir do modelo interno existente, sem transferir regras de negócio ou geração de tokens para o adaptador.
 - Enviar para `POST /emails` com `Authorization: Bearer <RESEND_API_KEY>` e conteúdo JSON.
 - Interpretar a resposta de sucesso e capturar o identificador do e-mail retornado pelo Resend, sem expor detalhes do provedor às camadas superiores quando não forem necessários.
 - Manter URL-base e configurações externas centralizadas; não espalhar strings de endpoint ou nomes de propriedades.
@@ -139,7 +139,7 @@ Escopo inicial:
 
 #### 2.2.5 — Ambiente local, secrets e Render
 
-- Configurar `RESEND_API_KEY` e `RESEND_FROM` no ambiente local por meio do mecanismo de variáveis/secrets já adotado pelo projeto.
+- Configurar `RESEND_API_KEY`, `EMAIL_PROVIDER=resend` e `EMAIL_FROM` no ambiente local por meio do mecanismo de variáveis/secrets já adotado pelo projeto.
 - Preservar o fluxo existente de `age` e `backend/.env.enc`, se aplicável; não criar um segundo mecanismo de distribuição de segredos.
 - Documentar como cada integrante configura o ambiente sem precisar criar uma conta Resend individual para executar testes automatizados.
 - Configurar as variáveis correspondentes nos secrets do Render quando chegar a etapa de configuração do ambiente hospedado; não realizar deploy nesta subetapa.
@@ -347,4 +347,4 @@ Ao retomar o trabalho em outra conversa ou ferramenta:
 7. Nunca aplicar migrations no banco compartilhado, fazer merge, publicar ou alterar infraestrutura sem autorização explícita.
 8. Atualizar este roteiro e o inventário técnico ao encerrar cada etapa.
 
-**Próximo passo registrado:** iniciar a **2.2.1 — Estratégia e configuração**, conferindo o estado real do módulo de e-mail, o contrato `EmailSender`, o `EmailDispatcher`, o modelo `EmailMessage`, os fluxos de conta, a configuração atual e a estratégia de secrets. A decisão arquitetural está definida: Resend via API REST com Spring `RestClient`, mantendo `EmailSender` como contrato interno e `EmailDispatcher` com envio após commit. As configurações previstas são `RESEND_API_KEY` e `RESEND_FROM`; o remetente inicial será `onboarding@resend.dev`, com entrega real limitada ao endereço autorizado pela conta Resend até que um domínio próprio seja verificado. Nenhum código funcional foi implementado nesta branch. A implementação continuará sendo feita localmente pelo usuário e sua equipe, com análise e QA assistidos.
+**Próximo passo registrado:** iniciar a **2.2.1 — Estratégia e configuração**, conferindo o estado real do módulo de e-mail, o contrato `EmailSender`, o `EmailDispatcher`, o modelo `EmailMessage`, os fluxos de conta, a configuração atual e a estratégia de secrets. A decisão arquitetural está definida: Resend via API REST com Spring `RestClient`, mantendo `EmailSender` como contrato interno e `EmailDispatcher` com envio após commit. As configurações previstas são `RESEND_API_KEY` e `EMAIL_FROM`; o remetente inicial será `onboarding@resend.dev`, com entrega real limitada ao endereço autorizado pela conta Resend até que um domínio próprio seja verificado. Nenhum código funcional foi implementado nesta branch. A implementação continuará sendo feita localmente pelo usuário e sua equipe, com análise e QA assistidos.
