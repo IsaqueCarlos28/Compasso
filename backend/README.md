@@ -72,7 +72,7 @@ Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SET
 | --- | --- | --- |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Origens permitidas, separadas por vírgula. Não usar wildcard com credenciais. |
 | `EMAIL_PROVIDER` | — (obrigatória) | Provedor de e-mail. Deve ser definido explicitamente: `noop` desativa o envio real (apenas registra o assunto, sem enviar) e `resend` seleciona o adaptador real via API REST do Resend. A ausência de configuração impede a inicialização. |
-| `EMAIL_FROM` | `nao-responder@compasso.local` | Remetente das mensagens transacionais. Em testes limitados com Resend sem domínio verificado, usar `onboarding@resend.dev`. |
+| `EMAIL_FROM` | — (vazio por padrão) | Remetente das mensagens transacionais. Obrigatória quando `EMAIL_PROVIDER=resend`; com `resend` e `EMAIL_FROM` ausente/vazio, a aplicação falha na inicialização. Em testes limitados com Resend sem domínio verificado, usar `onboarding@resend.dev`. |
 | `RESEND_API_KEY` | — | Obrigatória quando `EMAIL_PROVIDER=resend`. Chave da API Resend; não versione, não registre em log e não coloque em arquivos versionados. A entrega real só pode ser validada com credenciais autorizadas. |
 | `APP_PUBLIC_URL` | `http://localhost:5173` | URL pública usada para montar os links de verificação e recuperação enviados por e-mail. |
 

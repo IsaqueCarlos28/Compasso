@@ -125,6 +125,7 @@ Escopo inicial:
 **Verificações realizadas:**
 - Timeouts HTTP explícitos configurados no `ResendEmailConfig` (conexão 5s, leitura 10s) via `JdkClientHttpRequestFactory`.
 - Mapeamento previsível implementado para 400, 401, 403, 429, 5xx, timeout/indisponibilidade de rede e erro inesperado, com `EmailSendException` segura.
+- `EMAIL_PROVIDER` é obrigatório; com `resend`, `RESEND_API_KEY` e `EMAIL_FROM` ausentes/vazios falham na inicialização (sem fallback de remetente em `application.properties`).
 - Exceções HTTP do provedor não são encadeadas como causa, evitando vazamento de corpo bruto por logs; mensagens não incluem segredos, tokens, links ou conteúdo de e-mail.
 - Sem retentativa automática indiscriminada; sem `Idempotency-Key`/persistência adicional nesta etapa.
 - `EmailDispatcher` preserva envio após commit e captura `RuntimeException`, sem reverter operação já confirmada.

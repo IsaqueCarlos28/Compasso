@@ -12,11 +12,30 @@ class EmailProviderSelectionTest {
             .withUserConfiguration(NoOpEmailSender.class, ResendEmailConfig.class);
 
     @Test
-    void deveSelecionarNoOpQuandoProviderForNoop() {
+    void deveFalharQuandoProviderAusente() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(NoOpEmailSender.class, ResendEmailConfig.class)
+                .withPropertyValues("compasso.email.provider=${EMAIL_PROVIDER}")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void deveFalharQuandoProviderVazio() {
+        contextRunner
+                .withPropertyValues("compasso.email.provider=")
+                .run(context -> {
+                    assertThat(context).doesNotHaveBean(NoOpEmailSender.class);
+                    assertThat(context).doesNotHaveBean(ResendEmailSender.class);
+                    assertThat(context).doesNotHaveBean(EmailSender.class);
+                });
+    }
+
+    @Test
+    void deveSelecionarNoOpQuandoProviderForNoopExplicito() {
         contextRunner
                 .withPropertyValues(
                         "compasso.email.provider=noop",
-                        "compasso.email.remetente=nao-responder@compasso.local")
+                        "compasso.email.remetente=${EMAIL_FROM:}")
                 .run(context -> {
                     assertThat(context).hasSingleBean(EmailSender.class);
                     assertThat(context.getBean(EmailSender.class)).isInstanceOf(NoOpEmailSender.class);
@@ -25,11 +44,12 @@ class EmailProviderSelectionTest {
     }
 
     @Test
-    void deveSelecionarResendQuandoProviderForResend() {
+    void deveSelecionarResendQuandoConfiguracaoValida() {
         contextRunner
                 .withPropertyValues(
                         "compasso.email.provider=resend",
-                        "compasso.email.remetente=onboarding@resend.dev",
+                        "compasso.email.remetente=${EMAIL_FROM:}",
+                        "EMAIL_FROM=onboarding@resend.dev",
                         "RESEND_API_KEY=chave-teste")
                 .run(context -> {
                     assertThat(context).hasSingleBean(EmailSender.class);
@@ -39,12 +59,34 @@ class EmailProviderSelectionTest {
     }
 
     @Test
-    void deveFalharNaInicializacaoQuandoResendSelecionadoSemChave() {
+    void deveFalharQuandoResendSelecionadoSemChave() {
         contextRunner
                 .withPropertyValues(
                         "compasso.email.provider=resend",
-                        "compasso.email.remetente=onboarding@resend.dev",
+                        "compasso.email.remetente=${EMAIL_FROM:}",
+                        "EMAIL_FROM=onboarding@resend.dev",
                         "RESEND_API_KEY=")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void deveFalharQuandoResendSelecionadoSemEmailFrom() {
+        contextRunner
+                .withPropertyValues(
+                        "compasso.email.provider=resend",
+                        "compasso.email.remetente=${EMAIL_FROM:}",
+                        "RESEND_API_KEY=chave-teste")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void deveFalharQuandoResendSelecionadoComEmailFromVazio() {
+        contextRunner
+                .withPropertyValues(
+                        "compasso.email.provider=resend",
+                        "compasso.email.remetente=${EMAIL_FROM:}",
+                        "EMAIL_FROM=",
+                        "RESEND_API_KEY=chave-teste")
                 .run(context -> assertThat(context).hasFailed());
     }
 
@@ -58,30 +100,12 @@ class EmailProviderSelectionTest {
     }
 
     @Test
-    void deveFalharNaInicializacaoQuandoResendSelecionadoSemRemetente() {
-        contextRunner
-                .withPropertyValues(
-                        "compasso.email.provider=resend",
-                        "compasso.email.remetente=",
-                        "RESEND_API_KEY=chave-teste")
-                .run(context -> assertThat(context).hasFailed());
-    }
-
-    @Test
     void naoDeveSelecionarNoOpQuandoProviderAusente() {
         contextRunner
-                .withPropertyValues("compasso.email.remetente=nao-responder@compasso.local")
+                .withPropertyValues("compasso.email.remetente=${EMAIL_FROM:}")
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(NoOpEmailSender.class);
                     assertThat(context).doesNotHaveBean(ResendEmailSender.class);
                 });
-    }
-
-    @Test
-    void deveFalharQuandoProviderObrigatorioNaoEstaConfigurado() {
-        new ApplicationContextRunner()
-                .withUserConfiguration(NoOpEmailSender.class, ResendEmailConfig.class)
-                .withPropertyValues("compasso.email.provider=${EMAIL_PROVIDER}")
-                .run(context -> assertThat(context).hasFailed());
     }
 }
