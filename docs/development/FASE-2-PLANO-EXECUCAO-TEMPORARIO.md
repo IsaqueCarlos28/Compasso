@@ -227,7 +227,7 @@ Manter este quadro atualizado ao final de cada etapa:
 | Etapa | Estado | Evidência/PR/commit | Pendências |
 |---|---|---|---|
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
-| 2.1 | Em implementação | Branch `feature/backend-professor-patch` | PATCH cadastral em desenvolvimento; validar integração, testes e CI antes de concluir. |
+| 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
 | 2.2 | Não iniciada | — | — |
 | 2.3.1 | Não iniciada | — | — |
 | 2.3.2 | Não iniciada | — | — |
@@ -275,4 +275,4 @@ Ao retomar o trabalho em outra conversa ou ferramenta:
 7. Nunca aplicar migrations no banco compartilhado, fazer merge, publicar ou alterar infraestrutura sem autorização explícita.
 8. Atualizar este roteiro e o inventário técnico ao encerrar cada etapa.
 
-**Próximo passo registrado:** iniciar a etapa **2.0 — Preparação e delimitação da Fase 2**. A implementação da etapa 2.1 só começa após a conclusão e validação da 2.0.
+**Próximo passo registrado:** iniciar a etapa **2.2 — Entrega real de e-mails transacionais**, começando pela subetapa **2.2.1 — Seleção e configuração**. Antes de qualquer implementação, avaliar os provedores compatíveis com as restrições de custo, confirmar limites do plano gratuito, domínio/remetente, autenticação, entregabilidade, API/SMTP, região, segurança e comportamento de testes; registrar a escolha explicitamente. Resend permanece apenas candidato, não decisão aprovada. A implementação continuará sendo feita localmente pelo usuário, com prompts e QA assistidos.
