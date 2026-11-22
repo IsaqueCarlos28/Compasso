@@ -85,6 +85,8 @@ Escopo inicial:
 
 #### 2.2.1 — Estratégia e configuração
 
+**Status:** concluída.
+
 **Decisões fechadas:**
 - **Provedor inicial:** Resend, acessado pela API REST HTTPS; não utilizar SMTP nem adicionar SDK específico do Resend.
 - **Cliente HTTP:** Spring `RestClient`, já disponível na stack Spring Boot 4.1.2 do projeto; não adicionar biblioteca HTTP ou dependência de SDK sem necessidade comprovada.
@@ -104,7 +106,9 @@ Escopo inicial:
 
 #### 2.2.2 — Adaptador Resend
 
-- Implementar `ResendEmailSender` como adaptador de `EmailSender`, utilizando Spring `RestClient`.
+**Status:** implementação realizada, em QA.
+
+- Implementado `ResendEmailSender` como adaptador de `EmailSender`, utilizando Spring `RestClient`.
 - Mapear destinatário, remetente (`EMAIL_FROM`), assunto e conteúdo em texto (`text`) a partir do modelo interno existente, sem transferir regras de negócio ou geração de tokens para o adaptador.
 - Enviar para `POST /emails` com `Authorization: Bearer <RESEND_API_KEY>` e conteúdo JSON.
 - Interpretar a resposta de sucesso e capturar o identificador do e-mail retornado pelo Resend, sem expor detalhes do provedor às camadas superiores quando não forem necessários.
@@ -116,53 +120,54 @@ Escopo inicial:
 
 #### 2.2.3 — Resiliência, erros e segurança
 
-- Configurar timeouts HTTP explícitos de conexão e resposta/leitura; não depender de timeouts infinitos ou defaults implícitos.
-- Tratar de forma previsível respostas de validação (4xx), autenticação/autorização (401/403), limite de requisições (429), falhas do provedor (5xx) e indisponibilidade/rede.
-- Converter falhas em exceções/erros internos seguros e coerentes com o contrato de `EmailSender`; não propagar corpos brutos ou mensagens internas do Resend para clientes da API.
-- Não registrar API keys, tokens, códigos de verificação, links de recuperação ou conteúdo sensível das mensagens.
-- Evitar retentativas automáticas indiscriminadas, pois podem gerar mensagens duplicadas.
-- Avaliar o uso do mecanismo `Idempotency-Key` oferecido pelo Resend somente após inspecionar `EmailMessage`, `EmailDispatcher` e o ciclo de vida dos eventos. Não adicionar persistência ou complexidade sem requisito comprovado.
-- Garantir que falha do provedor após commit seja observável e não reverta a operação de negócio já confirmada.
+**Status:** verificado parcialmente na implementação/QA; pendências registradas.
 
-**Critério de conclusão:** falhas externas classificadas e tratadas de forma previsível, segura e observável, com timeouts explícitos e sem exposição de segredos.
+**Verificações realizadas:**
+- Timeouts HTTP explícitos configurados no `ResendEmailConfig` (conexão 5s, leitura 10s) via `JdkClientHttpRequestFactory`.
+- Mapeamento previsível implementado para 400, 401, 403, 429, 5xx, timeout/indisponibilidade de rede e erro inesperado, com `EmailSendException` segura.
+- Exceções HTTP do provedor não são encadeadas como causa, evitando vazamento de corpo bruto por logs; mensagens não incluem segredos, tokens, links ou conteúdo de e-mail.
+- Sem retentativa automática indiscriminada; sem `Idempotency-Key`/persistência adicional nesta etapa.
+- `EmailDispatcher` preserva envio após commit e captura `RuntimeException`, sem reverter operação já confirmada.
+
+**Pendências:**
+- Adicionar/confirmar testes específicos de `EmailDispatcher`: envio após commit; rollback impede envio; falha do provedor após commit não reverte a operação de negócio.
+- Avaliar `Idempotency-Key` somente se surgir necessidade comprovada, sem ampliar escopo agora.
 
 #### 2.2.4 — Integração com fluxos de conta
 
-- Integrar o adaptador aos fluxos já existentes de verificação de e-mail, reenvio, recuperação de senha e notificações previstas nas SPECs.
-- Preservar o envio após commit por meio do `EmailDispatcher`; não enviar antes da confirmação da transação.
-- Preservar limites, expiração, uso único e políticas anti-enumeração já implementados.
-- Não alterar templates, conteúdo ou regras de negócio sem conferir as SPECs e o comportamento existente.
-- Garantir que falha de envio não reverta uma operação de conta já confirmada nem exponha se um endereço está cadastrado.
-- Não introduzir chamadas HTTP do Resend diretamente em controllers, serviços de domínio ou no `AuthService`.
+**Status:** implementação compatível preservada; validação específica ainda pendente.
 
-**Critério de conclusão:** os fluxos previstos utilizam o adaptador sem alterar seus contratos, suas regras de negócio ou o isolamento arquitetural.
+- O adaptador foi integrado pelo contrato `EmailSender` já usado pelo `EmailDispatcher`; fluxos de conta/`EmailsDeConta` não foram alterados.
+- O envio após commit permanece centralizado no `EmailDispatcher`; sem chamadas HTTP do Resend em controllers/serviços de domínio.
+- Limites, expiração, uso único, anti-enumeração e conteúdo textual existentes foram preservados.
+
+**Pendente:** validação específica dos fluxos de verificação, reenvio, recuperação de senha e avisos aplicáveis com o adaptador Resend selecionado, incluindo evidência de comportamento após commit/falha do provedor.
 
 #### 2.2.5 — Ambiente local, secrets e Render
 
-- Configurar `RESEND_API_KEY`, `EMAIL_PROVIDER=resend` e `EMAIL_FROM` no ambiente local por meio do mecanismo de variáveis/secrets já adotado pelo projeto.
-- Preservar o fluxo existente de `age` e `backend/.env.enc`, se aplicável; não criar um segundo mecanismo de distribuição de segredos.
-- Documentar como cada integrante configura o ambiente sem precisar criar uma conta Resend individual para executar testes automatizados.
-- Configurar as variáveis correspondentes nos secrets do Render quando chegar a etapa de configuração do ambiente hospedado; não realizar deploy nesta subetapa.
-- Não colocar chaves reais em arquivos versionados, logs, exemplos, documentação ou saídas de CI.
-- Usar `onboarding@resend.dev` para testes de entrega real ao endereço autorizado pela conta Resend.
-- Registrar que o envio a destinatários arbitrários exige domínio próprio verificado e remetente pertencente a esse domínio. Essa é uma condição para a entrega externa ampla/apresentação, não um bloqueio para desenvolver e validar tecnicamente o adaptador.
-- Mailpit não é necessário para a estratégia REST/Resend; só reconsiderar ferramenta de captura local se surgir necessidade específica.
+**Status:** configuração documentada; secrets do Render e entrega real ainda não validados.
 
-**Critério de conclusão:** ambiente local documentado e configurável; secrets não versionados; configuração hospedada especificada sem executar deploy; limitação do remetente de teste explicitada.
+- `.env.example` e README documentam `EMAIL_PROVIDER`, `EMAIL_FROM` e `RESEND_API_KEY`; chave real não deve ser versionada.
+- Fluxo local preserva o mecanismo já adotado (`.env`/`age`/`backend/.env.enc` quando aplicável); não criar segundo mecanismo de segredos.
+- Para envio real, cada ambiente autorizado deve configurar `EMAIL_PROVIDER=resend`, `EMAIL_FROM` válido e `RESEND_API_KEY`; ausência de configuração não deve cair silenciosamente em NoOp.
+- Render/hospedagem: configurar variáveis/secrets na etapa apropriada; **não realizado** nesta rodada. Nenhum deploy feito.
+- Teste de entrega real permanece limitado ao endereço autorizado pela conta Resend enquanto o remetente for `onboarding@resend.dev`; envio a destinatários arbitrários exige domínio próprio verificado.
 
 #### 2.2.6 — QA e validação
 
-- Criar testes unitários do adaptador e dos componentes de configuração sem chamadas externas.
-- Utilizar mock server HTTP/fake apropriado para verificar método, caminho, headers, payload, interpretação de resposta e cenários de erro.
-- Testar pelo menos sucesso, configuração ausente/inválida, 400, 401/403, 429, 5xx, timeout e indisponibilidade.
-- Testar os fluxos de verificação, reenvio, recuperação de senha e notificações aplicáveis, incluindo envio após commit e comportamento diante de falha do provedor.
-- Executar a suíte pertinente com PostgreSQL 17.11/Testcontainers e validar CI no SHA exato.
-- Fazer teste real com credenciais Resend apenas como validação complementar, enviando para o endereço permitido pela conta enquanto não houver domínio verificado.
-- Diferenciar claramente: teste automatizado do contrato HTTP, aceitação da requisição pela API e recebimento real na caixa postal. Uma resposta de sucesso da API não deve ser descrita automaticamente como confirmação de entrega na caixa de entrada.
-- Não utilizar endereços de simulação de eventos do Resend como se fossem caixas postais reais.
-- Registrar quais verificações foram automatizadas e qual entrega real foi efetivamente observada.
+**Status:** em andamento.
 
-**Critério de conclusão:** testes automatizados e CI aprovados; fluxos integrados e validados; entrega real ao endereço permitido pela conta registrada separadamente da aceitação HTTP.
+**Automatizado (realizado):**
+- Testes unitários do adaptador Resend com mock HTTP (`MockRestServiceServer`) cobrindo sucesso, método/caminho, headers, payload, ID, 400/401/403/429/5xx, timeout e indisponibilidade.
+- Testes de seleção/configuração cobrindo NoOp explícito, Resend explícito, Resend sem chave/remetente, provider ausente/placeholder não resolvido e inicialização de testes sem credenciais reais.
+- Suíte backend com PostgreSQL 17.11/Testcontainers executada na rodada corretiva (ver relatório final desta rodada).
+
+**Pendências:**
+- Testes específicos de `EmailDispatcher`: envio após commit; rollback impede envio; falha do provedor após commit não reverte a operação de negócio.
+- Teste real com Resend e recebimento na caixa postal autorizada (não apenas aceitação HTTP).
+- Verificação da configuração do ambiente hospedado e seus secrets, quando chegar a etapa apropriada.
+- Validação da CI no SHA final da entrega.
+- Limitação atual: `onboarding@resend.dev` permite envio real apenas ao endereço autorizado pela conta, até domínio verificado.
 
 **Critério geral de conclusão da 2.2:** adaptador Resend REST funcional e seguro; abstração interna e envio após commit preservados; configuração local/hospedada documentada; testes automatizados e CI aprovados; teste real de entrega registrado dentro das limitações do remetente de teste. Envio para destinatários arbitrários permanece condicionado à verificação de domínio próprio.
 
@@ -300,7 +305,7 @@ Manter este quadro atualizado ao final de cada etapa:
 |---|---|---|---|
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
-| 2.2 | Em análise | Decisão retomada em 22/11/2026: Resend via API REST com Spring `RestClient`; SMTP/JavaMailSender descartado antes da implementação. | Iniciar pela análise e delimitação técnica da subetapa 2.2.1; nenhuma implementação funcional iniciada. |
+| 2.2 | Em QA | 2.2.1 concluída; 2.2.2 implementada no commit `465cac9` (branch `feature/backend-resend-email`), com rodada corretiva de QA em andamento. | Pendentes: testes específicos de `EmailDispatcher` (envio após commit, rollback impede envio, falha após commit não reverte negócio); teste real Resend na caixa autorizada; verificação de config/secrets do ambiente hospedado na etapa apropriada; validação da CI no SHA final; limitação `onboarding@resend.dev` até domínio verificado. Não marcar 2.2 como concluída. |
 | 2.3.1 | Não iniciada | — | — |
 | 2.3.2 | Não iniciada | — | — |
 | 2.3.3 | Não iniciada | — | — |
@@ -349,4 +354,4 @@ Ao retomar o trabalho em outra conversa ou ferramenta:
 
 **Etapa 2.2.1 concluída (análise e decisões):** o módulo existente foi inspecionado, incluindo `EmailSender`, `EmailMessage`, `EmailDispatcher`, `NoOpEmailSender`, `EmailsDeConta`, os fluxos de conta, a configuração, o `.env.example`, o `pom.xml` e a infraestrutura de testes. Foram confirmados o envio após commit, o uso de texto puro e a disponibilidade do Spring `RestClient`. Decisões: Resend via API REST; `RESEND_API_KEY`; `EMAIL_PROVIDER=resend`; reutilização de `EMAIL_FROM` (sem `RESEND_FROM`); payload com `text`; preservação dos contratos e fluxos existentes. Testes automatizados usarão mock HTTP e não dependerão de internet ou credenciais reais. O teste real de entrega ficará limitado ao endereço autorizado pela conta Resend enquanto não houver domínio verificado.
 
-**Próximo passo registrado:** iniciar a **2.2.2 — Adaptador Resend**, com implementação local de `ResendEmailSender` usando Spring `RestClient`, configuração explícita do provedor, timeouts e tratamento seguro de respostas/falhas. A etapa deve preservar `EmailDispatcher` e o envio após commit, incluir testes do contrato HTTP sem chamadas externas e evitar que ambientes que exigem envio real utilizem `NoOpEmailSender` silenciosamente. Nenhum código funcional foi implementado nesta branch. A implementação continuará sendo feita localmente pelo usuário e sua equipe, com análise e QA assistidos.
+**Próximo passo registrado:** concluir a rodada corretiva de QA da 2.2.2/2.2.6. A implementação do adaptador Resend e os testes automatizados sem internet já existem na branch; faltam: testes específicos de `EmailDispatcher` (após commit, rollback impede envio, falha após commit não reverte negócio), validação específica dos fluxos de conta com provider real, teste real com Resend na caixa autorizada, verificação de config/secrets do ambiente hospedado na etapa apropriada e validação da CI no SHA final. Não declarar a Fase 2.2 concluída.

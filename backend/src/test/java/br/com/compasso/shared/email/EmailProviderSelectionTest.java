@@ -56,4 +56,32 @@ class EmailProviderSelectionTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("RESEND_API_KEY");
     }
+
+    @Test
+    void deveFalharNaInicializacaoQuandoResendSelecionadoSemRemetente() {
+        contextRunner
+                .withPropertyValues(
+                        "compasso.email.provider=resend",
+                        "compasso.email.remetente=",
+                        "RESEND_API_KEY=chave-teste")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void naoDeveSelecionarNoOpQuandoProviderAusente() {
+        contextRunner
+                .withPropertyValues("compasso.email.remetente=nao-responder@compasso.local")
+                .run(context -> {
+                    assertThat(context).doesNotHaveBean(NoOpEmailSender.class);
+                    assertThat(context).doesNotHaveBean(ResendEmailSender.class);
+                });
+    }
+
+    @Test
+    void deveFalharQuandoProviderObrigatorioNaoEstaConfigurado() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(NoOpEmailSender.class, ResendEmailConfig.class)
+                .withPropertyValues("compasso.email.provider=${EMAIL_PROVIDER}")
+                .run(context -> assertThat(context).hasFailed());
+    }
 }

@@ -71,9 +71,9 @@ Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SET
 | Variável | Padrão | Uso |
 | --- | --- | --- |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Origens permitidas, separadas por vírgula. Não usar wildcard com credenciais. |
-| `EMAIL_PROVIDER` | `noop` | Provedor de e-mail. `noop` apenas registra o assunto, sem enviar. `resend` envia pela API REST do Resend. |
-| `EMAIL_FROM` | `nao-responder@compasso.local` | Remetente das mensagens transacionais. |
-| `RESEND_API_KEY` | — | Obrigatória quando `EMAIL_PROVIDER=resend`. Chave da API Resend; não versione nem registre em log. |
+| `EMAIL_PROVIDER` | — (obrigatória) | Provedor de e-mail. Deve ser definido explicitamente: `noop` desativa o envio real (apenas registra o assunto, sem enviar) e `resend` seleciona o adaptador real via API REST do Resend. A ausência de configuração impede a inicialização. |
+| `EMAIL_FROM` | `nao-responder@compasso.local` | Remetente das mensagens transacionais. Em testes limitados com Resend sem domínio verificado, usar `onboarding@resend.dev`. |
+| `RESEND_API_KEY` | — | Obrigatória quando `EMAIL_PROVIDER=resend`. Chave da API Resend; não versione, não registre em log e não coloque em arquivos versionados. A entrega real só pode ser validada com credenciais autorizadas. |
 | `APP_PUBLIC_URL` | `http://localhost:5173` | URL pública usada para montar os links de verificação e recuperação enviados por e-mail. |
 
 Com `EMAIL_PROVIDER=noop`, tokens de verificação e recuperação não são expostos em resposta HTTP, log ou console: sem provedor real, o fluxo de confirmação por e-mail não pode ser concluído manualmente.
@@ -165,23 +165,22 @@ Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcio
 
 ## Estado do Backend
 
-Estado técnico de referência em 21/11/2026, após o merge da PR #24 na `main` (commit `73f7e26504787b5d857ab5b78bdc3fb242980cd9`).
+Estado técnico de referência em 22/11/2026, após o merge da PR #28 na `main` (commit `612478a4e3ef0db03dee305a680f8c39ce29727b`), conforme evidências registradas no plano da Fase 2 e no histórico do repositório.
 
 Implementado:
 
 - **Fundação compartilhada:** configuração Spring Boot 4.1.2/Java 21, Problem Details, validação, correlação por `X-Request-Id`, UUIDv7, Actuator e contrato de e-mail com envio após commit.
 - **Usuário/autenticação:** cadastro, verificação, login/logout, sessão, `/auth/me`, recuperação de senha, reenvio e aceite legal.
-- **Professor:** criação coordenada no cadastro e `GET /professor`. A edição `PATCH /professor` ainda não está implementada.
+- **Professor:** criação coordenada no cadastro, `GET /professor` e `PATCH /professor` (JSON Merge Patch, apenas campos permitidos pelo contrato).
 - **Alunos:** cadastro, consulta, filtros, edição, reativação, exportação CSV, anonimização, inativação com prévia e efeitos transversais, além do histórico de aulas.
 - **Financeiro:** planos (listar/criar/consultar/atualizar/encerrar), cobranças (listar/consultar/baixar/cancelar), geração mensal, geração de cobranças por aula e exportação CSV.
 - **Agenda:** criação/recorrência, consulta, edição, remarcação, cancelamento, status, prévias e histórico de aulas.
 - **Integração transversal:** Agenda ↔ Financeiro e inativação de aluno coordenada entre Aluno, Agenda e Financeiro, com transação, bloqueios e regras de preservação de cobranças.
-- **Testes:** CI executada no HEAD atual com PostgreSQL 17.11/Testcontainers: 201 testes, 0 falhas, 0 erros e 0 ignorados; validação OpenAPI aprovada.
+- **Testes:** CI #142 aprovada no HEAD validado da PR #28 (`23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad`), com PostgreSQL 17.11/Testcontainers: 207 testes, 0 falhas, 0 erros e 0 ignorados; validação OpenAPI aprovada (8 warnings `tag-description` preexistentes, não bloqueantes), conforme registro do plano da Fase 2.
 
 Ainda não implementado ou incompleto:
 
-- **Professor:** `PATCH /professor`.
-- **E-mail:** adaptador Resend implementado via API REST (`EMAIL_PROVIDER=resend`), com seleção por configuração e testes automatizados sem dependência de internet; a validação de entrega real, QA da etapa e configurações de deploy permanecem pendentes. O padrão `noop` não envia mensagens.
+- **E-mail:** adaptador Resend implementado via API REST (`EMAIL_PROVIDER=resend`), com seleção por configuração e testes automatizados sem dependência de internet; a validação de entrega real, QA da etapa e configurações/secrets de deploy permanecem pendentes. `EMAIL_PROVIDER=noop` desativa o envio; a chave real não deve ser versionada.
 - **Página pública:** perfil, modalidades, publicação, consulta pública por slug e analytics. Há apenas estrutura inicial de persistência/consulta de propriedade; os handlers HTTP ainda não existem.
 - **Conta do titular:** exportação de dados e encerramento da conta. As rotas estão no OpenAPI, mas não há implementação correspondente no Backend.
 - **Segurança para hospedagem:** definir origens CORS reais, política final de cookies `SameSite`/`Secure`/domínio e HTTPS conforme a topologia.
@@ -193,7 +192,7 @@ A cadeia Flyway versionada contém V1–V5. A última auditoria direta registrad
 
 ### Validação recente
 
-A execução Backend CI #135, no commit `73f7e26504787b5d857ab5b78bdc3fb242980cd9` (merge da PR #24), concluiu com sucesso em 21/11/2026. O job de backend executou 201 testes em PostgreSQL 17.11/Testcontainers, sem falhas, erros ou testes ignorados; o job de validação OpenAPI também passou.
+A execução Backend CI #142, no HEAD validado da PR #28 (`23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad`), foi registrada como aprovada no plano da Fase 2: 207 testes, 0 falhas, 0 erros e 0 ignorados, com PostgreSQL 17.11/Testcontainers e validação OpenAPI aprovada. A validação de CI no SHA final desta rodada corretiva de QA ainda está pendente.
 
 Os logs registraram um aviso do Spring Framework sobre a classe interna `ClockTestConfig` em `AbstractAgendaIntegrationTest` ser ignorada como configuração padrão em alguns testes da Agenda. Não bloqueou a CI, mas merece revisão futura.
 
