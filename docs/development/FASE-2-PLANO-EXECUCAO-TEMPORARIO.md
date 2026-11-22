@@ -81,73 +81,90 @@ Escopo inicial:
 
 ### 2.2 — Entrega real de e-mails transacionais
 
-**Objetivo:** substituir o adaptador de envio NoOp por um provedor real nos fluxos de conta, preservando a abstração interna e o comportamento transacional já existente.
+**Objetivo:** substituir o adaptador temporário de envio NoOp por uma implementação SMTP do próprio Backend, preservando a abstração interna, os fluxos de conta e o comportamento transacional já existente. O Compasso continuará sendo um monólito modular; não será criado microsserviço de e-mail.
 
-#### 2.2.1 — Seleção e configuração (decisões aprovadas em 22/11/2026)
+#### 2.2.1 — Estratégia e configuração (decisão aprovada em 22/11/2026)
 
 **Decisões fechadas:**
-- **Provedor:** Resend.
-- **Integração:** API REST oficial do Resend, sem utilizar o SDK Java.
-- **Cliente HTTP:** Spring `RestClient`, já compatível com a stack Spring do Backend.
-- **Abstração:** manter `EmailSender` como contrato interno; o restante do domínio não deve depender de classes ou modelos do Resend.
-- **Configuração:** chave da API por variável de ambiente `RESEND_API_KEY`; remetente por `RESEND_FROM`. Nenhum segredo ou valor sensível pode ser versionado.
-- **Domínio:** a equipe ainda não possui domínio próprio. Isso não bloqueia o desenvolvimento nem os testes iniciais, mas o envio real para destinatários externos ficará condicionado à verificação de um domínio próprio no Resend.
-- **Custo:** iniciar no plano gratuito, observando limites e condições vigentes do provedor. Não contratar plano pago nem assumir custos.
+- **Mecanismo:** SMTP por meio de Spring JavaMailSender, utilizando a abstração de e-mail do Spring.
+- **Dependência:** avaliar e adicionar o starter oficial spring-boot-starter-mail compatível com Spring Boot 4.1.2, respeitando o gerenciamento de versões do Spring Boot; não adicionar versões avulsas de Jakarta Mail/Angus sem necessidade comprovada.
+- **Abstração interna:** manter EmailSender como contrato do Compasso. O domínio e os serviços de conta não devem depender de classes SMTP/Jakarta Mail.
+- **Adaptador:** implementar um adaptador SMTP (por exemplo, SmtpEmailSender) que implemente EmailSender e utilize JavaMailSender.
+- **Configuração:** usar propriedades externas para host, porta, usuário, senha, remetente e parâmetros TLS/STARTTLS. Os nomes definitivos devem seguir o padrão já usado no projeto e ser documentados antes de implementar.
+- **Fornecedor:** não selecionar nem acoplar o código a Resend, Brevo, SES ou outro serviço. Qualquer servidor SMTP compatível poderá ser configurado sem alteração do domínio.
+- **Conta e credenciais:** não exigir que cada integrante crie conta em um provedor específico. Credenciais SMTP, quando necessárias, serão fornecidas pelo responsável e compartilhadas somente pelo mecanismo criptografado já adotado no projeto, nunca em texto puro no Git.
+- **Domínio:** a equipe ainda não possui domínio próprio. Isso não bloqueia a implementação nem os testes locais; a entrega real a destinatários externos dependerá de um remetente/domínio autorizado pelo servidor SMTP escolhido e da configuração DNS exigida pelo provedor.
+- **Custo:** não contratar plano pago nem assumir custos sem decisão explícita.
 - **Execução:** implementação e testes locais serão realizados pelo usuário e sua equipe; esta trilha registra decisões e orienta análise/QA.
 
-**Configurações e cuidados a validar na implementação:**
-- Construir o cliente HTTP com endpoint oficial do Resend, autenticação Bearer e timeouts explícitos.
-- Validar a configuração necessária na inicialização do adaptador, sem imprimir credenciais.
-- Manter o remetente configurável para permitir trocar o endereço após a equipe obter/verificar domínio.
-- Não registrar chave, conteúdo sensível, links ou tokens de verificação/recuperação nos logs.
-- Mapear respostas HTTP e falhas de rede para erros internos seguros, sem expor detalhes do provedor ao cliente.
-- Evitar retentativas automáticas indiscriminadas, pois podem produzir mensagens duplicadas; avaliar idempotência apenas quando apropriado ao fluxo.
-- Os testes automatizados devem simular respostas HTTP e não depender de chamadas reais à Internet ou de credenciais do Resend.
-- O ambiente de teste do Resend possui limitações; a entrega externa real deve ser validada quando houver domínio próprio verificado.
+**Configuração e cuidados a validar na implementação:**
+- Utilizar as propriedades padrão spring.mail.* quando forem suficientes e manter configuração adicional mínima.
+- Configurar explicitamente timeouts de conexão, leitura e escrita; a documentação do Spring Boot alerta que alguns valores padrão podem ser infinitos.
+- Definir TLS/STARTTLS de acordo com o servidor escolhido. Não desabilitar validação de certificado nem usar autenticação em conexão insegura em ambiente real.
+- Manter remetente configurável, sem inventar ou fixar endereço não autorizado.
+- Não registrar senha SMTP, tokens, links de verificação/recuperação nem conteúdo sensível das mensagens.
+- Mapear falhas SMTP para erros internos seguros, sem expor detalhes de infraestrutura ao cliente.
+- Evitar retentativas automáticas indiscriminadas, pois podem produzir mensagens duplicadas.
+- Testes automatizados não devem depender de servidor SMTP externo ou credenciais reais.
+- Utilizar Mailpit como servidor SMTP local de captura para testes manuais/integrados quando isso agregar valor; ele não substitui os testes automatizados com mocks/fakes.
+- Definir explicitamente a seleção do adaptador por ambiente. Produção não pode aparentar enviar e-mails enquanto utiliza silenciosamente NoOp.
 
-**Critério de conclusão:** decisões registradas; variáveis e responsabilidades de configuração definidas; nenhuma credencial no repositório; escopo do adaptador delimitado. Esta subetapa não implementa código.
+**Critério de conclusão:** estratégia SMTP e responsabilidades de configuração registradas; propriedades/secrets definidos sem exposição; escopo do adaptador delimitado. Esta subetapa não implementa código.
 
-#### 2.2.2 — Adaptador Resend
+#### 2.2.2 — Adaptador SMTP
 
-- Implementar um adaptador que implemente `EmailSender` e use Spring `RestClient` para chamar a API REST do Resend.
-- Manter os modelos internos (`EmailMessage`) e a composição de mensagens (`EmailsDeConta`) independentes do provedor.
+- Implementar um adaptador que implemente EmailSender e use JavaMailSender para transmitir mensagens via SMTP.
+- Manter os modelos internos (EmailMessage) e a composição das mensagens (EmailsDeConta) independentes de Jakarta Mail e do servidor SMTP.
 - Não mover regras de negócio, geração/validação de tokens ou decisões de conta para o adaptador.
-- Configurar autenticação, remetente, timeouts e tratamento de respostas/erros.
-- Definir explicitamente como o adaptador é selecionado por ambiente, preservando o uso de mocks nos testes e evitando que produção opere silenciosamente com NoOp.
-- Criar testes unitários/HTTP simulados para sucesso, erros 4xx/5xx, falha de conexão, timeout e configuração ausente/inválida.
+- Mapear destinatário, remetente, assunto e conteúdo para a mensagem SMTP, respeitando o formato efetivamente produzido por EmailsDeConta.
+- Configurar autenticação e segurança do transporte conforme as propriedades externas.
+- Definir explicitamente como o adaptador é selecionado por ambiente, preservando mocks nos testes e evitando NoOp silencioso em produção.
+- Criar testes isolados para sucesso, configuração ausente/inválida e falhas de transporte/servidor, sem chamadas externas.
 
-**Critério de conclusão:** adaptador isolado, configurável, testável sem rede externa e sem alteração indevida dos fluxos de negócio.
+**Critério de conclusão:** adaptador isolado, configurável, testável sem provedor externo e sem alteração indevida dos fluxos de negócio.
 
-#### 2.2.3 — Fluxos de conta
+#### 2.2.3 — Ambiente local e captura de mensagens
+
+- Atualizar o ambiente local com as propriedades SMTP necessárias, sem incluir valores secretos em arquivos de configuração versionados em texto puro.
+- Preservar o mecanismo existente de age e o fluxo de backend/.env.enc, se forem necessários segredos compartilhados; não criar um segundo mecanismo.
+- Avaliar adicionar Mailpit ao ambiente local/Compose somente se isso for compatível com a estrutura atual e não antecipar indevidamente a fase de Docker/Compose.
+- Documentar como executar a captura local e inspecionar mensagens sem entregá-las a destinatários reais.
+- Não incluir senha real de SMTP, credenciais de contas pessoais ou conteúdo sensível nos testes.
+
+**Critério de conclusão:** integrantes conseguem configurar o ambiente e validar mensagens localmente sem depender de uma conta individual em serviço de e-mail.
+
+#### 2.2.4 — Integração com fluxos de conta
 
 - Integrar o adaptador aos fluxos já existentes de verificação de e-mail, reenvio, recuperação de senha e notificações previstas nas SPECs.
-- Preservar o envio após commit por meio do `EmailDispatcher`; não enviar antes da confirmação da transação.
-- Preservar os limites, expiração, uso único e políticas anti-enumeração já implementados.
+- Preservar o envio após commit por meio do EmailDispatcher; não enviar antes da confirmação da transação.
+- Preservar limites, expiração, uso único e políticas anti-enumeração já implementados.
 - Não alterar templates, conteúdo ou regras de negócio sem conferir as SPECs e o comportamento existente.
 - Garantir que falha de envio não reverta uma operação de conta já confirmada nem exponha se um endereço está cadastrado.
 
-**Critério de conclusão:** os fluxos usam o adaptador real quando configurado e mantêm seus contratos e regras existentes.
+**Critério de conclusão:** os fluxos usam o adaptador SMTP quando configurado e mantêm seus contratos e regras existentes.
 
-#### 2.2.4 — Resiliência, segurança e observabilidade
+#### 2.2.5 — Resiliência, segurança e observabilidade
 
-- Revisar timeouts, classificação de erros e comportamento diante de indisponibilidade/limites do provedor.
+- Revisar timeouts, classificação de falhas e comportamento diante de indisponibilidade/limites do servidor SMTP.
 - Garantir logs úteis para diagnóstico, sem credenciais, tokens, links de ação ou conteúdo sensível.
 - Não adicionar retries sem estratégia segura contra duplicidade.
-- Não expor respostas brutas do Resend aos clientes da API.
+- Não expor mensagens brutas de exceção SMTP aos clientes da API.
 - Verificar que falhas após commit são registradas e tratadas sem comprometer a transação original.
+- Distinguir claramente mensagem aceita pelo servidor SMTP de confirmação de entrega na caixa postal: SMTP não garante, por si só, que a mensagem chegou à caixa de entrada.
 
-**Critério de conclusão:** falhas do provedor são tratadas de forma previsível, segura e observável.
+**Critério de conclusão:** falhas do servidor SMTP são tratadas de forma previsível, segura e observável.
 
-#### 2.2.5 — Validação
+#### 2.2.6 — Validação
 
-- Executar testes automatizados com HTTP simulado, além da suíte PostgreSQL 17.11/Testcontainers.
+- Executar testes automatizados com mocks/fakes de JavaMailSender, além da suíte PostgreSQL 17.11/Testcontainers.
 - Validar os fluxos de cadastro/verificação, reenvio e recuperação de senha.
-- Fazer teste de entrega controlado conforme as limitações do ambiente Resend disponível.
-- Registrar explicitamente o que foi validado por simulação e o que depende de domínio próprio para comprovar entrega externa.
+- Fazer teste local de captura com Mailpit, se adotado.
+- Fazer teste de entrega real somente quando houver servidor SMTP e remetente autorizados, sem exigir que todos os integrantes possuam contas individuais.
+- Registrar explicitamente o que foi validado por teste automatizado, captura local e entrega real.
 
-**Critério de conclusão:** testes e CI aprovados; fluxos verificados; limitações de entrega externa documentadas.
+**Critério de conclusão:** testes e CI aprovados; fluxos verificados; limites entre captura local e entrega externa documentados.
 
-**Critério geral de conclusão da 2.2:** integração Resend funcional e segura, sem acoplamento do domínio ao provedor; testes automatizados e CI aprovados; entrega real validada até onde o ambiente de teste permitir, com dependência de domínio próprio claramente registrada.
+**Critério geral de conclusão da 2.2:** implementação SMTP funcional e segura, sem acoplamento do domínio a fornecedor; testes automatizados e CI aprovados; ambiente local documentado; validação de entrega real registrada quando houver credenciais e remetente autorizados.
 
 ### 2.3 — Administração e publicação da página pública
 
@@ -283,7 +300,7 @@ Manter este quadro atualizado ao final de cada etapa:
 |---|---|---|---|
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
-| 2.2 | Em análise | Decisões da subetapa 2.2.1 registradas nesta branch em 22/11/2026; integração escolhida: Resend via Spring RestClient. | Implementação local ainda não iniciada; envio real externo depende de domínio próprio verificado. |
+| 2.2 | Em análise | Decisão revisada em 22/11/2026: SMTP com Spring JavaMailSender; integração por API do Resend descartada antes da implementação. | Delimitar adaptador SMTP, propriedades e seleção por ambiente; definir servidor SMTP/remetente para teste real. |
 | 2.3.1 | Não iniciada | — | — |
 | 2.3.2 | Não iniciada | — | — |
 | 2.3.3 | Não iniciada | — | — |
@@ -330,4 +347,4 @@ Ao retomar o trabalho em outra conversa ou ferramenta:
 7. Nunca aplicar migrations no banco compartilhado, fazer merge, publicar ou alterar infraestrutura sem autorização explícita.
 8. Atualizar este roteiro e o inventário técnico ao encerrar cada etapa.
 
-**Próximo passo registrado:** a subetapa **2.2.1 — Seleção e configuração** está concluída quanto às decisões de provedor e cliente HTTP: Resend via API REST com Spring `RestClient`, chave em `RESEND_API_KEY` e remetente em `RESEND_FROM`. A equipe ainda não possui domínio próprio; portanto, o desenvolvimento e os testes simulados podem começar, mas a comprovação de entrega real a destinatários externos dependerá da verificação futura de um domínio. O próximo foco é **2.2.2 — Adaptador Resend**. Nenhum código foi implementado nesta branch. A implementação continuará sendo feita localmente pelo usuário e sua equipe, com análise e QA assistidos.
+**Próximo passo registrado:** a subetapa **2.2.1 — Estratégia e configuração** está concluída quanto à decisão arquitetural: SMTP com Spring `JavaMailSender`, mantendo `EmailSender` como contrato interno e sem acoplamento a um provedor específico. A integração via API REST do Resend e o uso de `RestClient` foram descartados antes do início da implementação; nenhuma chave `RESEND_API_KEY` ou configuração `RESEND_FROM` deve ser adicionada para esta estratégia. O próximo foco é **2.2.2 — Adaptador SMTP**, precedido pela conferência das propriedades de ambiente e da seleção segura do adaptador. Nenhum código funcional foi implementado nesta branch. A implementação continuará sendo feita localmente pelo usuário e sua equipe, com análise e QA assistidos.
