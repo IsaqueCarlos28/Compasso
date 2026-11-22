@@ -1,15 +1,15 @@
 # Plano temporário de execução — Fase 2 do Backend
 
 > **Status:** planejamento operacional temporário  
-> **Data de referência:** 21/11/2026  
-> **Base:** `main` no commit `58e0a743c6786514ff271d859adca3dca146a98d` (merge da PR #25)  
+> **Data de referência:** 22/11/2026  
+> **Base:** `main` após o merge da PR #28 (`612478a4e3ef0db03dee305a680f8c39ce29727b`)  
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
 
 Registrar a decomposição da Fase 2 em entregas pequenas, verificáveis e com foco único, para preservar a continuidade do trabalho entre sessões e ferramentas de IA.
 
-A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico após a sincronização da PR #25. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
+A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #28. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
 
 Este arquivo é um **roteiro temporário de execução**, não uma nova fonte de requisitos. Em caso de divergência, não inventar comportamento: interromper o trecho afetado, localizar a fonte normativa (SPEC, A14, decisão registrada e/ou OpenAPI) e solicitar decisão quando necessário.
 
@@ -49,7 +49,7 @@ Se a análise encontrar requisito contraditório, migration inesperada, dependê
 **Natureza:** análise e planejamento; não é uma etapa de implementação funcional.
 
 Atividades:
-- Confirmar o estado atual de `main` após a PR #25.
+- Confirmar o estado atual de `main` após as PRs #25–#28.
 - Conferir `IMPLEMENTATION-STATUS.md`, README do Backend, SPECs relevantes, A14 v3.4, migrations e `docs/api/openapi.yaml`.
 - Verificar novamente, no código, quais handlers/serviços/testes realmente faltam; não presumir que o inventário anterior continua integralmente atualizado.
 - Mapear cada endpoint pendente à SPEC e aos critérios de aceite.
@@ -81,18 +81,98 @@ Escopo inicial:
 
 ### 2.2 — Entrega real de e-mails transacionais
 
-**Objetivo:** substituir o adaptador de envio NoOp por um provedor real nos fluxos de conta.
+**Objetivo:** substituir o adaptador temporário de envio NoOp por uma implementação real usando a API REST do Resend, preservando a abstração interna, os fluxos de conta e o comportamento transacional já existente. O Compasso continuará sendo um monólito modular; o Resend é um provedor externo, não um microsserviço da aplicação.
 
-Subetapas:
-- **2.2.1 — Seleção e configuração:** avaliar opções compatíveis com o projeto e restrições de custo; decidir o provedor antes de codificar; definir configuração por variáveis de ambiente/secrets, sem credenciais no repositório.
-- **2.2.2 — Adaptador:** implementar a integração de envio mantendo a abstração existente e sem acoplar regras de negócio ao fornecedor.
-- **2.2.3 — Fluxos:** integrar verificação de e-mail, recuperação de senha, reenvios e notificações previstos nas SPECs.
-- **2.2.4 — Resiliência e segurança:** validar comportamento de falha, envio após commit, limites, respostas que evitem enumeração, tokens de uso único e ausência de tokens/segredos em logs.
-- **2.2.5 — Validação ponta a ponta:** executar testes automatizados e comprovar entrega em ambiente de teste controlado.
+#### 2.2.1 — Estratégia e configuração
 
-**Observação:** Resend é apenas uma opção candidata mencionada anteriormente; não está aprovado como provedor definitivo.
+**Concluída.**
 
-**Critério de conclusão:** fluxos aplicáveis entregam mensagens reais com configuração externa segura; falhas não comprometem transações já confirmadas nem expõem dados sensíveis; testes e documentação atualizados.
+- Resend escolhido como provedor inicial, acessado via API REST HTTPS (`POST https://api.resend.com/emails`) com Spring `RestClient`; sem SMTP e sem SDK específico do Resend.
+- Configuração por `EMAIL_PROVIDER`, `EMAIL_FROM` e `RESEND_API_KEY`.
+- Seleção explícita do provedor: `EMAIL_PROVIDER` obrigatório; `resend` exige `RESEND_API_KEY` e `EMAIL_FROM` válidos; `noop` apenas quando selecionado explicitamente.
+- Ausência de fallback silencioso para NoOp e sem fallback silencioso de remetente.
+- Abstração interna preservada: `EmailSender` permanece como contrato do Compasso; `EmailDispatcher` preserva envio após commit.
+
+#### 2.2.2 — Adaptador Resend
+
+**Concluída.**
+
+- `ResendEmailSender` implementado como adaptador de `EmailSender`, utilizando Spring `RestClient`.
+- Contrato interno `EmailSender` preservado; fluxos de domínio/conta não dependem de detalhes HTTP do provedor.
+- Envio de conteúdo em texto (`text`), com mapeamento de remetente (`EMAIL_FROM`), destinatário, assunto e corpo a partir do modelo interno existente.
+- Interpretação da resposta do provedor e captura do identificador do e-mail enviado, sem expor detalhes desnecessários às camadas superiores.
+
+#### 2.2.3 — Erros, timeouts e segurança
+
+**Concluída.**
+
+- Timeouts HTTP explícitos configurados no `ResendEmailConfig` (conexão 5s, leitura 10s).
+- Tratamento de erros HTTP e falhas de comunicação (400, 401, 403, 429, 5xx, timeout/indisponibilidade e erro inesperado) com `EmailSendException` segura.
+- Mensagens de erro sanitizadas: sem encadeamento de corpo bruto HTTP do Resend, sem exposição de credenciais, tokens, links, destinatários sensíveis ou conteúdo sensível.
+- `EmailDispatcher` preserva envio após commit e captura `RuntimeException`, sem reverter operação já confirmada.
+- Testes automatizados correspondentes cobrindo adapter, seleção/configuração e comportamento transacional do dispatcher.
+
+#### 2.2.4 — Integração com fluxos de conta
+
+**Concluída.**
+
+- Fluxos exercitados na aplicação em execução:
+  - Cadastro e envio de verificação de e-mail.
+  - Solicitação de recuperação de senha.
+  - Reenvio de verificação.
+  - Confirmação de verificação utilizando o token recebido por e-mail.
+- A entrega real foi confirmada pelo usuário na caixa de entrada autorizada da conta Resend.
+- Aceitação da operação de negócio (HTTP 202/204 conforme fluxo) foi diferenciada da confirmação de entrega pelo provedor/caixa autorizada.
+- Importante: a confirmação de redefinição de senha com um token novo não foi executada nesta rodada. Não declarar esse cenário como validado ponta a ponta.
+
+#### 2.2.5 — Ambientes e documentação
+
+**Parcialmente concluída.**
+
+- Configuração local validada com Resend (aplicação em execução com configuração efetiva de provedor real).
+- Variáveis de ambiente documentadas (`EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY`) em `.env.example` e `backend/README.md`; chave real não versionada.
+- Teste local realizado com remetente `onboarding@resend.dev`.
+- Configuração do ambiente hospedado e seus secrets ainda pendente (nenhum deploy realizado nesta rodada).
+- O remetente de teste `onboarding@resend.dev` possui restrições de destinatários: entrega real limitada ao endereço autorizado pela conta Resend.
+- O envio para destinatários arbitrários depende de domínio próprio verificado no Resend. A compra/configuração de domínio não é requisito para concluir a implementação local.
+
+#### 2.2.6 — QA e validação final
+
+**Parcialmente concluída.**
+
+#### Testes automatizados
+
+- Testes específicos de e-mail: **21 testes, 0 falhas, 0 erros, 0 ignorados**.
+- Suíte completa: **228 testes, 0 falhas, 0 erros, 0 ignorados**.
+- Banco utilizado: PostgreSQL 17.11 via Testcontainers.
+- Cobertura automatizada relevante: adapter Resend com `MockRestServiceServer` (sucesso, headers, payload, ID, 400/401/403/429/5xx, timeout/indisponibilidade), seleção/configuração com propriedades reais de `application.properties`, e `EmailDispatcher` (após commit, rollback, falha de provedor após commit sem reverter transação, envio sem transação ativa).
+
+#### Smoke test HTTP
+
+- Aplicação executada localmente: `http://localhost:8080` (health check: HTTP 200).
+- Banco utilizado: Supabase de desenvolvimento.
+- Fluxos exercitados e aprovados: autenticação e sessão; aceite de termos e políticas; consulta e atualização do professor; cadastro, consulta e atualização de alunos; criação, consulta e atualização de planos; consulta e exportação de cobranças; listagem de aulas e histórico; prévia, inativação e reativação de alunos; prévia de anonimização e exportação de dados; logout e proteção de sessão após logout.
+- Os endpoints e resultados HTTP estão registrados no relatório desta rodada; este documento mantém apenas o resumo operacional relevante.
+
+#### Entrega real de e-mails
+
+- Cadastro: HTTP 202 (aceitação da operação de negócio).
+- Recuperação de senha: HTTP 202.
+- Reenvio de verificação: HTTP 202.
+- Confirmação de verificação: HTTP 204 (token recebido por e-mail).
+- Usuário confirmou recebimento real do e-mail na caixa autorizada da conta Resend.
+- Diferença registrada: aceitação da operação de negócio não equivale, por si só, à confirmação de entrega pelo provedor; nesta rodada houve confirmação de recebimento pelo usuário na caixa autorizada.
+
+#### Limitações do smoke test
+
+1. Criação, edição, prévia, remarcação, alteração de status e cancelamento de aulas não foram exercitados integralmente via HTTP, pois o backend não expõe endpoint de modalidade necessário para criar uma aula.
+2. A confirmação de recuperação de senha com token novo não foi executada.
+3. Alguns estados específicos de cobrança não foram preparados para validar baixa/cancelamento ponta a ponta.
+4. Os fluxos administrativos/públicos ainda não implementados não foram considerados parte desta rodada.
+
+Esses pontos não são classificados como falhas da implementação.
+
+**Critério geral de conclusão da 2.2:** adaptador Resend REST funcional e seguro; abstração interna e envio após commit preservados; configuração local/hospedada documentada; testes automatizados e CI aprovados; teste real de entrega registrado dentro das limitações do remetente de teste. Envio para destinatários arbitrários permanece condicionado à verificação de domínio próprio.
 
 ### 2.3 — Administração e publicação da página pública
 
@@ -228,7 +308,7 @@ Manter este quadro atualizado ao final de cada etapa:
 |---|---|---|---|
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
-| 2.2 | Não iniciada | — | — |
+| 2.2 | Em QA | 2.2.1–2.2.4 concluídas; 2.2.5–2.2.6 parcialmente concluídas na branch `feature/backend-resend-email` (testes automatizados 21/0/0/0 e 228/0/0/0 em PostgreSQL 17.11/Testcontainers; smoke HTTP local aprovado; entrega real Resend confirmada pelo usuário na caixa autorizada, com verificação 204). | Pendentes: configurar secrets no ambiente hospedado; validar CI no SHA final; revisar/integrar por PR; validar no ambiente hospedado quando configurado; validar cenários não exercitados integralmente via HTTP quando houver condições; limitação `onboarding@resend.dev` até domínio verificado. Não declarar Fase 2.2 integralmente concluída. |
 | 2.3.1 | Não iniciada | — | — |
 | 2.3.2 | Não iniciada | — | — |
 | 2.3.3 | Não iniciada | — | — |
@@ -275,4 +355,6 @@ Ao retomar o trabalho em outra conversa ou ferramenta:
 7. Nunca aplicar migrations no banco compartilhado, fazer merge, publicar ou alterar infraestrutura sem autorização explícita.
 8. Atualizar este roteiro e o inventário técnico ao encerrar cada etapa.
 
-**Próximo passo registrado:** iniciar a etapa **2.2 — Entrega real de e-mails transacionais**, começando pela subetapa **2.2.1 — Seleção e configuração**. Antes de qualquer implementação, avaliar os provedores compatíveis com as restrições de custo, confirmar limites do plano gratuito, domínio/remetente, autenticação, entregabilidade, API/SMTP, região, segurança e comportamento de testes; registrar a escolha explicitamente. Resend permanece apenas candidato, não decisão aprovada. A implementação continuará sendo feita localmente pelo usuário, com prompts e QA assistidos.
+**Etapa 2.2.1 concluída (análise e decisões):** o módulo existente foi inspecionado, incluindo `EmailSender`, `EmailMessage`, `EmailDispatcher`, `NoOpEmailSender`, `EmailsDeConta`, os fluxos de conta, a configuração, o `.env.example`, o `pom.xml` e a infraestrutura de testes. Foram confirmados o envio após commit, o uso de texto puro e a disponibilidade do Spring `RestClient`. Decisões: Resend via API REST; `RESEND_API_KEY`; `EMAIL_PROVIDER=resend`; reutilização de `EMAIL_FROM` (sem `RESEND_FROM`); payload com `text`; preservação dos contratos e fluxos existentes. Testes automatizados usarão mock HTTP e não dependerão de internet ou credenciais reais. O teste real de entrega ficará limitado ao endereço autorizado pela conta Resend enquanto não houver domínio verificado.
+
+**Próximo passo registrado:** concluir pendências externas/de validação da Fase 2.2. A implementação Resend, os testes automatizados (21/0/0/0 e 228/0/0/0), o smoke HTTP local e a entrega real na caixa autorizada da conta Resend foram validados nesta rodada. Faltam: configurar secrets no ambiente hospedado escolhido; validar a CI no SHA final da branch; revisar e integrar a branch por PR; realizar validação no ambiente hospedado quando configurado; validar cenários funcionais não exercitados integralmente via HTTP quando houver condições adequadas (modalidade para aulas, confirmação de recuperação com token novo, estados específicos de cobrança). O envio para destinatários arbitrários permanece condicionado a domínio próprio verificado no Resend. Não declarar a Fase 2.2 integralmente concluída.

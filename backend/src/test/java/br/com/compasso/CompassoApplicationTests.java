@@ -32,7 +32,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "DB_URL=jdbc:postgresql://localhost:5432/compasso_test",
         "DB_USERNAME=test",
         "DB_PASSWORD=test",
-        "spring.flyway.enabled=true"
+        "spring.flyway.enabled=true",
+        "compasso.email.provider=noop"
 })
 class CompassoApplicationTests {
 

@@ -46,7 +46,8 @@ import tools.jackson.databind.ObjectMapper;
  * dados únicos por teste, não por truncamento.</p>
  */
 @SpringBootTest(properties = {
-        "spring.flyway.enabled=true"
+        "spring.flyway.enabled=true",
+        "compasso.email.provider=noop"
 })
 @AutoConfigureMockMvc
 public abstract class AbstractApiIntegrationTest {
