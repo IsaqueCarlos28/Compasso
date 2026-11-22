@@ -180,7 +180,7 @@ Implementado:
 
 Ainda não implementado ou incompleto:
 
-- **E-mail:** adaptador Resend implementado via API REST (`EMAIL_PROVIDER=resend`), com seleção por configuração e testes automatizados sem dependência de internet; a validação de entrega real, QA da etapa e configurações/secrets de deploy permanecem pendentes. `EMAIL_PROVIDER=noop` desativa o envio; a chave real não deve ser versionada.
+- **E-mail:** adaptador Resend implementado via API REST (`EMAIL_PROVIDER=resend`), com seleção por configuração, testes automatizados sem dependência de internet (mock HTTP, seleção/configuração com propriedades reais e `EmailDispatcher` após commit/rollback/falha sem reversão) e suíte backend verde em 22/11/2026 (228 testes, 0 falhas, 0 erros, 0 ignorados, PostgreSQL 17.11/Testcontainers). Pendências: teste real de entrega na caixa autorizada, secrets/configuração do ambiente hospedado e validação da CI no SHA final. `EMAIL_PROVIDER=noop` desativa o envio; a chave real não deve ser versionada.
 - **Página pública:** perfil, modalidades, publicação, consulta pública por slug e analytics. Há apenas estrutura inicial de persistência/consulta de propriedade; os handlers HTTP ainda não existem.
 - **Conta do titular:** exportação de dados e encerramento da conta. As rotas estão no OpenAPI, mas não há implementação correspondente no Backend.
 - **Segurança para hospedagem:** definir origens CORS reais, política final de cookies `SameSite`/`Secure`/domínio e HTTPS conforme a topologia.

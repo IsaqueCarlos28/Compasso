@@ -129,9 +129,9 @@ Escopo inicial:
 - Exceções HTTP do provedor não são encadeadas como causa, evitando vazamento de corpo bruto por logs; mensagens não incluem segredos, tokens, links ou conteúdo de e-mail.
 - Sem retentativa automática indiscriminada; sem `Idempotency-Key`/persistência adicional nesta etapa.
 - `EmailDispatcher` preserva envio após commit e captura `RuntimeException`, sem reverter operação já confirmada.
+- Revisão de segurança da rodada final: `ResendEmailSender` não loga API key, token/link, destinatário ou corpo bruto da resposta; erros HTTP não encadeiam `RestClientResponseException`; erro inesperado não encadeia causa genérica; `EmailDispatcher` registra apenas assunto e exceção segura, sem expor segredos.
 
 **Pendências:**
-- Adicionar/confirmar testes específicos de `EmailDispatcher`: envio após commit; rollback impede envio; falha do provedor após commit não reverte a operação de negócio.
 - Avaliar `Idempotency-Key` somente se surgir necessidade comprovada, sem ampliar escopo agora.
 
 #### 2.2.4 — Integração com fluxos de conta
@@ -160,11 +160,12 @@ Escopo inicial:
 
 **Automatizado (realizado):**
 - Testes unitários do adaptador Resend com mock HTTP (`MockRestServiceServer`) cobrindo sucesso, método/caminho, headers, payload, ID, 400/401/403/429/5xx, timeout e indisponibilidade.
-- Testes de seleção/configuração cobrindo NoOp explícito, Resend explícito, Resend sem chave/remetente, provider ausente/placeholder não resolvido e inicialização de testes sem credenciais reais.
-- Suíte backend com PostgreSQL 17.11/Testcontainers executada na rodada corretiva (ver relatório final desta rodada).
+- Testes de seleção/configuração carregando propriedades reais de `application.properties` via `ApplicationContextRunner`, cobrindo `EMAIL_PROVIDER` ausente/placeholder não resolvido, `EMAIL_PROVIDER` vazio, NoOp explícito, Resend explícito válido, Resend sem chave, Resend sem `EMAIL_FROM`, Resend com `EMAIL_FROM` vazio e falha clara de chave ausente.
+- Testes específicos de `EmailDispatcher` (`EmailDispatcherTest`) cobrindo envio após commit, rollback impede envio, falha do provedor após commit sem reverter transação já confirmada e envio imediato sem transação ativa.
+- Revisão de segurança/erros concluída: sem exposição de API key, tokens/links, corpo bruto Resend ou destinatários sensíveis nos logs; falha de envio não reverte operação já confirmada.
+- Execução em 22/11/2026 (branch `feature/backend-resend-email`, PostgreSQL 17.11/Testcontainers): `.\mvnw.cmd -Dtest="br.com.compasso.shared.email.*Test" test` => **21 testes, 0 falhas, 0 erros, 0 ignorados**; `.\mvnw.cmd test` => **228 testes, 0 falhas, 0 erros, 0 ignorados**.
 
 **Pendências:**
-- Testes específicos de `EmailDispatcher`: envio após commit; rollback impede envio; falha do provedor após commit não reverte a operação de negócio.
 - Teste real com Resend e recebimento na caixa postal autorizada (não apenas aceitação HTTP).
 - Verificação da configuração do ambiente hospedado e seus secrets, quando chegar a etapa apropriada.
 - Validação da CI no SHA final da entrega.
@@ -306,7 +307,7 @@ Manter este quadro atualizado ao final de cada etapa:
 |---|---|---|---|
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
-| 2.2 | Em QA | 2.2.1 concluída; 2.2.2 implementada no commit `465cac9` (branch `feature/backend-resend-email`), com rodada corretiva de QA em andamento. | Pendentes: testes específicos de `EmailDispatcher` (envio após commit, rollback impede envio, falha após commit não reverte negócio); teste real Resend na caixa autorizada; verificação de config/secrets do ambiente hospedado na etapa apropriada; validação da CI no SHA final; limitação `onboarding@resend.dev` até domínio verificado. Não marcar 2.2 como concluída. |
+| 2.2 | Em QA | 2.2.1 concluída; 2.2.2 implementada no commit `465cac9` (branch `feature/backend-resend-email`), com rodadas corretivas de QA em andamento. | Pendentes: teste real Resend na caixa autorizada; verificação de config/secrets do ambiente hospedado na etapa apropriada; validação da CI no SHA final; limitação `onboarding@resend.dev` até domínio verificado. Não marcar 2.2 como concluída. |
 | 2.3.1 | Não iniciada | — | — |
 | 2.3.2 | Não iniciada | — | — |
 | 2.3.3 | Não iniciada | — | — |
@@ -355,4 +356,4 @@ Ao retomar o trabalho em outra conversa ou ferramenta:
 
 **Etapa 2.2.1 concluída (análise e decisões):** o módulo existente foi inspecionado, incluindo `EmailSender`, `EmailMessage`, `EmailDispatcher`, `NoOpEmailSender`, `EmailsDeConta`, os fluxos de conta, a configuração, o `.env.example`, o `pom.xml` e a infraestrutura de testes. Foram confirmados o envio após commit, o uso de texto puro e a disponibilidade do Spring `RestClient`. Decisões: Resend via API REST; `RESEND_API_KEY`; `EMAIL_PROVIDER=resend`; reutilização de `EMAIL_FROM` (sem `RESEND_FROM`); payload com `text`; preservação dos contratos e fluxos existentes. Testes automatizados usarão mock HTTP e não dependerão de internet ou credenciais reais. O teste real de entrega ficará limitado ao endereço autorizado pela conta Resend enquanto não houver domínio verificado.
 
-**Próximo passo registrado:** concluir a rodada corretiva de QA da 2.2.2/2.2.6. A implementação do adaptador Resend e os testes automatizados sem internet já existem na branch; faltam: testes específicos de `EmailDispatcher` (após commit, rollback impede envio, falha após commit não reverte negócio), validação específica dos fluxos de conta com provider real, teste real com Resend na caixa autorizada, verificação de config/secrets do ambiente hospedado na etapa apropriada e validação da CI no SHA final. Não declarar a Fase 2.2 concluída.
+**Próximo passo registrado:** concluir pendências externas/de validação da 2.2.2/2.2.6. A implementação do adaptador Resend, os testes automatizados sem internet, os testes específicos de `EmailDispatcher` e os testes de seleção/configuração com propriedades reais de `application.properties` já existem na branch; falta: teste real com Resend na caixa autorizada, verificação de config/secrets do ambiente hospedado na etapa apropriada, validação da CI no SHA final e, para envio a destinatários arbitrários, verificação de domínio próprio. Não declarar a Fase 2.2 concluída.
