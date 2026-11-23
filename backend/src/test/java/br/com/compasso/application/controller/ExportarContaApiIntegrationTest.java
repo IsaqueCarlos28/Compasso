@@ -140,6 +140,26 @@ class ExportarContaApiIntegrationTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void acceptIncompativel_retorna406ProblemDetail() throws Exception {
+        ContaTeste conta = contaComAceite();
+
+        MvcResult resultado = mockMvc.perform(post(CAMINHO)
+                .session(conta.sessao())
+                .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", conta.csrf().token()))
+                .header("X-XSRF-TOKEN", conta.csrf().token())
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("senha", SENHA_PADRAO))))
+                .andExpect(status().isNotAcceptable())
+                .andReturn();
+
+        assertThat(resultado.getResponse().getContentType()).contains("application/problem+json");
+        var body = json(resultado);
+        assertThat(body.get("status").asInt()).isEqualTo(406);
+        assertThat(body.get("code").asText()).isEqualTo("NOT_ACCEPTABLE");
+    }
+
+    @Test
     void naoExpoeDadosDeOutroProfessor() throws Exception {
         ContaTeste contaA = contaComAceite();
         ContaTeste contaB = contaComAceite();

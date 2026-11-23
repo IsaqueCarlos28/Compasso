@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -90,6 +91,16 @@ public class GlobalExceptionHandler {
                 "O método HTTP não é suportado por este recurso.", List.of());
 
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(problema);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ProblemDetail> tratarMidiaNaoAceitavel(HttpMediaTypeNotAcceptableException ex,
+            HttpServletRequest request) {
+        ProblemDetail problema = ProblemDetailFactory.criar(request, HttpStatus.NOT_ACCEPTABLE,
+                ErrorCodes.NOT_ACCEPTABLE, ProblemDetailFactory.tituloDe(HttpStatus.NOT_ACCEPTABLE),
+                "O tipo de mídia solicitado não é suportado por este recurso.", List.of());
+
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).body(problema);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
