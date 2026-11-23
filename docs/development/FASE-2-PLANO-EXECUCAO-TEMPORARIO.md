@@ -231,11 +231,13 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 
 #### 2.3.3 — Revisão de consistência da administração
 
-**Estado:** Em análise.
+**Estado:** Concluída.
 
-- Conferir coerência entre consulta, snapshot de publicação, persistência e SPEC.
-- Conferir datas de atualização de valores, estado publicado e modalidades.
-- Validar contrato OpenAPI e cenários de regressão.
+- Revisão transversal realizada; inconsistências identificadas e corrigidas em rodada própria.
+- Correção bloqueadora: publicação com `mostrarValores=false` preserva `valor` e `valorAtualizadoEm` persistidos; resposta/GET continuam ocultando por `null`.
+- Correções importantes: colisão de slug tratada explicitamente (checagem preventiva + identificação da constraint `uq_perfil_slug`), GET administrativo com perfil ausente mantém 500 e OpenAPI documenta `500` Problem Details, validação de `valor` com `@Digits(integer=8,fraction=2)` para `NUMERIC(10,2)`.
+- Ajustes secundários: código de validação para ID duplicado de modalidade padronizado como `DUPLICATE_VALUE`; `existsBySlug` removido em favor de `findBySlug`; pré-condição documentada em `ProfessorService.atualizarCanaisPublicos`.
+- Validação: testes `pagina_publica` 40/0/0/0; suíte completa backend 271/0/0/0 (PostgreSQL 17.11/Testcontainers); OpenAPI lint válido (8 warnings preexistentes).
 
 **Critério de conclusão:** fluxo administrativo completo consistente com as decisões aprovadas e coberto por testes.
 
@@ -346,7 +348,7 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.3.0 | Concluída | `19c9876` feat(pagina-publica): criar perfil publico inicial no cadastro; `3c9f780` test(pagina-publica): cobrir criacao inicial e backfill do perfil publico (branch `feature/backend-perfil-publico-inicial`) | Integrada na sequência da Fase 2.3; sem merge em `main`/PR nesta rodada. |
 | 2.3.1 | Concluída | `fd7ead2` feat(pagina-publica): consultar perfil publico administrativo; `ea6c8c9` test(pagina-publica): cobrir GET administrativo do perfil publico (branch `feature/backend-perfil-publico-inicial`) | GET administrativo validado; sem merge em `main`/PR nesta rodada. |
 | 2.3.2 | Concluída | Implementação: `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback. Correções QA: `9a68cdc` fix(pagina-publica): validar limites de publicação; `e366726` test(pagina-publica): cobrir presença e atualização de valores; `c13fab3` docs(pagina-publica): alinhar contrato e plano da fase 2.3; `c0a01cb` docs(pagina-publica): finalizar ajustes documentais do QA. | Aprovação técnica concedida após revisão e correções; entrega permanece na branch `feature/backend-perfil-publico-inicial`, sem PR/merge na `main`. |
-| 2.3.3 | Em análise | — | Revisão transversal de consistência em andamento nesta rodada; sem implementação corretiva. |
+| 2.3.3 | Concluída | Análise: `b68470c` docs(plano-fase-2): registrar revisao transversal da fase 2.3.3. Correções: `909d8f9` fix(pagina-publica): preservar valores ocultos e validar slug e preco; `bf2da68` test(pagina-publica): cobrir correcoes da revisao transversal 2.3.3; `332b0d7` docs(api): documentar erro interno no GET de perfil publico. | Bloqueadora/importantes resolvidas e validadas (pagina_publica 40/0/0/0; suíte 271/0/0/0; OpenAPI lint válido, 8 warnings preexistentes). Ressalva não bloqueante: cenário viável de outra violação de integridade não-slug não foi isolado em teste de integração; tratamento no código distingue explicitamente `uq_perfil_slug`. Sem PR/merge na `main`. |
 | 2.4 | Não iniciada | — | — |
 | 2.5 | Não iniciada | — | — |
 | 2.6 | Não iniciada | — | — |
