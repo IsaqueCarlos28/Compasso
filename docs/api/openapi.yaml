@@ -968,7 +968,7 @@ paths:
           schema: { type: string, minLength: 1 }
       responses:
         '200':
-          description: Conteúdo explicitamente publicado; nunca inclui dados de alunos. Quando mostrarValores=false, a resposta não disponibiliza valores nem datas de atualização das modalidades.
+          description: Conteúdo explicitamente publicado; nunca inclui dados de alunos. Quando mostrarValores=false, a resposta retorna valor e valorAtualizadoEm como null nas modalidades.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicPage' }
@@ -1351,7 +1351,7 @@ components:
         formaPagamento: { type: [string, 'null'], maxLength: 30 }
     PublicPage:
       type: object
-      description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente. Quando mostrarValores=false, as modalidades não disponibilizam valor nem valorAtualizadoEm. Não expõe propriedades exclusivamente administrativas.
+      description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente. Quando mostrarValores=false, as modalidades retornam valor e valorAtualizadoEm como null. Não expõe propriedades exclusivamente administrativas.
       additionalProperties: false
       required: [nome, razaoSocial, cnpj, titulo, apresentacao, modalidades, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, whatsappNumero, whatsappMensagem]
       properties:
@@ -1426,16 +1426,16 @@ components:
         publicada: { type: boolean }
     ModalidadePublicada:
       type: object
-      description: Modalidade da consulta pública. Inclui somente modalidades publicadas. Quando mostrarValores=true, valor e valorAtualizadoEm são disponibilizados conforme os dados persistidos. Quando mostrarValores=false, valor e valorAtualizadoEm não devem ser disponibilizados na resposta.
+      description: Modalidade da consulta pública. Inclui somente modalidades publicadas. Os campos valor e valorAtualizadoEm permanecem presentes na resposta; quando mostrarValores=false, são retornados como null. Quando mostrarValores=true, retornam os valores persistidos ou null quando inexistentes.
       additionalProperties: false
-      required: [id, nome, formato, descricao, duracaoMinutos, publicada]
+      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, maxLength: 100 }
         formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0, description: Presente somente quando mostrarValores=true; ausente quando mostrarValores=false. }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time, description: Presente somente quando mostrarValores=true; ausente quando mostrarValores=false. }
+        valor: { type: [number, 'null'], minimum: 0, description: "Sempre presente. Quando mostrarValores=false, retorna null. Quando mostrarValores=true, retorna o valor persistido ou null quando inexistente." }
+        valorAtualizadoEm: { type: [string, 'null'], format: date-time, description: "Sempre presente. Quando mostrarValores=false, retorna null. Quando mostrarValores=true, retorna a data persistida ou null quando inexistente." }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
         publicada: { type: boolean, const: true }
     ModalidadePublicacao:
