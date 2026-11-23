@@ -290,7 +290,7 @@ Escopo:
 - Professor/conta.
 - Alunos.
 - Planos de pagamento.
-- Financeiro (registros financeiros do titular dentro do escopo a detalhar na etapa 2.6.1).
+- Financeiro (registros de cobrança do titular, conforme o mapeamento fechado na etapa 2.6.1).
 
 **Fora do escopo:**
 - Agenda como conjunto independente de dados.
