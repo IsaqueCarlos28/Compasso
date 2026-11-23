@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.compasso.aluno.dto.AlunoCreateRequest;
 import br.com.compasso.aluno.dto.AlunoCsv;
+import br.com.compasso.aluno.dto.AlunoExportacaoDados;
 import br.com.compasso.aluno.dto.AlunoPatchRequest;
 import br.com.compasso.aluno.dto.ResponsavelLegalPatchRequest;
 import br.com.compasso.aluno.dto.ResponsavelLegalRequest;
@@ -107,6 +108,19 @@ public class AlunoService {
         }
         return alunoRepository.findByProfessorIdAndNomeContainingIgnoreCaseAndAtivo(professor.getId(), filtroNome,
                 somenteAtivos, pageable);
+    }
+
+    /** Exportação RF44: todos os alunos do professor, qualquer estado, ordem determinística. */
+    @Transactional(readOnly = true)
+    public List<AlunoExportacaoDados> listarDadosExportacao(UUID usuarioId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        return alunoRepository.listarDadosExportacaoPorProfessorId(professor.getId());
+    }
+
+    /** Exportação RF44: todos os alunos do professor por id já resolvido no escopo autenticado. */
+    @Transactional(readOnly = true)
+    public List<AlunoExportacaoDados> listarDadosExportacaoPorProfessorId(UUID professorId) {
+        return alunoRepository.listarDadosExportacaoPorProfessorId(professorId);
     }
 
     @Transactional(readOnly = true)

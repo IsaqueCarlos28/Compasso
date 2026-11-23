@@ -26,8 +26,10 @@ import br.com.compasso.aluno.service.AlunoService;
 import java.math.BigDecimal;
 import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
 import br.com.compasso.financeiro.dto.CobrancaCsv;
+import br.com.compasso.financeiro.dto.CobrancaExportacaoDados;
 import br.com.compasso.financeiro.dto.CobrancaResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
+import br.com.compasso.financeiro.dto.PlanoPagamentoExportacaoDados;
 import br.com.compasso.financeiro.dto.PlanoPatchRequest;
 import br.com.compasso.financeiro.dto.PlanoResponse;
 import br.com.compasso.financeiro.entity.Cobranca;
@@ -661,6 +663,18 @@ public class FinanceiroService implements GeracaoCobrancaService {
         if (resultado.isEmpty()) {
             throw Exceptions.naoEncontrado("Aula não encontrada.");
         }
+    }
+
+    /** Exportação RF44: todos os planos do professor, ativos e encerrados, ordem determinística. */
+    @Transactional(readOnly = true)
+    public List<PlanoPagamentoExportacaoDados> listarPlanosParaExportacao(UUID professorId) {
+        return planoRepository.listarDadosExportacaoPorProfessorId(professorId);
+    }
+
+    /** Exportação RF44: todas as cobranças do professor, qualquer status persistido, ordem determinística. */
+    @Transactional(readOnly = true)
+    public List<CobrancaExportacaoDados> listarCobrancasParaExportacao(UUID professorId) {
+        return cobrancaRepository.listarDadosExportacaoPorProfessorId(professorId);
     }
 
     /** Exporta cobranças pagas de um mês em CSV após confirmar a senha (RF39). */

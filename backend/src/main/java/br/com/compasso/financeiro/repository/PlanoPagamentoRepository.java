@@ -35,4 +35,17 @@ public interface PlanoPagamentoRepository extends JpaRepository<PlanoPagamento, 
     List<PlanoPagamento> findByAlunoIdAndProfessorIdForUpdate(@Param("alunoId") UUID alunoId, @Param("professorId") UUID professorId);
 
     List<PlanoPagamento> findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano periodicidade);
+
+    /** Exportação RF44: todos os planos do professor, ativos e encerrados, ordem determinística. */
+    @Query("""
+            select new br.com.compasso.financeiro.dto.PlanoPagamentoExportacaoDados(
+                p.id, p.professorId, p.alunoId, p.periodicidade, p.valor,
+                p.diaVencimento, p.prazoVencimentoDias, p.inicioEm, p.encerradoEm,
+                p.criadoEm, p.atualizadoEm)
+            from PlanoPagamento p
+            where p.professorId = :professorId
+            order by p.id asc
+            """)
+    List<br.com.compasso.financeiro.dto.PlanoPagamentoExportacaoDados> listarDadosExportacaoPorProfessorId(
+            @Param("professorId") UUID professorId);
 }

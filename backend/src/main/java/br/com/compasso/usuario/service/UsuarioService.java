@@ -43,6 +43,13 @@ public class UsuarioService {
                 .orElseThrow(() -> Exceptions.naoEncontrado("Conta não encontrada."));
     }
 
+    /** Exportação RF44: e-mail de acesso sem expor a entidade Usuario/senhaHash. */
+    @Transactional(readOnly = true)
+    public String obterEmailPorId(UUID id) {
+        return usuarioRepository.findEmailById(id)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Conta não encontrada."));
+    }
+
     @Transactional
     public Usuario criarConta(String emailNormalizado, String senha) {
         PasswordPolicy.validar(senha);

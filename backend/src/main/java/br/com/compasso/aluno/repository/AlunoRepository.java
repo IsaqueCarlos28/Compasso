@@ -1,5 +1,6 @@
 package br.com.compasso.aluno.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,4 +31,16 @@ public interface AlunoRepository extends JpaRepository<Aluno, AlunoId> {
 
     Page<Aluno> findByProfessorIdAndNomeContainingIgnoreCaseAndAtivo(UUID professorId, String nome, boolean ativo,
             Pageable pageable);
+
+    /** Exportação RF44: todos os alunos do professor, qualquer estado, ordem determinística. */
+    @Query("""
+            select new br.com.compasso.aluno.dto.AlunoExportacaoDados(
+                a.id, a.professorId, a.nome, a.telefone, a.email, a.dataNascimento, a.observacoes,
+                a.responsavelNome, a.responsavelContato, a.responsavelInformadoEm,
+                a.ativo, a.inativadoEm, a.anonimizadoEm, a.criadoEm, a.atualizadoEm)
+            from Aluno a
+            where a.professorId = :professorId
+            order by a.id asc
+            """)
+    List<br.com.compasso.aluno.dto.AlunoExportacaoDados> listarDadosExportacaoPorProfessorId(@Param("professorId") UUID professorId);
 }
