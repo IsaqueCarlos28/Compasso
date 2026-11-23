@@ -314,16 +314,20 @@ Escopo:
 - Confirmar as fontes normativas e os Services públicos existentes nos módulos usuario, professor, aluno e financeiro.
 - Mapear os dados e relações exportáveis sem presumir acesso a Repositories de outros módulos.
 - Identificar o tratamento de alunos inativos/anonimizados, planos encerrados e cobranças pagas, pendentes ou canceladas, sem inventar filtros.
+- Registrar a correção transversal do RF40 como pré-requisito da exportação completa: anonimização deve limpar `AULA.observacoes` e `PAGAMENTO.descricao`, além dos dados pessoais do aluno, preservando aulas, planos e cobranças.
 - Revisar reautenticação, isolamento por professor, transação read-only e consistência do snapshot.
 - Registrar riscos de CSV Injection e compatibilidade com planilhas.
 - Não depender da implementação da Fase 2.5; a análise da 2.6 pode avançar em paralelo.
 
 **Critério de conclusão:** fontes, serviços, relações, lacunas e riscos mapeados; decisões pendentes identificadas sem inferências.
 
+**Pré-requisito técnico obrigatório — correção do RF40:** antes de concluir a exportação RF44 com descrições financeiras, implementar e testar a anonimização transversal. O caso de uso deve ser coordenado em `application`, com operações próprias em `aluno`, `agenda` e `financeiro`, em uma única transação, respeitando a ordem de locks existente. Deve limpar `AULA.observacoes` e `PAGAMENTO.descricao`, preservando os registros históricos e seus vínculos. Não alterar migrations. Cobrir atomicidade/rollback, isolamento por professor e repetição da operação. Essa correção deve ser tratada como trabalho de pré-requisito da Fase 2.6, antes da implementação da exportação; não confundir com a implementação do RF44.
+
 #### 2.6.1 — Especificação documental do CSV
 - Definir o catálogo de tipos de registro e o mapeamento de campos de cada categoria aprovada.
 - Definir IDs e referências relacionais necessários para interpretar os registros.
 - Definir regras para estados históricos, registros anonimizados e dados financeiros relacionados a aulas.
+- Incluir `PAGAMENTO.descricao` somente após a correção transversal do RF40 estar implementada e coberta por testes; até lá, não considerar esse campo seguro para exportação.
 - Fixar convenções de serialização e segurança: cabeçalho, ordem, delimitador, encoding/BOM, CRLF, datas, valores monetários, nulos, escaping RFC 4180 e neutralização de fórmulas.
 - Atualizar SPEC e OpenAPI somente no necessário, preservando o contrato HTTP existente.
 
@@ -351,6 +355,7 @@ Escopo:
 - Cobrir senha válida/inválida, sessão ausente, aceite pendente e preservação da sessão.
 - Cobrir isolamento entre professores e ausência de vazamento de categorias excluídas.
 - Cobrir contas sem dados, estados históricos e relações entre registros.
+- Confirmar que descrições de cobranças associadas a alunos anonimizados já foram limpas pelo RF40, sem perda dos registros financeiros.
 - Cobrir acentos, aspas, delimitadores, quebras de linha, nulos, valores monetários e CSV Injection.
 - Comprovar ausência de escrita no banco e comportamento em falha/rollback.
 - Validar consistência transacional e concorrência com PostgreSQL 17.11/Testcontainers.
