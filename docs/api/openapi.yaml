@@ -1010,6 +1010,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /publico/perfil/publicacao:
     post:
       tags: [Página pública]
@@ -1462,6 +1463,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
       description: Conflito com o estado atual ou regra de negócio.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InternalServerError:
+      description: Erro interno inesperado.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
