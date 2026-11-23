@@ -203,7 +203,7 @@ public class ExportacaoContaCsvSerializer {
 
     /**
      * Neutraliza fórmula em campo textual antes do escaping RFC 4180. Inspeciona o
-     * primeiro caractere significativo, ignorando espaços Unicode (isWhitespace/isSpaceChar),
+     * primeiro code point significativo, ignorando espaços Unicode (isWhitespace/isSpaceChar),
      * controles ISO e caracteres Unicode FORMAT anteriores, exceto gatilhos perigosos.
      * Não é garantia universal para todos os produtos de planilha.
      */
@@ -211,13 +211,14 @@ public class ExportacaoContaCsvSerializer {
         if (valor == null || valor.isEmpty()) {
             return "";
         }
-        for (int i = 0; i < valor.length(); i++) {
-            char c = valor.charAt(i);
-            if (GATILHOS_FORMULA.indexOf(c) >= 0) {
+        for (int i = 0; i < valor.length(); ) {
+            int codePoint = valor.codePointAt(i);
+            if (GATILHOS_FORMULA.indexOf(codePoint) >= 0) {
                 return "'" + valor;
             }
-            if (Character.isWhitespace(c) || Character.isSpaceChar(c)
-                    || Character.isISOControl(c) || Character.getType(c) == Character.FORMAT) {
+            if (Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint)
+                    || Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.FORMAT) {
+                i += Character.charCount(codePoint);
                 continue;
             }
             return valor;

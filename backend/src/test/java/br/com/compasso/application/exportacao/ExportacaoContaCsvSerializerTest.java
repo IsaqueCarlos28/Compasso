@@ -225,6 +225,47 @@ class ExportacaoContaCsvSerializerTest {
     }
 
     @Test
+    void neutralizaFormulaAposCaractereFormatSuplementar() {
+        int codePoint = 0xE0001; // LANGUAGE TAG, categoria FORMAT (Cf), suplementar
+        assertThat(Character.getType(codePoint)).isEqualTo(Character.FORMAT);
+        assertThat(Character.isSupplementaryCodePoint(codePoint)).isTrue();
+
+        String formatSuplementar = new String(Character.toChars(codePoint));
+        String valor = formatSuplementar + "=1+1";
+
+        assertThat(serializer.neutralizarTexto(valor)).isEqualTo("'" + valor);
+    }
+
+    @Test
+    void naoNeutralizaTextoComumAposCaractereFormatSuplementar() {
+        int codePoint = 0xE0001; // LANGUAGE TAG, categoria FORMAT (Cf), suplementar
+        assertThat(Character.getType(codePoint)).isEqualTo(Character.FORMAT);
+
+        String formatSuplementar = new String(Character.toChars(codePoint));
+        String valor = formatSuplementar + "texto comum";
+
+        assertThat(serializer.neutralizarTexto(valor)).isEqualTo(valor);
+    }
+
+    @Test
+    void preservaCaracteresSuplementaresNoConteudoExportado() throws Exception {
+        String musicalSymbol = new String(Character.toChars(0x1D11E)); // MUSICAL SYMBOL G CLEF
+        String valor = "nota " + musicalSymbol + " ok";
+        AlunoExportacaoDados aluno = new AlunoExportacaoDados(
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000003"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000001"),
+                "Aluno", "11999990000", "aluno@exemplo.test",
+                LocalDate.parse("2010-05-20"), valor,
+                null, null, null, true, null, null,
+                Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-01T00:00:00Z"));
+
+        String csv = csv(professor(), "conta@exemplo.test", List.of(aluno), List.of(), List.of());
+        CSVRecord registro = registroPorTipo(csv, "ALUNO");
+
+        assertThat(registro.get("observacoes")).isEqualTo(valor);
+    }
+
+    @Test
     void telefoneComMaisENaoRemoveProtecaoMasCamposCanonicosNaoSaoNeutralizados() throws Exception {
         AlunoExportacaoDados aluno = new AlunoExportacaoDados(
                 UUID.fromString("019b9f2d-0000-7000-8000-000000000003"),
