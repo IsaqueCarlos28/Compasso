@@ -110,9 +110,9 @@ Não criar outro cliente HTTP, não espalhar `fetch` pelas páginas e não imple
 
 ## 4. Organização em três frentes
 
-Os nomes abaixo identificam os três participantes e a frente principal sugerida para cada um. A atribuição pode ser ajustada pela equipe; o que não deve mudar sem coordenação é a propriedade dos módulos e os limites de arquivos compartilhados.
+Os nomes abaixo identificam os três participantes e a frente principal sugerida para cada um. A atribuição pode ser ajustada pela equipe; o que não deve mudar sem coordenação é a propriedade dos módulos e os limites de arquivos compartilhados. Conforme a prioridade individual já definida, Isaque mantém sua trilha de conclusão do Backend antes de assumir implementação funcional do Frontend. Isso não impede Caue e Lise de iniciar e avançar suas frentes em paralelo.
 
-### Frente A — Isaque: acesso, estrutura global, professor e página pública
+### Frente A — Caue: acesso, estrutura global, professor e página pública
 
 **Responsabilidade principal:** fluxos de identidade e estrutura de navegação, perfil do professor e experiência pública.
 
@@ -143,7 +143,7 @@ Limites de propriedade:
 - Não deve implementar as telas de alunos, agenda ou financeiro.
 - Não deve criar Providers globais preventivamente; criar somente quando sessão/identidade realmente precisarem ser compartilhadas.
 
-### Frente B — Caue: alunos, planos e operações financeiras
+### Frente B — Lise: alunos, planos e operações financeiras
 
 **Responsabilidade principal:** gestão de alunos e ciclo financeiro administrativo.
 
@@ -175,7 +175,7 @@ Limites de propriedade:
 - Não deve alterar AdminLayout, roteamento global ou o cliente HTTP central sem coordenação.
 - Pode propor componentes reutilizáveis, mas a inclusão na biblioteca compartilhada deve ser revisada em conjunto.
 
-### Frente C — Lise: agenda, indicadores e fluxos operacionais de aula
+### Frente C — Isaque (após concluir sua trilha individual de Backend): agenda, indicadores e fluxos operacionais de aula
 
 **Responsabilidade principal:** agenda do professor e visualizações operacionais relacionadas.
 
