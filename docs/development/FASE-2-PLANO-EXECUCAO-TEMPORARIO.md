@@ -2,16 +2,29 @@
 
 > **Status:** planejamento operacional temporário  
 > **Data de referência:** 22/11/2026  
-> **Base:** `main` após o merge da PR #28 (`612478a4e3ef0db03dee305a680f8c39ce29727b`)  
+> **Base:** `origin/main` após o merge da PR #29 (`92f49cea3c11f3dffefc75b0e106a220e1a8c89f`); PR #28 já integrada anteriormente (`612478a4e3ef0db03dee305a680f8c39ce29727b`)  
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
 
 Registrar a decomposição da Fase 2 em entregas pequenas, verificáveis e com foco único, para preservar a continuidade do trabalho entre sessões e ferramentas de IA.
 
-A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #28. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
+A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #29, mantendo a base já registrada anteriormente. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
 
 Este arquivo é um **roteiro temporário de execução**, não uma nova fonte de requisitos. Em caso de divergência, não inventar comportamento: interromper o trecho afetado, localizar a fonte normativa (SPEC, A14, decisão registrada e/ou OpenAPI) e solicitar decisão quando necessário.
+
+## 1.1. Sequência individual de foco do projeto
+
+Esta sequência organiza o foco individual do desenvolvimento; não determina a ordem de trabalho da equipe.
+
+1. **Concluir funcionalmente o Backend:** revisar o estado integrado e concluir as operações pendentes, incluindo os fluxos de conta/e-mail, perfil do professor e página pública.
+2. **Fechamento técnico e integração:** revisar OpenAPI e SPECs; validar CORS, CSRF, cookies e sessões; resolver a migration V5 no Supabase Dev somente após conferência e autorização explícita; executar testes integrados, regressão e verificações de segurança aplicáveis.
+3. **Docker e conteinerização:** preparar Dockerfiles, Docker Compose, configuração por ambiente e validar a aplicação conteinerizada.
+4. **CD e preparação do deploy:** preparar build e publicação de artefatos versionados, pipeline, secrets/variáveis, health checks, smoke tests e procedimento de rollback.
+5. **Deploy de produção:** realizar somente na preparação para a apresentação e entrega do PI, conforme a SDA-010, mediante aprovação/acionamento explícito.
+6. **Desenvolvimento funcional do Frontend:** concentrar o foco individual no Frontend após a conclusão do Backend, consumindo a API concluída e disponibilizada.
+
+Enquanto o Backend é finalizado, UX/UI, protótipos e planejamento visual do Frontend podem avançar em paralelo. Essa sequência não antecipa a implementação funcional das telas. Backend pronto para consumo pelo Frontend não significa publicação em produção; Docker e CD são preparados antes, e o deploy de produção permanece reservado à janela definida pela SDA-010.
 
 ## 2. Princípios de execução
 
@@ -49,7 +62,7 @@ Se a análise encontrar requisito contraditório, migration inesperada, dependê
 **Natureza:** análise e planejamento; não é uma etapa de implementação funcional.
 
 Atividades:
-- Confirmar o estado atual de `main` após as PRs #25–#28.
+- Confirmar o estado atual de `main` após as PRs #25–#29.
 - Conferir `IMPLEMENTATION-STATUS.md`, README do Backend, SPECs relevantes, A14 v3.4, migrations e `docs/api/openapi.yaml`.
 - Verificar novamente, no código, quais handlers/serviços/testes realmente faltam; não presumir que o inventário anterior continua integralmente atualizado.
 - Mapear cada endpoint pendente à SPEC e aos critérios de aceite.
@@ -178,7 +191,18 @@ Esses pontos não são classificados como falhas da implementação.
 
 Esta frente deve ser dividida para evitar misturar consulta, publicação transacional e validações.
 
+#### 2.3.0 — Garantia do perfil inicial
+
+**Estado:** concluída.
+
+- Garantir a criação do perfil público inicial no cadastro do professor e backfill para professores existentes, conforme migrations e serviços da Fase 2.3.0.
+- Preservar atomicidade do cadastro e idempotência do backfill.
+
+**Critério de conclusão:** perfil público inicial criado de forma consistente para professores novos e existentes; testes e regressão aprovados.
+
 #### 2.3.1 — Consulta autenticada da configuração: `GET /publico/perfil`
+
+**Estado:** concluída.
 
 - Consultar a configuração editorial e modalidades do professor autenticado.
 - Compor a resposta com os canais públicos de contato mantidos no módulo `professor`, conforme a SPEC.
@@ -188,6 +212,13 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 **Critério de conclusão:** resposta administrativa correta para o titular, sem dados de outros professores ou campos internos, com testes de autorização e contrato.
 
 #### 2.3.2 — Publicação do snapshot: `POST /publico/perfil/publicacao`
+
+**Estado:** Concluída.
+
+- Implementação da publicação realizada na branch `feature/backend-perfil-publico-inicial`.
+- Correções da primeira rodada de QA implementadas; commits `9a68cdc`, `e366726` e `c13fab3` registram as correções e a atualização documental.
+- A implementação e as correções passaram pela revisão técnica.
+- A entrega continua na branch `feature/backend-perfil-publico-inicial`, ainda sem PR/merge.
 
 - Receber o snapshot completo aprovado pelo usuário.
 - Validar perfil, modalidades e canais públicos.
@@ -200,11 +231,24 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 
 #### 2.3.3 — Revisão de consistência da administração
 
-- Conferir coerência entre consulta, snapshot de publicação, persistência e SPEC.
-- Conferir datas de atualização de valores, estado publicado e modalidades.
-- Validar contrato OpenAPI e cenários de regressão.
+**Estado:** Concluída.
+
+- Revisão transversal realizada; inconsistências identificadas e corrigidas em rodada própria.
+- Correção bloqueadora: publicação com `mostrarValores=false` preserva `valor` e `valorAtualizadoEm` persistidos; resposta/GET continuam ocultando por `null`.
+- Correções importantes: colisão de slug tratada explicitamente (checagem preventiva + identificação da constraint `uq_perfil_slug`), GET administrativo com perfil ausente mantém 500 e OpenAPI documenta `500` Problem Details, validação de `valor` com `@Digits(integer=8,fraction=2)` para `NUMERIC(10,2)`.
+- Ajustes secundários: código de validação para ID duplicado de modalidade padronizado como `DUPLICATE_VALUE`; `existsBySlug` removido em favor de `findBySlug`; pré-condição documentada em `ProfessorService.atualizarCanaisPublicos`.
+- Validação: testes `pagina_publica` 40/0/0/0; suíte completa backend 271/0/0/0 (PostgreSQL 17.11/Testcontainers); OpenAPI lint válido (8 warnings preexistentes).
 
 **Critério de conclusão:** fluxo administrativo completo consistente com as decisões aprovadas e coberto por testes.
+
+**Decisão aprovada após a revisão transversal — separação de visibilidade administrativa e pública:**
+
+- O GET autenticado `GET /publico/perfil` deve retornar os valores e as datas de atualização efetivamente persistidos para todas as modalidades do professor, independentemente de `mostrarValores`. A resposta alimenta o editor e permite reconstruir o snapshot completo após recarregar a página.
+- A consulta pública `GET /publico/{slug}` continua respeitando `mostrarValores`: quando falso, deve retornar `valor=null` e `valorAtualizadoEm=null` (ou a representação pública equivalente já definida no contrato), sem disponibilizar os preços ao visitante.
+- A regra `mostrarValores` controla a exposição pública, não a capacidade do titular autenticado de consultar e administrar seus próprios dados.
+- A publicação continua preservando os preços persistidos quando `mostrarValores=false`; não apagar nem sobrescrever esses valores apenas por estarem ocultos publicamente.
+- Esta decisão não altera banco, migrations, payload de publicação ou persistência. Antes de implementar a consulta pública da Fase 2.4, atualizar a SPEC `docs/specs/pagina-publica.md` e o OpenAPI para separar explicitamente os DTOs/ schemas administrativo e público. Não reutilizar um schema de modalidade com semânticas diferentes sem documentar a distinção.
+- O comportamento anterior da resposta administrativa, que ocultava preços quando `mostrarValores=false`, fica substituído por esta decisão.
 
 **Nota de responsabilidade:** a prévia é estado temporário no Frontend. Esta trilha de Backend não deve criar persistência ou endpoint para prévia.
 
@@ -215,7 +259,7 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 Escopo:
 - Compor DTO a partir de dados públicos do professor, perfil e modalidades publicadas.
 - Retornar somente conteúdo efetivamente publicado.
-- Respeitar `mostrar_valores` e as regras de exibição de preço/data de atualização.
+- Respeitar `mostrar_valores` exclusivamente na representação pública: quando falso, não disponibilizar `valor` nem `valor_atualizado_em` ao visitante. O GET administrativo autenticado mantém acesso aos valores persistidos para edição.
 - Expor apenas campos explicitamente permitidos; nunca dados de alunos, responsáveis, agenda, pagamentos, credenciais ou atributos internos.
 - Validar slug inexistente/não publicado, URLs e conteúdo conforme SPEC.
 - Testar isolamento entre professores e ausência de vazamento de dados.
@@ -289,14 +333,15 @@ Atividades:
 | 1 | 2.0 | Preparação e delimitação |
 | 2 | 2.1 | `PATCH /professor` |
 | 3 | 2.2 | E-mail transacional real |
-| 4 | 2.3.1 | Consulta administrativa da página |
-| 5 | 2.3.2 | Publicação transacional |
-| 6 | 2.3.3 | Revisão de consistência |
-| 7 | 2.4 | Consulta pública por slug |
-| 8 | 2.5 | Analytics |
-| 9 | 2.6 | Exportação da conta |
-| 10 | 2.7 | Encerramento da conta |
-| 11 | 2.8 | Regressão e fechamento |
+| 4 | 2.3.0 | Garantia do perfil inicial |
+| 5 | 2.3.1 | Consulta administrativa da página |
+| 6 | 2.3.2 | Publicação transacional |
+| 7 | 2.3.3 | Revisão de consistência |
+| 8 | 2.4 | Consulta pública por slug |
+| 9 | 2.5 | Analytics |
+| 10 | 2.6 | Exportação da conta |
+| 11 | 2.7 | Encerramento da conta |
+| 12 | 2.8 | Regressão e fechamento |
 
 A sequência acima é a ordem de foco individual proposta para este plano. Dependências técnicas descobertas na etapa 2.0 podem justificar reordenamento, desde que a mudança seja registrada e não contrarie decisões aprovadas.
 
@@ -309,9 +354,10 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
 | 2.2 | Em QA | 2.2.1–2.2.4 concluídas; 2.2.5–2.2.6 parcialmente concluídas na branch `feature/backend-resend-email` (testes automatizados 21/0/0/0 e 228/0/0/0 em PostgreSQL 17.11/Testcontainers; smoke HTTP local aprovado; entrega real Resend confirmada pelo usuário na caixa autorizada, com verificação 204). | Pendentes: configurar secrets no ambiente hospedado; validar CI no SHA final; revisar/integrar por PR; validar no ambiente hospedado quando configurado; validar cenários não exercitados integralmente via HTTP quando houver condições; limitação `onboarding@resend.dev` até domínio verificado. Não declarar Fase 2.2 integralmente concluída. |
-| 2.3.1 | Não iniciada | — | — |
-| 2.3.2 | Não iniciada | — | — |
-| 2.3.3 | Não iniciada | — | — |
+| 2.3.0 | Concluída | `19c9876` feat(pagina-publica): criar perfil publico inicial no cadastro; `3c9f780` test(pagina-publica): cobrir criacao inicial e backfill do perfil publico (branch `feature/backend-perfil-publico-inicial`) | Integrada na sequência da Fase 2.3; sem merge em `main`/PR nesta rodada. |
+| 2.3.1 | Concluída | `fd7ead2` feat(pagina-publica): consultar perfil publico administrativo; `ea6c8c9` test(pagina-publica): cobrir GET administrativo do perfil publico (branch `feature/backend-perfil-publico-inicial`) | GET administrativo validado; sem merge em `main`/PR nesta rodada. |
+| 2.3.2 | Concluída | Implementação: `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback. Correções QA: `9a68cdc` fix(pagina-publica): validar limites de publicação; `e366726` test(pagina-publica): cobrir presença e atualização de valores; `c13fab3` docs(pagina-publica): alinhar contrato e plano da fase 2.3; `c0a01cb` docs(pagina-publica): finalizar ajustes documentais do QA. | Aprovação técnica concedida após revisão e correções; entrega permanece na branch `feature/backend-perfil-publico-inicial`, sem PR/merge na `main`. |
+| 2.3.3 | Concluída | Análise: `b68470c` docs(plano-fase-2): registrar revisao transversal da fase 2.3.3. Correções: `909d8f9` fix(pagina-publica): preservar valores ocultos e validar slug e preco; `bf2da68` test(pagina-publica): cobrir correcoes da revisao transversal 2.3.3; `332b0d7` docs(api): documentar erro interno no GET de perfil publico. | Bloqueadora/importantes resolvidas e validadas (pagina_publica 40/0/0/0; suíte 271/0/0/0; OpenAPI lint válido, 8 warnings preexistentes). Ressalva não bloqueante: cenário viável de outra violação de integridade não-slug não foi isolado em teste de integração; tratamento no código distingue explicitamente `uq_perfil_slug`. Sem PR/merge na `main`. |
 | 2.4 | Não iniciada | — | — |
 | 2.5 | Não iniciada | — | — |
 | 2.6 | Não iniciada | — | — |
@@ -340,7 +386,7 @@ Este roteiro cobre a conclusão funcional do Backend. Não antecipa:
 
 Esses itens permanecem no planejamento de preparação/deploy do Backend e serão tratados nas fases próprias já registradas na documentação do projeto.
 
-A primeira implantação hospedada do Backend poderá ocorrer quando estiver implementado, testado, preparado e autorizado, independentemente da conclusão do Frontend. Isso não define infraestrutura permanente nem altera o trabalho paralelo dos demais integrantes.
+O deploy de produção do Backend fica reservado à preparação da apresentação e entrega do PI, conforme a SDA-010. A conclusão técnica do Backend deve deixá-lo funcional, integrado, testado e preparado para consumo pelo Frontend, mas não autoriza publicação antecipada em produção. Docker e CD serão preparados nas etapas próprias; a publicação final dependerá de aprovação/acionamento explícito na janela de entrega.
 
 ## 8. Como uma IA deve retomar este plano
 

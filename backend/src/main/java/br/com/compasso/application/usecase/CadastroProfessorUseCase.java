@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.compasso.pagina_publica.service.PerfilPublicoService;
+import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.CnpjValidator;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
@@ -18,9 +20,9 @@ import br.com.compasso.usuario.service.ContaService;
 import br.com.compasso.usuario.service.UsuarioService;
 
 /**
- * Cadastro coordenado de conta ({@code usuario}) e perfil inicial
- * ({@code professor}) em uma única transação. O envio do e-mail de verificação
- * ocorre somente após o commit. A resposta HTTP é genérica para não permitir
+ * Cadastro coordenado de conta ({@code usuario}), professor e perfil público
+ * inicial em uma única transação. O envio do e-mail de verificação ocorre
+ * somente após o commit. A resposta HTTP é genérica para não permitir
  * enumeração de contas.
  */
 @Service
@@ -30,12 +32,14 @@ public class CadastroProfessorUseCase {
 
     private final UsuarioService usuarioService;
     private final ProfessorService professorService;
+    private final PerfilPublicoService perfilPublicoService;
     private final ContaService contaService;
 
     public CadastroProfessorUseCase(UsuarioService usuarioService, ProfessorService professorService,
-            ContaService contaService) {
+            PerfilPublicoService perfilPublicoService, ContaService contaService) {
         this.usuarioService = usuarioService;
         this.professorService = professorService;
+        this.perfilPublicoService = perfilPublicoService;
         this.contaService = contaService;
     }
 
@@ -61,13 +65,15 @@ public class CadastroProfessorUseCase {
 
         Usuario usuario = usuarioService.criarConta(email, requisicao.senha());
 
-        professorService.criar(
+        Professor professor = professorService.criar(
                 usuario.getId(),
                 requisicao.nome().trim(),
                 requisicao.razaoSocial().trim(),
                 cnpj,
                 opcional(requisicao.emailContato()),
                 opcional(requisicao.telefoneContato()));
+
+        perfilPublicoService.criarPerfilInicial(professor.getId(), professor.getNome());
 
         contaService.enviarEmailDeVerificacao(usuario);
     }

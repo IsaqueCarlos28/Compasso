@@ -57,10 +57,30 @@ class AuthApiTest extends AbstractApiIntegrationTest {
         assertThat(usuario.get("email_verificado_em")).isNull();
         assertThat((String) usuario.get("senha_hash")).startsWith("$2");
 
-        Integer professores = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM professor WHERE id_usuario = ? AND cnpj = ?", Integer.class,
-                usuario.get("id_usuario"), cnpj);
-        assertThat(professores).isEqualTo(1);
+        UUID idUsuario = (UUID) usuario.get("id_usuario");
+        Map<String, Object> professor = jdbcTemplate.queryForMap(
+                "SELECT id_professor, nome FROM professor WHERE id_usuario = ? AND cnpj = ?", idUsuario, cnpj);
+        UUID idProfessor = (UUID) professor.get("id_professor");
+
+        Map<String, Object> perfil = jdbcTemplate.queryForMap(
+                "SELECT professor_id, slug, titulo, apresentacao, whatsapp_numero, whatsapp_mensagem, "
+                        + "mostrar_valores, publicado, publicado_em "
+                        + "FROM perfil_publico WHERE professor_id = ?",
+                idProfessor);
+        assertThat(perfil.get("professor_id")).isEqualTo(idProfessor);
+        assertThat((String) perfil.get("slug")).isNotBlank();
+        assertThat((String) perfil.get("slug")).matches("[a-z0-9]+(?:-[a-z0-9]+)*");
+        assertThat(perfil.get("titulo")).isNull();
+        assertThat(perfil.get("apresentacao")).isNull();
+        assertThat(perfil.get("whatsapp_numero")).isNull();
+        assertThat(perfil.get("whatsapp_mensagem")).isNull();
+        assertThat(perfil.get("mostrar_valores")).isEqualTo(false);
+        assertThat(perfil.get("publicado")).isEqualTo(false);
+        assertThat(perfil.get("publicado_em")).isNull();
+
+        Integer totalPerfis = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM perfil_publico WHERE professor_id = ?", Integer.class, idProfessor);
+        assertThat(totalPerfis).isEqualTo(1);
 
         assertThat(tokenDeVerificacao(email)).isNotBlank();
     }
@@ -100,6 +120,113 @@ class AuthApiTest extends AbstractApiIntegrationTest {
                  WHERE u.email = ?
                 """, Integer.class, email);
         assertThat(professores).isEqualTo(1);
+
+        Integer perfis = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                  FROM perfil_publico pp
+                  JOIN professor p ON p.id_professor = pp.professor_id
+                  JOIN usuario u ON u.id_usuario = p.id_usuario
+                 WHERE u.email = ?
+                """, Integer.class, email);
+        assertThat(perfis).isEqualTo(1);
+    }
+
+    @Test
+    void registroComMesmoNomeGeraSlugsDiferentes() throws Exception {
+        Csrf csrf = csrf();
+        String email1 = emailUnico();
+        String email2 = emailUnico();
+        String cnpj1 = cnpjUnico();
+        String cnpj2 = cnpjUnico();
+
+        registrar(email1, SENHA_PADRAO, cnpj1, csrf);
+        registrar(email2, SENHA_PADRAO, cnpj2, csrf);
+
+        String slug1 = jdbcTemplate.queryForObject("""
+                SELECT pp.slug
+                  FROM perfil_publico pp
+                  JOIN professor p ON p.id_professor = pp.professor_id
+                  JOIN usuario u ON u.id_usuario = p.id_usuario
+                 WHERE u.email = ?
+                """, String.class, email1);
+        String slug2 = jdbcTemplate.queryForObject("""
+                SELECT pp.slug
+                  FROM perfil_publico pp
+                  JOIN professor p ON p.id_professor = pp.professor_id
+                  JOIN usuario u ON u.id_usuario = p.id_usuario
+                 WHERE u.email = ?
+                """, String.class, email2);
+
+        assertThat(slug1).isNotBlank();
+        assertThat(slug2).isNotBlank();
+        assertThat(slug1).isNotEqualTo(slug2);
+    }
+
+    @Test
+    void registroDeProfessoresDiferentesNaoInterfereNosPerfis() throws Exception {
+        Csrf csrf = csrf();
+        String email1 = emailUnico();
+        String email2 = emailUnico();
+        String cnpj1 = cnpjUnico();
+        String cnpj2 = cnpjUnico();
+
+        registrar(email1, SENHA_PADRAO, cnpj1, csrf);
+        registrar(email2, SENHA_PADRAO, cnpj2, csrf);
+
+        Map<String, Object> perfil1 = jdbcTemplate.queryForMap("""
+                SELECT pp.professor_id, pp.slug
+                  FROM perfil_publico pp
+                  JOIN professor p ON p.id_professor = pp.professor_id
+                  JOIN usuario u ON u.id_usuario = p.id_usuario
+                 WHERE u.email = ?
+                """, email1);
+        Map<String, Object> perfil2 = jdbcTemplate.queryForMap("""
+                SELECT pp.professor_id, pp.slug
+                  FROM perfil_publico pp
+                  JOIN professor p ON p.id_professor = pp.professor_id
+                  JOIN usuario u ON u.id_usuario = p.id_usuario
+                 WHERE u.email = ?
+                """, email2);
+
+        assertThat(perfil1.get("professor_id")).isNotEqualTo(perfil2.get("professor_id"));
+        assertThat(perfil1.get("slug")).isNotEqualTo(perfil2.get("slug"));
+
+        Integer totalPerfisProfessor1 = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM perfil_publico WHERE professor_id = ?", Integer.class, perfil1.get("professor_id"));
+        Integer totalPerfisProfessor2 = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM perfil_publico WHERE professor_id = ?", Integer.class, perfil2.get("professor_id"));
+        assertThat(totalPerfisProfessor1).isEqualTo(1);
+        assertThat(totalPerfisProfessor2).isEqualTo(1);
+    }
+
+    @Test
+    void registroComCnpjJaCadastradoNaoCriaPerfilAdicional() throws Exception {
+        Csrf csrf = csrf();
+        String email1 = emailUnico();
+        String email2 = emailUnico();
+        String cnpj = cnpjUnico();
+
+        postJson("/api/v1/auth/register", registro(email1, SENHA_PADRAO, cnpj), csrf, null)
+                .andExpect(status().isAccepted());
+
+        postJson("/api/v1/auth/register", registro(email2, SENHA_PADRAO, cnpj), csrf, null)
+                .andExpect(status().isAccepted());
+
+        Integer usuarios = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM usuario WHERE email IN (?, ?)", Integer.class, email1, email2);
+        assertThat(usuarios).isEqualTo(1);
+
+        Integer professores = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM professor WHERE cnpj = ?", Integer.class, cnpj);
+        assertThat(professores).isEqualTo(1);
+
+        Integer perfis = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                  FROM perfil_publico pp
+                  JOIN professor p ON p.id_professor = pp.professor_id
+                 WHERE p.cnpj = ?
+                """, Integer.class, cnpj);
+        assertThat(perfis).isEqualTo(1);
     }
 
     @Test

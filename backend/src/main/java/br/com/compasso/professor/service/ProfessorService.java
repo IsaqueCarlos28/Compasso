@@ -27,6 +27,12 @@ public class ProfessorService {
                 .orElseThrow(() -> Exceptions.naoEncontrado("Professor não encontrado para a conta autenticada."));
     }
 
+    @Transactional(readOnly = true)
+    public Professor obterPorId(UUID professorId) {
+        return professorRepository.findById(professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Professor não encontrado."));
+    }
+
     @Transactional
     public Professor atualizar(UUID idUsuario, ProfessorPatchRequest patch) {
         Professor professor = obterPorUsuarioId(idUsuario);
@@ -60,6 +66,18 @@ public class ProfessorService {
     public Professor criar(UUID idUsuario, String nome, String razaoSocial, String cnpj, String emailContato,
             String telefoneContato) {
         Professor professor = new Professor(idUsuario, nome, razaoSocial, cnpj, emailContato, telefoneContato);
+        return professorRepository.save(professor);
+    }
+
+    /**
+     * Atualiza canais públicos pelo fluxo de publicação da página.
+     * Pré-condição: valores já validados/normalizados pela borda da API de publicação.
+     */
+    @Transactional
+    public Professor atualizarCanaisPublicos(UUID idUsuario, String emailContato, String telefoneContato,
+            String instagramUrl) {
+        Professor professor = obterPorUsuarioId(idUsuario);
+        professor.atualizarCanaisPublicos(emailContato, telefoneContato, instagramUrl);
         return professorRepository.save(professor);
     }
 }

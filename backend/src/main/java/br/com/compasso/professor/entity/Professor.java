@@ -88,6 +88,13 @@ public class Professor {
         this.razaoSocial = razaoSocial;
     }
 
+    /** Atualiza canais públicos por meio do fluxo de publicação da página. */
+    public void atualizarCanaisPublicos(String emailContato, String telefoneContato, String instagramUrl) {
+        this.emailContato = emailContato;
+        this.telefoneContato = telefoneContato;
+        this.instagramUrl = instagramUrl;
+    }
+
     public UUID getId() {
         return id;
     }
