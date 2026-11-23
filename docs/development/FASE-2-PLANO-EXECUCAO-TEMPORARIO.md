@@ -2,7 +2,7 @@
 
 > **Status:** planejamento operacional temporário  
 > **Data de referência:** 22/11/2026  
-> **Base:** `origin/main` após o merge da PR #29 (`92f49cea3c11f3dffefc75b0e106a220e1a8c89f`); PR #28 já integrada anteriormente (`612478a4e3ef0db03dee305a680f8c39ce29727b`)  
+> **Base:** `origin/main` no commit `a049a30c90a0eebc16020bbe1f09efcd261e6728` (merge da PR #30; PRs anteriores já integradas)  
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
@@ -280,20 +280,88 @@ Escopo:
 
 **Critério de conclusão:** eventos e indicadores correspondem às regras de anonimato e agregação, com testes de persistência, autorização e falha isolada.
 
-### 2.6 — Exportação dos dados da conta: `POST /account/exportacao`
+### 2.6 — Exportação dos dados da conta: POST /account/exportacao
 
-**Objetivo:** permitir ao titular exportar os dados previstos antes do encerramento da conta.
+**Objetivo:** permitir ao titular exportar, antes do encerramento, os dados essenciais da conta e da operação no MVP, sem produzir um backup integral do sistema.
 
-Escopo:
-- Conferir precisamente quais dados de cada módulo são exportáveis segundo SPEC/A14 e regras de retenção.
-- Coordenar consultas pelos Services públicos dos módulos, sem acesso cruzado a Repositories.
-- Exigir nova autenticação por senha.
-- Gerar CSV UTF-8 com escaping RFC 4180 e proteção contra injeção de fórmulas conforme regras já definidas.
-- Não encerrar conta nem invalidar sessão ao exportar.
-- Preservar o fluxo mesmo com aceite legal pendente, conforme SPEC.
-- Testar conteúdo, autorização, isolamento, encoding e segurança do CSV.
+**Escopo aprovado:**
+- Professor/conta.
+- Alunos.
+- Planos de pagamento.
+- Financeiro (registros financeiros do titular dentro do escopo a detalhar na etapa 2.6.1).
 
-**Critério de conclusão:** arquivo contém exatamente os dados autorizados, em formato seguro, e a operação não altera o estado da conta.
+**Fora do escopo:**
+- Agenda como conjunto independente de dados.
+- Página pública.
+- Analytics, inclusive eventos ou indicadores agregados.
+- Aceites legais.
+- Credenciais, hashes de senha, tokens, cookies, sessões e controles internos de segurança.
+
+**Decisões já consolidadas:**
+- Um único arquivo CSV; não gerar ZIP nem arquivos separados.
+- Identificar o tipo de registro e preservar IDs/referências relacionais quando aplicável.
+- Operação exclusivamente read-only: não alterar dados, encerrar conta ou invalidar sessão.
+- Exigir nova autenticação por senha conforme o contrato existente.
+- Avaliar transação REPEATABLE_READ para consistência do conjunto exportado; validar a estratégia com PostgreSQL e duração da coleta antes de fixá-la.
+- Não alterar o endpoint nem o formato de autenticação já publicados no OpenAPI.
+- A exportação deve permanecer acessível com aceite legal pendente, conforme RF35/RF44.
+
+**Limites ainda a especificar:** o escopo de categorias está aprovado, mas o mapeamento de campos, a inclusão de estados históricos, as referências financeiras a aulas, o cabeçalho/ordem de colunas, representação de nulos e datas, encoding/BOM, delimitador, CRLF, precisão monetária e neutralização de CSV Injection precisam ser detalhados e validados na etapa 2.6.1. A exportação mensal financeira (RF42) não define automaticamente os filtros da exportação da conta (RF44).
+
+#### 2.6.0 — Análise e decisões
+- Confirmar as fontes normativas e os Services públicos existentes nos módulos usuario, professor, aluno e financeiro.
+- Mapear os dados e relações exportáveis sem presumir acesso a Repositories de outros módulos.
+- Identificar o tratamento de alunos inativos/anonimizados, planos encerrados e cobranças pagas, pendentes ou canceladas, sem inventar filtros.
+- Revisar reautenticação, isolamento por professor, transação read-only e consistência do snapshot.
+- Registrar riscos de CSV Injection e compatibilidade com planilhas.
+- Não depender da implementação da Fase 2.5; a análise da 2.6 pode avançar em paralelo.
+
+**Critério de conclusão:** fontes, serviços, relações, lacunas e riscos mapeados; decisões pendentes identificadas sem inferências.
+
+#### 2.6.1 — Especificação documental do CSV
+- Definir o catálogo de tipos de registro e o mapeamento de campos de cada categoria aprovada.
+- Definir IDs e referências relacionais necessários para interpretar os registros.
+- Definir regras para estados históricos, registros anonimizados e dados financeiros relacionados a aulas.
+- Fixar convenções de serialização e segurança: cabeçalho, ordem, delimitador, encoding/BOM, CRLF, datas, valores monetários, nulos, escaping RFC 4180 e neutralização de fórmulas.
+- Atualizar SPEC e OpenAPI somente no necessário, preservando o contrato HTTP existente.
+
+**Critério de conclusão:** contrato do conteúdo CSV completo, rastreável e revisado antes da implementação.
+
+#### 2.6.2 — Reautenticação e orquestração
+- Implementar o caso de uso transversal em application.
+- Revalidar a senha usando o mecanismo existente, sem criar fluxo paralelo de autenticação.
+- Identificar o titular exclusivamente pela sessão.
+- Consultar os módulos pelos Services públicos, sem acesso cruzado a Repositories.
+- Garantir operação read-only e avaliar/implementar a estratégia transacional aprovada.
+- Não entregar arquivo parcial se a coleta falhar.
+
+**Critério de conclusão:** autorização, reautenticação, isolamento e coleta coordenada funcionando sem efeitos colaterais.
+
+#### 2.6.3 — Serialização CSV
+- Gerar um único CSV conforme a especificação aprovada.
+- Aplicar escaping e neutralização de CSV Injection apenas na representação exportada, sem modificar dados persistidos.
+- Preservar acentos, precisão monetária, datas e referências relacionais.
+- Definir nome e metadados HTTP do arquivo conforme o contrato.
+
+**Critério de conclusão:** arquivo reproduzível, legível e seguro, compatível com o contrato documentado.
+
+#### 2.6.4 — Testes e auditoria
+- Cobrir senha válida/inválida, sessão ausente, aceite pendente e preservação da sessão.
+- Cobrir isolamento entre professores e ausência de vazamento de categorias excluídas.
+- Cobrir contas sem dados, estados históricos e relações entre registros.
+- Cobrir acentos, aspas, delimitadores, quebras de linha, nulos, valores monetários e CSV Injection.
+- Comprovar ausência de escrita no banco e comportamento em falha/rollback.
+- Validar consistência transacional e concorrência com PostgreSQL 17.11/Testcontainers.
+
+**Critério de conclusão:** testes automatizados e revisão de segurança aprovados, sem regressões.
+
+#### 2.6.5 — Revisão e integração
+- Revisar diff, SPEC, OpenAPI, arquitetura modular e critérios de aceite.
+- Executar suíte completa e CI no SHA exato.
+- Registrar evidências, limitações e documentação final.
+- Integrar somente após revisão e autorização explícita.
+
+**Critério de conclusão:** entrega aprovada e pronta para integração, sem merge automático.
 
 ### 2.7 — Encerramento da conta: `POST /account/encerramento`
 
@@ -338,8 +406,8 @@ Atividades:
 | 6 | 2.3.2 | Publicação transacional |
 | 7 | 2.3.3 | Revisão de consistência |
 | 8 | 2.4 | Consulta pública por slug |
-| 9 | 2.5 | Analytics |
-| 10 | 2.6 | Exportação da conta |
+| 9 | 2.5 | Analytics (análise em andamento; implementação independente da 2.6) |
+| 10 | 2.6 | Exportação da conta (análise em paralelo à 2.5; não depende da implementação de Analytics) |
 | 11 | 2.7 | Encerramento da conta |
 | 12 | 2.8 | Regressão e fechamento |
 
@@ -359,8 +427,8 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.3.2 | Concluída | Implementação: `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback. Correções QA: `9a68cdc` fix(pagina-publica): validar limites de publicação; `e366726` test(pagina-publica): cobrir presença e atualização de valores; `c13fab3` docs(pagina-publica): alinhar contrato e plano da fase 2.3; `c0a01cb` docs(pagina-publica): finalizar ajustes documentais do QA. | Aprovação técnica concedida após revisão e correções; entrega permanece na branch `feature/backend-perfil-publico-inicial`, sem PR/merge na `main`. |
 | 2.3.3 | Concluída | Análise: `b68470c` docs(plano-fase-2): registrar revisao transversal da fase 2.3.3. Correções: `909d8f9` fix(pagina-publica): preservar valores ocultos e validar slug e preco; `bf2da68` test(pagina-publica): cobrir correcoes da revisao transversal 2.3.3; `332b0d7` docs(api): documentar erro interno no GET de perfil publico. | Bloqueadora/importantes resolvidas e validadas (pagina_publica 40/0/0/0; suíte 271/0/0/0; OpenAPI lint válido, 8 warnings preexistentes). Ressalva não bloqueante: cenário viável de outra violação de integridade não-slug não foi isolado em teste de integração; tratamento no código distingue explicitamente `uq_perfil_slug`. Sem PR/merge na `main`. |
 | 2.4 | Não iniciada | — | — |
-| 2.5 | Não iniciada | — | — |
-| 2.6 | Não iniciada | — | — |
+| 2.5 | Em análise | Análise/pesquisa em andamento, sem implementação iniciada. | Concluir decisões e delimitação antes da implementação. |
+| 2.6 | Em análise | Escopo aprovado; documentação em consolidação na branch `feature/backend-exportacao-conta`. | Detalhar campos, estados históricos e contrato de serialização; validar Services públicos no código. |
 | 2.7 | Não iniciada | — | — |
 | 2.8 | Não iniciada | — | — |
 
