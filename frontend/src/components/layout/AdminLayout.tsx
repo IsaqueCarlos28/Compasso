@@ -46,6 +46,7 @@ export function AdminLayout({
   const openButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const asideRef = useRef<HTMLElement>(null)
+  const desktopNavRef = useRef<HTMLElement>(null)
   const wasOpenRef = useRef(false)
 
   const mobileMenuOpen = menuOpen && !isDesktop
@@ -88,13 +89,14 @@ export function AdminLayout({
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
       const active = document.activeElement as HTMLElement | null
+      const focusOutsideMenu = !asideRef.current.contains(active)
 
       if (event.shiftKey) {
-        if (active === first || !asideRef.current.contains(active)) {
+        if (active === first || focusOutsideMenu) {
           event.preventDefault()
           last?.focus()
         }
-      } else if (active === last) {
+      } else if (active === last || focusOutsideMenu) {
         event.preventDefault()
         first?.focus()
       }
@@ -109,10 +111,14 @@ export function AdminLayout({
 
   useEffect(() => {
     if (wasOpenRef.current && !mobileMenuOpen) {
-      openButtonRef.current?.focus()
+      if (isDesktop) {
+        desktopNavRef.current?.focus()
+      } else {
+        openButtonRef.current?.focus()
+      }
     }
     wasOpenRef.current = mobileMenuOpen
-  }, [mobileMenuOpen])
+  }, [isDesktop, mobileMenuOpen])
 
   const handleNavigate = (id: string) => {
     onNavigate?.(id)
@@ -164,7 +170,12 @@ export function AdminLayout({
           Navegação visual de demonstração. Itens não representam rotas funcionais nesta fase.
         </p>
 
-        <nav className="mt-6" aria-label="Seções administrativas">
+        <nav
+          ref={desktopNavRef}
+          className="mt-6"
+          aria-label="Seções administrativas"
+          tabIndex={-1}
+        >
           <ul className="space-y-1">
             {navItems.map((item) => (
               <li key={item.id}>
