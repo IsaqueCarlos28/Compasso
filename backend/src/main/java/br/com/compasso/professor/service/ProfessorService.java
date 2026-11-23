@@ -62,4 +62,12 @@ public class ProfessorService {
         Professor professor = new Professor(idUsuario, nome, razaoSocial, cnpj, emailContato, telefoneContato);
         return professorRepository.save(professor);
     }
+
+    @Transactional
+    public Professor atualizarCanaisPublicos(UUID idUsuario, String emailContato, String telefoneContato,
+            String instagramUrl) {
+        Professor professor = obterPorUsuarioId(idUsuario);
+        professor.atualizarCanaisPublicos(emailContato, telefoneContato, instagramUrl);
+        return professorRepository.save(professor);
+    }
 }

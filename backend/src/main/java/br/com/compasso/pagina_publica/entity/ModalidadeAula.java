@@ -4,9 +4,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import br.com.compasso.shared.uuid.UuidV7;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 /** Modalidade de aula cadastrada pelo professor. */
@@ -42,7 +45,58 @@ public class ModalidadeAula {
     @Column(name = "publicada", nullable = false)
     private boolean publicada;
 
+    @Column(name = "criado_em", nullable = false, updatable = false)
+    private Instant criadoEm;
+
+    @Column(name = "atualizado_em", nullable = false)
+    private Instant atualizadoEm;
+
     protected ModalidadeAula() {
+    }
+
+    public ModalidadeAula(UUID professorId, String nome, String formato, String descricao, BigDecimal valor,
+            Instant valorAtualizadoEm, Integer duracaoMinutos, boolean publicada) {
+        this.id = UuidV7.generate();
+        this.professorId = professorId;
+        aplicar(nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada);
+    }
+
+    @PrePersist
+    void aoPersistir() {
+        Instant agora = Instant.now();
+        if (id == null) {
+            id = UuidV7.generate();
+        }
+        if (criadoEm == null) {
+            criadoEm = agora;
+        }
+        atualizadoEm = agora;
+    }
+
+    @PreUpdate
+    void aoAtualizar() {
+        atualizadoEm = Instant.now();
+    }
+
+    /** Atualiza os campos editáveis pelo snapshot de publicação. */
+    public void atualizar(String nome, String formato, String descricao, BigDecimal valor,
+            Instant valorAtualizadoEm, Integer duracaoMinutos, boolean publicada) {
+        aplicar(nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada);
+    }
+
+    public void despublicar() {
+        this.publicada = false;
+    }
+
+    private void aplicar(String nome, String formato, String descricao, BigDecimal valor,
+            Instant valorAtualizadoEm, Integer duracaoMinutos, boolean publicada) {
+        this.nome = nome;
+        this.formato = formato;
+        this.descricao = descricao;
+        this.valor = valor;
+        this.valorAtualizadoEm = valorAtualizadoEm;
+        this.duracaoMinutos = duracaoMinutos == null ? null : duracaoMinutos.shortValue();
+        this.publicada = publicada;
     }
 
     public UUID getId() {
@@ -79,5 +133,13 @@ public class ModalidadeAula {
 
     public boolean isPublicada() {
         return publicada;
+    }
+
+    public Instant getCriadoEm() {
+        return criadoEm;
+    }
+
+    public Instant getAtualizadoEm() {
+        return atualizadoEm;
     }
 }

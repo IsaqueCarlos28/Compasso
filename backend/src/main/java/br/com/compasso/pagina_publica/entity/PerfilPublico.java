@@ -128,4 +128,17 @@ public class PerfilPublico {
     public Instant getAtualizadoEm() {
         return atualizadoEm;
     }
+
+    /** Aplica o snapshot aprovado da publicação. */
+    public void publicar(String slug, String titulo, String apresentacao, String whatsappNumero,
+            String whatsappMensagem, boolean mostrarValores, Instant publicadoEm) {
+        this.slug = slug;
+        this.titulo = titulo;
+        this.apresentacao = apresentacao;
+        this.whatsappNumero = whatsappNumero;
+        this.whatsappMensagem = whatsappMensagem;
+        this.mostrarValores = mostrarValores;
+        this.publicado = true;
+        this.publicadoEm = publicadoEm;
+    }
 }
