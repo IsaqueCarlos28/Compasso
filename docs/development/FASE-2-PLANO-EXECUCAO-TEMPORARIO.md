@@ -462,7 +462,7 @@ Escopo geral:
 
 **Pré-condição documental:** concluída em 23/11/2026. As regras de retenção, anonimização e dependências foram revisadas; as decisões pendentes foram respondidas pelo responsável pelo projeto e devem ser refletidas nas fontes normativas. Não reabrir essas decisões durante a implementação sem evidência de conflito técnico ou nova autorização.
 
-**Decisões funcionais consolidadas (23/11/2026):**
+**Decisões funcionais consolidadas (23/11/2026; D-016):**
 - Exigir senha e confirmação explícita; oferecer a exportação CSV antes da confirmação.
 - Encerrar a conta por operação transversal coordenada na camada `application`, sem exclusão física simplista.
 - Anonimizar imediatamente todos os alunos ainda identificáveis, ativos ou inativos, após a exportação e a confirmação do encerramento.
