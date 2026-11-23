@@ -76,7 +76,7 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 | tipoRegistro | Categoria | Regra |
 |---|---|---|
 | `PROFESSOR_CONTA` | Professor/conta | Exatamente um registro para o titular autenticado. Inclui dados cadastrais do professor e e-mail de acesso da conta. Não inclui conteúdo editorial da página pública, credenciais, tokens, sessões ou controles internos de segurança. |
-| `ALUNO` | Alunos | Um registro por aluno do professor, independentemente de estar ativo, inativo ou anonimizado. Aluno anonimizado exporta identificadores, estado e timestamps remanescentes; campos pessoais removidos ficam vazios. |
+| `ALUNO` | Alunos | Um registro por aluno do professor, independentemente de estar ativo, inativo ou anonimizado. Aluno anonimizado exporta apenas identificadores, estado e timestamps remanescentes; campos pessoais removidos ficam vazios. A exportação preserva o histórico e as referências relacionais, sem reconstruir dados pessoais nem reverter ou modificar a anonimização. |
 | `PLANO_PAGAMENTO` | Planos de pagamento | Um registro por plano do professor, ativo ou encerrado. O estado é derivável por `encerradoEm` (vazio = ativo; preenchido = encerrado); não criar coluna persistida artificial. |
 | `PAGAMENTO` | Financeiro | Um registro por cobrança do professor, incluindo `PENDENTE`, `PAGO` e `CANCELADO`. Exporta o status persistido; não exportar situação derivada de atraso. Preserva `aulaId` quando existir. |
 
