@@ -470,7 +470,7 @@ Escopo geral:
 - Para alunos já inativos, não repetir efeitos de inativação; alunos já anonimizados permanecem assim.
 - Remover dados pessoais e textos livres identificáveis dos alunos; preservar somente registros históricos/financeiros mínimos e referências necessárias, sem identificação.
 - O prazo de 2 anos é limite máximo de conservação de dados cadastrais/histórico identificáveis, não obrigação de manter PII por todo o período. A anonimização pode ocorrer antes.
-- Preservar registros financeiros mínimos sem identificação durante o prazo de 5 anos definido pela política do produto; o marco inicial exato desse prazo permanece pendente de definição documental e não deve ser inferido na implementação.
+- Preservar registros financeiros mínimos sem identificação por 5 anos: cobrança paga, a partir da confirmação efetiva do pagamento; cobrança cancelada, a partir do cancelamento, quando a conservação ainda for justificada; cobrança pendente, sem iniciar automaticamente o prazo enquanto permanecer pendente, preservando apenas o necessário para representar a obrigação. Ao ser liquidada ou cancelada, aplica-se o marco correspondente. Os prazos são política do produto, não afirmação de obrigação legal universal.
 - Despublicar/remover o perfil público, remover tokens de conta e invalidar todas as sessões ativas.
 - Garantir atomicidade das alterações de domínio; solicitar e-mail de confirmação após o commit, sem reverter o encerramento se o provedor falhar.
 - Manter o fluxo acessível mesmo com aceite legal pendente, conforme RF35/RF44.
@@ -478,9 +478,9 @@ Escopo geral:
 
 **Escopo técnico a validar durante a implementação:**
 - Reutilizar Services públicos dos módulos e respeitar a ordem de locks/integridade já adotada pelo RF40; não acessar Repositories de outros módulos.
-- Definir estratégia de invalidação de todas as sessões compatível com a sessão HTTP em memória do MVP (D-014), sem introduzir infraestrutura distribuída.
-- Definir precisamente quais dados da conta do professor e evidências de aceite precisam ser retidos, removidos ou pseudonimizados; não ampliar retenção sem justificativa.
-- Tratar separadamente o e-mail necessário para a confirmação pós-commit, sem presumir que o endereço cadastrado pode ser apagado antes do envio.
+- Implementar registro e invalidação de todas as sessões autenticadas com SessionRegistry integrado ao ciclo de autenticação do Spring Security; invalidar também a sessão atual e expirar o cookie da resposta corrente. A solução em memória atende a uma única instância; não adicionar Redis/Spring Session distribuído no MVP. Se houver múltiplas instâncias, reabrir a decisão arquitetural antes do deploy.
+- Anonimizar/remover imediatamente os dados cadastrais do professor (nome, razão social, CNPJ, telefone e demais PII); preservar o e-mail somente até a tentativa de envio da confirmação pós-commit e removê-lo em seguida, junto com hash de senha e demais credenciais. Manter o registro técnico mínimo da conta apenas quando necessário às referências internas, bloqueado definitivamente para autenticação.
+- Preservar dos aceites somente evidência mínima não identificável: versão do documento e data/hora do aceite, sem IP, user-agent ou outro identificador pessoal/técnico não justificado. Remover tokens e dados do perfil público.
 - Testar autorização, isolamento, rollback, estado final, concorrência, integridade referencial, sessões e falhas de notificação.
 
 **Critério de conclusão:** encerramento consistente e atômico, com retenções respeitadas, sessão invalidada e notificação solicitada; testes e revisão de segurança aprovados.
