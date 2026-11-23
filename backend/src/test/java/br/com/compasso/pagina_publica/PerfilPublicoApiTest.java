@@ -241,7 +241,11 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         jdbcTemplate.update("DELETE FROM perfil_publico WHERE professor_id = ?", professorId);
 
         getJson("/api/v1/publico/perfil", conta.sessao())
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.title").isNotEmpty());
 
         Integer totalPerfis = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM perfil_publico WHERE professor_id = ?", Integer.class, professorId);

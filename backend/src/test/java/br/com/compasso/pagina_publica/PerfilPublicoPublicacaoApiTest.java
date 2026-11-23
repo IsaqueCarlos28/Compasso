@@ -667,4 +667,161 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         array.forEach(lista::add);
         return lista;
     }
+
+    @Test
+    void publicacaoComMostrarValoresFalsePreservaValoresPersistidos() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        Instant dataOriginal = Instant.parse("2026-01-15T10:00:00Z");
+        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
+                new BigDecimal("150.00"), dataOriginal, 60, true);
+        UUID modalidadeNovaSemValor = inserirModalidade(professorId, "Teoria", "grupo", null,
+                null, null, 45, true);
+
+        // 1) Desativa exibição: snapshot envia valor=null, mas DB deve preservar.
+        Map<String, Object> modalidadeOculta = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", null, 60, true);
+        Map<String, Object> modalidadeNovaOculta = modalidade(modalidadeNovaSemValor, "Teoria", "GRUPO", null, null, 45, true);
+        Map<String, Object> requestOcultar = requestValido("slug-ocultar-valores", List.of(modalidadeOculta, modalidadeNovaOculta));
+        requestOcultar.put("mostrarValores", false);
+
+        MvcResult resultadoOcultar = postJson(CAMINHO, requestOcultar, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode bodyOcultar = json(resultadoOcultar);
+        JsonNode modalidadeResposta = encontrarModalidade(bodyOcultar.get("modalidades"), modalidadeId);
+        assertThat(modalidadeResposta.get("valor").isNull()).isTrue();
+        assertThat(modalidadeResposta.get("valorAtualizadoEm").isNull()).isTrue();
+
+        Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
+                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
+        assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("150.00");
+        assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
+
+        // 4) GET administrativo também oculta ambos.
+        JsonNode getBody = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
+        JsonNode modalidadeGet = encontrarModalidade(getBody.get("modalidades"), modalidadeId);
+        assertThat(modalidadeGet.get("valor").isNull()).isTrue();
+        assertThat(modalidadeGet.get("valorAtualizadoEm").isNull()).isTrue();
+
+        // 5) Reativa exibição: valores preservados voltam a ser exibidos.
+        Map<String, Object> modalidadeReativar = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc",
+                new BigDecimal("150.00"), 60, true);
+        Map<String, Object> modalidadeNovaReativar = modalidade(modalidadeNovaSemValor, "Teoria", "GRUPO", null, null, 45, true);
+        Map<String, Object> requestReativar = requestValido("slug-reativar-valores", List.of(modalidadeReativar, modalidadeNovaReativar));
+        requestReativar.put("mostrarValores", true);
+
+        MvcResult resultadoReativar = postJson(CAMINHO, requestReativar, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode modalidadeReativada = encontrarModalidade(json(resultadoReativar).get("modalidades"), modalidadeId);
+        assertThat(modalidadeReativada.get("valor").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(Instant.parse(modalidadeReativada.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+
+        Map<String, Object> modalidadeDbAposReativar = jdbcTemplate.queryForMap(
+                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
+        assertThat(((BigDecimal) modalidadeDbAposReativar.get("valor"))).isEqualByComparingTo("150.00");
+        assertThat(((Timestamp) modalidadeDbAposReativar.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
+    }
+
+    @Test
+    void publicacaoComMostrarValoresTruePermiteRemoverPreco() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
+                new BigDecimal("150.00"), Instant.parse("2026-01-15T10:00:00Z"), 60, true);
+
+        Map<String, Object> request = requestValido("slug-remover-preco", List.of(
+                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", null, 60, true)));
+        request.put("mostrarValores", true);
+
+        postJson(CAMINHO, request, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
+                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
+        assertThat(modalidadeDb.get("valor")).isNull();
+        assertThat(modalidadeDb.get("valor_atualizado_em")).isNull();
+    }
+
+    @Test
+    void publicacaoComMostrarValoresFalseModalidadeNovaSemValorPermaneceSemData() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> nova = modalidade(null, "Nova", "INDIVIDUAL", null, null, 30, true);
+        Map<String, Object> request = requestValido("slug-nova-sem-valor-oculto", List.of(nova));
+        request.put("mostrarValores", false);
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode modalidadeResposta = json(resultado).get("modalidades").get(0);
+        assertThat(modalidadeResposta.get("valor").isNull()).isTrue();
+        assertThat(modalidadeResposta.get("valorAtualizadoEm").isNull()).isTrue();
+
+        UUID id = UUID.fromString(modalidadeResposta.get("id").asText());
+        Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
+                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", id);
+        assertThat(modalidadeDb.get("valor")).isNull();
+        assertThat(modalidadeDb.get("valor_atualizado_em")).isNull();
+    }
+
+    @Test
+    void publicacaoComSlugProprioNaoRetornaConflito() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        String slug = "meu-slug-proprio-" + UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> primeira = requestValido(slug, List.of());
+        postJson(CAMINHO, primeira, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> segunda = requestValido(slug, List.of());
+        segunda.put("titulo", "Titulo atualizado");
+        postJson(CAMINHO, segunda, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        String slugAtual = jdbcTemplate.queryForObject(
+                "SELECT slug FROM perfil_publico WHERE professor_id = ?", String.class, professorId);
+        assertThat(slugAtual).isEqualTo(slug);
+    }
+
+    @Test
+    void publicacaoValidaPrecisaoEEscalaDoValor() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> validoZero = requestValido("slug-valor-zero", List.of(
+                modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("0"), 30, true)));
+        postJson(CAMINHO, validoZero, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> validoPositivo = requestValido("slug-valor-pos", List.of(
+                modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("12345678.99"), 30, true)));
+        postJson(CAMINHO, validoPositivo, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> validoDuasCasas = requestValido("slug-valor-duas-casas", List.of(
+                modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("10.50"), 30, true)));
+        postJson(CAMINHO, validoDuasCasas, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> validoNull = requestValido("slug-valor-null", List.of(
+                modalidade(null, "M", "INDIVIDUAL", null, null, 30, true)));
+        postJson(CAMINHO, validoNull, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> tresCasas = requestValido("slug-valor-tres-casas", List.of(
+                modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("10.999"), 30, true)));
+        postJson(CAMINHO, tresCasas, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+
+        Map<String, Object> precisaoExcedida = requestValido("slug-valor-precisao", List.of(
+                modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("123456789.00"), 30, true)));
+        postJson(CAMINHO, precisaoExcedida, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+
+        Map<String, Object> negativo = requestValido("slug-valor-negativo", List.of(
+                modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("-1.00"), 30, true)));
+        postJson(CAMINHO, negativo, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+    }
 }
