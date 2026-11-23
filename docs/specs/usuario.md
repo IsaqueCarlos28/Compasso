@@ -186,7 +186,7 @@ Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv
 - `Content-Disposition`: `attachment; filename="compasso-exportacao-conta-<AAAAMMDD>.csv"`, onde `<AAAAMMDD>` é a data civil no fuso `America/Sao_Paulo` no momento da exportação. O nome do arquivo não deve incluir dados pessoais.
 - A exportação permanece disponível com aceite legal pendente.
 
-### Encerramento da conta (RF44)
+### Encerramento da conta (RF44; decisão D-016)
 
 O encerramento é uma operação transversal, iniciada após a exportação CSV ser oferecida e o professor confirmar explicitamente a operação com nova autenticação por senha. A opção “Não aceito: encerrar conta” utiliza exatamente este fluxo e permanece disponível mesmo com aceite legal pendente.
 
