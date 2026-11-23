@@ -495,18 +495,27 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [dadosPessoais, registrosPreservados]
+                required: [dadosPessoais, registrosPreservados, totalAulas, totalCobrancas]
                 properties:
                   dadosPessoais:
                     type: array
                     description: >
-                      Nomes dos campos que serão limpos ou substituídos, incluindo
-                      `responsavelLegal.informadoEm` quando houver responsável.
+                      Nomes dos campos e textos livres que serão limpos ou substituídos,
+                      incluindo `responsavelLegal.informadoEm` quando houver responsável,
+                      além de observações das aulas e descrições das cobranças.
                     items: { type: string }
                   registrosPreservados:
                     type: array
                     description: Registros históricos mantidos após a anonimização.
                     items: { type: string }
+                  totalAulas:
+                    type: integer
+                    minimum: 0
+                    description: Quantidade de aulas do aluno cujas observações serão limpas.
+                  totalCobrancas:
+                    type: integer
+                    minimum: 0
+                    description: Quantidade de cobranças do aluno cujas descrições serão limpas.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /alunos/{alunoId}/anonimizacao:

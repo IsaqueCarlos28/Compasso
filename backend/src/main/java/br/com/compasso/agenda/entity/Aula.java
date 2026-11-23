@@ -96,6 +96,11 @@ public class Aula {
         this.status = StatusAula.CANCELADA;
     }
 
+    /** Remove observações textuais durante a anonimização do aluno (RF40). */
+    public void limparObservacoes() {
+        this.observacoes = null;
+    }
+
     public boolean isCancelada() {
         return status == StatusAula.CANCELADA;
     }

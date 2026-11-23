@@ -98,6 +98,18 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
     @Query("select c from Cobranca c where c.professorId = :professorId")
     List<Cobranca> findByProfessorIdForUpdate(@Param("professorId") UUID professorId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select c from Cobranca c
+            where c.professorId = :professorId
+              and c.alunoId = :alunoId
+            order by c.id asc
+            """)
+    List<Cobranca> findByProfessorIdAndAlunoIdForUpdate(@Param("professorId") UUID professorId,
+            @Param("alunoId") UUID alunoId);
+
+    long countByProfessorIdAndAlunoId(UUID professorId, UUID alunoId);
+
     @Query(value = "SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = :status")
     List<Cobranca> findByProfessorIdAndStatus(@Param("professorId") UUID professorId, @Param("status") String status);
 

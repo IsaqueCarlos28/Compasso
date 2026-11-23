@@ -30,9 +30,7 @@ Administrar o cadastro e o ciclo de vida dos alunos do professor, incluindo cons
 - Reativar não recria aulas canceladas nem reativa plano encerrado.
 - Reativação limpa a data de inativação e exige que o aluno esteja inativo e não anonimizado; caso contrário retorna 409.
 - Exportação CSV (RF39) exige a senha do professor e inclui `id`, `nome`, `telefone`, `email`, `dataNascimento`, `observacoes`, `responsavelNome`, `responsavelContato`, `ativo`, `inativadoEm`, `anonimizadoEm`, `criadoEm` e `atualizadoEm`, em UTF-8, com terminador `\r\n` e escaping RFC 4180. Valores iniciados por `=`, `+`, `-` ou `@`, ignorando espaços e caracteres de controle anteriores, recebem um apóstrofo apenas na exportação para evitar injeção de fórmula; o conteúdo persistido não é alterado. Senha inválida retorna 403.
-- Anonimização (RF40) exige senha e confirmação explícita. Substitui o nome por `Aluno anonimizado`, limpa telefone, e-mail, data de nascimento, observações, responsável legal e `responsavel_informado_em`, preenche `anonimizado_em` e marca o aluno como inativo. A prévia lista os campos que serão removidos, incluindo `responsavelLegal.informadoEm`, e os registros preservados. Preserva identificador, professor, aulas, planos e cobranças; é estado final e bloqueia edição, reativação e nova anonimização com 409.
-- A anonimização deve remover também dados pessoais eventualmente registrados em módulos relacionados: `AULA.observacoes` e `PAGAMENTO.descricao`, conforme A14/RF40. As linhas e os vínculos históricos de aulas, planos e cobranças permanecem preservados; somente os campos de texto especificados são limpos.
-- A operação completa é transversal e deve ser coordenada por um caso de uso em `application`, na mesma transação. O módulo `aluno` mantém a responsabilidade pelos dados do aluno; `agenda` e `financeiro` expõem operações próprias para limpar seus respectivos campos, sem acesso cruzado a Repositories ou entidades internas.
+- Anonimização (RF40) exige senha e confirmação explícita. Substitui o nome por `Aluno anonimizado`, limpa telefone, e-mail, data de nascimento, observações, responsável legal e `responsavel_informado_em`, preenche `anonimizado_em` e marca o aluno como inativo. Também limpa textos livres associados ao aluno em outros módulos: `AULA.observacoes` e `PAGAMENTO.descricao`, preservando IDs, vínculos, valores, datas, status e demais dados históricos. A operação é transversal e coordenada por caso de uso em `application`, na mesma transação; `agenda` e `financeiro` expõem operações próprias para limpar seus campos, sem acesso cruzado a Repositories. A prévia lista os campos e textos que serão removidos, incluindo `responsavelLegal.informadoEm`, e os registros preservados, com quantidades de aulas e cobranças afetadas. É estado final e bloqueia edição, reativação e nova anonimização com 409.
 - Histórico de aulas é consultado em `AULA`; não criar tabela de histórico.
 - Aluno não pode acessar a API administrativa.
 
@@ -97,12 +95,10 @@ A14 v3.4:
 - Prévia de inativação não altera dados; a execução revalida contagens e vínculos.
 - Reativação não recria aulas nem plano.
 - Exportação retorna CSV somente após confirmação de senha.
-- Prévia de anonimização não altera dados; execução exige senha e confirmação explícita, preservando registros sujeitos à retenção.
-- RF40 limpa `AULA.observacoes` e `PAGAMENTO.descricao` associados ao aluno, sem apagar aulas, planos ou cobranças.
+- Prévia de anonimização não altera dados; execução exige senha e confirmação explícita, preservando registros sujeitos à retenção e limpando observações de aulas e descrições de cobranças.
 - Falha em qualquer limpeza transversal reverte todas as alterações; isolamento por professor é mantido e a operação repetida retorna 409.
 
 ## 10. Pendências
 
 - Confirmar nomes, nulabilidade e limites finais dos campos do aluno diretamente na A14 e nas migrations ao implementar DTOs.
-- A anonimização transversal RF40 está pendente de implementação e testes nos módulos `application`, `agenda` e `financeiro`; sua conclusão é pré-requisito para incluir `PAGAMENTO.descricao` na exportação da conta RF44.
 - A revisão legal final permanece pendente antes do lançamento público.

@@ -620,6 +620,34 @@ public class FinanceiroService implements GeracaoCobrancaService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public long contarCobrancasDoAluno(UUID professorId, UUID alunoId) {
+        return cobrancaRepository.countByProfessorIdAndAlunoId(professorId, alunoId);
+    }
+
+    /**
+     * Bloqueia todas as cobranças do aluno (qualquer estado) e limpa descrições
+     * textuais para a anonimização (RF40). O chamador deve garantir a ordem de
+     * locks aluno → plano → aula → cobrança na mesma transação.
+     */
+    @Transactional
+    public void limparDescricoesParaAnonimizacao(UUID professorId, UUID alunoId) {
+        List<Cobranca> cobrancas = cobrancaRepository.findByProfessorIdAndAlunoIdForUpdate(professorId, alunoId);
+        for (Cobranca cobranca : cobrancas) {
+            if (cobranca.getDescricao() == null) {
+                continue;
+            }
+            if (cobranca.getStatus() == CobrancaStatus.CANCELADO) {
+                throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                        "A anonimização não pode limpar a descrição de cobrança cancelada porque a integridade do banco trata cobranças canceladas como imutáveis. Revise a constraint de pagamento antes de concluir a anonimização.");
+            }
+            cobranca.limparDescricao();
+        }
+        if (!cobrancas.isEmpty()) {
+            cobrancaRepository.saveAll(cobrancas);
+        }
+    }
+
     private void bloquearAulaSeAplicavel(UUID aulaId, UUID alunoId, UUID professorId) {
         if (aulaId == null) {
             return;

@@ -187,9 +187,12 @@ class AlunoOperacoesApiTest extends AbstractApiIntegrationTest {
                 .andExpect(jsonPath("$.dadosPessoais", containsInAnyOrder(
                         "nome", "telefone", "email", "dataNascimento", "observacoes",
                         "responsavelLegal.nome", "responsavelLegal.contato",
-                        "responsavelLegal.informadoEm")))
+                        "responsavelLegal.informadoEm",
+                        "observacoes das aulas", "descricoes das cobrancas")))
                 .andExpect(jsonPath("$.registrosPreservados", containsInAnyOrder(
-                        "identificador do aluno", "professor", "aulas", "planos", "cobranças")));
+                        "identificador do aluno", "professor", "aulas", "planos", "cobranças")))
+                .andExpect(jsonPath("$.totalAulas").value(0))
+                .andExpect(jsonPath("$.totalCobrancas").value(0));
 
         getJson(caminho, conta.sessao())
                 .andExpect(status().isOk())

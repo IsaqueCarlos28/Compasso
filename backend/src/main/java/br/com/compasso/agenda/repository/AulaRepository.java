@@ -60,4 +60,16 @@ public interface AulaRepository extends JpaRepository<Aula, UUID>, JpaSpecificat
     List<Aula> findFuturasAgendadasByAlunoForUpdate(@Param("professorId") UUID professorId,
             @Param("alunoId") UUID alunoId,
             @Param("agora") Instant agora);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from Aula a
+            where a.professorId = :professorId
+              and a.alunoId = :alunoId
+            order by a.id asc
+            """)
+    List<Aula> findByProfessorIdAndAlunoIdForUpdate(@Param("professorId") UUID professorId,
+            @Param("alunoId") UUID alunoId);
+
+    long countByProfessorIdAndAlunoId(UUID professorId, UUID alunoId);
 }

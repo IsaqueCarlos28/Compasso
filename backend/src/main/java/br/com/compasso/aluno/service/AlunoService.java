@@ -16,8 +16,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.compasso.aluno.dto.AlunoAnonimizacaoPreviaResponse;
-import br.com.compasso.aluno.dto.AlunoAnonimizacaoRequest;
 import br.com.compasso.aluno.dto.AlunoCreateRequest;
 import br.com.compasso.aluno.dto.AlunoCsv;
 import br.com.compasso.aluno.dto.AlunoPatchRequest;
@@ -49,9 +47,6 @@ public class AlunoService {
             "id", "nome", "telefone", "email", "dataNascimento", "observacoes",
             "responsavelNome", "responsavelContato", "ativo", "inativadoEm",
             "anonimizadoEm", "criadoEm", "atualizadoEm");
-
-    private static final List<String> REGISTROS_PRESERVADOS = List.of(
-            "identificador do aluno", "professor", "aulas", "planos", "cobranças");
 
     /** Terminador de registro exigido pelo RFC 4180. */
     private static final String TERMINADOR_LINHA = "\r\n";
@@ -245,41 +240,13 @@ public class AlunoService {
         return new AlunoCsv("aluno-" + aluno.getId() + ".csv", conteudo);
     }
 
-    /** Descreve os dados que serão anonimizados sem alterar o cadastro (RF40). */
-    @Transactional(readOnly = true)
-    public AlunoAnonimizacaoPreviaResponse previaAnonimizacao(UUID usuarioId, UUID alunoId) {
-        Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
-
-        List<String> dadosPessoais = new ArrayList<>();
-        if (!aluno.isAnonimizado()) {
-            dadosPessoais.add("nome");
-            adicionarSePresente(dadosPessoais, "telefone", aluno.getTelefone());
-            adicionarSePresente(dadosPessoais, "email", aluno.getEmail());
-            adicionarSePresente(dadosPessoais, "dataNascimento", aluno.getDataNascimento());
-            adicionarSePresente(dadosPessoais, "observacoes", aluno.getObservacoes());
-            adicionarSePresente(dadosPessoais, "responsavelLegal.nome", aluno.getResponsavelNome());
-            adicionarSePresente(dadosPessoais, "responsavelLegal.contato", aluno.getResponsavelContato());
-            adicionarSePresente(dadosPessoais, "responsavelLegal.informadoEm", aluno.getResponsavelInformadoEm());
-        }
-
-        return new AlunoAnonimizacaoPreviaResponse(dadosPessoais, REGISTROS_PRESERVADOS);
-    }
-
     /**
-     * Anonimiza os dados pessoais preservando identificador, vínculo e registros
-     * históricos. Exige senha e confirmação explícita (RF40).
+     * Aplica a anonimização dos dados pessoais no aluno já bloqueado e validado
+     * pelo caso de uso transacional. Preserva identificador, vínculo e registros
+     * históricos (RF40).
      */
     @Transactional
-    public void anonimizar(UUID usuarioId, UUID alunoId, AlunoAnonimizacaoRequest requisicao) {
-        Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
-        exigirSenha(usuarioId, requisicao.senha());
-
-        if (aluno.isAnonimizado()) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Os dados do aluno já foram anonimizados.");
-        }
-
+    public void anonimizarDadosPessoais(Aluno aluno) {
         aluno.anonimizar(clock.instant());
         alunoRepository.save(aluno);
     }
@@ -351,12 +318,6 @@ public class AlunoService {
     private boolean ehEspacoOuControle(char caractere) {
         return Character.isWhitespace(caractere) || Character.isSpaceChar(caractere)
                 || Character.isISOControl(caractere);
-    }
-
-    private void adicionarSePresente(List<String> campos, String campo, Object valor) {
-        if (valor != null) {
-            campos.add(campo);
-        }
     }
 
     private Aluno buscarDoProfessor(UUID professorId, UUID alunoId) {
