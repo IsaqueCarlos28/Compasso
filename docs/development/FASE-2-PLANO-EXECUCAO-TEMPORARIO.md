@@ -2,14 +2,14 @@
 
 > **Status:** planejamento operacional temporário  
 > **Data de referência:** 23/11/2026  
-> **Base:** `origin/main` após merge da PR #33 (`0014fd754c77d93c7c2ec21811327a7ecc1234be`), incluindo PRs #28, #29 e #30
+> **Base:** `origin/main` após os merges das PRs #33 (Fase 2.5 — Analytics) e #32 (Fase 2.6 — RF44), incluindo PRs #28, #29 e #30
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
 
 Registrar a decomposição da Fase 2 em entregas pequenas, verificáveis e com foco único, para preservar a continuidade do trabalho entre sessões e ferramentas de IA.
 
-A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #30, mantendo a base já registrada anteriormente. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
+A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #32, mantendo a base já registrada anteriormente. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
 
 Este arquivo é um **roteiro temporário de execução**, não uma nova fonte de requisitos. Em caso de divergência, não inventar comportamento: interromper o trecho afetado, localizar a fonte normativa (SPEC, A14, decisão registrada e/ou OpenAPI) e solicitar decisão quando necessário.
 
@@ -437,12 +437,24 @@ Escopo geral:
 **Status (23/11/2026): suíte automatizada final aprovada.** Execução completa no commit `e806b4498a0cda857be360279d0ea13d6edddd6a`: 30 classes, 326 testes aprovados, 0 falhas, 0 erros e 0 ignorados (`BUILD SUCCESS`). A execução foi repetida no mesmo código imediatamente antes e depois do commit documental, com o mesmo resultado. Evidências anteriores: suíte 2.6.2.1 com 30 classes/325 testes; após as correções dos estados históricos, testes direcionados do caso de uso (3), API HTTP (6) e serializer (10), todos aprovados; após a correção HTTP 406, `ExportarContaApiIntegrationTest` com 7/7 aprovados, incluindo `acceptIncompativel_retorna406ProblemDetail` (406, `application/problem+json`, `status` e `code=NOT_ACCEPTABLE`). A validação manual do CSV em Excel e LibreOffice foi concluída e aprovada pelo responsável pelo projeto.
 
 #### 2.6.5 — Revisão e integração
+
 - Revisar diff, SPEC, OpenAPI, arquitetura modular e critérios de aceite.
 - Executar suíte completa e CI no SHA exato.
 - Registrar evidências, limitações e documentação final.
 - Integrar somente após revisão e autorização explícita.
 
-**Status (23/11/2026): PR #32 aberto, revisão técnica e CI aprovadas; aguardando revisão/aprovação e integração.** Reconciliação documental concluída; validação manual em Excel e LibreOffice aprovada pelo responsável pelo projeto; correção HTTP 406 implementada e testada; suíte completa local aprovada (30 classes/326 testes) no commit `e806b4498a0cda857be360279d0ea13d6edddd6a`. No CI do PR, execução #45258155868: `Validate OpenAPI contract` e `Build and test backend (PostgreSQL 17.11)` concluídos com sucesso; GitGuardian também reportado como aprovado. A integração permanece condicionada à revisão do PR e à autorização explícita; não declarar integrada/concluída antes do merge.
+**Status (23/11/2026): concluída e integrada.** PR #32 — [feat(account): implementar exportação de dados da conta (RF44)](https://github.com/IsaqueCarlos28/Compasso/pull/32) — foi mergeada na `main` em 23/11/2026. Merge commit: `ee59d0c116791fa7ebdb33eed0ffafa887d120fc`. A branch RF44 foi previamente integrada à base pós-Fase 2.5 pelo merge commit `5ae07cbae1cff7b7119e884a9a3e43f68832e4a2`.
+
+**Evidências de validação:**
+- Suíte completa local no HEAD integrado: 31 classes, 350 testes aprovados, 0 falhas, 0 erros e 0 ignorados (`BUILD SUCCESS`).
+- CI do HEAD integrado: Backend CI #156, com validação OpenAPI e build/testes em PostgreSQL 17.11 aprovados.
+- CI pós-merge na `main`: execução [#45272458363](https://github.com/IsaqueCarlos28/Compasso/actions/runs/45272458363), com `Validate OpenAPI contract` e `Build and test backend (PostgreSQL 17.11)` aprovados.
+- Validação E2E do CSV real e validação manual em Excel e LibreOffice aprovadas pelo responsável pelo projeto.
+- Revisão técnica da RF44 e compatibilidade com a Fase 2.5 registradas na PR #32.
+
+**Ressalvas preservadas:** o CSV E2E real continha apenas cobranças pendentes; cobranças pagas e canceladas foram cobertas por testes automatizados. A validação manual em Excel/LibreOffice não possui prints anexados. Interrupções de transporte após o início da resposta HTTP ainda podem produzir download incompleto no cliente.
+
+**Resultado:** Fase 2.6 encerrada. A Fase 2.7 permanece não iniciada e depende da revisão prévia das regras de retenção, anonimização/exclusão e dependências entre módulos.
 
 ### 2.7 — Encerramento da conta: `POST /account/encerramento`
 
@@ -487,8 +499,8 @@ Atividades:
 | 6 | 2.3.2 | Publicação transacional |
 | 7 | 2.3.3 | Revisão de consistência |
 | 8 | 2.4 | Consulta pública por slug |
-| 9 | 2.5 | Analytics (análise em andamento; implementação independente da 2.6) |
-| 10 | 2.6 | Exportação da conta (análise em paralelo à 2.5; não depende da implementação de Analytics) |
+| 9 | 2.5 | Analytics anônimo (concluída e integrada pela PR #33) |
+| 10 | 2.6 | Exportação da conta (RF44; concluída e integrada pela PR #32) |
 | 11 | 2.7 | Encerramento da conta |
 | 12 | 2.8 | Regressão e fechamento |
 
@@ -509,7 +521,7 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.3.3 | Concluída | Revisão transversal e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
 | 2.4 | Concluída | PR #30 — consulta e publicação de perfil público; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`. | — |
 | 2.5 | Concluída | Integrada à `main` pela PR #33 (merge commit `0014fd754c77d93c7c2ec21811327a7ecc1234be`); CI Backend #152 aprovado antes da integração. | — |
-| 2.6 | Em QA | RF40 pré-requisito aprovado; RF44 implementada na branch `feature/backend-exportacao-conta`. Validação manual Excel/LibreOffice concluída e aprovada pelo responsável pelo projeto. Correção HTTP 406 (`Accept` incompatível) implementada e testada (`86b3ff7`). Correção de inspeção por code points na neutralização CSV (`d4556e0`). Suíte completa local anterior: 30 classes/329 testes aprovados no HEAD `d4556e0`; CI anterior do PR #32 aprovada no SHA `d4556e0`. Branch atualizada com `origin/main` (Fase 2.5) nesta rodada; revalidação de testes/CI no SHA pós-integração pendente. | Executar QA de integração, confirmar suíte completa e CI no SHA pós-merge, aguardar revisão/aprovação do PR #32 e autorização explícita para merge. Não declarar integrada/concluída antes do merge. |
+| 2.6 | Concluída | RF40 pré-requisito aprovado; RF44 integrada à `main` pela PR #32 (merge commit `ee59d0c116791fa7ebdb33eed0ffafa887d120fc`). Suíte completa local no HEAD integrado `5ae07cbae1cff7b7119e884a9a3e43f68832e4a2`: 31 classes, 350 testes aprovados, 0 falhas/erros/ignorados. CI Backend #156 aprovada no HEAD integrado; CI pós-merge no commit da `main`: execução #45272458363, OpenAPI e Backend PostgreSQL 17.11 aprovados. Validação E2E e manual Excel/LibreOffice concluída; limitações conhecidas permanecem registradas na PR #32. | — |
 | 2.7 | Não iniciada | — | — |
 | 2.8 | Não iniciada | — | — |
 
