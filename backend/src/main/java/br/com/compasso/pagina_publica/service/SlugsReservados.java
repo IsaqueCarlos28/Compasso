@@ -1,6 +1,5 @@
 package br.com.compasso.pagina_publica.service;
 
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -20,7 +19,6 @@ final class SlugsReservados {
         if (slug == null) {
             return false;
         }
-        String normalizado = slug.trim().toLowerCase(Locale.ROOT);
-        return RESERVADOS.contains(normalizado);
+        return RESERVADOS.contains(slug.trim());
     }
 }

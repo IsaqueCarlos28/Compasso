@@ -893,11 +893,11 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void publicacaoRejeitaSlugReservadoAposNormalizacao() throws Exception {
+    void publicacaoRejeitaSlugReservadoComEspacosNasExtremidades() throws Exception {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
 
-        Map<String, Object> request = requestValido(" Perfil ", List.of());
+        Map<String, Object> request = requestValido(" perfil ", List.of());
 
         postJson(CAMINHO, request, conta.csrf(), conta.sessao())
                 .andExpect(status().isBadRequest())
@@ -905,5 +905,49 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors[0].field").value("slug"))
                 .andExpect(jsonPath("$.errors[0].code").value("INVALID_VALUE"));
+    }
+
+    @Test
+    void publicacaoAceitaSlugPerfilComCaixaDiferente() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        Map<String, Object> request = requestValido("Perfil", List.of());
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andReturn();
+
+        JsonNode body = json(resultado);
+        assertThat(body.get("slug").asText()).isEqualTo("Perfil");
+        assertThat(body.get("publicado").asBoolean()).isTrue();
+
+        String slugPersistido = jdbcTemplate.queryForObject(
+                "SELECT slug FROM perfil_publico WHERE professor_id = ?", String.class, professorId);
+        assertThat(slugPersistido).isEqualTo("Perfil");
+    }
+
+    @Test
+    void publicacaoAceitaSlugPerfilMaiusculo() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        Map<String, Object> request = requestValido("PERFIL", List.of());
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andReturn();
+
+        JsonNode body = json(resultado);
+        assertThat(body.get("slug").asText()).isEqualTo("PERFIL");
+        assertThat(body.get("publicado").asBoolean()).isTrue();
+
+        String slugPersistido = jdbcTemplate.queryForObject(
+                "SELECT slug FROM perfil_publico WHERE professor_id = ?", String.class, professorId);
+        assertThat(slugPersistido).isEqualTo("PERFIL");
     }
 }

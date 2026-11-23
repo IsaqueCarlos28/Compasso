@@ -1397,7 +1397,7 @@ components:
       additionalProperties: false
       required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
-        slug: { type: string, minLength: 1, maxLength: 120, not: { enum: [perfil] }, description: "Slug público único. O valor 'perfil' é reservado por conflitar com rota administrativa fixa." }
+        slug: { type: string, minLength: 1, maxLength: 120, not: { enum: [perfil] }, description: "Slug público único. O valor 'perfil' é reservado por conflitar com rota administrativa fixa; a comparação considera o valor após remoção de espaços nas extremidades e diferencia maiúsculas e minúsculas." }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
