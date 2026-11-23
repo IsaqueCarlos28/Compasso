@@ -360,7 +360,7 @@ Escopo:
 - Preservar acentos, precisão monetária, datas e referências relacionais.
 - Definir nome e metadados HTTP do arquivo conforme o contrato.
 
-**Status (23/11/2026): implementação aprovada com validação manual pendente.** CSV único com 39 colunas, BOM UTF-8, vírgula, CRLF e escaping RFC 4180; neutralização de CSV Injection aplicada apenas à representação exportada. Round-trip automatizado com Apache Commons CSV, incluindo Unicode, caracteres de controle, aspas, vírgulas e quebras de linha. Ainda falta abrir e conferir o arquivo gerado em Excel e LibreOffice.
+**Status (23/11/2026): implementação aprovada e validação manual concluída.** CSV único com 39 colunas, BOM UTF-8, delimitador vírgula, CRLF e escaping RFC 4180; neutralização de CSV Injection aplicada apenas à representação exportada. Round-trip automatizado com Apache Commons CSV, incluindo preservação de Unicode, caracteres de controle, aspas, vírgulas e quebras de linha. Validação manual em Excel concluída e aprovada pelo responsável pelo projeto. Validação manual em LibreOffice concluída e aprovada pelo responsável pelo projeto. Não foram anexados prints ou relatórios visuais dessa validação manual.
 
 #### 2.6.4 — Testes e auditoria
 - Cobrir senha válida/inválida, sessão ausente, aceite pendente e preservação da sessão.
@@ -371,7 +371,7 @@ Escopo:
 - Comprovar ausência de escrita no banco e comportamento em falha/rollback.
 - Validar consistência transacional e concorrência com PostgreSQL 17.11/Testcontainers.
 
-**Status (23/11/2026): testes automatizados aprovados, com ressalvas.** Suíte completa reportada na rodada 2.6.2.1: 30 classes, 325 testes aprovados, 0 falhas, 0 erros e 0 ignorados. Após a correção final das asserções de estados históricos de alunos, foram executados novamente os testes direcionados: integração do caso de uso (3), API HTTP (6) e serializer (10), todos aprovados; `git diff --check` limpo. A validação manual em Excel/LibreOffice permanece pendente.
+**Status (23/11/2026): testes automatizados aprovados; suíte completa final pendente de execução no HEAD candidato.** Suíte completa anterior (rodada 2.6.2.1): 30 classes, 325 testes aprovados, 0 falhas, 0 erros e 0 ignorados. Após a correção das asserções dos estados históricos de alunos, foram executados testes direcionados: caso de uso (3), API HTTP (6) e serializer (10), todos aprovados. Após a correção HTTP 406, a classe `ExportarContaApiIntegrationTest` foi executada novamente: 7 testes aprovados, 0 falhas, 0 erros e 0 ignorados; o novo teste `acceptIncompativel_retorna406ProblemDetail` verifica 406, `application/problem+json`, `status` e `code=NOT_ACCEPTABLE`. A validação manual em Excel e LibreOffice foi concluída e aprovada pelo responsável pelo projeto. A suíte completa será executada novamente no HEAD candidato desta tarefa antes da abertura/atualização do PR; os 325 testes anteriores não devem ser lidos como execução no HEAD atual até essa confirmação.
 
 #### 2.6.5 — Revisão e integração
 - Revisar diff, SPEC, OpenAPI, arquitetura modular e critérios de aceite.
@@ -379,7 +379,7 @@ Escopo:
 - Registrar evidências, limitações e documentação final.
 - Integrar somente após revisão e autorização explícita.
 
-**Status (23/11/2026): aguardando validação manual e integração.** A revisão técnica da implementação RF44 foi aprovada. Antes da integração, executar e registrar a validação manual do CSV em Excel e LibreOffice, revisar o diff documental final e confirmar os checks de CI no SHA exato. A integração depende de autorização explícita.
+**Status (23/11/2026): pronto para PR, aguardando auditoria final/CI e integração.** Revisão técnica anterior aprovada; reconciliação documental concluída; validação manual em Excel e LibreOffice concluída e aprovada pelo responsável pelo projeto; correção HTTP 406 implementada e testada. Auditoria final e suíte completa estão sendo concluídas nesta etapa; o PR para `main` será aberto/atualizado após as verificações. A integração depende de revisão, checks de CI e autorização explícita — não declarar integrada/concluída antes do merge.
 
 ### 2.7 — Encerramento da conta: `POST /account/encerramento`
 
@@ -446,7 +446,7 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.3.3 | Concluída | Revisão transversal e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
 | 2.4 | Concluída | PR #30 — consulta e publicação de perfil público; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`. | — |
 | 2.5 | Em análise | Análise/pesquisa em andamento, sem implementação iniciada. | Concluir decisões e delimitação antes da implementação. |
-| 2.6 | Em QA | RF40 pré-requisito aprovado; RF44 implementada e revisada na branch `feature/backend-exportacao-conta`, com commit de implementação/testes `09308f39c8085df5146b7d5da3deeda8ac1d840f`; SPEC, A09 e este plano reconciliados documentalmente em 23/11/2026. Suíte completa reportada: 30 classes/325 testes aprovados; após a última correção de asserções, 19 testes direcionados aprovados. | Validar manualmente o CSV em Excel e LibreOffice; revisar o diff final e confirmar CI no SHA exato; integrar somente após autorização explícita. Não declarar a Fase 2.6 concluída antes desses gates. |
+| 2.6 | Em QA | RF40 pré-requisito aprovado; RF44 implementada na branch `feature/backend-exportacao-conta`. Validação manual Excel/LibreOffice concluída e aprovada pelo responsável pelo projeto. Correção HTTP 406 (`Accept` incompatível) implementada e testada (`86b3ff7`). Suíte completa anterior: 30 classes/325 testes aprovados; testes direcionados pós-correções: 3+6+10 e 7/7 em `ExportarContaApiIntegrationTest`. Suíte completa final no HEAD candidato será executada nesta tarefa. | Confirmar suíte completa no SHA final, abrir/atualizar PR para `main`, aguardar CI/revisão e autorização explícita. Não declarar integrada/concluída antes do merge. |
 | 2.7 | Não iniciada | — | — |
 | 2.8 | Não iniciada | — | — |
 
