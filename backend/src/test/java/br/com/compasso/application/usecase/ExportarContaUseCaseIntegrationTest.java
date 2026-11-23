@@ -2,6 +2,8 @@ package br.com.compasso.application.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.time.LocalDate;
@@ -12,6 +14,10 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -264,13 +270,27 @@ class ExportarContaUseCaseIntegrationTest extends AbstractApiIntegrationTest {
         ExportacaoContaArquivo arquivo = useCase.exportar(usuarioId, SENHA_PADRAO);
         String csv = new String(arquivo.conteudo(), java.nio.charset.StandardCharsets.UTF_8);
 
+        Aluno alunoInativoApos = alunoRepository.findById(alunoInativo.chave()).orElseThrow();
+        Aluno alunoAnonApos = alunoRepository.findById(alunoAnon.chave()).orElseThrow();
+
         // Alunos: ativo, inativo, anonimizado (estado real pós-RF40)
-        assertThat(csv).contains("ALUNO," + professorId + ",," + alunoAtivo.getId() + ",,,,Aluno Ativo");
-        assertThat(csv).contains("ALUNO," + professorId + ",," + alunoInativo.getId() + ",,,,Aluno Inativo");
-        String linhaAlunoAnon = linhaCsv(csv, "ALUNO", alunoAnon.getId());
-        assertThat(linhaAlunoAnon).contains("Aluno anonimizado");
-        assertThat(linhaAlunoAnon).contains(",false,");
-        assertThat(linhaAlunoAnon).contains(alunoAnon.getId().toString());
+        CSVRecord registroAlunoAtivo = registroCsv(csv, "ALUNO", alunoAtivo.getId());
+        assertThat(registroAlunoAtivo.get("alunoId")).isEqualTo(alunoAtivo.getId().toString());
+        assertThat(registroAlunoAtivo.get("ativo")).isEqualTo("true");
+        assertThat(registroAlunoAtivo.get("nome")).isEqualTo("Aluno Ativo");
+
+        CSVRecord registroAlunoInativo = registroCsv(csv, "ALUNO", alunoInativo.getId());
+        assertThat(registroAlunoInativo.get("alunoId")).isEqualTo(alunoInativo.getId().toString());
+        assertThat(registroAlunoInativo.get("ativo")).isEqualTo("false");
+        assertThat(registroAlunoInativo.get("inativadoEm"))
+                .isEqualTo(alunoInativoApos.getInativadoEm().toString());
+
+        CSVRecord registroAlunoAnon = registroCsv(csv, "ALUNO", alunoAnon.getId());
+        assertThat(registroAlunoAnon.get("alunoId")).isEqualTo(alunoAnon.getId().toString());
+        assertThat(registroAlunoAnon.get("ativo")).isEqualTo("false");
+        assertThat(registroAlunoAnon.get("anonimizadoEm"))
+                .isEqualTo(alunoAnonApos.getAnonimizadoEm().toString());
+        assertThat(registroAlunoAnon.get("nome")).isEqualTo("Aluno anonimizado");
 
         // Planos: ativo e encerrado
         String linhaPlanoAtivo = linhaCsv(csv, "PLANO_PAGAMENTO", planoAtivo.getId());
@@ -305,6 +325,22 @@ class ExportarContaUseCaseIntegrationTest extends AbstractApiIntegrationTest {
                 .filter(l -> l.startsWith(tipoRegistro + ",") && l.contains(id.toString()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Linha não encontrada: " + tipoRegistro + " " + id));
+    }
+
+    private CSVRecord registroCsv(String csv, String tipoRegistro, UUID id) throws IOException {
+        String conteudo = csv != null && !csv.isEmpty() && csv.charAt(0) == '\uFEFF' ? csv.substring(1) : csv;
+        try (CSVParser parser = CSVFormat.RFC4180.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .build()
+                .parse(new StringReader(conteudo))) {
+            for (CSVRecord record : parser) {
+                if (tipoRegistro.equals(record.get("tipoRegistro")) && id.toString().equals(record.get("alunoId"))) {
+                    return record;
+                }
+            }
+        }
+        throw new AssertionError("Registro não encontrado: " + tipoRegistro + " " + id);
     }
 
     private TxInfo capturarTx(String etapa) {
