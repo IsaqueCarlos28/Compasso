@@ -308,7 +308,7 @@ Escopo:
 - Não alterar o endpoint nem o formato de autenticação já publicados no OpenAPI.
 - A exportação deve permanecer acessível com aceite legal pendente, conforme RF35/RF44.
 
-**Limites ainda a especificar:** o escopo de categorias está aprovado, mas o mapeamento de campos, a inclusão de estados históricos, as referências financeiras a aulas, o cabeçalho/ordem de colunas, representação de nulos e datas, encoding/BOM, delimitador, CRLF, precisão monetária e neutralização de CSV Injection precisam ser detalhados e validados na etapa 2.6.1. A exportação mensal financeira (RF42) não define automaticamente os filtros da exportação da conta (RF44).
+**Especificação consolidada:** o mapeamento de campos, os quatro tipos de registro, os estados históricos, as referências financeiras a aulas, o cabeçalho/ordem de colunas, nulos, datas, encoding/BOM, delimitador, CRLF, precisão monetária, escaping RFC 4180 e critérios de neutralização de CSV Injection foram definidos em `docs/specs/usuario.md` e refletidos no OpenAPI quando aplicável. A exportação mensal financeira (RF42) não define os filtros da exportação da conta (RF44). A compatibilidade visual e comportamental do arquivo ainda depende da validação manual em Excel e LibreOffice.
 
 #### 2.6.0 — Análise e decisões
 - Confirmar as fontes normativas e os Services públicos existentes nos módulos usuario, professor, aluno e financeiro.
@@ -319,7 +319,7 @@ Escopo:
 - Registrar riscos de CSV Injection e compatibilidade com planilhas.
 - Não depender da implementação da Fase 2.5; a análise da 2.6 pode avançar em paralelo.
 
-**Critério de conclusão:** fontes, serviços, relações, lacunas e riscos mapeados; decisões pendentes identificadas sem inferências.
+**Status (23/11/2026): concluída.** Fontes, Services, relações, lacunas e riscos foram mapeados; o pré-requisito transversal RF40 foi implementado e validado antes da RF44.
 
 **Pré-requisito técnico obrigatório — correção do RF40 (atendida):** a anonimização transversal foi implementada e testada antes da implementação da exportação RF44. O caso de uso é coordenado em `application`, com operações próprias em `aluno`, `agenda` e `financeiro`, em uma única transação, respeitando a ordem de locks existente. Limpa `AULA.observacoes` e `PAGAMENTO.descricao`, preservando os registros históricos e seus vínculos, inclusive cobranças canceladas por exceção controlada no banco (V7). Cobertura inclui atomicidade/rollback, isolamento por professor e repetição da operação. Não confundir com a implementação do RF44.
 
@@ -342,7 +342,7 @@ Escopo:
 - **CSV Injection:** neutralização defensiva apenas na representação exportada, antes do escaping RFC 4180, sem alterar dados persistidos. Critérios obrigatórios: inspecionar texto considerando espaços/controles iniciais; avaliar `=`, `+`, `-`, `@`, tabulação, quebras de linha e controles Unicode relevantes; preservar campos canônicos tipados (UUID, booleano, data, instante UTC, enum, monetário) no formato canônico; testes automatizados (maliciosos/legítimos) e validação manual Excel/LibreOffice na implementação. Sem garantia universal; apóstrofo/prefixo não é proteção absoluta.
 - **Consistência:** transação `REPEATABLE_READ`, read-only, mesma transação física/snapshot para todos os Services. Sem `REQUIRES_NEW`, conexão independente ou async que quebre snapshot. CSV integralmente coletado/serializado antes do início da resposta HTTP; falhas de coleta/serialização impedem o início do download; interrupções de transporte podem resultar em download incompleto no cliente.
 
-**Critério de conclusão:** contrato do conteúdo CSV completo, rastreável e revisado antes da implementação. **Status documental (23/11/2026):** matriz, cabeçalho, exemplo validado programaticamente, serialização UTC/enums/nome de arquivo, critérios de CSV Injection e avaliação transacional consolidados em `docs/specs/usuario.md`, com reflexo no OpenAPI e neste plano; aguardando revisão do responsável antes da implementação.
+**Status (23/11/2026): concluída.** Contrato do conteúdo CSV consolidado em `docs/specs/usuario.md`, com reflexo no OpenAPI e neste plano. A decisão de incluir alunos já anonimizados foi reconciliada com a A09: o registro permanece no CSV apenas com identificadores, estado e timestamps remanescentes; campos pessoais removidos ficam vazios, sem reversão ou alteração da anonimização. O exemplo CSV foi validado programaticamente.
 
 #### 2.6.2 — Reautenticação e orquestração
 - Implementar o caso de uso transversal em application.
@@ -352,7 +352,7 @@ Escopo:
 - Garantir operação read-only e avaliar/implementar a estratégia transacional aprovada.
 - Não iniciar resposta HTTP com CSV parcialmente produzido; falhas de coleta/serialização devem impedir o início do download. Interrupções de transporte após o início da resposta podem resultar em download incompleto no cliente.
 
-**Critério de conclusão:** autorização, reautenticação, isolamento e coleta coordenada funcionando sem efeitos colaterais.
+**Status (23/11/2026): implementação aprovada.** Reautenticação, identificação do titular pela sessão, consultas por Services públicos, isolamento por professor e coleta coordenada foram implementados e cobertos por testes de integração. A transação `REPEATABLE_READ`, read-only e o snapshot compartilhado foram comprovados com PostgreSQL 17.11/Testcontainers.
 
 #### 2.6.3 — Serialização CSV
 - Gerar um único CSV conforme a especificação aprovada.
@@ -360,7 +360,7 @@ Escopo:
 - Preservar acentos, precisão monetária, datas e referências relacionais.
 - Definir nome e metadados HTTP do arquivo conforme o contrato.
 
-**Critério de conclusão:** arquivo reproduzível, legível e seguro, compatível com o contrato documentado.
+**Status (23/11/2026): implementação aprovada com validação manual pendente.** CSV único com 39 colunas, BOM UTF-8, vírgula, CRLF e escaping RFC 4180; neutralização de CSV Injection aplicada apenas à representação exportada. Round-trip automatizado com Apache Commons CSV, incluindo Unicode, caracteres de controle, aspas, vírgulas e quebras de linha. Ainda falta abrir e conferir o arquivo gerado em Excel e LibreOffice.
 
 #### 2.6.4 — Testes e auditoria
 - Cobrir senha válida/inválida, sessão ausente, aceite pendente e preservação da sessão.
@@ -371,7 +371,7 @@ Escopo:
 - Comprovar ausência de escrita no banco e comportamento em falha/rollback.
 - Validar consistência transacional e concorrência com PostgreSQL 17.11/Testcontainers.
 
-**Critério de conclusão:** testes automatizados e revisão de segurança aprovados, sem regressões.
+**Status (23/11/2026): testes automatizados aprovados, com ressalvas.** Suíte completa reportada na rodada 2.6.2.1: 30 classes, 325 testes aprovados, 0 falhas, 0 erros e 0 ignorados. Após a correção final das asserções de estados históricos de alunos, foram executados novamente os testes direcionados: integração do caso de uso (3), API HTTP (6) e serializer (10), todos aprovados; `git diff --check` limpo. A validação manual em Excel/LibreOffice permanece pendente.
 
 #### 2.6.5 — Revisão e integração
 - Revisar diff, SPEC, OpenAPI, arquitetura modular e critérios de aceite.
@@ -379,7 +379,7 @@ Escopo:
 - Registrar evidências, limitações e documentação final.
 - Integrar somente após revisão e autorização explícita.
 
-**Critério de conclusão:** entrega aprovada e pronta para integração, sem merge automático.
+**Status (23/11/2026): aguardando validação manual e integração.** A revisão técnica da implementação RF44 foi aprovada. Antes da integração, executar e registrar a validação manual do CSV em Excel e LibreOffice, revisar o diff documental final e confirmar os checks de CI no SHA exato. A integração depende de autorização explícita.
 
 ### 2.7 — Encerramento da conta: `POST /account/encerramento`
 
@@ -446,7 +446,7 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.3.3 | Concluída | Revisão transversal e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
 | 2.4 | Concluída | PR #30 — consulta e publicação de perfil público; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`. | — |
 | 2.5 | Em análise | Análise/pesquisa em andamento, sem implementação iniciada. | Concluir decisões e delimitação antes da implementação. |
-| 2.6 | Em análise | Escopo aprovado; 2.6.1 consolidada documentalmente em 23/11/2026 na branch `feature/backend-exportacao-conta` (SPEC RF44, OpenAPI e plano atualizados; exemplo CSV validado programaticamente; UTC/enums/nome de arquivo confirmados). | Revisão do responsável; validar Services públicos/leitura por professor no código antes da 2.6.2; validar regra final de CSV Injection em Excel/LibreOffice na implementação; confirmar rastreabilidade RF44 x encerramento com evidência normativa (Notion/matriz) antes de alterar IDs. |
+| 2.6 | Em QA | RF40 pré-requisito aprovado; RF44 implementada e revisada na branch `feature/backend-exportacao-conta`, com commit de implementação/testes `09308f39c8085df5146b7d5da3deeda8ac1d840f`; SPEC, A09 e este plano reconciliados documentalmente em 23/11/2026. Suíte completa reportada: 30 classes/325 testes aprovados; após a última correção de asserções, 19 testes direcionados aprovados. | Validar manualmente o CSV em Excel e LibreOffice; revisar o diff final e confirmar CI no SHA exato; integrar somente após autorização explícita. Não declarar a Fase 2.6 concluída antes desses gates. |
 | 2.7 | Não iniciada | — | — |
 | 2.8 | Não iniciada | — | — |
 
