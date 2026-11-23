@@ -7,7 +7,7 @@ import java.util.UUID;
 
 import br.com.compasso.pagina_publica.entity.ModalidadeAula;
 
-/** Representação de modalidade no contrato administrativo/público. */
+/** Representação administrativa de modalidade do perfil público (D-015). */
 public record ModalidadePublicaResponse(
         UUID id,
         String nome,
@@ -18,14 +18,14 @@ public record ModalidadePublicaResponse(
         Integer duracaoMinutos,
         boolean publicada) {
 
-    public static ModalidadePublicaResponse de(ModalidadeAula modalidade, boolean mostrarValores) {
+    public static ModalidadePublicaResponse administrativa(ModalidadeAula modalidade) {
         return new ModalidadePublicaResponse(
                 modalidade.getId(),
                 modalidade.getNome(),
                 modalidade.getFormato() == null ? null : modalidade.getFormato().toUpperCase(Locale.ROOT),
                 modalidade.getDescricao(),
-                mostrarValores ? modalidade.getValor() : null,
-                mostrarValores ? modalidade.getValorAtualizadoEm() : null,
+                modalidade.getValor(),
+                modalidade.getValorAtualizadoEm(),
                 modalidade.getDuracaoMinutos(),
                 modalidade.isPublicada());
     }

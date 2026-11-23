@@ -600,6 +600,57 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         assertThat(tsAposEscala.toInstant()).isEqualTo(Instant.parse("2026-01-03T10:00:00Z"));
     }
 
+    @Test
+    void publicacaoComMostrarValoresFalseRetornaCamposDePrecoPresentesQuandoInexistente() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+        UUID modalidadeId = inserirModalidade(professorId, "Teoria", "grupo", null, null, null, 45, true);
+
+        Map<String, Object> request = requestValido("slug-sem-preco-oculto", List.of(
+                modalidade(modalidadeId, "Teoria", "GRUPO", null, null, 45, true)));
+        request.put("mostrarValores", false);
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode modalidadeResposta = encontrarModalidade(json(resultado).get("modalidades"), modalidadeId);
+        assertThat(modalidadeResposta.has("valor")).isTrue();
+        assertThat(modalidadeResposta.has("valorAtualizadoEm")).isTrue();
+        assertThat(modalidadeResposta.get("valor").isNull()).isTrue();
+        assertThat(modalidadeResposta.get("valorAtualizadoEm").isNull()).isTrue();
+    }
+
+    @Test
+    void publicacaoComMostrarValoresFalseRetornaModalidadeNaoPublicadaComPrecoPersistido() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        Instant dataOriginal = Instant.parse("2026-02-01T10:00:00Z");
+        UUID modalidadeId = inserirModalidade(professorId, "Canto", "individual", "Desc",
+                new BigDecimal("90.00"), dataOriginal, 50, false);
+
+        Map<String, Object> request = requestValido("slug-nao-publicada-preco", List.of(
+                modalidade(modalidadeId, "Canto", "INDIVIDUAL", "Desc", null, 50, false)));
+        request.put("mostrarValores", false);
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode modalidadeResposta = encontrarModalidade(json(resultado).get("modalidades"), modalidadeId);
+        assertThat(modalidadeResposta.get("publicada").asBoolean()).isFalse();
+        assertThat(modalidadeResposta.get("valor").decimalValue()).isEqualByComparingTo("90.00");
+        assertThat(Instant.parse(modalidadeResposta.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+
+        Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
+                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
+        assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("90.00");
+        assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
+    }
+
     private Map<String, Object> requestValido(String slug, List<Map<String, Object>> modalidades) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("slug", slug);
@@ -692,19 +743,20 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
 
         JsonNode bodyOcultar = json(resultadoOcultar);
         JsonNode modalidadeResposta = encontrarModalidade(bodyOcultar.get("modalidades"), modalidadeId);
-        assertThat(modalidadeResposta.get("valor").isNull()).isTrue();
-        assertThat(modalidadeResposta.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(bodyOcultar.get("mostrarValores").asBoolean()).isFalse();
+        assertThat(modalidadeResposta.get("valor").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(Instant.parse(modalidadeResposta.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
 
         Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
                 "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
         assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("150.00");
         assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
 
-        // 4) GET administrativo também oculta ambos.
+        // 4) GET administrativo retorna valores persistidos independentemente de mostrarValores (D-015).
         JsonNode getBody = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         JsonNode modalidadeGet = encontrarModalidade(getBody.get("modalidades"), modalidadeId);
-        assertThat(modalidadeGet.get("valor").isNull()).isTrue();
-        assertThat(modalidadeGet.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(modalidadeGet.get("valor").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(Instant.parse(modalidadeGet.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
 
         // 5) Reativa exibição: valores preservados voltam a ser exibidos.
         Map<String, Object> modalidadeReativar = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc",

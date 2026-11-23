@@ -75,11 +75,7 @@ public class PerfilPublicoService {
                     return new IllegalStateException("Perfil público não encontrado para o professor autenticado.");
                 });
 
-        List<ModalidadePublicaResponse> modalidades = modalidadeAulaRepository.findByProfessorId(professor.getId())
-                .stream()
-                .map(modalidade -> ModalidadePublicaResponse.de(modalidade, perfil.isMostrarValores()))
-                .toList();
-
+        List<ModalidadePublicaResponse> modalidades = montarModalidadesAdministrativas(professor.getId());
         return PublicProfileResponse.de(perfil, professor, modalidades);
     }
 
@@ -101,11 +97,15 @@ public class PerfilPublicoService {
 
         // Recarrega professor para refletir canais atualizados na mesma transação.
         Professor professorAtualizado = professorService.obterPorUsuarioId(idUsuario);
-        List<ModalidadePublicaResponse> modalidades = modalidadeAulaRepository.findByProfessorId(professor.getId())
-                .stream()
-                .map(modalidade -> ModalidadePublicaResponse.de(modalidade, perfil.isMostrarValores()))
-                .toList();
+        List<ModalidadePublicaResponse> modalidades = montarModalidadesAdministrativas(professor.getId());
         return PublicProfileResponse.de(perfil, professorAtualizado, modalidades);
+    }
+
+    private List<ModalidadePublicaResponse> montarModalidadesAdministrativas(UUID professorId) {
+        return modalidadeAulaRepository.findByProfessorId(professorId)
+                .stream()
+                .map(ModalidadePublicaResponse::administrativa)
+                .toList();
     }
 
     private void validarCampos(PublicProfilePublicationRequest request, List<ValidationError> erros) {

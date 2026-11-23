@@ -142,20 +142,21 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void consultaOcultaValoresQuandoMostrarValoresDesligado() throws Exception {
+    void consultaRetornaValoresPersistidosQuandoMostrarValoresDesligado() throws Exception {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
 
         jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = FALSE WHERE professor_id = ?", professorId);
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("150.00"),
-                Instant.parse("2026-11-10T10:00:00Z"), 60, true);
+        Instant atualizadoEm = Instant.parse("2026-11-10T10:00:00Z");
+        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
 
-        JsonNode modalidade = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn())
-                .get("modalidades").get(0);
+        JsonNode body = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
+        assertThat(body.get("mostrarValores").asBoolean()).isFalse();
 
-        assertThat(modalidade.get("valor").isNull()).isTrue();
-        assertThat(modalidade.get("valorAtualizadoEm").isNull()).isTrue();
+        JsonNode modalidade = body.get("modalidades").get(0);
+        assertThat(modalidade.get("valor").decimalValue()).isEqualByComparingTo(new BigDecimal("150.00"));
+        assertThat(Instant.parse(modalidade.get("valorAtualizadoEm").asText())).isEqualTo(atualizadoEm);
     }
 
     @Test
@@ -250,6 +251,45 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         Integer totalPerfis = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM perfil_publico WHERE professor_id = ?", Integer.class, professorId);
         assertThat(totalPerfis).isZero();
+    }
+
+    @Test
+    void consultaRetornaCamposDePrecoPresentesComoNullQuandoInexistente() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = FALSE WHERE professor_id = ?", professorId);
+        inserirModalidade(professorId, "Teoria", "grupo", null, null, null, 45, true);
+
+        JsonNode modalidade = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn())
+                .get("modalidades").get(0);
+
+        assertThat(modalidade.has("valor")).isTrue();
+        assertThat(modalidade.has("valorAtualizadoEm")).isTrue();
+        assertThat(modalidade.get("valor").isNull()).isTrue();
+        assertThat(modalidade.get("valorAtualizadoEm").isNull()).isTrue();
+    }
+
+    @Test
+    void consultaRetornaModalidadeNaoPublicadaComPrecosPersistidos() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = FALSE WHERE professor_id = ?", professorId);
+        Instant atualizadoEm = Instant.parse("2026-11-12T10:00:00Z");
+        UUID idNaoPublicada = inserirModalidade(professorId, "Canto", "individual", "Desc",
+                new BigDecimal("90.00"), atualizadoEm, 50, false);
+
+        JsonNode modalidade = encontrarModalidade(
+                json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn())
+                        .get("modalidades"),
+                idNaoPublicada);
+
+        assertThat(modalidade.get("publicada").asBoolean()).isFalse();
+        assertThat(modalidade.get("valor").decimalValue()).isEqualByComparingTo(new BigDecimal("90.00"));
+        assertThat(Instant.parse(modalidade.get("valorAtualizadoEm").asText())).isEqualTo(atualizadoEm);
     }
 
     private UUID idProfessorPorEmail(String email) {
