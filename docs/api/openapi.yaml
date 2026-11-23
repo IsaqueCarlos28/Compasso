@@ -192,6 +192,20 @@ paths:
         página pública, analytics, aceites legais ou credenciais/tokens/sessões/controles internos.
         A exportação não encerra a conta nem invalida a sessão. É permitida mesmo com o aceite
         legal pendente, como parte do fluxo RF35 de recusa e encerramento.
+
+        O CSV usa UTF-8 com BOM, delimitador vírgula, CRLF, escaping RFC 4180 e cabeçalho único
+        em camelCase com ordem fixa. A coluna `tipoRegistro` identifica cada linha como
+        `PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO` ou `PAGAMENTO`. Campos não aplicáveis ao
+        tipo ficam vazios; nulos são representados por campo vazio. Datas civis usam `YYYY-MM-DD`;
+        instantes `timestamptz` usam ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`), preservando o instante.
+        Valores monetários usam ponto decimal e duas casas. Enums usam nomes canônicos Java em
+        maiúsculas (`MENSAL`, `POR_AULA`, `PENDENTE`, `PAGO`, `CANCELADO`), podendo diferir da
+        convenção textual do banco. O status de `PAGAMENTO` é o persistido, sem situação derivada
+        de atraso. `PAGAMENTO.aulaId` pode ser preservado como referência relacional, sem exportar
+        aulas como categoria independente. A neutralização de CSV Injection é aplicada apenas na
+        representação exportada, antes do escaping RFC 4180, sem alterar dados persistidos; não há
+        garantia universal contra todos os vetores de planilhas. O contrato detalhado está em
+        `docs/specs/usuario.md` (RF44).
       operationId: exportAccountCsv
       requestBody:
         required: true
@@ -205,10 +219,21 @@ paths:
                 senha: { type: string, format: password, minLength: 1 }
       responses:
         '200':
-          description: Arquivo CSV com os dados exportáveis da conta.
+          description: >
+            Arquivo CSV com os dados exportáveis da conta. O arquivo é gerado somente após coleta
+            completa; falhas não devem produzir artefato parcial.
+          headers:
+            Content-Disposition:
+              description: >
+                Anexo com nome `compasso-exportacao-conta-AAAAMMDD.csv`, onde `AAAAMMDD` é a data
+                civil no fuso `America/Sao_Paulo` no momento da exportação.
+              schema:
+                type: string
           content:
-            text/csv:
-              schema: { type: string, format: binary }
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }

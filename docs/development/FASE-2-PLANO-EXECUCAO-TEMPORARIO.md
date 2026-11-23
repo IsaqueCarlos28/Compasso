@@ -331,7 +331,18 @@ Escopo:
 - Fixar convenções de serialização e segurança: cabeçalho, ordem, delimitador, encoding/BOM, CRLF, datas, valores monetários, nulos, escaping RFC 4180 e neutralização de fórmulas.
 - Atualizar SPEC e OpenAPI somente no necessário, preservando o contrato HTTP existente.
 
-**Critério de conclusão:** contrato do conteúdo CSV completo, rastreável e revisado antes da implementação.
+**Decisões consolidadas (23/11/2026, aprovadas pelo responsável):**
+- **Titular/conta:** incluir dados cadastrais de `PROFESSOR` e e-mail de acesso de `USUARIO`; distinguir dados cadastrais do titular, e-mail de acesso, canais de contato do professor e conteúdo editorial da página pública (excluído). Não exportar `senha_hash`, tentativas de login, bloqueio, tokens, sessões, controles internos de segurança. Campos `USUARIO.ativo`, `emailVerificadoEm`, `ultimoAcessoEm`, `encerramentoSolicitadoEm`, `encerradaEm` permanecem fora do CSV (operacionais/ciclo de vida/segurança; não necessários ao escopo RF44; RF44 não altera estado da conta).
+- **Estados históricos:** exportar registros independentemente do estado atual — alunos ativos/inativos/anonimizados; planos ativos/encerrados; cobranças pendentes/pagas/canceladas. Não reutilizar filtros de telas administrativas/RF42. Para cobrança, exportar status persistido, não situação derivada de atraso.
+- **Referência de aula:** preservar `PAGAMENTO.aulaId` quando existir; não exportar `AULA` como categoria independente nem criar quinta categoria.
+- **Estrutura:** CSV único, cabeçalho único, coluna discriminadora `tipoRegistro` com valores `PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`. Campos não aplicáveis ficam vazios.
+- **Serialização:** UTF-8 com BOM; vírgula; CRLF; RFC 4180; datas civis `YYYY-MM-DD`; instantes `timestamptz` normalizados para UTC em `YYYY-MM-DDTHH:mm:ssZ` (instante preservado; offset original não preservado); monetário decimal com ponto e duas casas; nulos como campo vazio; cabeçalhos `camelCase` em ordem fixa.
+- **Enums:** nomes canônicos dos enums Java em maiúsculas, confirmados nas declarações atuais (`PeriodicidadePlano`: `MENSAL`, `POR_AULA`; `CobrancaStatus`: `PENDENTE`, `PAGO`, `CANCELADO`). O CSV representa valor canônico de domínio, não necessariamente convenção textual do SQL.
+- **Nome do arquivo:** `compasso-exportacao-conta-AAAAMMDD.csv`, data civil em `America/Sao_Paulo`, sem horário no MVP.
+- **CSV Injection:** neutralização defensiva apenas na representação exportada, antes do escaping RFC 4180, sem alterar dados persistidos. Critérios obrigatórios: inspecionar texto considerando espaços/controles iniciais; avaliar `=`, `+`, `-`, `@`, tabulação, quebras de linha e controles Unicode relevantes; preservar campos canônicos tipados (UUID, booleano, data, instante UTC, enum, monetário) no formato canônico; testes automatizados (maliciosos/legítimos) e validação manual Excel/LibreOffice na implementação. Sem garantia universal; apóstrofo/prefixo não é proteção absoluta.
+- **Consistência:** transação `REPEATABLE_READ`, read-only, mesma transação física/snapshot para todos os Services. Sem `REQUIRES_NEW`, conexão independente ou async que quebre snapshot. Sem arquivo parcial em falha.
+
+**Critério de conclusão:** contrato do conteúdo CSV completo, rastreável e revisado antes da implementação. **Status documental (23/11/2026):** matriz, cabeçalho, exemplo validado programaticamente, serialização UTC/enums/nome de arquivo, critérios de CSV Injection e avaliação transacional consolidados em `docs/specs/usuario.md`, com reflexo no OpenAPI e neste plano; aguardando revisão do responsável antes da implementação.
 
 #### 2.6.2 — Reautenticação e orquestração
 - Implementar o caso de uso transversal em application.
@@ -435,7 +446,7 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.3.3 | Concluída | Revisão transversal e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
 | 2.4 | Concluída | PR #30 — consulta e publicação de perfil público; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`. | — |
 | 2.5 | Em análise | Análise/pesquisa em andamento, sem implementação iniciada. | Concluir decisões e delimitação antes da implementação. |
-| 2.6 | Em análise | Escopo aprovado; documentação em consolidação na branch `feature/backend-exportacao-conta`. | Detalhar campos, estados históricos e contrato de serialização; validar Services públicos no código. |
+| 2.6 | Em análise | Escopo aprovado; 2.6.1 consolidada documentalmente em 23/11/2026 na branch `feature/backend-exportacao-conta` (SPEC RF44, OpenAPI e plano atualizados; exemplo CSV validado programaticamente; UTC/enums/nome de arquivo confirmados). | Revisão do responsável; validar Services públicos/leitura por professor no código antes da 2.6.2; validar regra final de CSV Injection em Excel/LibreOffice na implementação; confirmar rastreabilidade RF44 x encerramento com evidência normativa (Notion/matriz) antes de alterar IDs. |
 | 2.7 | Não iniciada | — | — |
 | 2.8 | Não iniciada | — | — |
 

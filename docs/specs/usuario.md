@@ -48,14 +48,143 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 ### Exportação da conta (RF44)
 
 - O escopo funcional do arquivo é restrito a professor/conta, alunos, planos de pagamento e financeiro.
-- A exportação produz um único CSV, sem ZIP ou arquivos auxiliares. Cada linha deve identificar a categoria do registro; IDs e referências relacionais devem permitir interpretar os vínculos entre os registros.
-- A agenda completa não integra o escopo. Dados de aulas não devem ser exportados como coleção independente; referências estritamente necessárias para interpretar um registro financeiro serão avaliadas na especificação técnica do CSV.
+- A exportação produz um único CSV, sem ZIP ou arquivos auxiliares. Cada linha representa um registro e identifica a categoria na coluna discriminadora `tipoRegistro`.
+- A agenda completa não integra o escopo. Dados de aulas não são exportados como coleção independente; em `PAGAMENTO`, `aulaId` é preservado como referência relacional quando existir, sem criar quinta categoria.
 - Página pública, analytics e aceites legais não integram o arquivo.
 - Credenciais, hashes, tokens, cookies, sessões e controles internos de segurança nunca são exportáveis.
 - A operação é exclusivamente de leitura: não altera registros, não encerra a conta e não invalida a sessão.
-- A implementação deve consultar os módulos por Services públicos, com coordenação transversal em application; não acessar diretamente Repositories ou entidades internas de outros módulos.
-- A consistência do conjunto exportado deve ser avaliada sob uma transação apropriada; REPEATABLE_READ é a estratégia candidata a validar contra o comportamento do PostgreSQL e a duração da coleta.
-- O escopo acima não define ainda o mapeamento exato de campos, a inclusão de cada estado histórico nem as convenções finais de serialização. Esses detalhes devem ser fechados na etapa 2.6.1, sem ampliar as categorias aprovadas.
+- A implementação deve consultar os módulos por Services públicos, com coordenação transversal em `application`; não acessar diretamente Repositories ou entidades internas de outros módulos.
+- A consistência do conjunto exportado usa transação `REPEATABLE_READ`, read-only, avaliada como compatível com PostgreSQL e com a estratégia Spring/JPA do projeto, desde que todos os Services envolvidos participem da mesma transação física e não haja `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita. Em caso de falha de coleta, serialização ou escrita da resposta, não deve ser entregue arquivo parcial.
+- A exportação deve permanecer acessível com aceite legal pendente, conforme RF35/RF44.
+
+#### Contrato do CSV
+
+- **Arquivo único:** um CSV por solicitação, codificado em UTF-8 com BOM (`EF BB BF`).
+- **Delimitador e terminador:** vírgula (``,``, U+002C) como delimitador; CRLF (`\r\n`) como terminador de registro, incluindo a última linha.
+- **Escaping:** RFC 4180 para aspas, vírgulas e quebras de linha. Campos que contenham delimitador, aspas, CR ou LF devem ser delimitados por aspas; aspas internas são dobradas (`""`).
+- **Cabeçalho:** primeira linha obrigatória, com nomes em `camelCase`, ordem fixa e estável. O consumidor não deve inferir colunas por posição fora do contrato documentado.
+- **Nulos:** campo vazio. Não usar `null`, `N/A` ou sentinelas textuais.
+- **Booleanos:** `true` ou `false`, em minúsculas.
+- **Enums:** usar os nomes canônicos dos enums Java, em maiúsculas, confirmados nas declarações atuais (`PeriodicidadePlano`: `MENSAL`, `POR_AULA`; `CobrancaStatus`: `PENDENTE`, `PAGO`, `CANCELADO`). O CSV representa os valores canônicos do domínio, não necessariamente a convenção textual usada no armazenamento SQL (por exemplo, `mensal`/`pendente` no banco).
+- **Datas civis:** `YYYY-MM-DD`, sem conversão de fuso.
+- **Instantes (`timestamptz`):** ISO 8601 em UTC, formato `YYYY-MM-DDTHH:mm:ssZ` (ex.: `2026-11-20T12:00:00Z`). O instante é preservado; a representação exportada é normalizada para UTC. O offset original de entrada não é preservado, pois `timestamptz` no PostgreSQL representa um instante, não o offset original.
+- **Valores monetários:** decimal textual com ponto como separador decimal e exatamente duas casas (`0.00`, `120.50`). Não usar separador de milhar, vírgula decimal ou notação científica.
+- **Campos não aplicáveis:** vazios para o `tipoRegistro` da linha.
+
+#### Tipos de registro
+
+| tipoRegistro | Categoria | Regra |
+|---|---|---|
+| `PROFESSOR_CONTA` | Professor/conta | Exatamente um registro para o titular autenticado. Inclui dados cadastrais do professor e e-mail de acesso da conta. Não inclui conteúdo editorial da página pública, credenciais, tokens, sessões ou controles internos de segurança. |
+| `ALUNO` | Alunos | Um registro por aluno do professor, independentemente de estar ativo, inativo ou anonimizado. Aluno anonimizado exporta identificadores, estado e timestamps remanescentes; campos pessoais removidos ficam vazios. |
+| `PLANO_PAGAMENTO` | Planos de pagamento | Um registro por plano do professor, ativo ou encerrado. O estado é derivável por `encerradoEm` (vazio = ativo; preenchido = encerrado); não criar coluna persistida artificial. |
+| `PAGAMENTO` | Financeiro | Um registro por cobrança do professor, incluindo `PENDENTE`, `PAGO` e `CANCELADO`. Exporta o status persistido; não exportar situação derivada de atraso. Preserva `aulaId` quando existir. |
+
+#### Cabeçalho e ordem fixa
+
+```csv
+tipoRegistro,professorId,usuarioId,alunoId,planoId,cobrancaId,aulaId,nome,razaoSocial,cnpj,emailAcesso,emailContato,telefoneContato,instagramUrl,telefone,email,dataNascimento,observacoes,responsavelNome,responsavelContato,responsavelInformadoEm,ativo,inativadoEm,anonimizadoEm,periodicidade,valor,diaVencimento,prazoVencimentoDias,inicioEm,encerradoEm,vencimentoEm,periodoInicio,periodoFim,dataPagamento,status,formaPagamento,descricao,criadoEm,atualizadoEm
+```
+
+#### Matriz de rastreabilidade de campos
+
+| Coluna CSV | Origem Java | Coluna SQL | Tipo | Nullable | Regra de conversão | Justificativa / aplicabilidade |
+|---|---|---|---|---|---|---|
+| `tipoRegistro` | Constante do exportador RF44 | — | string | Não | Valor fixo por categoria: `PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`. | Discriminador obrigatório do CSV único. |
+| `professorId` | `Professor.id` / `Aluno.professorId` / `PlanoPagamento.professorId` / `Cobranca.professorId` | `professor.id_professor` / `aluno.professor_id` / `plano_pagamento.professor_id` / `pagamento.professor_id` | UUID | Não | `UUID.toString()`. | Identifica o titular e permite isolamento/auditoria do registro. |
+| `usuarioId` | `Professor.idUsuario` | `professor.id_usuario` | UUID | Não em `PROFESSOR_CONTA`; vazio nos demais | `UUID.toString()`. | Vínculo conta-professor; não exporta outros campos internos de `USUARIO`. |
+| `alunoId` | `Aluno.id` / `PlanoPagamento.alunoId` / `Cobranca.alunoId` | `aluno.id_aluno` / `plano_pagamento.aluno_id` / `pagamento.aluno_id` | UUID | Não em `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`; vazio em `PROFESSOR_CONTA` | `UUID.toString()`. | Referência relacional entre aluno, plano e cobrança. |
+| `planoId` | `PlanoPagamento.id` / `Cobranca.planoId` | `plano_pagamento.id_plano` / `pagamento.plano_id` | UUID | Não em `PLANO_PAGAMENTO`, `PAGAMENTO`; vazio nos demais | `UUID.toString()`. | Referência relacional entre plano e cobrança. |
+| `cobrancaId` | `Cobranca.id` | `pagamento.id_pagamento` | UUID | Não em `PAGAMENTO`; vazio nos demais | `UUID.toString()`. | Identificador da cobrança financeira. |
+| `aulaId` | `Cobranca.aulaId` | `pagamento.aula_id` | UUID | Sim | `UUID.toString()` ou vazio. | Referência relacional preservada; não exporta entidade `AULA`. |
+| `nome` | `Professor.nome` / `Aluno.nome` | `professor.nome` / `aluno.nome` | string | Não em `PROFESSOR_CONTA` e `ALUNO`; vazio nos demais | Texto como persistido; aplicar neutralização CSV apenas na representação exportada. | Nome do titular ou do aluno; em aluno anonimizado permanece `Aluno anonimizado`. |
+| `razaoSocial` | `Professor.razaoSocial` | `professor.razao_social` | string | Não em `PROFESSOR_CONTA`; vazio nos demais | Texto como persistido. | Dado cadastral do titular. |
+| `cnpj` | `Professor.cnpj` | `professor.cnpj` | char(14) | Não em `PROFESSOR_CONTA`; vazio nos demais | Texto de 14 caracteres, sem máscara. | Identificador cadastral do titular. |
+| `emailAcesso` | `Usuario.email` | `usuario.email` | string | Não em `PROFESSOR_CONTA`; vazio nos demais | Texto normalizado como persistido. | E-mail de acesso da conta, distinto dos canais de contato do professor. |
+| `emailContato` | `Professor.emailContato` | `professor.email_contato` | string | Sim | Texto ou vazio. | Canal público de contato armazenado em `PROFESSOR`; não é conteúdo editorial da página pública. |
+| `telefoneContato` | `Professor.telefoneContato` | `professor.telefone_contato` | string | Sim | Texto ou vazio. | Canal público de contato armazenado em `PROFESSOR`. |
+| `instagramUrl` | `Professor.instagramUrl` | `professor.instagram_url` | string | Sim | Texto ou vazio. | Canal público de contato armazenado em `PROFESSOR`. |
+| `telefone` | `Aluno.telefone` | `aluno.telefone` | string | Sim | Texto ou vazio. | Dado cadastral do aluno; vazio após anonimização. |
+| `email` | `Aluno.email` | `aluno.email` | string | Sim | Texto ou vazio. | E-mail cadastral do aluno; vazio após anonimização. |
+| `dataNascimento` | `Aluno.dataNascimento` | `aluno.data_nascimento` | date | Sim | `YYYY-MM-DD` ou vazio. | Dado cadastral do aluno; vazio após anonimização. |
+| `observacoes` | `Aluno.observacoes` | `aluno.observacoes` | text | Sim | Texto ou vazio; neutralização CSV na exportação. | Observação cadastral do aluno; vazia após anonimização. |
+| `responsavelNome` | `Aluno.responsavelNome` | `aluno.responsavel_nome` | string | Sim | Texto ou vazio. | Dado de responsável legal; vazio após anonimização. |
+| `responsavelContato` | `Aluno.responsavelContato` | `aluno.responsavel_contato` | string | Sim | Texto ou vazio. | Contato do responsável legal; vazio após anonimização. |
+| `responsavelInformadoEm` | `Aluno.responsavelInformadoEm` | `aluno.responsavel_informado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`) ou vazio. | Marco temporal do responsável informado; vazio após anonimização. |
+| `ativo` | `Aluno.ativo` | `aluno.ativo` | boolean | Não em `ALUNO`; vazio nos demais | `true`/`false`. | Estado cadastral atual do aluno. |
+| `inativadoEm` | `Aluno.inativadoEm` | `aluno.inativado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`) ou vazio. | Data de inativação; preservada quando existente. |
+| `anonimizadoEm` | `Aluno.anonimizadoEm` | `aluno.anonimizado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`) ou vazio. | Indica anonimização; exporta o estado remanescente. |
+| `periodicidade` | `PlanoPagamento.periodicidade` | `plano_pagamento.periodicidade` | enum | Não em `PLANO_PAGAMENTO`; vazio nos demais | `MENSAL` ou `POR_AULA`, a partir de `PeriodicidadePlano`. | Configuração do plano. |
+| `valor` | `PlanoPagamento.valor` / `Cobranca.valor` | `plano_pagamento.valor` / `pagamento.valor` | numeric(10,2) | Não em `PLANO_PAGAMENTO` e `PAGAMENTO`; vazio nos demais | Decimal textual com ponto e duas casas. | Valor contratual da cobrança/plano. |
+| `diaVencimento` | `PlanoPagamento.diaVencimento` | `plano_pagamento.dia_vencimento` | smallint | Sim | Inteiro textual ou vazio. | Aplicável a plano mensal. |
+| `prazoVencimentoDias` | `PlanoPagamento.prazoVencimentoDias` | `plano_pagamento.prazo_vencimento_dias` | smallint | Sim | Inteiro textual ou vazio. | Aplicável a plano por aula. |
+| `inicioEm` | `PlanoPagamento.inicioEm` | `plano_pagamento.inicio_em` | date | Não em `PLANO_PAGAMENTO`; vazio nos demais | `YYYY-MM-DD`. | Início do plano. |
+| `encerradoEm` | `PlanoPagamento.encerradoEm` | `plano_pagamento.encerrado_em` | date | Sim | `YYYY-MM-DD` ou vazio. | Encerramento do plano; vazio indica plano ativo. |
+| `vencimentoEm` | `Cobranca.vencimentoEm` | `pagamento.vencimento_em` | date | Não em `PAGAMENTO`; vazio nos demais | `YYYY-MM-DD`. | Vencimento da cobrança. |
+| `periodoInicio` | `Cobranca.periodoInicio` | `pagamento.periodo_inicio` | date | Não em `PAGAMENTO`; vazio nos demais | `YYYY-MM-DD`. | Início do período de referência. |
+| `periodoFim` | `Cobranca.periodoFim` | `pagamento.periodo_fim` | date | Não em `PAGAMENTO`; vazio nos demais | `YYYY-MM-DD`. | Fim do período de referência. |
+| `dataPagamento` | `Cobranca.dataPagamento` | `pagamento.data_pagamento` | date | Sim | `YYYY-MM-DD` ou vazio. | Data de recebimento; vazia para pendente/cancelada. |
+| `status` | `Cobranca.status` | `pagamento.status` | enum | Não em `PAGAMENTO`; vazio nos demais | `PENDENTE`, `PAGO` ou `CANCELADO`, a partir de `CobrancaStatus`. | Status persistido da cobrança; não usar `em_atraso` derivado. |
+| `formaPagamento` | `Cobranca.formaPagamento` | `pagamento.forma_pagamento` | string | Sim | Texto ou vazio. | Forma registrada no pagamento/baixa. |
+| `descricao` | `Cobranca.descricao` | `pagamento.descricao` | string | Sim | Texto ou vazio; neutralização CSV na exportação. | Descrição textual; pode ter sido limpa pela RF40, inclusive em cobranças canceladas. |
+| `criadoEm` | `Professor.criadoEm` / `Aluno.criadoEm` / `PlanoPagamento.criadoEm` / `Cobranca.criadoEm` | `professor.criado_em` / `aluno.criado_em` / `plano_pagamento.criado_em` / `pagamento.criado_em` | timestamptz | Não | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`). | Timestamp de criação do registro exportado. |
+| `atualizadoEm` | `Professor.atualizadoEm` / `Aluno.atualizadoEm` / `PlanoPagamento.atualizadoEm` / `Cobranca.atualizadoEm` | `professor.atualizado_em` / `aluno.atualizado_em` / `plano_pagamento.atualizado_em` / `pagamento.atualizado_em` | timestamptz | Não | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`). | Timestamp da última atualização do registro exportado. |
+
+#### Campos explicitamente excluídos
+
+| Origem | Campo | Motivo |
+|---|---|---|
+| `USUARIO` | `senha_hash` | Credencial secreta. |
+| `USUARIO` | `tentativas_login`, `bloqueado_ate` | Controle interno de segurança. |
+| `USUARIO` | `ativo`, `email_verificado_em`, `ultimo_acesso_em`, `encerramento_solicitado_em`, `encerrada_em` | Estado/controle interno de conta; não incluir automaticamente sem justificativa funcional para o escopo de portabilidade aprovado. |
+| `SESSAO` / segurança web | cookies, CSRF, sessões, tokens | Controles internos de segurança e autenticação. |
+| `TOKEN_CONTA`, `ACEITE_DOCUMENTO_LEGAL` | tokens e aceites | Fora do escopo aprovado; tokens são sensíveis. |
+| `PERFIL_PUBLICO`, `MODALIDADE_AULA` pública, analytics | conteúdo editorial/publicação/indicadores | Fora do escopo aprovado. |
+| `AULA` | registros de aula | Agenda não é categoria independente; apenas `PAGAMENTO.aulaId` é preservado como referência. |
+
+#### Exemplo sintático (dados fictícios)
+
+```csv
+tipoRegistro,professorId,usuarioId,alunoId,planoId,cobrancaId,aulaId,nome,razaoSocial,cnpj,emailAcesso,emailContato,telefoneContato,instagramUrl,telefone,email,dataNascimento,observacoes,responsavelNome,responsavelContato,responsavelInformadoEm,ativo,inativadoEm,anonimizadoEm,periodicidade,valor,diaVencimento,prazoVencimentoDias,inicioEm,encerradoEm,vencimentoEm,periodoInicio,periodoFim,dataPagamento,status,formaPagamento,descricao,criadoEm,atualizadoEm
+PROFESSOR_CONTA,019b9f2d-0000-7000-8000-000000000001,019b9f2d-0000-7000-8000-000000000002,,,,,Maria Silva,Escola Exemplo LTDA,12345678000195,maria@exemplo.test,contato@exemplo.test,11999990000,https://instagram.com/exemplo,,,,,,,,,,,,,,,,,,,,,,,,2026-01-10T12:00:00Z,2026-11-20T12:00:00Z
+ALUNO,019b9f2d-0000-7000-8000-000000000001,,019b9f2d-0000-7000-8000-000000000003,,,,Aluno Exemplo,,,,,,,11988887777,aluno@exemplo.test,2010-05-20,"Observacao com virgula, sem formula",,,,true,,,,,,,,,,,,,,,,2026-02-01T12:00:00Z,2026-11-20T12:00:00Z
+PLANO_PAGAMENTO,019b9f2d-0000-7000-8000-000000000001,,019b9f2d-0000-7000-8000-000000000003,019b9f2d-0000-7000-8000-000000000004,,,,,,,,,,,,,,,,,,,,MENSAL,150.00,5,,2026-03-01,,,,,,,,,2026-03-01T12:00:00Z,2026-11-20T12:00:00Z
+PAGAMENTO,019b9f2d-0000-7000-8000-000000000001,,019b9f2d-0000-7000-8000-000000000003,019b9f2d-0000-7000-8000-000000000004,019b9f2d-0000-7000-8000-000000000005,019b9f2d-0000-7000-8000-000000000006,,,,,,,,,,,,,,,,,,,150.00,,,,,2026-11-10,2026-11-10,2026-11-10,2026-11-10,PAGO,PIX,Mensalidade,2026-11-01T12:00:00Z,2026-11-10T12:00:00Z
+```
+
+Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv` Python, `QUOTE_MINIMAL`): cabeçalho com 39 colunas; os 4 registros (`PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`) possuem 39 campos cada; CRLF presente; aspas/vírgula no campo `observacoes` escapadas corretamente. Na implementação, campos vazios devem ser emitidos sem espaço e a neutralização de fórmula deve ser aplicada antes do escaping RFC 4180.
+
+#### CSV Injection e compatibilidade com planilhas
+
+- RFC 4180 é obrigatório para estruturação e escaping do CSV, mas **não** deve ser apresentado como proteção contra execução de fórmulas em planilhas.
+- A neutralização deve ocorrer **apenas na representação exportada**, sem alterar dados persistidos.
+
+**Critérios obrigatórios para implementação (2.6.2):**
+
+1. **Ordem:** aplicar neutralização antes do escaping RFC 4180.
+2. **Escopo de inspeção:** inspecionar valores textuais potencialmente perigosos, considerando espaços e caracteres de controle no início do conteúdo; avaliar prefixos perigosos `=`, `+`, `-`, `@` e tabulação (`\t`), além de quebras de linha e controles Unicode relevantes que possam ser interpretados por planilhas.
+3. **Campos canônicos tipados:** preservar UUIDs, booleanos, datas civis, instantes UTC, enums canônicos e valores monetários quando emitidos no formato canônico definido por esta SPEC; não aplicar prefixo que altere sua semântica canônica.
+4. **Sem mutação persistida:** a neutralização não pode alterar valores armazenados no banco nem o comportamento de outros fluxos.
+5. **Testes automatizados:** cobrir entradas maliciosas e entradas legítimas, incluindo acentos, aspas, vírgulas, quebras de linha, nulos, valores monetários, datas, enums, UUIDs e fórmulas.
+6. **Validação manual:** abrir arquivos gerados no Excel e no LibreOffice durante a implementação e registrar o resultado.
+
+**Limitações:** não existe garantia absoluta contra todos os vetores específicos de todos os produtos de planilha. O apóstrofo ou qualquer outro prefixo/técnica **não** deve ser documentado como proteção universal. A escolha técnica final da regra de neutralização (lista exata de gatilhos, tratamento de controles Unicode e forma de preservação de campos canônicos) deve ser validada na implementação da Fase 2.6.2; se a validação indicar risco ou incompatibilidade, a decisão deve ser registrada explicitamente antes de concluir a etapa.
+
+#### Consistência transacional e falha
+
+- A exportação deve executar em transação read-only com isolamento `REPEATABLE_READ`, conforme compatibilidade validada com PostgreSQL 17.11 e Spring/JPA.
+- Todos os Services de leitura usados pela coleta (`professor`, `usuario`, `aluno`, `financeiro`) devem participar da mesma transação física e snapshot.
+- Não usar `REQUIRES_NEW`, conexões independentes, leitura fora da transação ou montagem assíncrona que quebre o snapshot.
+- O arquivo só pode ser produzido quando a coleta estiver completa. Falhas de validação de senha, consulta, serialização ou escrita devem retornar erro e não gerar artefato parcial.
+- A operação não altera dados, não dispara efeitos colaterais e não depende de estado mutável além da sessão autenticada e da senha confirmada.
+
+#### HTTP e metadados
+
+- Endpoint: `POST /account/exportacao` (inalterado).
+- Autenticação: sessão autenticada + reautenticação por senha no corpo (`senha`).
+- Resposta de sucesso: `200` com `Content-Type: text/csv; charset=UTF-8`.
+- `Content-Disposition`: `attachment; filename="compasso-exportacao-conta-<AAAAMMDD>.csv"`, onde `<AAAAMMDD>` é a data civil no fuso `America/Sao_Paulo` no momento da exportação. O nome do arquivo não deve incluir dados pessoais.
+- A exportação permanece disponível com aceite legal pendente.
 
 ## 4. Modelo e persistência
 
