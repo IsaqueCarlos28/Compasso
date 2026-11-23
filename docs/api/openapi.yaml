@@ -244,10 +244,14 @@ paths:
       tags: [Usuário]
       summary: Confirmar encerramento da conta do professor
       description: >
-        Exige nova autenticação por senha e confirmação explícita. Coordena exclusão
-        ou anonimização conforme prazos de retenção e obrigações legais. Ao concluir,
-        invalida a sessão e envia e-mail de confirmação ao endereço cadastrado.
-        Também é o destino da opção "Não aceito: encerrar conta" do aceite legal e deve permanecer acessível mesmo com o aceite pendente.
+        Exige nova autenticação por senha e confirmação explícita, após oferecer a exportação CSV.
+        Na conclusão, anonimiza imediatamente todos os alunos ainda identificáveis, ativos ou inativos;
+        para alunos ativos, aplica antes os efeitos de inativação do RF15. Alunos já anonimizados
+        permanecem assim. Preserva somente registros históricos/financeiros mínimos e referências
+        necessárias, sem identificação, conforme a política de retenção. Despublica o perfil público,
+        remove tokens e invalida todas as sessões ativas. As mutações de domínio são atômicas; o e-mail
+        de confirmação é solicitado após o commit. Também é o destino da opção "Não aceito: encerrar
+        conta" e deve permanecer acessível mesmo com o aceite pendente.
       operationId: closeAccount
       requestBody:
         required: true
