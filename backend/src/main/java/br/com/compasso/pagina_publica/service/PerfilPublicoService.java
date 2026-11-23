@@ -129,6 +129,8 @@ public class PerfilPublicoService {
     private void validarCampos(PublicProfilePublicationRequest request, List<ValidationError> erros) {
         if (request.slug() != null && request.slug().isBlank()) {
             erros.add(new ValidationError("slug", "REQUIRED", "O slug não pode ser vazio."));
+        } else if (request.slug() != null && SlugsReservados.isReservado(request.slug())) {
+            erros.add(new ValidationError("slug", "INVALID_VALUE", "O slug informado é reservado."));
         }
         if (request.instagramUrl() != null && !request.instagramUrl().isBlank() && !uriValida(request.instagramUrl())) {
             erros.add(new ValidationError("instagramUrl", "INVALID_FORMAT",

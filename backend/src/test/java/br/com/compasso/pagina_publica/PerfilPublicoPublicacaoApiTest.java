@@ -876,4 +876,34 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("-1.00"), 30, true)));
         postJson(CAMINHO, negativo, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
     }
+
+    @Test
+    void publicacaoRejeitaSlugReservadoPerfil() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> request = requestValido("perfil", List.of());
+
+        postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("slug"))
+                .andExpect(jsonPath("$.errors[0].code").value("INVALID_VALUE"));
+    }
+
+    @Test
+    void publicacaoRejeitaSlugReservadoAposNormalizacao() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> request = requestValido(" Perfil ", List.of());
+
+        postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("slug"))
+                .andExpect(jsonPath("$.errors[0].code").value("INVALID_VALUE"));
+    }
 }
