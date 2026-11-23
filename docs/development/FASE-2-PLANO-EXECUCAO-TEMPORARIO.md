@@ -338,8 +338,8 @@ Escopo geral:
 - O endpoint de indicadores deve resolver o professor autenticado pelo serviço apropriado.
 - A consulta de indicadores deve ser agregada no PostgreSQL, sem carregar todos os eventos em memória.
 - A consulta pública da página não deve depender do sucesso do Analytics.
-- Segurança transversal: matcher genérico GET `/api/v1/publico/*` pode incluir indevidamente o endpoint de indicadores; garantir precedência de autenticação para `GET /api/v1/publico/indicadores`; POST `/api/v1/publico/*/eventos` permitido para anônimo mantendo CSRF; não liberar genericamente todas as rotas públicas.
-- `LegalAcceptanceFilter` deve ser avaliado para evitar que sessão autenticada com aceite legal pendente impeça acesso à página pública ou registro de evento.
+- Segurança transversal (SecurityConfig): o matcher genérico `GET /api/v1/publico/*` utiliza `permitAll()`; requisito obrigatório: `GET /api/v1/publico/indicadores` deve exigir autenticação, com regra específica antes do matcher genérico; `POST /api/v1/publico/{slug}/eventos` deve permitir usuário anônimo mantendo CSRF; não liberar genericamente todas as rotas públicas.
+- Segurança transversal (LegalAcceptanceFilter): a página pública e o registro público de eventos devem possuir exceções específicas, permitindo funcionamento mesmo com sessão autenticada e aceite legal pendente; `GET /api/v1/publico/indicadores` deve continuar sujeito às regras de autenticação e aceite legal; não criar exceção genérica para `/api/v1/publico/**`. O filtro atual bloqueia usuários autenticados com aceite pendente em praticamente todas as rotas `/api/`, o que pode bloquear `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`.
 
 **Critério de conclusão:** eventos e indicadores correspondem às regras de anonimato e agregação, com testes de persistência, autorização e falha isolada.
 

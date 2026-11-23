@@ -198,8 +198,9 @@ Exemplos:
 - `POST /publico/{slug}/eventos` é público para usuário anônimo e mantém a proteção CSRF.
 - O perfil público já localizado por `PerfilPublicoService.consultarPorSlug()` fornece `professorId`; não acessar repositórios de outros módulos diretamente.
 - A consulta pública da página não deve depender do sucesso do Analytics.
-- A configuração atual possui matcher genérico para GET `/api/v1/publico/*`, que pode incluir indevidamente o endpoint de indicadores; a implementação futura deve garantir precedência de autenticação para `GET /api/v1/publico/indicadores`.
-- O `LegalAcceptanceFilter` deve ser avaliado para evitar que sessão autenticada com aceite legal pendente impeça acesso à página pública ou registro de evento.
+- Requisito obrigatório de segurança (SecurityConfig): o matcher genérico `GET /api/v1/publico/*` utiliza `permitAll()`. Portanto, `GET /api/v1/publico/indicadores` deve exigir autenticação, com regra específica posicionada antes desse matcher genérico; `POST /api/v1/publico/{slug}/eventos` deve permitir usuário anônimo mantendo CSRF; não liberar genericamente todas as rotas públicas.
+- Requisito obrigatório de segurança (LegalAcceptanceFilter): a página pública e o registro público de eventos devem possuir exceções específicas, permitindo seu funcionamento mesmo quando existe sessão autenticada com aceite legal pendente; `GET /api/v1/publico/indicadores` deve continuar sujeito às regras de autenticação e aceite legal; não criar exceção genérica para `/api/v1/publico/**`.
+- O `LegalAcceptanceFilter` atual bloqueia usuários autenticados com aceite legal pendente em praticamente todas as rotas `/api/`, exceto as expressamente liberadas, o que pode bloquear `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`.
 
 ## 11. Pendências
 

@@ -1000,10 +1000,11 @@ paths:
               properties:
                 tipo: { type: string, enum: [VISITA, CLIQUE_WHATSAPP] }
       responses:
-        '204': { description: "Evento anônimo registrado sem cookies, IP ou identificador de visitante." }
+        '204': { description: "Evento registrado sem coleta ou persistência de cookies de rastreamento, IP ou identificador de visitante. Cookies técnicos utilizados exclusivamente para CSRF não são armazenados no Analytics." }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /publico/perfil:
     get:
