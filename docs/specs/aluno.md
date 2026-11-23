@@ -1,6 +1,6 @@
 # SPEC — Aluno
 
-**Status:** núcleo, reativação, exportação, anonimização, inativação transversa e histórico de aulas implementados no backend (RF11–RF15, RF39–RF40).  
+**Status:** núcleo, reativação, exportação individual, inativação transversa e histórico de aulas implementados. A anonimização RF40 possui implementação inicial no módulo `aluno`; a limpeza transversal de dados pessoais em Agenda e Financeiro permanece como correção pendente.  
 **Módulo:** `aluno`  
 **Rastreabilidade:** RF11–RF15, RF37, RF39–RF40; RN15–RN19; A09; A14; D-012.
 
@@ -31,6 +31,8 @@ Administrar o cadastro e o ciclo de vida dos alunos do professor, incluindo cons
 - Reativação limpa a data de inativação e exige que o aluno esteja inativo e não anonimizado; caso contrário retorna 409.
 - Exportação CSV (RF39) exige a senha do professor e inclui `id`, `nome`, `telefone`, `email`, `dataNascimento`, `observacoes`, `responsavelNome`, `responsavelContato`, `ativo`, `inativadoEm`, `anonimizadoEm`, `criadoEm` e `atualizadoEm`, em UTF-8, com terminador `\r\n` e escaping RFC 4180. Valores iniciados por `=`, `+`, `-` ou `@`, ignorando espaços e caracteres de controle anteriores, recebem um apóstrofo apenas na exportação para evitar injeção de fórmula; o conteúdo persistido não é alterado. Senha inválida retorna 403.
 - Anonimização (RF40) exige senha e confirmação explícita. Substitui o nome por `Aluno anonimizado`, limpa telefone, e-mail, data de nascimento, observações, responsável legal e `responsavel_informado_em`, preenche `anonimizado_em` e marca o aluno como inativo. A prévia lista os campos que serão removidos, incluindo `responsavelLegal.informadoEm`, e os registros preservados. Preserva identificador, professor, aulas, planos e cobranças; é estado final e bloqueia edição, reativação e nova anonimização com 409.
+- A anonimização deve remover também dados pessoais eventualmente registrados em módulos relacionados: `AULA.observacoes` e `PAGAMENTO.descricao`, conforme A14/RF40. As linhas e os vínculos históricos de aulas, planos e cobranças permanecem preservados; somente os campos de texto especificados são limpos.
+- A operação completa é transversal e deve ser coordenada por um caso de uso em `application`, na mesma transação. O módulo `aluno` mantém a responsabilidade pelos dados do aluno; `agenda` e `financeiro` expõem operações próprias para limpar seus respectivos campos, sem acesso cruzado a Repositories ou entidades internas.
 - Histórico de aulas é consultado em `AULA`; não criar tabela de histórico.
 - Aluno não pode acessar a API administrativa.
 
@@ -77,6 +79,7 @@ A14 v3.4:
 ## 8. Transações e dependências
 
 - Cadastro/edição simples em transação do módulo.
+- A anonimização RF40 é transação transversal coordenada em `application`: bloquear/revalidar o aluno e executar a limpeza do aluno, das observações das aulas e das descrições das cobranças, preservando os registros históricos. A ordem de locks deve respeitar as convenções globais já adotadas pelos fluxos de inativação (aluno → plano → aula → cobrança). Falha em qualquer etapa deve reverter a operação inteira.
 - Inativação é operação transversal coordenada por `application`: aluno, agenda e financeiro devem confirmar ou reverter juntos.
 - A ordem global de bloqueios nos fluxos afetados pela inativação é **Aluno → Plano → Aula → Cobrança**, preservando a convenção Plano → Aula → Cobrança.
 - Módulo aluno não acessa Repositories de agenda/financeiro; a orquestração indivisível fica em `application`.
@@ -95,8 +98,11 @@ A14 v3.4:
 - Reativação não recria aulas nem plano.
 - Exportação retorna CSV somente após confirmação de senha.
 - Prévia de anonimização não altera dados; execução exige senha e confirmação explícita, preservando registros sujeitos à retenção.
+- RF40 limpa `AULA.observacoes` e `PAGAMENTO.descricao` associados ao aluno, sem apagar aulas, planos ou cobranças.
+- Falha em qualquer limpeza transversal reverte todas as alterações; isolamento por professor é mantido e a operação repetida retorna 409.
 
 ## 10. Pendências
 
 - Confirmar nomes, nulabilidade e limites finais dos campos do aluno diretamente na A14 e nas migrations ao implementar DTOs.
-- O conteúdo exportável e as regras de anonimização foram definidos e aprovados para o MVP; a revisão legal final permanece pendente antes do lançamento público.
+- A anonimização transversal RF40 está pendente de implementação e testes nos módulos `application`, `agenda` e `financeiro`; sua conclusão é pré-requisito para incluir `PAGAMENTO.descricao` na exportação da conta RF44.
+- A revisão legal final permanece pendente antes do lançamento público.
