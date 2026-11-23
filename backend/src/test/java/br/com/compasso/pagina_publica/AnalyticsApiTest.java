@@ -236,6 +236,66 @@ class AnalyticsApiTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void indicadoresArredondamentoHalfUpRetorna313() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+        publicarPerfil(professorId, "slug-analytics-rounding", true);
+        UUID perfilId = jdbcTemplate.queryForObject(
+                "SELECT id_perfil FROM perfil_publico WHERE professor_id = ?", UUID.class, professorId);
+
+        for (int i = 0; i < 32; i++) {
+            jdbcTemplate.update("""
+                    INSERT INTO evento_analytics (id_evento, professor_id, perfil_id, tipo_evento, data_hora)
+                    VALUES (?, ?, ?, 'visualizacao', CURRENT_TIMESTAMP)
+                    """, UUID.randomUUID(), professorId, perfilId);
+        }
+        jdbcTemplate.update("""
+                INSERT INTO evento_analytics (id_evento, professor_id, perfil_id, tipo_evento, data_hora)
+                VALUES (?, ?, ?, 'clique_whatsapp', CURRENT_TIMESTAMP)
+                """, UUID.randomUUID(), professorId, perfilId);
+
+        MvcResult resultado = getJson("/api/v1/publico/indicadores", conta.sessao())
+                .andExpect(status().isOk()).andReturn();
+        JsonNode body = json(resultado);
+        assertThat(body.get("totalVisitas").asLong()).isEqualTo(32);
+        assertThat(body.get("totalCliques").asLong()).isEqualTo(1);
+        assertThat(body.get("taxaConversao").decimalValue()).isEqualByComparingTo("3.13");
+    }
+
+    @Test
+    void preflightCorsParaEventoComAceitePendenteRetornaHeadersSemRegistrarEvento() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        Integer eventosAntes = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM evento_analytics WHERE professor_id = ?", Integer.class, professorId);
+
+        String origem = "http://localhost:5173";
+        MvcResult resultado = mockMvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options(
+                        "/api/v1/publico/slug-analytics-preflight/eventos")
+                        .header("Origin", origem)
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type, x-xsrf-token")
+                        .session(conta.sessao()))
+                .andReturn();
+
+        org.junit.jupiter.api.Assertions.assertEquals(200, resultado.getResponse().getStatus());
+        assertThat(resultado.getResponse().getHeader("Access-Control-Allow-Origin")).isEqualTo(origem);
+        assertThat(resultado.getResponse().getHeader("Access-Control-Allow-Credentials")).isEqualTo("true");
+        String metodos = resultado.getResponse().getHeader("Access-Control-Allow-Methods");
+        assertThat(metodos).contains("POST");
+        String headers = resultado.getResponse().getHeader("Access-Control-Allow-Headers");
+        assertThat(headers.toLowerCase()).contains("content-type");
+        assertThat(headers.toLowerCase()).contains("x-xsrf-token");
+
+        Integer eventosDepois = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM evento_analytics WHERE professor_id = ?", Integer.class, professorId);
+        assertThat(eventosDepois).isEqualTo(eventosAntes);
+    }
+
     private void publicarPerfil(UUID professorId, String slug, boolean mostrarValores) {
         jdbcTemplate.update("""
                 UPDATE perfil_publico
