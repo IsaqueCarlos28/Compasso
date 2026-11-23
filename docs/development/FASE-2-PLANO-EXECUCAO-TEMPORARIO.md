@@ -1,7 +1,7 @@
 # Plano temporário de execução — Fase 2 do Backend
 
 > **Status:** planejamento operacional temporário  
-> **Data de referência:** 22/11/2026  
+> **Data de referência:** 23/11/2026  
 > **Base:** `origin/main` no commit `a049a30c90a0eebc16020bbe1f09efcd261e6728` (merge da PR #30; PRs anteriores já integradas)  
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
@@ -9,7 +9,7 @@
 
 Registrar a decomposição da Fase 2 em entregas pequenas, verificáveis e com foco único, para preservar a continuidade do trabalho entre sessões e ferramentas de IA.
 
-A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #29, mantendo a base já registrada anteriormente. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
+A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #30, mantendo a base já registrada anteriormente. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
 
 Este arquivo é um **roteiro temporário de execução**, não uma nova fonte de requisitos. Em caso de divergência, não inventar comportamento: interromper o trecho afetado, localizar a fonte normativa (SPEC, A14, decisão registrada e/ou OpenAPI) e solicitar decisão quando necessário.
 
@@ -62,7 +62,7 @@ Se a análise encontrar requisito contraditório, migration inesperada, dependê
 **Natureza:** análise e planejamento; não é uma etapa de implementação funcional.
 
 Atividades:
-- Confirmar o estado atual de `main` após as PRs #25–#29.
+- Confirmar o estado atual de `main` após as PRs #25–#30.
 - Conferir `IMPLEMENTATION-STATUS.md`, README do Backend, SPECs relevantes, A14 v3.4, migrations e `docs/api/openapi.yaml`.
 - Verificar novamente, no código, quais handlers/serviços/testes realmente faltam; não presumir que o inventário anterior continua integralmente atualizado.
 - Mapear cada endpoint pendente à SPEC e aos critérios de aceite.
@@ -218,7 +218,7 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 - Implementação da publicação realizada na branch `feature/backend-perfil-publico-inicial`.
 - Correções da primeira rodada de QA implementadas; commits `9a68cdc`, `e366726` e `c13fab3` registram as correções e a atualização documental.
 - A implementação e as correções passaram pela revisão técnica.
-- A entrega continua na branch `feature/backend-perfil-publico-inicial`, ainda sem PR/merge.
+- A entrega foi integrada à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`).
 
 - Receber o snapshot completo aprovado pelo usuário.
 - Validar perfil, modalidades e canais públicos.
@@ -253,6 +253,8 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 **Nota de responsabilidade:** a prévia é estado temporário no Frontend. Esta trilha de Backend não deve criar persistência ou endpoint para prévia.
 
 ### 2.4 — Consulta pública por slug: `GET /publico/{slug}`
+
+**Estado:** Concluída e integrada à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`).
 
 **Objetivo:** disponibilizar a página publicada sem autenticação, exclusivamente com dados públicos permitidos.
 
@@ -422,11 +424,11 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
 | 2.2 | Em QA | 2.2.1–2.2.4 concluídas; 2.2.5–2.2.6 parcialmente concluídas na branch `feature/backend-resend-email` (testes automatizados 21/0/0/0 e 228/0/0/0 em PostgreSQL 17.11/Testcontainers; smoke HTTP local aprovado; entrega real Resend confirmada pelo usuário na caixa autorizada, com verificação 204). | Pendentes: configurar secrets no ambiente hospedado; validar CI no SHA final; revisar/integrar por PR; validar no ambiente hospedado quando configurado; validar cenários não exercitados integralmente via HTTP quando houver condições; limitação `onboarding@resend.dev` até domínio verificado. Não declarar Fase 2.2 integralmente concluída. |
-| 2.3.0 | Concluída | `19c9876` feat(pagina-publica): criar perfil publico inicial no cadastro; `3c9f780` test(pagina-publica): cobrir criacao inicial e backfill do perfil publico (branch `feature/backend-perfil-publico-inicial`) | Integrada na sequência da Fase 2.3; sem merge em `main`/PR nesta rodada. |
-| 2.3.1 | Concluída | `fd7ead2` feat(pagina-publica): consultar perfil publico administrativo; `ea6c8c9` test(pagina-publica): cobrir GET administrativo do perfil publico (branch `feature/backend-perfil-publico-inicial`) | GET administrativo validado; sem merge em `main`/PR nesta rodada. |
-| 2.3.2 | Concluída | Implementação: `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback. Correções QA: `9a68cdc` fix(pagina-publica): validar limites de publicação; `e366726` test(pagina-publica): cobrir presença e atualização de valores; `c13fab3` docs(pagina-publica): alinhar contrato e plano da fase 2.3; `c0a01cb` docs(pagina-publica): finalizar ajustes documentais do QA. | Aprovação técnica concedida após revisão e correções; entrega permanece na branch `feature/backend-perfil-publico-inicial`, sem PR/merge na `main`. |
-| 2.3.3 | Concluída | Análise: `b68470c` docs(plano-fase-2): registrar revisao transversal da fase 2.3.3. Correções: `909d8f9` fix(pagina-publica): preservar valores ocultos e validar slug e preco; `bf2da68` test(pagina-publica): cobrir correcoes da revisao transversal 2.3.3; `332b0d7` docs(api): documentar erro interno no GET de perfil publico. | Bloqueadora/importantes resolvidas e validadas (pagina_publica 40/0/0/0; suíte 271/0/0/0; OpenAPI lint válido, 8 warnings preexistentes). Ressalva não bloqueante: cenário viável de outra violação de integridade não-slug não foi isolado em teste de integração; tratamento no código distingue explicitamente `uq_perfil_slug`. Sem PR/merge na `main`. |
-| 2.4 | Não iniciada | — | — |
+| 2.3.0 | Concluída | Entrega integrada à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
+| 2.3.1 | Concluída | Entrega integrada à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
+| 2.3.2 | Concluída | Implementação e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
+| 2.3.3 | Concluída | Revisão transversal e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
+| 2.4 | Concluída | PR #30 — consulta e publicação de perfil público; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`. | — |
 | 2.5 | Em análise | Análise/pesquisa em andamento, sem implementação iniciada. | Concluir decisões e delimitação antes da implementação. |
 | 2.6 | Em análise | Escopo aprovado; documentação em consolidação na branch `feature/backend-exportacao-conta`. | Detalhar campos, estados históricos e contrato de serialização; validar Services públicos no código. |
 | 2.7 | Não iniciada | — | — |
