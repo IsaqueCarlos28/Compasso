@@ -2,7 +2,7 @@
 
 > **Status:** planejamento operacional temporário  
 > **Data de referência:** 23/11/2026  
-> **Base:** `origin/main` no commit `a049a30c90a0eebc16020bbe1f09efcd261e6728` (merge da PR #30; PRs anteriores já integradas)  
+> **Base:** `origin/main` após merge da PR #33 (`0014fd754c77d93c7c2ec21811327a7ecc1234be`), incluindo PRs #28, #29 e #30
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
@@ -270,15 +270,78 @@ Escopo:
 
 ### 2.5 — Analytics anônimo da página pública
 
-**Objetivo:** registrar eventos permitidos e fornecer indicadores agregados.
+**Objetivo:** registrar eventos permitidos e fornecer indicadores agregados, preservando anonimato.
 
-Escopo:
+Escopo geral:
 - Implementar registro de visita e clique no CTA em `POST /publico/{slug}/eventos`.
 - Implementar consulta autenticada de totais em `GET /publico/indicadores`.
 - Persistir somente tipo e momento do evento, associados ao perfil/professor conforme modelo aprovado.
 - Não registrar IP, cookies, fingerprint ou identificador do visitante.
 - Exibir totais e conversão sem filtros temporais, conforme SPEC.
 - Garantir que falha de analytics não prejudique a renderização/consulta da página pública.
+
+#### 2.5.0 — Auditoria e consolidação documental
+
+- Revisão da SPEC `docs/specs/pagina-publica.md`.
+- Revisão do OpenAPI `docs/api/openapi.yaml`.
+- Revisão deste plano.
+- Compatibilidade com A14 e migration V1 existente (tabela `evento_analytics`).
+
+**Critério de conclusão:** documentação coerente com as decisões aprovadas; esta etapa é apenas documental e não deve ser considerada concluída antes da revisão da alteração.
+
+#### 2.5.1 — Persistência de Analytics
+
+- Entidade/mapeamento conforme arquitetura existente.
+- Persistência dos dois tipos de evento.
+- Associação correta a professor e perfil.
+- Mapeamento dos enums (`VISITA`/`CLIQUE_WHATSAPP` → `visualizacao`/`clique_whatsapp`).
+- Testes de persistência e anonimato.
+
+**Fora do escopo:** nova migration, coluna ou tabela.
+
+#### 2.5.2 — Registro público de eventos
+
+- `POST /api/v1/publico/{slug}/eventos`.
+- Validação de slug e perfil publicado.
+- Validação do tipo de evento.
+- Obtenção de professor e perfil a partir do próprio perfil (`PerfilPublicoService.consultarPorSlug()`).
+- Segurança, CSRF e filtros transversais (matcher genérico de GET, `LegalAcceptanceFilter`).
+- Testes de API.
+
+#### 2.5.3 — Consulta de indicadores
+
+- `GET /api/v1/publico/indicadores`.
+- Autorização por professor autenticado.
+- Consulta agregada no PostgreSQL.
+- Cálculo da taxa de conversão: `(totalCliques / totalVisitas) * 100`, duas casas decimais, `0.00` sem visitas, sem limite de 100%.
+- Testes de isolamento e cálculos.
+
+#### 2.5.4 — Revisão transversal e QA
+
+- Testes de regressão.
+- Revisão de anonimato.
+- Revisão de segurança.
+- Verificação OpenAPI.
+- Revisão de arquitetura.
+- Validação final antes de PR.
+
+**Testes previstos (PostgreSQL via Testcontainers; não utilizar H2):**
+- Persistência de visita e clique; associação correta de professor e perfil; mapeamento API/banco; restrições de integridade.
+- Slug inexistente ou não publicado; tipos inválidos.
+- Requisição anônima com CSRF válido; requisição sem CSRF.
+- Usuário autenticado com aceite legal pendente.
+- Indicadores sem eventos; taxa normal; taxa com cliques superiores a visitas; taxa com zero visitas.
+- Isolamento entre professores; acesso anônimo aos indicadores.
+- Falhas de persistência; independência da renderização da página em relação ao Analytics.
+
+**Observações arquiteturais a preservar:**
+- `PerfilPublicoService.consultarPorSlug()` já localiza perfis públicos publicados; o perfil contém `professorId`.
+- Não acessar diretamente repositórios de outros módulos; usar Services públicos (`ProfessorService` é a interface pública do módulo de professor).
+- O endpoint de indicadores deve resolver o professor autenticado pelo serviço apropriado.
+- A consulta de indicadores deve ser agregada no PostgreSQL, sem carregar todos os eventos em memória.
+- A consulta pública da página não deve depender do sucesso do Analytics.
+- Segurança transversal (SecurityConfig): o matcher genérico `GET /api/v1/publico/*` utiliza `permitAll()`; requisito obrigatório: `GET /api/v1/publico/indicadores` deve exigir autenticação, com regra específica antes do matcher genérico; `POST /api/v1/publico/{slug}/eventos` deve permitir usuário anônimo mantendo CSRF; não liberar genericamente todas as rotas públicas.
+- Segurança transversal (LegalAcceptanceFilter): a página pública e o registro público de eventos devem possuir exceções específicas, permitindo funcionamento mesmo com sessão autenticada e aceite legal pendente; `GET /api/v1/publico/indicadores` deve continuar sujeito às regras de autenticação e aceite legal; não criar exceção genérica para `/api/v1/publico/**`. O filtro atual bloqueia usuários autenticados com aceite pendente em praticamente todas as rotas `/api/`, o que pode bloquear `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`.
 
 **Critério de conclusão:** eventos e indicadores correspondem às regras de anonimato e agregação, com testes de persistência, autorização e falha isolada.
 
@@ -445,8 +508,8 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.3.2 | Concluída | Implementação e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
 | 2.3.3 | Concluída | Revisão transversal e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
 | 2.4 | Concluída | PR #30 — consulta e publicação de perfil público; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`. | — |
-| 2.5 | Em análise | Análise/pesquisa em andamento, sem implementação iniciada. | Concluir decisões e delimitação antes da implementação. |
-| 2.6 | Em QA | RF40 pré-requisito aprovado; RF44 implementada na branch `feature/backend-exportacao-conta`. Validação manual Excel/LibreOffice concluída e aprovada pelo responsável pelo projeto. Correção HTTP 406 (`Accept` incompatível) implementada e testada (`86b3ff7`). Suíte completa local: 30 classes/326 testes aprovados no commit `e806b4498a0cda857be360279d0ea13d6edddd6a`. PR #32 aberto; CI #45258155868 aprovado (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI); GitGuardian aprovado conforme relatório. | Aguardar revisão/aprovação do PR e autorização explícita para merge. Não declarar integrada/concluída antes do merge. |
+| 2.5 | Concluída | Integrada à `main` pela PR #33 (merge commit `0014fd754c77d93c7c2ec21811327a7ecc1234be`); CI Backend #152 aprovado antes da integração. | — |
+| 2.6 | Em QA | RF40 pré-requisito aprovado; RF44 implementada na branch `feature/backend-exportacao-conta`. Validação manual Excel/LibreOffice concluída e aprovada pelo responsável pelo projeto. Correção HTTP 406 (`Accept` incompatível) implementada e testada (`86b3ff7`). Correção de inspeção por code points na neutralização CSV (`d4556e0`). Suíte completa local anterior: 30 classes/329 testes aprovados no HEAD `d4556e0`; CI anterior do PR #32 aprovada no SHA `d4556e0`. Branch atualizada com `origin/main` (Fase 2.5) nesta rodada; revalidação de testes/CI no SHA pós-integração pendente. | Executar QA de integração, confirmar suíte completa e CI no SHA pós-merge, aguardar revisão/aprovação do PR #32 e autorização explícita para merge. Não declarar integrada/concluída antes do merge. |
 | 2.7 | Não iniciada | — | — |
 | 2.8 | Não iniciada | — | — |
 

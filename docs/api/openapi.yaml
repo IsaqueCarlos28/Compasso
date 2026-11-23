@@ -1023,6 +1023,11 @@ paths:
           in: path
           required: true
           schema: { type: string }
+      description: >
+        Registro público de evento anônimo de visita ou clique no CTA do WhatsApp.
+        Não exige autenticação de usuário, mas permanece sujeito à proteção CSRF
+        global; o cliente deve enviar o cookie XSRF-TOKEN e o cabeçalho
+        X-XSRF-TOKEN correspondente. Falha de CSRF retorna 403.
       requestBody:
         required: true
         content:
@@ -1034,9 +1039,12 @@ paths:
               properties:
                 tipo: { type: string, enum: [VISITA, CLIQUE_WHATSAPP] }
       responses:
-        '204': { description: Evento anônimo registrado sem cookies ou IP. }
+        '204': { description: "Evento registrado sem coleta ou persistência de cookies de rastreamento, IP ou identificador de visitante. Cookies técnicos utilizados exclusivamente para CSRF não são armazenados no Analytics." }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /publico/perfil:
     get:
       tags: [Página pública]
@@ -1082,6 +1090,11 @@ paths:
     get:
       tags: [Página pública]
       summary: Consultar totais anônimos de visitas e cliques
+      description: >
+        Retorna indicadores agregados do professor autenticado, sem filtros temporais.
+        Os totais representam eventos registrados, não visitantes únicos.
+        A taxa de conversão é (totalCliques / totalVisitas) * 100, com duas casas
+        decimais; quando não há visitas, retorna 0.00. A taxa não é limitada a 100%.
       operationId: getPublicAnalytics
       responses:
         '200':
@@ -1091,11 +1104,18 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [totalVisitas, totalCliques]
+                required: [totalVisitas, totalCliques, taxaConversao]
                 properties:
                   totalVisitas: { type: integer, minimum: 0 }
                   totalCliques: { type: integer, minimum: 0 }
+                  taxaConversao:
+                    type: number
+                    minimum: 0
+                    multipleOf: 0.01
+                    description: (totalCliques / totalVisitas) * 100, com duas casas decimais; 0.00 quando não há visitas; sem limite de 100%.
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
 components:
   securitySchemes:
     sessionCookie:

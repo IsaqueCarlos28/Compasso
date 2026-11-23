@@ -56,7 +56,8 @@ public class LegalAcceptanceFilter extends OncePerRequestFilter {
 
         String caminho = caminho(request);
 
-        if (!caminho.startsWith(PREFIXO_API) || PERMITIDOS.contains(caminho)) {
+        if (!caminho.startsWith(PREFIXO_API) || PERMITIDOS.contains(caminho)
+                || isRotaPublicaPaginaOuEvento(caminho, request.getMethod())) {
             chain.doFilter(request, response);
             return;
         }
@@ -75,5 +76,26 @@ public class LegalAcceptanceFilter extends OncePerRequestFilter {
         String uri = request.getRequestURI();
         String contexto = request.getContextPath();
         return contexto.isEmpty() ? uri : uri.substring(contexto.length());
+    }
+
+    /**
+     * Exceções específicas para a página pública e o registro público de
+     * eventos, permitindo o funcionamento mesmo com sessão autenticada e aceite
+     * legal pendente. Não é uma exceção genérica para /api/v1/publico/**.
+     */
+    private boolean isRotaPublicaPaginaOuEvento(String caminho, String metodo) {
+        if (caminho == null || !caminho.startsWith("/api/v1/publico/")) {
+            return false;
+        }
+        String[] partes = caminho.split("/", -1);
+        if (partes.length == 5 && "GET".equalsIgnoreCase(metodo)) {
+            String slug = partes[4];
+            return !slug.isBlank() && !"perfil".equals(slug) && !"indicadores".equals(slug);
+        }
+        if (partes.length == 6 && "POST".equalsIgnoreCase(metodo) && "eventos".equals(partes[5])) {
+            String slug = partes[4];
+            return !slug.isBlank() && !"perfil".equals(slug) && !"indicadores".equals(slug);
+        }
+        return false;
     }
 }
