@@ -17,7 +17,11 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - Recuperação de senha por link de uso único e validade curta (RF02).
 - Reenvio de recuperação respeitando espera de 45 segundos e limite de cinco por hora.
 - Aceite dos Termos e da Política no primeiro acesso, com versão e data/hora (RF35).
-- Exportação dos dados da conta em CSV após nova autenticação por senha.
+- Exportação dos dados da conta em um único CSV após nova autenticação por senha (RF44), abrangendo professor/conta, alunos, planos de pagamento e financeiro.
+  - Identificar o tipo de registro e preservar IDs/referências relacionais quando aplicável.
+  - Não incluir agenda como conjunto independente, página pública, analytics ou aceites legais.
+  - Não incluir credenciais, hashes de senha, tokens, cookies, sessões ou controles internos de segurança.
+  - A operação é somente de leitura, não encerra a conta e não invalida a sessão.
 - Encerramento de conta após exportação e confirmação explícita, coordenado com os módulos envolvidos (RF44), não como exclusão física simplista.
 
 ## 3. Regras de negócio
@@ -40,6 +44,18 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - A opção “Não aceito: encerrar conta” direciona ao mesmo fluxo de encerramento, sem contornar exportação, reautenticação ou confirmação.
 - `GET /auth/me` retorna somente id, email, emailVerificado e termosAceitos; dados do professor são consultados no módulo professor.
 - JWT, refresh token, MFA e sessão distribuída não fazem parte do MVP.
+
+### Exportação da conta (RF44)
+
+- O escopo funcional do arquivo é restrito a professor/conta, alunos, planos de pagamento e financeiro.
+- A exportação produz um único CSV, sem ZIP ou arquivos auxiliares. Cada linha deve identificar a categoria do registro; IDs e referências relacionais devem permitir interpretar os vínculos entre os registros.
+- A agenda completa não integra o escopo. Dados de aulas não devem ser exportados como coleção independente; referências estritamente necessárias para interpretar um registro financeiro serão avaliadas na especificação técnica do CSV.
+- Página pública, analytics e aceites legais não integram o arquivo.
+- Credenciais, hashes, tokens, cookies, sessões e controles internos de segurança nunca são exportáveis.
+- A operação é exclusivamente de leitura: não altera registros, não encerra a conta e não invalida a sessão.
+- A implementação deve consultar os módulos por Services públicos, com coordenação transversal em application; não acessar diretamente Repositories ou entidades internas de outros módulos.
+- A consistência do conjunto exportado deve ser avaliada sob uma transação apropriada; REPEATABLE_READ é a estratégia candidata a validar contra o comportamento do PostgreSQL e a duração da coleta.
+- O escopo acima não define ainda o mapeamento exato de campos, a inclusão de cada estado histórico nem as convenções finais de serialização. Esses detalhes devem ser fechados na etapa 2.6.1, sem ampliar as categorias aprovadas.
 
 ## 4. Modelo e persistência
 
@@ -92,7 +108,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 - Cadastro coordenado com módulo professor: conta e perfil inicial devem ser persistidos atomicamente; envio de e-mail somente após commit via `EmailSender`.
 - Persistir token antes do envio. Falha no envio não desfaz a persistência; usuário pode solicitar reenvio.
 - Aceite legal é persistido em transação própria.
-- Exportação da conta exige reautenticação por senha e não altera estado.
+- Exportação da conta exige reautenticação por senha e não altera estado. O caso de uso transversal deve orquestrar somente os dados do escopo RF44 aprovado, por Services públicos, em modo read-only.
 - Encerramento exige reautenticação por senha e confirmação explícita; é caso transversal coordenado em `application`. Cada módulo mantém sua responsabilidade de anonimização/retensão. Ao concluir, invalidar a sessão e enviar e-mail de confirmação após o commit.
 - `usuario` não depende de módulos de negócio. Não criar dependência de professor para autenticar; a coordenação de cadastro ocorre por application.
 
@@ -106,7 +122,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 - Logout invalida sessão; sessão expira após 30 minutos inativa.
 - Reinício da aplicação encerra sessões.
 - `/auth/me` não retorna dados completos de professor.
-- Exportação da conta exige senha e retorna CSV sem encerrar sessão.
+- Exportação da conta exige senha e retorna um único CSV contendo professor/conta, alunos, planos de pagamento e financeiro; não inclui agenda independente, página pública, analytics, aceites legais ou dados de segurança; não encerra a conta nem invalida a sessão.
 - Encerramento exige senha e confirmação, invalida a sessão e envia confirmação por e-mail após a conclusão.
 - Aceite registra versão e timestamp gerado pelo servidor.
 - Enquanto o aceite estiver pendente, bloquear as demais funções administrativas, mantendo disponíveis leitura dos documentos, logout, exportação da conta e encerramento pelo fluxo “Não aceito: encerrar conta”.
