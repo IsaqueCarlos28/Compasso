@@ -1158,7 +1158,7 @@ components:
         razaoSocial: { type: string }
         cnpj: { type: string, description: CNPJ alfanumérico sem pontuação. }
         emailContato: { type: [string, 'null'], format: email, maxLength: 254 }
-        telefoneContato: { type: [string, 'null'] }
+        telefoneContato: { type: [string, 'null'], maxLength: 30 }
         instagramUrl: { type: [string, 'null'], format: uri, maxLength: 500 }
     ProfessorPatch:
       type: object
@@ -1364,7 +1364,7 @@ components:
         mostrarValores: { type: boolean }
         publicado: { type: boolean, const: true }
         emailContato: { type: [string, 'null'], format: email, maxLength: 254 }
-        telefoneContato: { type: [string, 'null'] }
+        telefoneContato: { type: [string, 'null'], maxLength: 30 }
         instagramUrl: { type: [string, 'null'], format: uri, maxLength: 500 }
         whatsappNumero: { type: [string, 'null'], maxLength: 20 }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
