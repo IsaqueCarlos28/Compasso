@@ -2,7 +2,7 @@
 
 **Status:** primeira versão consolidada.  
 **Módulo:** `pagina_publica`  
-**Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; A14; A09/A10/A11.
+**Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 
 ## 1. Objetivo e responsabilidade
 
@@ -20,7 +20,9 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 ## 3. Regras de negócio
 
 - Página apresenta modalidades previstas: violão individual, técnica vocal individual, aulas em grupo e personalizadas (RN31).
-- Valores são opcionais; chave mostrar valores desligada por padrão. Se desligada, não exibir valores nem data de atualização. Se ligada, mostrar valores e data de atualização (RN32).
+- Valores são opcionais; a chave `mostrarValores` é desligada por padrão. Ela controla exclusivamente a exposição de preços na página pública (RN32, D-015): quando desligada, a consulta pública não disponibiliza valores nem datas de atualização; quando ligada, a consulta pública disponibiliza valores e data de atualização conforme as demais regras. A D-012 permanece válida, mas sua regra de ocultação aplica-se à exposição pública, não à consulta administrativa autenticada.
+- A consulta administrativa autenticada (`GET /publico/perfil` e resposta de `POST /publico/perfil/publicacao`) retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`. Desativar a exibição pública não apaga, não altera e não causa perda dos preços armazenados; o editor deve conseguir recuperá-los após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo.
+- Modalidades não publicadas continuam disponíveis na representação administrativa, mas não devem aparecer na página pública. A consulta pública disponibiliza somente modalidades publicadas.
 - Exibir nome ou razão social, CNPJ e canais de contato conforme RN33/RF32. `email_contato`, `telefone_contato` e `instagram_url` pertencem a `PROFESSOR` e são editados no módulo `professor`.
 - CTA abre conversa de WhatsApp com `whatsapp_numero` e `whatsapp_mensagem` configurados em `PERFIL_PUBLICO` (RF07/RN34).
 - Página pública não exige login e deve funcionar desde 320 px.
@@ -37,14 +39,15 @@ A14 v3.4:
 - `MODALIDADE_AULA`: `nome`, `formato`, `descricao`, `valor`, `valor_atualizado_em`, `duracao_minutos`, `publicada`. O campo da A14 é `publicada`, não `ativa`.
 - `EVENTO_ANALYTICS`: `tipo_evento`, `data_hora`, associado ao professor/perfil, sem IP, cookies ou identificadores.
 - Não existe entidade/tabela de rascunho no MVP. A prévia é estado temporário do frontend e não é persistida.
-- A página pública é um DTO composto por allowlist: dados públicos de `PROFESSOR` + conteúdo de `PERFIL_PUBLICO` + modalidades publicadas de `MODALIDADE_AULA`. Não serializar Entities.
+- A consulta pública é um DTO composto por allowlist: dados públicos de `PROFESSOR` + conteúdo de `PERFIL_PUBLICO` + modalidades publicadas de `MODALIDADE_AULA`. Não serializar Entities.
+- A representação administrativa autenticada é um DTO composto por allowlist: conteúdo editorial de `PERFIL_PUBLICO` + canais públicos de `PROFESSOR` + modalidades publicadas e não publicadas de `MODALIDADE_AULA`, com preços persistidos e datas de atualização independentemente de `mostrarValores`.
 ## 5. API
 
 Contrato oficial em `docs/api/openapi.yaml`:
-- `GET /publico/perfil`: consulta autenticada da configuração editorial, modalidades e canais públicos de contato lidos de `PROFESSOR`. O frontend também consulta `GET /professor` para obter nome, razão social e CNPJ que compõem a prévia.
-- `POST /publico/perfil/publicacao`: recebe o snapshot completo aprovado (perfil, modalidades e canais públicos de contato) e persiste/publica tudo em uma única operação transacional coordenada por `application`.
+- `GET /publico/perfil`: consulta autenticada da representação administrativa da configuração editorial, modalidades e canais públicos de contato lidos de `PROFESSOR`. Retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`; preços inexistentes continuam sendo representados por `null`. Inclui modalidades publicadas e não publicadas, para que o editor consiga recuperar os preços após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo. O frontend também consulta `GET /professor` para obter nome, razão social e CNPJ que compõem a prévia.
+- `POST /publico/perfil/publicacao`: recebe o snapshot completo aprovado (perfil, modalidades e canais públicos de contato) e persiste/publica tudo em uma única operação transacional coordenada por `application`. A resposta retorna a representação administrativa atualizada, com os mesmos critérios de `GET /publico/perfil`, incluindo preços persistidos independentemente de `mostrarValores`.
 - `PATCH /professor` não altera os canais públicos de contato; evita contornar a aprovação da página. `GET /professor` pode retorná-los para consulta, mas a escrita é feita pelo caso de uso de publicação.
-- `GET /publico/{slug}`: consulta pública composta: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades vêm de `MODALIDADE_AULA`.
+- `GET /publico/{slug}`: consulta pública composta por allowlist: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades publicadas vêm de `MODALIDADE_AULA`. Quando `mostrarValores=true`, os valores e datas de atualização podem ser disponibilizados conforme as demais regras da SPEC. Quando `mostrarValores=false`, a resposta pública não deve disponibilizar valores nem datas de atualização. Nenhum dado exclusivamente administrativo deve ser exposto.
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo.
 - `GET /publico/indicadores`: totais autenticados.
 
@@ -56,7 +59,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - Validar formato e tamanho de URLs, e-mail, telefone, mensagem e texto.
 - Limites técnicos confirmados no modelo/OpenAPI: `emailContato` até 254 caracteres; `telefoneContato` até 30; `instagramUrl` até 500 (URI HTTP/HTTPS válida); `duracaoMinutos` inteiro entre 1 e 32767 quando informado.
 - No snapshot de publicação, propriedades obrigatórias do contrato devem estar presentes mesmo quando seus valores podem ser `null`, conforme `required` do OpenAPI.
-- Valores não negativos; publicação de valores somente quando mostrarValores=true.
+- Valores não negativos. A desativação da exibição pública (`mostrarValores=false`) não apaga nem modifica os preços persistidos; a consulta administrativa continua retornando os valores persistidos e a consulta pública deixa de disponibilizá-los.
 - Rejeitar propriedades desconhecidas.
 - Página não publicada/inexistente retorna 404.
 - Analytics aceita somente tipos de evento previstos.
@@ -87,7 +90,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 
 - Página pública acessível sem sessão; administração exige sessão.
 - Página contém apenas dados permitidos.
-- Mostrar valores desligado oculta preço e data de atualização.
+- `mostrarValores` controla apenas a exposição pública: quando desligado, a consulta pública não disponibiliza preço nem data de atualização; quando ligado, a consulta pública os disponibiliza conforme as regras da SPEC.
 - Prévia usa somente estado local do frontend: não chama endpoint de escrita, não altera o banco e não gera evento.
 - Rejeitar/cancelar a prévia mantém intacta a configuração persistida e a página pública.
 - A publicação envia o snapshot completo; sucesso persiste perfil e modalidades atomicamente e substitui o conteúdo visível publicamente.
@@ -96,6 +99,13 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - Indicadores retornam totais agregados sem filtro temporal.
 - Layout e contrato atendem às telas a partir de 320 px (validação visual no frontend).
 - Testar isolamento entre professores e slug.
+- D-015: professor cadastra preços e publica o perfil com `mostrarValores=true`; a consulta pública disponibiliza os preços conforme a configuração.
+- D-015: professor desativa a exibição de preços (`mostrarValores=false`) e publica novamente; os preços continuam persistidos no banco.
+- D-015: com `mostrarValores=false`, `GET /publico/perfil` e a resposta de `POST /publico/perfil/publicacao` continuam retornando os preços persistidos e suas datas de atualização.
+- D-015: após recarregar o editor, sair da sessão ou acessar em outro dispositivo, os preços persistidos continuam disponíveis na consulta administrativa.
+- D-015: com `mostrarValores=false`, `GET /publico/{slug}` não disponibiliza preços nem datas de atualização enquanto a opção estiver desligada.
+- D-015: professor reativa a exibição (`mostrarValores=true`) sem precisar cadastrar novamente os preços; `GET /publico/{slug}` passa a disponibilizar os preços conforme a configuração.
+- D-015: modalidades não publicadas continuam disponíveis na representação administrativa e ausentes da consulta pública.
 
 ## 10. Pendências
 

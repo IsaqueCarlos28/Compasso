@@ -968,7 +968,7 @@ paths:
           schema: { type: string, minLength: 1 }
       responses:
         '200':
-          description: Conteúdo explicitamente publicado; nunca inclui dados de alunos.
+          description: Conteúdo explicitamente publicado; nunca inclui dados de alunos. Quando mostrarValores=false, a resposta não disponibiliza valores nem datas de atualização das modalidades.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicPage' }
@@ -1001,11 +1001,11 @@ paths:
   /publico/perfil:
     get:
       tags: [Página pública]
-      summary: Consultar configuração da página do professor
+      summary: Consultar configuração administrativa da página do professor
       operationId: getPublicProfile
       responses:
         '200':
-          description: Configuração de publicação do professor autenticado.
+          description: Representação administrativa do perfil público, com preços persistidos e modalidades publicadas e não publicadas, independentemente de mostrarValores.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
@@ -1021,7 +1021,8 @@ paths:
         e nunca é persistida como rascunho. A camada application coordena, em uma única
         transação, as alterações em PERFIL_PUBLICO, MODALIDADE_AULA e nos campos de
         contato correspondentes em PROFESSOR. Em caso de falha, tudo é revertido e a
-        publicação anterior é mantida.
+        publicação anterior é mantida. A resposta retorna a representação administrativa,
+        incluindo os preços persistidos independentemente de mostrarValores.
       operationId: publishPublicProfile
       requestBody:
         required: true
@@ -1030,7 +1031,7 @@ paths:
             schema: { $ref: '#/components/schemas/PublicProfilePublicationRequest' }
       responses:
         '200':
-          description: Conteúdo persistido e publicado.
+          description: Representação administrativa persistida e publicada, com preços persistidos independentemente de mostrarValores.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
@@ -1350,7 +1351,7 @@ components:
         formaPagamento: { type: [string, 'null'], maxLength: 30 }
     PublicPage:
       type: object
-      description: DTO público composto de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente.
+      description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente. Quando mostrarValores=false, as modalidades não disponibilizam valor nem valorAtualizadoEm. Não expõe propriedades exclusivamente administrativas.
       additionalProperties: false
       required: [nome, razaoSocial, cnpj, titulo, apresentacao, modalidades, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, whatsappNumero, whatsappMensagem]
       properties:
@@ -1361,8 +1362,9 @@ components:
         apresentacao: { type: [string, 'null'] }
         modalidades:
           type: array
+          description: Somente modalidades publicadas.
           items: { $ref: '#/components/schemas/ModalidadePublicada' }
-        mostrarValores: { type: boolean }
+        mostrarValores: { type: boolean, description: Controla a exposição pública de preços e datas de atualização das modalidades. }
         publicado: { type: boolean, const: true }
         emailContato: { type: [string, 'null'], format: email, maxLength: 254 }
         telefoneContato: { type: [string, 'null'], maxLength: 30 }
@@ -1371,6 +1373,7 @@ components:
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
     PublicProfile:
       type: object
+      description: Representação administrativa do perfil público. Retorna preços persistidos e datas de atualização independentemente de mostrarValores; inclui modalidades publicadas e não publicadas. Nunca serializar as entidades diretamente.
       additionalProperties: false
       required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
@@ -1380,7 +1383,7 @@ components:
         apresentacao: { type: [string, 'null'] }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean }
+        mostrarValores: { type: boolean, description: Controla exclusivamente a exposição de preços na consulta pública; não afeta a presença de preços persistidos nesta representação administrativa. }
         publicado: { type: boolean }
         publicadoEm: { type: [string, 'null'], format: date-time }
         emailContato: { type: [string, 'null'], format: email, maxLength: 254 }
@@ -1388,7 +1391,7 @@ components:
         instagramUrl: { type: [string, 'null'], format: uri, maxLength: 500 }
         modalidades:
           type: array
-          items: { $ref: '#/components/schemas/ModalidadePublica' }
+          items: { $ref: '#/components/schemas/ModalidadeAdministrativa' }
     PublicProfilePublicationRequest:
       type: object
       additionalProperties: false
@@ -1407,9 +1410,9 @@ components:
           description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    ModalidadePublicada:
+    ModalidadeAdministrativa:
       type: object
-      description: Quando mostrarValores=false no perfil, valor e valorAtualizadoEm são retornados como null e não devem ser exibidos.
+      description: Modalidade da representação administrativa. Retorna os preços persistidos e suas datas de atualização independentemente de mostrarValores; valores inexistentes são representados por null. Pode incluir modalidades não publicadas.
       additionalProperties: false
       required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
       properties:
@@ -1417,13 +1420,24 @@ components:
         nome: { type: string, maxLength: 100 }
         formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
+        valor: { type: [number, 'null'], minimum: 0, description: "Valor persistido da modalidade; null quando inexistente. Sempre presente na representação administrativa, independentemente de mostrarValores." }
+        valorAtualizadoEm: { type: [string, 'null'], format: date-time, description: "Data/hora persistida da última atualização do valor; null quando inexistente. Sempre presente na representação administrativa, independentemente de mostrarValores." }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
         publicada: { type: boolean }
-    ModalidadePublica:
-      allOf:
-        - $ref: '#/components/schemas/ModalidadePublicada'
+    ModalidadePublicada:
+      type: object
+      description: Modalidade da consulta pública. Inclui somente modalidades publicadas. Quando mostrarValores=true, valor e valorAtualizadoEm são disponibilizados conforme os dados persistidos. Quando mostrarValores=false, valor e valorAtualizadoEm não devem ser disponibilizados na resposta.
+      additionalProperties: false
+      required: [id, nome, formato, descricao, duracaoMinutos, publicada]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string, maxLength: 100 }
+        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
+        descricao: { type: [string, 'null'] }
+        valor: { type: [number, 'null'], minimum: 0, description: Presente somente quando mostrarValores=true; ausente quando mostrarValores=false. }
+        valorAtualizadoEm: { type: [string, 'null'], format: date-time, description: Presente somente quando mostrarValores=true; ausente quando mostrarValores=false. }
+        duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
+        publicada: { type: boolean, const: true }
     ModalidadePublicacao:
       type: object
       additionalProperties: false
