@@ -336,11 +336,11 @@ Escopo:
 - **Estados históricos:** exportar registros independentemente do estado atual — alunos ativos/inativos/anonimizados; planos ativos/encerrados; cobranças pendentes/pagas/canceladas. Não reutilizar filtros de telas administrativas/RF42. Para cobrança, exportar status persistido, não situação derivada de atraso.
 - **Referência de aula:** preservar `PAGAMENTO.aulaId` quando existir; não exportar `AULA` como categoria independente nem criar quinta categoria.
 - **Estrutura:** CSV único, cabeçalho único, coluna discriminadora `tipoRegistro` com valores `PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`. Campos não aplicáveis ficam vazios.
-- **Serialização:** UTF-8 com BOM; vírgula; CRLF; RFC 4180; datas civis `YYYY-MM-DD`; instantes `timestamptz` normalizados para UTC em `YYYY-MM-DDTHH:mm:ssZ` (instante preservado; offset original não preservado); monetário decimal com ponto e duas casas; nulos como campo vazio; cabeçalhos `camelCase` em ordem fixa.
+- **Serialização:** UTF-8 com BOM; vírgula; CRLF; RFC 4180; datas civis `YYYY-MM-DD`; instantes `timestamptz` normalizados para UTC em ISO 8601 com fração de segundo opcional quando necessária para preservar a precisão (`YYYY-MM-DDTHH:mm:ss[.fração]Z`, sufixo `Z`; sem arredondar/truncar frações; offset original não preservado); monetário decimal com ponto e duas casas; nulos como campo vazio; cabeçalhos `camelCase` em ordem fixa.
 - **Enums:** nomes canônicos dos enums Java em maiúsculas, confirmados nas declarações atuais (`PeriodicidadePlano`: `MENSAL`, `POR_AULA`; `CobrancaStatus`: `PENDENTE`, `PAGO`, `CANCELADO`). O CSV representa valor canônico de domínio, não necessariamente convenção textual do SQL.
 - **Nome do arquivo:** `compasso-exportacao-conta-AAAAMMDD.csv`, data civil em `America/Sao_Paulo`, sem horário no MVP.
 - **CSV Injection:** neutralização defensiva apenas na representação exportada, antes do escaping RFC 4180, sem alterar dados persistidos. Critérios obrigatórios: inspecionar texto considerando espaços/controles iniciais; avaliar `=`, `+`, `-`, `@`, tabulação, quebras de linha e controles Unicode relevantes; preservar campos canônicos tipados (UUID, booleano, data, instante UTC, enum, monetário) no formato canônico; testes automatizados (maliciosos/legítimos) e validação manual Excel/LibreOffice na implementação. Sem garantia universal; apóstrofo/prefixo não é proteção absoluta.
-- **Consistência:** transação `REPEATABLE_READ`, read-only, mesma transação física/snapshot para todos os Services. Sem `REQUIRES_NEW`, conexão independente ou async que quebre snapshot. Sem arquivo parcial em falha.
+- **Consistência:** transação `REPEATABLE_READ`, read-only, mesma transação física/snapshot para todos os Services. Sem `REQUIRES_NEW`, conexão independente ou async que quebre snapshot. CSV integralmente coletado/serializado antes do início da resposta HTTP; falhas de coleta/serialização impedem o início do download; interrupções de transporte podem resultar em download incompleto no cliente.
 
 **Critério de conclusão:** contrato do conteúdo CSV completo, rastreável e revisado antes da implementação. **Status documental (23/11/2026):** matriz, cabeçalho, exemplo validado programaticamente, serialização UTC/enums/nome de arquivo, critérios de CSV Injection e avaliação transacional consolidados em `docs/specs/usuario.md`, com reflexo no OpenAPI e neste plano; aguardando revisão do responsável antes da implementação.
 
@@ -350,7 +350,7 @@ Escopo:
 - Identificar o titular exclusivamente pela sessão.
 - Consultar os módulos pelos Services públicos, sem acesso cruzado a Repositories.
 - Garantir operação read-only e avaliar/implementar a estratégia transacional aprovada.
-- Não entregar arquivo parcial se a coleta falhar.
+- Não iniciar resposta HTTP com CSV parcialmente produzido; falhas de coleta/serialização devem impedir o início do download. Interrupções de transporte após o início da resposta podem resultar em download incompleto no cliente.
 
 **Critério de conclusão:** autorização, reautenticação, isolamento e coleta coordenada funcionando sem efeitos colaterais.
 

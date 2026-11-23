@@ -54,20 +54,20 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - Credenciais, hashes, tokens, cookies, sessões e controles internos de segurança nunca são exportáveis.
 - A operação é exclusivamente de leitura: não altera registros, não encerra a conta e não invalida a sessão.
 - A implementação deve consultar os módulos por Services públicos, com coordenação transversal em `application`; não acessar diretamente Repositories ou entidades internas de outros módulos.
-- A consistência do conjunto exportado usa transação `REPEATABLE_READ`, read-only, avaliada como compatível com PostgreSQL e com a estratégia Spring/JPA do projeto, desde que todos os Services envolvidos participem da mesma transação física e não haja `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita. Em caso de falha de coleta, serialização ou escrita da resposta, não deve ser entregue arquivo parcial.
+- A consistência do conjunto exportado usa transação `REPEATABLE_READ`, read-only. A estratégia foi avaliada documentalmente como compatível com PostgreSQL e Spring/JPA; sua efetividade deverá ser confirmada por testes de integração durante a implementação da Fase 2.6.2. Todos os Services envolvidos devem participar da mesma transação física e do mesmo snapshot, sem `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita. O CSV deve ser integralmente coletado e serializado antes do início da resposta HTTP; falha nessa etapa não deve iniciar o download. Interrupções de transporte após o início da resposta podem resultar em download incompleto no cliente.
 - A exportação deve permanecer acessível com aceite legal pendente, conforme RF35/RF44.
 
 #### Contrato do CSV
 
 - **Arquivo único:** um CSV por solicitação, codificado em UTF-8 com BOM (`EF BB BF`).
-- **Delimitador e terminador:** vírgula (``,``, U+002C) como delimitador; CRLF (`\r\n`) como terminador de registro, incluindo a última linha.
+- **Delimitador e terminador:** vírgula (`,`, U+002C) como delimitador; CRLF (`\r\n`) como terminador de registro, incluindo a última linha.
 - **Escaping:** RFC 4180 para aspas, vírgulas e quebras de linha. Campos que contenham delimitador, aspas, CR ou LF devem ser delimitados por aspas; aspas internas são dobradas (`""`).
 - **Cabeçalho:** primeira linha obrigatória, com nomes em `camelCase`, ordem fixa e estável. O consumidor não deve inferir colunas por posição fora do contrato documentado.
 - **Nulos:** campo vazio. Não usar `null`, `N/A` ou sentinelas textuais.
 - **Booleanos:** `true` ou `false`, em minúsculas.
 - **Enums:** usar os nomes canônicos dos enums Java, em maiúsculas, confirmados nas declarações atuais (`PeriodicidadePlano`: `MENSAL`, `POR_AULA`; `CobrancaStatus`: `PENDENTE`, `PAGO`, `CANCELADO`). O CSV representa os valores canônicos do domínio, não necessariamente a convenção textual usada no armazenamento SQL (por exemplo, `mensal`/`pendente` no banco).
 - **Datas civis:** `YYYY-MM-DD`, sem conversão de fuso.
-- **Instantes (`timestamptz`):** ISO 8601 em UTC, formato `YYYY-MM-DDTHH:mm:ssZ` (ex.: `2026-11-20T12:00:00Z`). O instante é preservado; a representação exportada é normalizada para UTC. O offset original de entrada não é preservado, pois `timestamptz` no PostgreSQL representa um instante, não o offset original.
+- **Instantes (`timestamptz`):** ISO 8601 em UTC, com fração de segundo opcional emitida quando necessária para preservar a precisão do instante armazenado, e sufixo `Z` (`YYYY-MM-DDTHH:mm:ss[.fração]Z`; ex.: `2026-11-20T12:00:00Z`, `2026-11-20T12:00:00.123456Z`). O instante é preservado; a representação exportada é normalizada para UTC. O offset original de entrada não é preservado, pois `timestamptz` no PostgreSQL representa um instante, não o offset original. Não impor precisão fixa de segundos, nem arredondar ou truncar frações de segundo. Como referência de implementação futura, `DateTimeFormatter.ISO_INSTANT` é compatível com essa representação variável.
 - **Valores monetários:** decimal textual com ponto como separador decimal e exatamente duas casas (`0.00`, `120.50`). Não usar separador de milhar, vírgula decimal ou notação científica.
 - **Campos não aplicáveis:** vazios para o `tipoRegistro` da linha.
 
@@ -110,10 +110,10 @@ tipoRegistro,professorId,usuarioId,alunoId,planoId,cobrancaId,aulaId,nome,razaoS
 | `observacoes` | `Aluno.observacoes` | `aluno.observacoes` | text | Sim | Texto ou vazio; neutralização CSV na exportação. | Observação cadastral do aluno; vazia após anonimização. |
 | `responsavelNome` | `Aluno.responsavelNome` | `aluno.responsavel_nome` | string | Sim | Texto ou vazio. | Dado de responsável legal; vazio após anonimização. |
 | `responsavelContato` | `Aluno.responsavelContato` | `aluno.responsavel_contato` | string | Sim | Texto ou vazio. | Contato do responsável legal; vazio após anonimização. |
-| `responsavelInformadoEm` | `Aluno.responsavelInformadoEm` | `aluno.responsavel_informado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`) ou vazio. | Marco temporal do responsável informado; vazio após anonimização. |
+| `responsavelInformadoEm` | `Aluno.responsavelInformadoEm` | `aluno.responsavel_informado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ss[.fração]Z`) ou vazio. | Marco temporal do responsável informado; vazio após anonimização. |
 | `ativo` | `Aluno.ativo` | `aluno.ativo` | boolean | Não em `ALUNO`; vazio nos demais | `true`/`false`. | Estado cadastral atual do aluno. |
-| `inativadoEm` | `Aluno.inativadoEm` | `aluno.inativado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`) ou vazio. | Data de inativação; preservada quando existente. |
-| `anonimizadoEm` | `Aluno.anonimizadoEm` | `aluno.anonimizado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`) ou vazio. | Indica anonimização; exporta o estado remanescente. |
+| `inativadoEm` | `Aluno.inativadoEm` | `aluno.inativado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ss[.fração]Z`) ou vazio. | Data de inativação; preservada quando existente. |
+| `anonimizadoEm` | `Aluno.anonimizadoEm` | `aluno.anonimizado_em` | timestamptz | Sim | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ss[.fração]Z`) ou vazio. | Indica anonimização; exporta o estado remanescente. |
 | `periodicidade` | `PlanoPagamento.periodicidade` | `plano_pagamento.periodicidade` | enum | Não em `PLANO_PAGAMENTO`; vazio nos demais | `MENSAL` ou `POR_AULA`, a partir de `PeriodicidadePlano`. | Configuração do plano. |
 | `valor` | `PlanoPagamento.valor` / `Cobranca.valor` | `plano_pagamento.valor` / `pagamento.valor` | numeric(10,2) | Não em `PLANO_PAGAMENTO` e `PAGAMENTO`; vazio nos demais | Decimal textual com ponto e duas casas. | Valor contratual da cobrança/plano. |
 | `diaVencimento` | `PlanoPagamento.diaVencimento` | `plano_pagamento.dia_vencimento` | smallint | Sim | Inteiro textual ou vazio. | Aplicável a plano mensal. |
@@ -127,8 +127,8 @@ tipoRegistro,professorId,usuarioId,alunoId,planoId,cobrancaId,aulaId,nome,razaoS
 | `status` | `Cobranca.status` | `pagamento.status` | enum | Não em `PAGAMENTO`; vazio nos demais | `PENDENTE`, `PAGO` ou `CANCELADO`, a partir de `CobrancaStatus`. | Status persistido da cobrança; não usar `em_atraso` derivado. |
 | `formaPagamento` | `Cobranca.formaPagamento` | `pagamento.forma_pagamento` | string | Sim | Texto ou vazio. | Forma registrada no pagamento/baixa. |
 | `descricao` | `Cobranca.descricao` | `pagamento.descricao` | string | Sim | Texto ou vazio; neutralização CSV na exportação. | Descrição textual; pode ter sido limpa pela RF40, inclusive em cobranças canceladas. |
-| `criadoEm` | `Professor.criadoEm` / `Aluno.criadoEm` / `PlanoPagamento.criadoEm` / `Cobranca.criadoEm` | `professor.criado_em` / `aluno.criado_em` / `plano_pagamento.criado_em` / `pagamento.criado_em` | timestamptz | Não | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`). | Timestamp de criação do registro exportado. |
-| `atualizadoEm` | `Professor.atualizadoEm` / `Aluno.atualizadoEm` / `PlanoPagamento.atualizadoEm` / `Cobranca.atualizadoEm` | `professor.atualizado_em` / `aluno.atualizado_em` / `plano_pagamento.atualizado_em` / `pagamento.atualizado_em` | timestamptz | Não | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`). | Timestamp da última atualização do registro exportado. |
+| `criadoEm` | `Professor.criadoEm` / `Aluno.criadoEm` / `PlanoPagamento.criadoEm` / `Cobranca.criadoEm` | `professor.criado_em` / `aluno.criado_em` / `plano_pagamento.criado_em` / `pagamento.criado_em` | timestamptz | Não | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ss[.fração]Z`). | Timestamp de criação do registro exportado. |
+| `atualizadoEm` | `Professor.atualizadoEm` / `Aluno.atualizadoEm` / `PlanoPagamento.atualizadoEm` / `Cobranca.atualizadoEm` | `professor.atualizado_em` / `aluno.atualizado_em` / `plano_pagamento.atualizado_em` / `pagamento.atualizado_em` | timestamptz | Não | ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ss[.fração]Z`). | Timestamp da última atualização do registro exportado. |
 
 #### Campos explicitamente excluídos
 
@@ -172,10 +172,10 @@ Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv
 
 #### Consistência transacional e falha
 
-- A exportação deve executar em transação read-only com isolamento `REPEATABLE_READ`, conforme compatibilidade validada com PostgreSQL 17.11 e Spring/JPA.
+- A exportação deve executar em transação read-only com isolamento `REPEATABLE_READ`. A estratégia foi avaliada documentalmente como compatível com PostgreSQL e Spring/JPA; sua efetividade deverá ser confirmada por testes de integração durante a implementação da Fase 2.6.2.
 - Todos os Services de leitura usados pela coleta (`professor`, `usuario`, `aluno`, `financeiro`) devem participar da mesma transação física e snapshot.
 - Não usar `REQUIRES_NEW`, conexões independentes, leitura fora da transação ou montagem assíncrona que quebre o snapshot.
-- O arquivo só pode ser produzido quando a coleta estiver completa. Falhas de validação de senha, consulta, serialização ou escrita devem retornar erro e não gerar artefato parcial.
+- O CSV deve ser integralmente coletado e serializado antes do início da resposta HTTP. Falhas de validação de senha, consulta ou serialização devem impedir o início do download e retornar erro, sem iniciar resposta de arquivo parcialmente produzido. Interrupções de rede, desconexão do cliente ou falhas de transporte após o início da resposta HTTP podem resultar em download incompleto; não é tecnicamente possível garantir entrega integral de todos os bytes ao cliente nessa situação.
 - A operação não altera dados, não dispara efeitos colaterais e não depende de estado mutável além da sessão autenticada e da senha confirmada.
 
 #### HTTP e metadados

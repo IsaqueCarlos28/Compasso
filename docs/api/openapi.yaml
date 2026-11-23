@@ -197,7 +197,7 @@ paths:
         em camelCase com ordem fixa. A coluna `tipoRegistro` identifica cada linha como
         `PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO` ou `PAGAMENTO`. Campos não aplicáveis ao
         tipo ficam vazios; nulos são representados por campo vazio. Datas civis usam `YYYY-MM-DD`;
-        instantes `timestamptz` usam ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ssZ`), preservando o instante.
+        instantes `timestamptz` usam ISO 8601 UTC com fração de segundo opcional quando necessária para preservar a precisão (`YYYY-MM-DDTHH:mm:ss[.fração]Z`), sem arredondar ou truncar frações.
         Valores monetários usam ponto decimal e duas casas. Enums usam nomes canônicos Java em
         maiúsculas (`MENSAL`, `POR_AULA`, `PENDENTE`, `PAGO`, `CANCELADO`), podendo diferir da
         convenção textual do banco. O status de `PAGAMENTO` é o persistido, sem situação derivada
@@ -220,8 +220,10 @@ paths:
       responses:
         '200':
           description: >
-            Arquivo CSV com os dados exportáveis da conta. O arquivo é gerado somente após coleta
-            completa; falhas não devem produzir artefato parcial.
+            Arquivo CSV com os dados exportáveis da conta. O CSV é integralmente coletado e
+            serializado antes do início da resposta HTTP; falhas de coleta ou serialização não
+            devem iniciar o download. Interrupções de transporte após o início da resposta podem
+            resultar em download incompleto no cliente.
           headers:
             Content-Disposition:
               description: >
