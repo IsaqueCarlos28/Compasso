@@ -12,4 +12,6 @@ public interface PerfilPublicoRepository extends JpaRepository<PerfilPublico, UU
     Optional<PerfilPublico> findByProfessorId(UUID professorId);
 
     Optional<PerfilPublico> findBySlug(String slug);
+
+    Optional<PerfilPublico> findBySlugAndPublicadoTrue(String slug);
 }

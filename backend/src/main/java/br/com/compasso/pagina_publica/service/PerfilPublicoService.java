@@ -21,7 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.compasso.pagina_publica.dto.ModalidadePublicaResponse;
+import br.com.compasso.pagina_publica.dto.ModalidadePublicadaResponse;
 import br.com.compasso.pagina_publica.dto.ModalidadePublicacaoRequest;
+import br.com.compasso.pagina_publica.dto.PublicPageResponse;
 import br.com.compasso.pagina_publica.dto.PublicProfilePublicationRequest;
 import br.com.compasso.pagina_publica.dto.PublicProfileResponse;
 import br.com.compasso.pagina_publica.entity.ModalidadeAula;
@@ -77,6 +79,22 @@ public class PerfilPublicoService {
 
         List<ModalidadePublicaResponse> modalidades = montarModalidadesAdministrativas(professor.getId());
         return PublicProfileResponse.de(perfil, professor, modalidades);
+    }
+
+    @Transactional(readOnly = true)
+    public PublicPageResponse consultarPorSlug(String slug) {
+        PerfilPublico perfil = perfilPublicoRepository.findBySlugAndPublicadoTrue(slug)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Página pública não encontrada."));
+
+        Professor professor = professorService.obterPorId(perfil.getProfessorId());
+
+        List<ModalidadePublicadaResponse> modalidades = modalidadeAulaRepository
+                .findByProfessorIdAndPublicadaTrue(professor.getId())
+                .stream()
+                .map(modalidade -> ModalidadePublicadaResponse.publica(modalidade, perfil.isMostrarValores()))
+                .toList();
+
+        return PublicPageResponse.de(perfil, professor, modalidades);
     }
 
     @Transactional

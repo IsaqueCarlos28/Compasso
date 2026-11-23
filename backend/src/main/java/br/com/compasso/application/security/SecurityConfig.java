@@ -80,6 +80,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, ENDPOINTS_PUBLICOS).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/error")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/publico/perfil").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/publico/*").permitAll()
                         .anyRequest().authenticated())
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .addFilterAfter(legalAcceptanceFilter, AuthorizationFilter.class)

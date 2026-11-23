@@ -27,6 +27,12 @@ public class ProfessorService {
                 .orElseThrow(() -> Exceptions.naoEncontrado("Professor não encontrado para a conta autenticada."));
     }
 
+    @Transactional(readOnly = true)
+    public Professor obterPorId(UUID professorId) {
+        return professorRepository.findById(professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Professor não encontrado."));
+    }
+
     @Transactional
     public Professor atualizar(UUID idUsuario, ProfessorPatchRequest patch) {
         Professor professor = obterPorUsuarioId(idUsuario);

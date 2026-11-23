@@ -12,4 +12,6 @@ public interface ModalidadeAulaRepository extends JpaRepository<ModalidadeAula, 
     boolean existsByIdAndProfessorId(UUID id, UUID professorId);
 
     List<ModalidadeAula> findByProfessorId(UUID professorId);
+
+    List<ModalidadeAula> findByProfessorIdAndPublicadaTrue(UUID professorId);
 }
