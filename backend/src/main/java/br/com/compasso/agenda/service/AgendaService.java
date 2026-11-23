@@ -365,6 +365,27 @@ public class AgendaService {
         return ids;
     }
 
+    @Transactional(readOnly = true)
+    public long contarAulasDoAluno(UUID professorId, UUID alunoId) {
+        return aulaRepository.countByProfessorIdAndAlunoId(professorId, alunoId);
+    }
+
+    /**
+     * Bloqueia todas as aulas do aluno (qualquer estado) e limpa observações
+     * textuais para a anonimização (RF40). O chamador deve garantir a ordem de
+     * locks aluno → plano → aula → cobrança na mesma transação.
+     */
+    @Transactional
+    public void limparObservacoesParaAnonimizacao(UUID professorId, UUID alunoId) {
+        List<Aula> aulas = aulaRepository.findByProfessorIdAndAlunoIdForUpdate(professorId, alunoId);
+        for (Aula aula : aulas) {
+            aula.limparObservacoes();
+        }
+        if (!aulas.isEmpty()) {
+            aulaRepository.saveAll(aulas);
+        }
+    }
+
     private Specification<Aula> filtro(UUID professorId,
             Instant inicio,
             Instant fim,

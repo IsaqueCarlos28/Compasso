@@ -1,15 +1,15 @@
 # Plano temporário de execução — Fase 2 do Backend
 
 > **Status:** planejamento operacional temporário  
-> **Data de referência:** 23/11/2026
-> **Base:** `origin/main` após o merge da PR #30 (`a049a30c90a0eebc16020bbe1f09efcd261e6728`); PRs #28 e #29 já integradas anteriormente
+> **Data de referência:** 23/11/2026  
+> **Base:** `origin/main` após merge da PR #33 (`0014fd754c77d93c7c2ec21811327a7ecc1234be`), incluindo PRs #28, #29 e #30
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
 
 Registrar a decomposição da Fase 2 em entregas pequenas, verificáveis e com foco único, para preservar a continuidade do trabalho entre sessões e ferramentas de IA.
 
-A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #29, mantendo a base já registrada anteriormente. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
+A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #30, mantendo a base já registrada anteriormente. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
 
 Este arquivo é um **roteiro temporário de execução**, não uma nova fonte de requisitos. Em caso de divergência, não inventar comportamento: interromper o trecho afetado, localizar a fonte normativa (SPEC, A14, decisão registrada e/ou OpenAPI) e solicitar decisão quando necessário.
 
@@ -62,7 +62,7 @@ Se a análise encontrar requisito contraditório, migration inesperada, dependê
 **Natureza:** análise e planejamento; não é uma etapa de implementação funcional.
 
 Atividades:
-- Confirmar o estado atual de `main` após as PRs #25–#29.
+- Confirmar o estado atual de `main` após as PRs #25–#30.
 - Conferir `IMPLEMENTATION-STATUS.md`, README do Backend, SPECs relevantes, A14 v3.4, migrations e `docs/api/openapi.yaml`.
 - Verificar novamente, no código, quais handlers/serviços/testes realmente faltam; não presumir que o inventário anterior continua integralmente atualizado.
 - Mapear cada endpoint pendente à SPEC e aos critérios de aceite.
@@ -218,7 +218,7 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 - Implementação da publicação realizada na branch `feature/backend-perfil-publico-inicial`.
 - Correções da primeira rodada de QA implementadas; commits `9a68cdc`, `e366726` e `c13fab3` registram as correções e a atualização documental.
 - A implementação e as correções passaram pela revisão técnica.
-- A entrega continua na branch `feature/backend-perfil-publico-inicial`, ainda sem PR/merge.
+- A entrega foi integrada à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`).
 
 - Receber o snapshot completo aprovado pelo usuário.
 - Validar perfil, modalidades e canais públicos.
@@ -253,6 +253,8 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 **Nota de responsabilidade:** a prévia é estado temporário no Frontend. Esta trilha de Backend não deve criar persistência ou endpoint para prévia.
 
 ### 2.4 — Consulta pública por slug: `GET /publico/{slug}`
+
+**Estado:** Concluída e integrada à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`).
 
 **Objetivo:** disponibilizar a página publicada sem autenticação, exclusivamente com dados públicos permitidos.
 
@@ -343,20 +345,104 @@ Escopo geral:
 
 **Critério de conclusão:** eventos e indicadores correspondem às regras de anonimato e agregação, com testes de persistência, autorização e falha isolada.
 
-### 2.6 — Exportação dos dados da conta: `POST /account/exportacao`
+### 2.6 — Exportação dos dados da conta: POST /account/exportacao
 
-**Objetivo:** permitir ao titular exportar os dados previstos antes do encerramento da conta.
+**Objetivo:** permitir ao titular exportar, antes do encerramento, os dados essenciais da conta e da operação no MVP, sem produzir um backup integral do sistema.
 
-Escopo:
-- Conferir precisamente quais dados de cada módulo são exportáveis segundo SPEC/A14 e regras de retenção.
-- Coordenar consultas pelos Services públicos dos módulos, sem acesso cruzado a Repositories.
-- Exigir nova autenticação por senha.
-- Gerar CSV UTF-8 com escaping RFC 4180 e proteção contra injeção de fórmulas conforme regras já definidas.
-- Não encerrar conta nem invalidar sessão ao exportar.
-- Preservar o fluxo mesmo com aceite legal pendente, conforme SPEC.
-- Testar conteúdo, autorização, isolamento, encoding e segurança do CSV.
+**Escopo aprovado:**
+- Professor/conta.
+- Alunos.
+- Planos de pagamento.
+- Financeiro (registros de cobrança do titular, conforme o mapeamento fechado na etapa 2.6.1).
 
-**Critério de conclusão:** arquivo contém exatamente os dados autorizados, em formato seguro, e a operação não altera o estado da conta.
+**Fora do escopo:**
+- Agenda como conjunto independente de dados.
+- Página pública.
+- Analytics, inclusive eventos ou indicadores agregados.
+- Aceites legais.
+- Credenciais, hashes de senha, tokens, cookies, sessões e controles internos de segurança.
+
+**Decisões já consolidadas:**
+- Um único arquivo CSV; não gerar ZIP nem arquivos separados.
+- Identificar o tipo de registro e preservar IDs/referências relacionais quando aplicável.
+- Operação exclusivamente read-only: não alterar dados, encerrar conta ou invalidar sessão.
+- Exigir nova autenticação por senha conforme o contrato existente.
+- Avaliar transação REPEATABLE_READ para consistência do conjunto exportado; validar a estratégia com PostgreSQL e duração da coleta antes de fixá-la.
+- Não alterar o endpoint nem o formato de autenticação já publicados no OpenAPI.
+- A exportação deve permanecer acessível com aceite legal pendente, conforme RF35/RF44.
+
+**Especificação consolidada:** o mapeamento de campos, os quatro tipos de registro, os estados históricos, as referências financeiras a aulas, o cabeçalho/ordem de colunas, nulos, datas, encoding/BOM, delimitador, CRLF, precisão monetária, escaping RFC 4180 e critérios de neutralização de CSV Injection foram definidos em `docs/specs/usuario.md` e refletidos no OpenAPI quando aplicável. A exportação mensal financeira (RF42) não define os filtros da exportação da conta (RF44). A compatibilidade visual e comportamental do arquivo ainda depende da validação manual em Excel e LibreOffice.
+
+#### 2.6.0 — Análise e decisões
+- Confirmar as fontes normativas e os Services públicos existentes nos módulos usuario, professor, aluno e financeiro.
+- Mapear os dados e relações exportáveis sem presumir acesso a Repositories de outros módulos.
+- Identificar o tratamento de alunos inativos/anonimizados, planos encerrados e cobranças pagas, pendentes ou canceladas, sem inventar filtros.
+- Correção transversal do RF40 (pré-requisito atendido): anonimização limpa `AULA.observacoes` e `PAGAMENTO.descricao`, além dos dados pessoais do aluno, preservando aulas, planos e cobranças.
+- Revisar reautenticação, isolamento por professor, transação read-only e consistência do snapshot.
+- Registrar riscos de CSV Injection e compatibilidade com planilhas.
+- Não depender da implementação da Fase 2.5; a análise da 2.6 pode avançar em paralelo.
+
+**Status (23/11/2026): concluída.** Fontes, Services, relações, lacunas e riscos foram mapeados; o pré-requisito transversal RF40 foi implementado e validado antes da RF44.
+
+**Pré-requisito técnico obrigatório — correção do RF40 (atendida):** a anonimização transversal foi implementada e testada antes da implementação da exportação RF44. O caso de uso é coordenado em `application`, com operações próprias em `aluno`, `agenda` e `financeiro`, em uma única transação, respeitando a ordem de locks existente. Limpa `AULA.observacoes` e `PAGAMENTO.descricao`, preservando os registros históricos e seus vínculos, inclusive cobranças canceladas por exceção controlada no banco (V7). Cobertura inclui atomicidade/rollback, isolamento por professor e repetição da operação. Não confundir com a implementação do RF44.
+
+#### 2.6.1 — Especificação documental do CSV
+- Definir o catálogo de tipos de registro e o mapeamento de campos de cada categoria aprovada.
+- Definir IDs e referências relacionais necessários para interpretar os registros.
+- Definir regras para estados históricos, registros anonimizados e dados financeiros relacionados a aulas.
+- `PAGAMENTO.descricao` pode ser incluída na especificação/implementação da exportação, pois a correção transversal do RF40 já está implementada e coberta por testes.
+- Fixar convenções de serialização e segurança: cabeçalho, ordem, delimitador, encoding/BOM, CRLF, datas, valores monetários, nulos, escaping RFC 4180 e neutralização de fórmulas.
+- Atualizar SPEC e OpenAPI somente no necessário, preservando o contrato HTTP existente.
+
+**Decisões consolidadas (23/11/2026, aprovadas pelo responsável):**
+- **Titular/conta:** incluir dados cadastrais de `PROFESSOR` e e-mail de acesso de `USUARIO`; distinguir dados cadastrais do titular, e-mail de acesso, canais de contato do professor e conteúdo editorial da página pública (excluído). Não exportar `senha_hash`, tentativas de login, bloqueio, tokens, sessões, controles internos de segurança. Campos `USUARIO.ativo`, `emailVerificadoEm`, `ultimoAcessoEm`, `encerramentoSolicitadoEm`, `encerradaEm` permanecem fora do CSV (operacionais/ciclo de vida/segurança; não necessários ao escopo RF44; RF44 não altera estado da conta).
+- **Estados históricos:** exportar registros independentemente do estado atual — alunos ativos/inativos/anonimizados; planos ativos/encerrados; cobranças pendentes/pagas/canceladas. Não reutilizar filtros de telas administrativas/RF42. Para cobrança, exportar status persistido, não situação derivada de atraso.
+- **Referência de aula:** preservar `PAGAMENTO.aulaId` quando existir; não exportar `AULA` como categoria independente nem criar quinta categoria.
+- **Estrutura:** CSV único, cabeçalho único, coluna discriminadora `tipoRegistro` com valores `PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`. Campos não aplicáveis ficam vazios.
+- **Serialização:** UTF-8 com BOM; vírgula; CRLF; RFC 4180; datas civis `YYYY-MM-DD`; instantes `timestamptz` normalizados para UTC em ISO 8601 com fração de segundo opcional quando necessária para preservar a precisão (`YYYY-MM-DDTHH:mm:ss[.fração]Z`, sufixo `Z`; sem arredondar/truncar frações; offset original não preservado); monetário decimal com ponto e duas casas; nulos como campo vazio; cabeçalhos `camelCase` em ordem fixa.
+- **Enums:** nomes canônicos dos enums Java em maiúsculas, confirmados nas declarações atuais (`PeriodicidadePlano`: `MENSAL`, `POR_AULA`; `CobrancaStatus`: `PENDENTE`, `PAGO`, `CANCELADO`). O CSV representa valor canônico de domínio, não necessariamente convenção textual do SQL.
+- **Nome do arquivo:** `compasso-exportacao-conta-AAAAMMDD.csv`, data civil em `America/Sao_Paulo`, sem horário no MVP.
+- **CSV Injection:** neutralização defensiva apenas na representação exportada, antes do escaping RFC 4180, sem alterar dados persistidos. Critérios obrigatórios: inspecionar texto considerando espaços/controles iniciais; avaliar `=`, `+`, `-`, `@`, tabulação, quebras de linha e controles Unicode relevantes; preservar campos canônicos tipados (UUID, booleano, data, instante UTC, enum, monetário) no formato canônico; testes automatizados (maliciosos/legítimos) e validação manual Excel/LibreOffice na implementação. Sem garantia universal; apóstrofo/prefixo não é proteção absoluta.
+- **Consistência:** transação `REPEATABLE_READ`, read-only, mesma transação física/snapshot para todos os Services. Sem `REQUIRES_NEW`, conexão independente ou async que quebre snapshot. CSV integralmente coletado/serializado antes do início da resposta HTTP; falhas de coleta/serialização impedem o início do download; interrupções de transporte podem resultar em download incompleto no cliente.
+
+**Status (23/11/2026): concluída.** Contrato do conteúdo CSV consolidado em `docs/specs/usuario.md`, com reflexo no OpenAPI e neste plano. A decisão de incluir alunos já anonimizados foi reconciliada com a A09: o registro permanece no CSV apenas com identificadores, estado e timestamps remanescentes; campos pessoais removidos ficam vazios, sem reversão ou alteração da anonimização. O exemplo CSV foi validado programaticamente.
+
+#### 2.6.2 — Reautenticação e orquestração
+- Implementar o caso de uso transversal em application.
+- Revalidar a senha usando o mecanismo existente, sem criar fluxo paralelo de autenticação.
+- Identificar o titular exclusivamente pela sessão.
+- Consultar os módulos pelos Services públicos, sem acesso cruzado a Repositories.
+- Garantir operação read-only e avaliar/implementar a estratégia transacional aprovada.
+- Não iniciar resposta HTTP com CSV parcialmente produzido; falhas de coleta/serialização devem impedir o início do download. Interrupções de transporte após o início da resposta podem resultar em download incompleto no cliente.
+
+**Status (23/11/2026): implementação aprovada.** Reautenticação, identificação do titular pela sessão, consultas por Services públicos, isolamento por professor e coleta coordenada foram implementados e cobertos por testes de integração. A transação `REPEATABLE_READ`, read-only e o snapshot compartilhado foram comprovados com PostgreSQL 17.11/Testcontainers.
+
+#### 2.6.3 — Serialização CSV
+- Gerar um único CSV conforme a especificação aprovada.
+- Aplicar escaping e neutralização de CSV Injection apenas na representação exportada, sem modificar dados persistidos.
+- Preservar acentos, precisão monetária, datas e referências relacionais.
+- Definir nome e metadados HTTP do arquivo conforme o contrato.
+
+**Status (23/11/2026): implementação aprovada e validação manual concluída.** CSV único com 39 colunas, BOM UTF-8, delimitador vírgula, CRLF e escaping RFC 4180; neutralização de CSV Injection aplicada apenas à representação exportada. Round-trip automatizado com Apache Commons CSV, incluindo preservação de Unicode, caracteres de controle, aspas, vírgulas e quebras de linha. Validação manual em Excel concluída e aprovada pelo responsável pelo projeto. Validação manual em LibreOffice concluída e aprovada pelo responsável pelo projeto. Não foram anexados prints ou relatórios visuais dessa validação manual.
+
+#### 2.6.4 — Testes e auditoria
+- Cobrir senha válida/inválida, sessão ausente, aceite pendente e preservação da sessão.
+- Cobrir isolamento entre professores e ausência de vazamento de categorias excluídas.
+- Cobrir contas sem dados, estados históricos e relações entre registros.
+- Confirmar que descrições de cobranças associadas a alunos anonimizados já foram limpas pelo RF40, sem perda dos registros financeiros.
+- Cobrir acentos, aspas, delimitadores, quebras de linha, nulos, valores monetários e CSV Injection.
+- Comprovar ausência de escrita no banco e comportamento em falha/rollback.
+- Validar consistência transacional e concorrência com PostgreSQL 17.11/Testcontainers.
+
+**Status (23/11/2026): suíte automatizada final aprovada.** Execução completa no commit `e806b4498a0cda857be360279d0ea13d6edddd6a`: 30 classes, 326 testes aprovados, 0 falhas, 0 erros e 0 ignorados (`BUILD SUCCESS`). A execução foi repetida no mesmo código imediatamente antes e depois do commit documental, com o mesmo resultado. Evidências anteriores: suíte 2.6.2.1 com 30 classes/325 testes; após as correções dos estados históricos, testes direcionados do caso de uso (3), API HTTP (6) e serializer (10), todos aprovados; após a correção HTTP 406, `ExportarContaApiIntegrationTest` com 7/7 aprovados, incluindo `acceptIncompativel_retorna406ProblemDetail` (406, `application/problem+json`, `status` e `code=NOT_ACCEPTABLE`). A validação manual do CSV em Excel e LibreOffice foi concluída e aprovada pelo responsável pelo projeto.
+
+#### 2.6.5 — Revisão e integração
+- Revisar diff, SPEC, OpenAPI, arquitetura modular e critérios de aceite.
+- Executar suíte completa e CI no SHA exato.
+- Registrar evidências, limitações e documentação final.
+- Integrar somente após revisão e autorização explícita.
+
+**Status (23/11/2026): PR #32 aberto, revisão técnica e CI aprovadas; aguardando revisão/aprovação e integração.** Reconciliação documental concluída; validação manual em Excel e LibreOffice aprovada pelo responsável pelo projeto; correção HTTP 406 implementada e testada; suíte completa local aprovada (30 classes/326 testes) no commit `e806b4498a0cda857be360279d0ea13d6edddd6a`. No CI do PR, execução #45258155868: `Validate OpenAPI contract` e `Build and test backend (PostgreSQL 17.11)` concluídos com sucesso; GitGuardian também reportado como aprovado. A integração permanece condicionada à revisão do PR e à autorização explícita; não declarar integrada/concluída antes do merge.
 
 ### 2.7 — Encerramento da conta: `POST /account/encerramento`
 
@@ -401,8 +487,8 @@ Atividades:
 | 6 | 2.3.2 | Publicação transacional |
 | 7 | 2.3.3 | Revisão de consistência |
 | 8 | 2.4 | Consulta pública por slug |
-| 9 | 2.5 | Analytics |
-| 10 | 2.6 | Exportação da conta |
+| 9 | 2.5 | Analytics (análise em andamento; implementação independente da 2.6) |
+| 10 | 2.6 | Exportação da conta (análise em paralelo à 2.5; não depende da implementação de Analytics) |
 | 11 | 2.7 | Encerramento da conta |
 | 12 | 2.8 | Regressão e fechamento |
 
@@ -417,13 +503,13 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
 | 2.2 | Em QA | 2.2.1–2.2.4 concluídas; 2.2.5–2.2.6 parcialmente concluídas na branch `feature/backend-resend-email` (testes automatizados 21/0/0/0 e 228/0/0/0 em PostgreSQL 17.11/Testcontainers; smoke HTTP local aprovado; entrega real Resend confirmada pelo usuário na caixa autorizada, com verificação 204). | Pendentes: configurar secrets no ambiente hospedado; validar CI no SHA final; revisar/integrar por PR; validar no ambiente hospedado quando configurado; validar cenários não exercitados integralmente via HTTP quando houver condições; limitação `onboarding@resend.dev` até domínio verificado. Não declarar Fase 2.2 integralmente concluída. |
-| 2.3.0 | Concluída | `19c9876` feat(pagina-publica): criar perfil publico inicial no cadastro; `3c9f780` test(pagina-publica): cobrir criacao inicial e backfill do perfil publico (branch `feature/backend-perfil-publico-inicial`) | Integrada na sequência da Fase 2.3; sem merge em `main`/PR nesta rodada. |
-| 2.3.1 | Concluída | `fd7ead2` feat(pagina-publica): consultar perfil publico administrativo; `ea6c8c9` test(pagina-publica): cobrir GET administrativo do perfil publico (branch `feature/backend-perfil-publico-inicial`) | GET administrativo validado; sem merge em `main`/PR nesta rodada. |
-| 2.3.2 | Concluída | Implementação: `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback. Correções QA: `9a68cdc` fix(pagina-publica): validar limites de publicação; `e366726` test(pagina-publica): cobrir presença e atualização de valores; `c13fab3` docs(pagina-publica): alinhar contrato e plano da fase 2.3; `c0a01cb` docs(pagina-publica): finalizar ajustes documentais do QA. | Aprovação técnica concedida após revisão e correções; entrega permanece na branch `feature/backend-perfil-publico-inicial`, sem PR/merge na `main`. |
-| 2.3.3 | Concluída | Análise: `b68470c` docs(plano-fase-2): registrar revisao transversal da fase 2.3.3. Correções: `909d8f9` fix(pagina-publica): preservar valores ocultos e validar slug e preco; `bf2da68` test(pagina-publica): cobrir correcoes da revisao transversal 2.3.3; `332b0d7` docs(api): documentar erro interno no GET de perfil publico. | Bloqueadora/importantes resolvidas e validadas (pagina_publica 40/0/0/0; suíte 271/0/0/0; OpenAPI lint válido, 8 warnings preexistentes). Ressalva não bloqueante: cenário viável de outra violação de integridade não-slug não foi isolado em teste de integração; tratamento no código distingue explicitamente `uq_perfil_slug`. Sem PR/merge na `main`. |
-| 2.4 | Concluída | PR #30; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`; CI Backend #147 reportado como bem-sucedido pelo responsável pelo projeto. | Consulta pública por slug integrada à `main`. Sem filtros temporais de analytics nesta entrega. |
-| 2.5 | Aguardando integração | Implementação, testes específicos e QA transversal concluídos; correções pós-revisão nos commits `fd13d22` e `1fa0292` (PR #33). CI Backend #152 aprovado. | Revisão técnica concluída; PR #33 aberta e aguardando autorização para integração na `main`. Ainda não integrada. |
-| 2.6 | Não iniciada | — | — |
+| 2.3.0 | Concluída | Entrega integrada à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
+| 2.3.1 | Concluída | Entrega integrada à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
+| 2.3.2 | Concluída | Implementação e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
+| 2.3.3 | Concluída | Revisão transversal e correções integradas à `main` pela PR #30 (merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`). | — |
+| 2.4 | Concluída | PR #30 — consulta e publicação de perfil público; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`. | — |
+| 2.5 | Concluída | Integrada à `main` pela PR #33 (merge commit `0014fd754c77d93c7c2ec21811327a7ecc1234be`); CI Backend #152 aprovado antes da integração. | — |
+| 2.6 | Em QA | RF40 pré-requisito aprovado; RF44 implementada na branch `feature/backend-exportacao-conta`. Validação manual Excel/LibreOffice concluída e aprovada pelo responsável pelo projeto. Correção HTTP 406 (`Accept` incompatível) implementada e testada (`86b3ff7`). Correção de inspeção por code points na neutralização CSV (`d4556e0`). Suíte completa local anterior: 30 classes/329 testes aprovados no HEAD `d4556e0`; CI anterior do PR #32 aprovada no SHA `d4556e0`. Branch atualizada com `origin/main` (Fase 2.5) nesta rodada; revalidação de testes/CI no SHA pós-integração pendente. | Executar QA de integração, confirmar suíte completa e CI no SHA pós-merge, aguardar revisão/aprovação do PR #32 e autorização explícita para merge. Não declarar integrada/concluída antes do merge. |
 | 2.7 | Não iniciada | — | — |
 | 2.8 | Não iniciada | — | — |
 

@@ -162,7 +162,7 @@ Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+jso
 
 ## Encerramento da conta
 
-- `POST /account/exportacao` exige reautenticação por senha e retorna CSV sem encerrar a sessão.
+- `POST /account/exportacao` exige reautenticação por senha e retorna um único CSV (`text/csv; charset=utf-8`) sem encerrar a sessão. O arquivo usa UTF-8 com BOM, vírgula, CRLF, RFC 4180, cabeçalho único em `camelCase` e coluna discriminadora `tipoRegistro` (`PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`). O contrato detalhado de colunas, matriz de rastreabilidade, serialização, CSV Injection e consistência está em `docs/specs/usuario.md` (RF44). A resposta de sucesso inclui `Content-Disposition: attachment; filename="compasso-exportacao-conta-AAAAMMDD.csv"` (data civil em `America/Sao_Paulo`).
 - `POST /account/encerramento` exige nova autenticação e confirmação explícita; a camada `application` coordena exclusão/anonimização conforme retenção, invalida a sessão e solicita e-mail de confirmação após a conclusão.
 - A opção “Não aceito: encerrar conta” do aceite legal usa o mesmo fluxo, sem pular exportação ou confirmação. As rotas de exportação e encerramento permanecem acessíveis mesmo com aceite pendente; as demais funções administrativas continuam bloqueadas.
 

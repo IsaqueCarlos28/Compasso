@@ -37,6 +37,7 @@ import br.com.compasso.aluno.dto.AlunoPatchRequest;
 import br.com.compasso.aluno.dto.AlunoResponse;
 import br.com.compasso.aluno.entity.Aluno;
 import br.com.compasso.aluno.service.AlunoService;
+import br.com.compasso.application.usecase.AnonimizarAlunoUseCase;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
 import br.com.compasso.shared.web.PageResponse;
@@ -50,9 +51,11 @@ public class AlunoController {
     private static final Set<String> CAMPOS_ORDENACAO = Set.of("id", "nome", "ativo");
 
     private final AlunoService alunoService;
+    private final AnonimizarAlunoUseCase anonimizarAlunoUseCase;
 
-    public AlunoController(AlunoService alunoService) {
+    public AlunoController(AlunoService alunoService, AnonimizarAlunoUseCase anonimizarAlunoUseCase) {
         this.alunoService = alunoService;
+        this.anonimizarAlunoUseCase = anonimizarAlunoUseCase;
     }
 
     @GetMapping
@@ -126,7 +129,7 @@ public class AlunoController {
             @AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable UUID alunoId) {
 
-        return alunoService.previaAnonimizacao(usuario.id(), alunoId);
+        return anonimizarAlunoUseCase.previa(usuario.id(), alunoId);
     }
 
     @PostMapping("/{alunoId}/anonimizacao")
@@ -136,7 +139,7 @@ public class AlunoController {
             @PathVariable UUID alunoId,
             @Valid @RequestBody AlunoAnonimizacaoRequest requisicao) {
 
-        alunoService.anonimizar(usuario.id(), alunoId, requisicao);
+        anonimizarAlunoUseCase.anonimizar(usuario.id(), alunoId, requisicao);
     }
 
     /**

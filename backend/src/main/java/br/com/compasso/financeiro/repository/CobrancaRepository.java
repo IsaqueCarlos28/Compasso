@@ -98,11 +98,36 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
     @Query("select c from Cobranca c where c.professorId = :professorId")
     List<Cobranca> findByProfessorIdForUpdate(@Param("professorId") UUID professorId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select c from Cobranca c
+            where c.professorId = :professorId
+              and c.alunoId = :alunoId
+            order by c.id asc
+            """)
+    List<Cobranca> findByProfessorIdAndAlunoIdForUpdate(@Param("professorId") UUID professorId,
+            @Param("alunoId") UUID alunoId);
+
+    long countByProfessorIdAndAlunoId(UUID professorId, UUID alunoId);
+
     @Query(value = "SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = :status")
     List<Cobranca> findByProfessorIdAndStatus(@Param("professorId") UUID professorId, @Param("status") String status);
 
     @Query("SELECT c FROM Cobranca c WHERE c.professorId = :professorId AND c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PAGO AND c.dataPagamento >= :inicioMes AND c.dataPagamento <= :fimMes")
     List<Cobranca> buscarPagasPorMes(@Param("professorId") UUID professorId, @Param("inicioMes") LocalDate inicioMes, @Param("fimMes") LocalDate fimMes);
+
+    /** Exportação RF44: todas as cobranças do professor, qualquer status, ordem determinística. */
+    @Query("""
+            select new br.com.compasso.financeiro.dto.CobrancaExportacaoDados(
+                c.id, c.professorId, c.alunoId, c.planoId, c.aulaId, c.valor,
+                c.vencimentoEm, c.periodoInicio, c.periodoFim, c.dataPagamento,
+                c.status, c.formaPagamento, c.descricao, c.criadoEm, c.atualizadoEm)
+            from Cobranca c
+            where c.professorId = :professorId
+            order by c.id asc
+            """)
+    List<br.com.compasso.financeiro.dto.CobrancaExportacaoDados> listarDadosExportacaoPorProfessorId(
+            @Param("professorId") UUID professorId);
 
     /**
      * Insere cobrança mensal de forma atômica e idempotente. Conflito de unicidade

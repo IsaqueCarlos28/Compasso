@@ -38,6 +38,7 @@ public final class ProblemDetailFactory {
             case FORBIDDEN -> "Acesso negado";
             case NOT_FOUND -> "Recurso não encontrado";
             case METHOD_NOT_ALLOWED -> "Método não permitido";
+            case NOT_ACCEPTABLE -> "Não aceitável";
             case CONFLICT -> "Conflito";
             case TOO_MANY_REQUESTS -> "Limite excedido";
             default -> "Erro interno";

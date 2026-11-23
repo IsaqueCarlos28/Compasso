@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.compasso.professor.dto.ProfessorExportacaoDados;
 import br.com.compasso.professor.dto.ProfessorPatchRequest;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.repository.ProfessorRepository;
@@ -24,6 +25,13 @@ public class ProfessorService {
     @Transactional(readOnly = true)
     public Professor obterPorUsuarioId(UUID idUsuario) {
         return professorRepository.findByIdUsuario(idUsuario)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Professor não encontrado para a conta autenticada."));
+    }
+
+    /** Exportação RF44: dados cadastrais do professor sem expor entidade JPA. */
+    @Transactional(readOnly = true)
+    public ProfessorExportacaoDados obterDadosExportacaoPorUsuarioId(UUID idUsuario) {
+        return professorRepository.buscarDadosExportacaoPorUsuarioId(idUsuario)
                 .orElseThrow(() -> Exceptions.naoEncontrado("Professor não encontrado para a conta autenticada."));
     }
 

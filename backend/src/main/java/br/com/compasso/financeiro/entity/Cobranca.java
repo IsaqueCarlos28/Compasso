@@ -187,4 +187,12 @@ public class Cobranca {
         this.periodoFim = periodoFim;
         this.vencimentoEm = vencimentoEm;
     }
+
+    /**
+     * Remove descrição textual durante a anonimização do aluno (RF40). O
+     * histórico financeiro é preservado; apenas o texto livre é limpo.
+     */
+    public void limparDescricao() {
+        this.descricao = null;
+    }
 }

@@ -26,8 +26,10 @@ import br.com.compasso.aluno.service.AlunoService;
 import java.math.BigDecimal;
 import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
 import br.com.compasso.financeiro.dto.CobrancaCsv;
+import br.com.compasso.financeiro.dto.CobrancaExportacaoDados;
 import br.com.compasso.financeiro.dto.CobrancaResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
+import br.com.compasso.financeiro.dto.PlanoPagamentoExportacaoDados;
 import br.com.compasso.financeiro.dto.PlanoPatchRequest;
 import br.com.compasso.financeiro.dto.PlanoResponse;
 import br.com.compasso.financeiro.entity.Cobranca;
@@ -620,6 +622,32 @@ public class FinanceiroService implements GeracaoCobrancaService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public long contarCobrancasDoAluno(UUID professorId, UUID alunoId) {
+        return cobrancaRepository.countByProfessorIdAndAlunoId(professorId, alunoId);
+    }
+
+    /**
+     * Bloqueia todas as cobranças do aluno (qualquer estado) e limpa descrições
+     * textuais para a anonimização (RF40). O chamador deve garantir a ordem de
+     * locks aluno → plano → aula → cobrança na mesma transação. A limpeza de
+     * descrição em cobrança cancelada é permitida por exceção controlada no banco
+     * (V7), restrita à transição não nulo -> NULL sem alterar outros campos.
+     */
+    @Transactional
+    public void limparDescricoesParaAnonimizacao(UUID professorId, UUID alunoId) {
+        List<Cobranca> cobrancas = cobrancaRepository.findByProfessorIdAndAlunoIdForUpdate(professorId, alunoId);
+        for (Cobranca cobranca : cobrancas) {
+            if (cobranca.getDescricao() == null) {
+                continue;
+            }
+            cobranca.limparDescricao();
+        }
+        if (!cobrancas.isEmpty()) {
+            cobrancaRepository.saveAll(cobrancas);
+        }
+    }
+
     private void bloquearAulaSeAplicavel(UUID aulaId, UUID alunoId, UUID professorId) {
         if (aulaId == null) {
             return;
@@ -635,6 +663,18 @@ public class FinanceiroService implements GeracaoCobrancaService {
         if (resultado.isEmpty()) {
             throw Exceptions.naoEncontrado("Aula não encontrada.");
         }
+    }
+
+    /** Exportação RF44: todos os planos do professor, ativos e encerrados, ordem determinística. */
+    @Transactional(readOnly = true)
+    public List<PlanoPagamentoExportacaoDados> listarPlanosParaExportacao(UUID professorId) {
+        return planoRepository.listarDadosExportacaoPorProfessorId(professorId);
+    }
+
+    /** Exportação RF44: todas as cobranças do professor, qualquer status persistido, ordem determinística. */
+    @Transactional(readOnly = true)
+    public List<CobrancaExportacaoDados> listarCobrancasParaExportacao(UUID professorId) {
+        return cobrancaRepository.listarDadosExportacaoPorProfessorId(professorId);
     }
 
     /** Exporta cobranças pagas de um mês em CSV após confirmar a senha (RF39). */
