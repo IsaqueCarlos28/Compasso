@@ -22,11 +22,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import br.com.compasso.aluno.dto.AlunoAnonimizacaoRequest;
 import br.com.compasso.aluno.dto.AlunoExportacaoDados;
 import br.com.compasso.aluno.entity.Aluno;
 import br.com.compasso.aluno.entity.AlunoId;
 import br.com.compasso.aluno.repository.AlunoRepository;
 import br.com.compasso.aluno.service.AlunoService;
+import br.com.compasso.application.usecase.AnonimizarAlunoUseCase;
 import br.com.compasso.application.dto.ExportacaoContaArquivo;
 import br.com.compasso.financeiro.dto.CobrancaExportacaoDados;
 import br.com.compasso.financeiro.dto.PlanoPagamentoExportacaoDados;
@@ -37,6 +39,10 @@ import br.com.compasso.financeiro.entity.PlanoPagamento;
 import br.com.compasso.financeiro.repository.CobrancaRepository;
 import br.com.compasso.financeiro.repository.PlanoPagamentoRepository;
 import br.com.compasso.financeiro.service.FinanceiroService;
+import br.com.compasso.pagina_publica.entity.ModalidadeAula;
+import br.com.compasso.pagina_publica.repository.ModalidadeAulaRepository;
+import br.com.compasso.agenda.entity.Aula;
+import br.com.compasso.agenda.repository.AulaRepository;
 import br.com.compasso.professor.dto.ProfessorExportacaoDados;
 import br.com.compasso.professor.repository.ProfessorRepository;
 import br.com.compasso.professor.service.ProfessorService;
@@ -62,6 +68,12 @@ class ExportarContaUseCaseIntegrationTest extends AbstractApiIntegrationTest {
     private ProfessorRepository professorRepository;
     @Autowired
     private UsuarioRepository usuarioRepository;
+    @Autowired
+    private AnonimizarAlunoUseCase anonimizarAlunoUseCase;
+    @Autowired
+    private ModalidadeAulaRepository modalidadeAulaRepository;
+    @Autowired
+    private AulaRepository aulaRepository;
 
     @MockitoSpyBean
     private AlunoService alunoService;
@@ -185,6 +197,114 @@ class ExportarContaUseCaseIntegrationTest extends AbstractApiIntegrationTest {
         assertThat(cobrancaRepository.count()).isEqualTo(cobrancasAntes);
         assertThat(alunoRepository.findById(new AlunoId(dados.alunoId, dados.professorId))).get().extracting(Aluno::getNome).isEqualTo(nomeAntes);
         assertThat(cobrancaRepository.findById(dados.cobrancaId)).get().extracting(Cobranca::getStatus).isEqualTo(statusAntes);
+    }
+
+    @Test
+    void exportacaoIncluiTodosEstadosHistoricosEReferenciaAula() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID usuarioId = usuarioRepository.findByEmail(conta.email()).orElseThrow().getId();
+        UUID professorId = professorRepository.findByIdUsuario(usuarioId).orElseThrow().getId();
+
+        Aluno alunoAtivo = alunoRepository.save(new Aluno(professorId, "Aluno Ativo", "11911111111",
+                LocalDate.of(2000, 1, 1), "ativo@exemplo.test", "obs", null, null, null));
+
+        Aluno alunoInativo = alunoRepository.save(new Aluno(professorId, "Aluno Inativo", "11922222222",
+                LocalDate.of(2001, 2, 2), "inativo@exemplo.test", null, null, null, null));
+        alunoInativo.inativar(java.time.Instant.parse("2026-05-01T12:00:00Z"));
+        alunoInativo = alunoRepository.save(alunoInativo);
+
+        Aluno alunoAnon = alunoRepository.save(new Aluno(professorId, "Aluno Anon", "11933333333",
+                LocalDate.of(2002, 3, 3), "anon@exemplo.test", "sensivel", "Resp", "11944444444",
+                java.time.Instant.parse("2026-01-01T10:00:00Z")));
+
+        ModalidadeAula modalidade = modalidadeAulaRepository.save(
+                new ModalidadeAula(professorId, "Piano", "individual", "Descricao", new BigDecimal("80.00"), null, 60, true));
+
+        PlanoPagamento planoAtivo = planoPagamentoRepository.save(new PlanoPagamento(professorId, alunoAtivo.getId(),
+                PeriodicidadePlano.MENSAL, new BigDecimal("100.00"), LocalDate.of(2026, 1, 1), 10, null));
+        PlanoPagamento planoEncerrado = planoPagamentoRepository.save(new PlanoPagamento(professorId, alunoInativo.getId(),
+                PeriodicidadePlano.POR_AULA, new BigDecimal("80.00"), LocalDate.of(2026, 1, 1), null, 5));
+        planoEncerrado.encerrar(LocalDate.of(2026, 6, 30));
+        planoEncerrado = planoPagamentoRepository.save(planoEncerrado);
+        PlanoPagamento planoAnon = planoPagamentoRepository.save(new PlanoPagamento(professorId, alunoAnon.getId(),
+                PeriodicidadePlano.MENSAL, new BigDecimal("55.00"), LocalDate.of(2026, 1, 1), 10, null));
+
+        Aula aula = aulaRepository.save(new Aula(professorId, alunoInativo.getId(), modalidade.getId(),
+                java.time.Instant.parse("2026-07-10T13:00:00Z"), java.time.Instant.parse("2026-07-10T14:00:00Z"),
+                "observacao aula"));
+
+        // POR_AULA: periodo/vencimento devem corresponder à data local da aula e prazo do plano.
+        Cobranca pendente = cobrancaRepository.save(new Cobranca(professorId, alunoInativo.getId(), planoEncerrado.getId(), aula.getId(),
+                new BigDecimal("80.00"), LocalDate.of(2026, 7, 15), LocalDate.of(2026, 7, 10),
+                LocalDate.of(2026, 7, 10), CobrancaStatus.PENDENTE));
+
+        Cobranca paga = new Cobranca(professorId, alunoAtivo.getId(), planoAtivo.getId(), null,
+                new BigDecimal("100.00"), LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 1),
+                LocalDate.of(2026, 6, 30), CobrancaStatus.PENDENTE);
+        paga.baixar(LocalDate.of(2026, 6, 11), "PIX");
+        paga = cobrancaRepository.save(paga);
+
+        Cobranca cancelada = cobrancaRepository.save(new Cobranca(professorId, alunoAnon.getId(), planoAnon.getId(), null,
+                new BigDecimal("55.00"), LocalDate.of(2026, 5, 10), LocalDate.of(2026, 5, 1),
+                LocalDate.of(2026, 5, 31), CobrancaStatus.PENDENTE));
+        jdbcTemplate.update("UPDATE pagamento SET descricao = ? WHERE id_pagamento = ?",
+                "Descricao sensivel cancelada", cancelada.getId());
+        cancelada = cobrancaRepository.findById(cancelada.getId()).orElseThrow();
+        cancelada.cancelar();
+        cancelada = cobrancaRepository.save(cancelada);
+
+        long alunosAntes = alunoRepository.count();
+        long planosAntes = planoPagamentoRepository.count();
+        long cobrancasAntes = cobrancaRepository.count();
+
+        anonimizarAlunoUseCase.anonimizar(usuarioId, alunoAnon.getId(),
+                new AlunoAnonimizacaoRequest(SENHA_PADRAO, true));
+
+        ExportacaoContaArquivo arquivo = useCase.exportar(usuarioId, SENHA_PADRAO);
+        String csv = new String(arquivo.conteudo(), java.nio.charset.StandardCharsets.UTF_8);
+
+        // Alunos: ativo, inativo, anonimizado (estado real pós-RF40)
+        assertThat(csv).contains("ALUNO," + professorId + ",," + alunoAtivo.getId() + ",,,,Aluno Ativo");
+        assertThat(csv).contains("ALUNO," + professorId + ",," + alunoInativo.getId() + ",,,,Aluno Inativo");
+        String linhaAlunoAnon = linhaCsv(csv, "ALUNO", alunoAnon.getId());
+        assertThat(linhaAlunoAnon).contains("Aluno anonimizado");
+        assertThat(linhaAlunoAnon).contains(",false,");
+        assertThat(linhaAlunoAnon).contains(alunoAnon.getId().toString());
+
+        // Planos: ativo e encerrado
+        String linhaPlanoAtivo = linhaCsv(csv, "PLANO_PAGAMENTO", planoAtivo.getId());
+        assertThat(linhaPlanoAtivo).contains(",MENSAL,100.00,10,,2026-01-01,,");
+        String linhaPlanoEncerrado = linhaCsv(csv, "PLANO_PAGAMENTO", planoEncerrado.getId());
+        assertThat(linhaPlanoEncerrado).contains(",POR_AULA,80.00,,5,2026-01-01,2026-06-30,");
+
+        // Cobranças: pendente, paga, cancelada; status persistido; aulaId preservado
+        String linhaPendente = linhaCsv(csv, "PAGAMENTO", pendente.getId());
+        assertThat(linhaPendente).contains("," + aula.getId() + ",");
+        assertThat(linhaPendente).contains(",PENDENTE,");
+
+        String linhaPaga = linhaCsv(csv, "PAGAMENTO", paga.getId());
+        assertThat(linhaPaga).contains(",PAGO,PIX,");
+
+        String linhaCancelada = linhaCsv(csv, "PAGAMENTO", cancelada.getId());
+        assertThat(linhaCancelada).contains(",CANCELADO,");
+        assertThat(linhaCancelada).doesNotContain("Descricao sensivel cancelada");
+        assertThat(linhaCancelada).contains(cancelada.getId().toString());
+
+        // Exportação não alterou contagens; estado pós-RF40 preservado
+        assertThat(alunoRepository.count()).isEqualTo(alunosAntes);
+        assertThat(planoPagamentoRepository.count()).isEqualTo(planosAntes);
+        assertThat(cobrancaRepository.count()).isEqualTo(cobrancasAntes);
+        Cobranca canceladaApos = cobrancaRepository.findById(cancelada.getId()).orElseThrow();
+        assertThat(canceladaApos.getStatus()).isEqualTo(CobrancaStatus.CANCELADO);
+        assertThat(canceladaApos.getDescricao()).isNull();
+    }
+
+    private String linhaCsv(String csv, String tipoRegistro, UUID id) {
+        return csv.lines()
+                .filter(l -> l.startsWith(tipoRegistro + ",") && l.contains(id.toString()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Linha não encontrada: " + tipoRegistro + " " + id));
     }
 
     private TxInfo capturarTx(String etapa) {

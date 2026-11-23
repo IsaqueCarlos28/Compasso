@@ -2,6 +2,8 @@ package br.com.compasso.application.exportacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -9,6 +11,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
 import org.junit.jupiter.api.Test;
 
 import br.com.compasso.aluno.dto.AlunoExportacaoDados;
@@ -189,6 +194,156 @@ class ExportacaoContaCsvSerializerTest {
                 .isEqualTo("compasso-exportacao-conta-20261123.csv");
         assertThat(serializer.nomeArquivo(Instant.parse("2026-11-23T03:00:00Z")))
                 .isEqualTo("compasso-exportacao-conta-20261123.csv");
+    }
+
+    @Test
+    void neutralizaEspacosUnicodeECaracteresFormatAntesDeGatilhos() throws Exception {
+        String nbsp = "\u00A0";
+        String figureSpace = "\u2007";
+        String narrowNbsp = "\u202F";
+        String bomFormat = "\uFEFF"; // FORMAT char in content (not file BOM)
+        AlunoExportacaoDados aluno = new AlunoExportacaoDados(
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000003"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000001"),
+                nbsp + "=SUM(A1)", narrowNbsp + "+1", figureSpace + "@cmd",
+                LocalDate.parse("2010-05-20"), bomFormat + "-formula",
+                null, null, null, true, null, null,
+                Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-01T00:00:00Z"));
+
+        ExportacaoContaArquivo arquivo = serializer.serializar(professor(), "conta@exemplo.test",
+                List.of(aluno), List.of(), List.of(), Instant.parse("2026-11-23T12:00:00Z"));
+        String csv = new String(arquivo.conteudo(), StandardCharsets.UTF_8);
+        CSVRecord registro = registroPorTipo(csv, "ALUNO");
+
+        assertThat(registro.get("nome")).isEqualTo("'" + nbsp + "=SUM(A1)");
+        assertThat(registro.get("telefone")).isEqualTo("'" + narrowNbsp + "+1");
+        assertThat(registro.get("email")).isEqualTo("'" + figureSpace + "@cmd");
+        assertThat(registro.get("observacoes")).isEqualTo("'" + bomFormat + "-formula");
+
+        // valor persistido na projeção/record não é alterado pela serialização
+        assertThat(aluno.nome()).isEqualTo(nbsp + "=SUM(A1)");
+    }
+
+    @Test
+    void telefoneComMaisENaoRemoveProtecaoMasCamposCanonicosNaoSaoNeutralizados() throws Exception {
+        AlunoExportacaoDados aluno = new AlunoExportacaoDados(
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000003"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000001"),
+                "Aluno", "+5511999990000", "aluno@exemplo.test",
+                LocalDate.parse("2010-05-20"), null, null, null, null,
+                true, null, null, Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-01T00:00:00Z"));
+        CobrancaExportacaoDados cobranca = new CobrancaExportacaoDados(
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000005"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000001"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000003"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000004"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000006"),
+                new BigDecimal("-1.00"), // canônico: não deve receber prefixo de texto
+                LocalDate.parse("2026-11-10"), LocalDate.parse("2026-11-10"), LocalDate.parse("2026-11-10"),
+                LocalDate.parse("2026-11-10"), CobrancaStatus.PAGO, "PIX", "ok",
+                Instant.parse("2026-11-01T12:00:00Z"), Instant.parse("2026-11-10T12:00:00Z"));
+
+        String csv = csv(professor(), "conta@exemplo.test", List.of(aluno), List.of(), List.of(cobranca));
+        CSVRecord alunoRec = registroPorTipo(csv, "ALUNO");
+        CSVRecord pagRec = registroPorTipo(csv, "PAGAMENTO");
+
+        // Defesa mantida em campo textual, mesmo sendo telefone legítimo.
+        assertThat(alunoRec.get("telefone")).isEqualTo("'+5511999990000");
+        // Campos canônicos tipados permanecem canônicos.
+        assertThat(pagRec.get("cobrancaId")).isEqualTo("019b9f2d-0000-7000-8000-000000000005");
+        assertThat(pagRec.get("aulaId")).isEqualTo("019b9f2d-0000-7000-8000-000000000006");
+        assertThat(pagRec.get("valor")).isEqualTo("-1.00");
+        assertThat(pagRec.get("vencimentoEm")).isEqualTo("2026-11-10");
+        assertThat(pagRec.get("criadoEm")).isEqualTo("2026-11-01T12:00:00Z");
+        assertThat(pagRec.get("status")).isEqualTo("PAGO");
+    }
+
+    @Test
+    void roundTripCsvComParserValidaEstruturaEEscaping() throws Exception {
+        String observacao = "linha 1\r\nlinha \"2\", com vírgula; acento: café; unicode: \u2603";
+        AlunoExportacaoDados aluno = new AlunoExportacaoDados(
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000003"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000001"),
+                "Aluno, \"Especial\"", "11999990000", "aluno@exemplo.test",
+                LocalDate.parse("2010-05-20"), observacao,
+                null, null, null, true, null, null,
+                Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-01T00:00:00Z"));
+
+        CobrancaExportacaoDados cobrancaComLf = new CobrancaExportacaoDados(
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000005"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000001"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000003"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000004"),
+                UUID.fromString("019b9f2d-0000-7000-8000-000000000006"),
+                new BigDecimal("150.00"),
+                LocalDate.parse("2026-11-10"), LocalDate.parse("2026-11-10"), LocalDate.parse("2026-11-10"),
+                LocalDate.parse("2026-11-10"), CobrancaStatus.PAGO, "PIX", "linhaA\nlinhaB",
+                Instant.parse("2026-11-01T12:00:00Z"), Instant.parse("2026-11-10T12:00:00Z"));
+
+        ExportacaoContaArquivo arquivo = serializer.serializar(professor(), "conta@exemplo.test",
+                List.of(aluno), List.of(planoMensal()), List.of(cobrancaComLf),
+                Instant.parse("2026-11-23T12:00:00Z"));
+
+        byte[] bytes = arquivo.conteudo();
+        assertThat(bytes[0]).isEqualTo((byte) 0xEF);
+        assertThat(bytes[1]).isEqualTo((byte) 0xBB);
+        assertThat(bytes[2]).isEqualTo((byte) 0xBF);
+        String csv = new String(bytes, StandardCharsets.UTF_8);
+        assertThat(csv).contains("\r\n");
+
+        List<CSVRecord> registros = parseCsv(csv);
+        assertThat(registros).hasSize(4); // sem cabeçalho
+        for (CSVRecord r : registros) {
+            assertThat(r.size()).isEqualTo(39);
+        }
+
+        List<String> cabecalho = cabecalhoCsv(csv);
+        assertThat(cabecalho).hasSize(39);
+        assertThat(cabecalho.get(0)).isEqualTo("tipoRegistro");
+        assertThat(cabecalho.get(38)).isEqualTo("atualizadoEm");
+
+        CSVRecord alunoRec = registros.stream().filter(r -> "ALUNO".equals(r.get("tipoRegistro"))).findFirst().orElseThrow();
+        assertThat(alunoRec.get("nome")).isEqualTo("Aluno, \"Especial\"");
+        assertThat(alunoRec.get("observacoes")).isEqualTo(observacao);
+        assertThat(alunoRec.get("alunoId")).isEqualTo("019b9f2d-0000-7000-8000-000000000003");
+
+        CSVRecord pagRec = registros.stream().filter(r -> "PAGAMENTO".equals(r.get("tipoRegistro"))).findFirst().orElseThrow();
+        assertThat(pagRec.get("descricao")).isEqualTo("linhaA\nlinhaB");
+
+        // Quebra de linha interna não cria registro extra; vírgula/aspas não criam coluna extra.
+        long totalLinhasLogicas = registros.size() + 1; // + header
+        assertThat(totalLinhasLogicas).isEqualTo(5);
+    }
+
+    private List<CSVRecord> parseCsv(String csv) throws IOException {
+        try (CSVParser parser = CSVFormat.RFC4180.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .build()
+                .parse(new StringReader(semBom(csv)))) {
+            return parser.getRecords();
+        }
+    }
+
+    private List<String> cabecalhoCsv(String csv) throws IOException {
+        try (CSVParser parser = CSVFormat.RFC4180.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .build()
+                .parse(new StringReader(semBom(csv)))) {
+            return parser.getHeaderNames();
+        }
+    }
+
+    private CSVRecord registroPorTipo(String csv, String tipoRegistro) throws IOException {
+        return parseCsv(csv).stream()
+                .filter(r -> tipoRegistro.equals(r.get("tipoRegistro")))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Registro não encontrado: " + tipoRegistro));
+    }
+
+    private String semBom(String csv) {
+        return csv != null && !csv.isEmpty() && csv.charAt(0) == '\uFEFF' ? csv.substring(1) : csv;
     }
 
     private String csv(ProfessorExportacaoDados professor, String emailAcesso,
