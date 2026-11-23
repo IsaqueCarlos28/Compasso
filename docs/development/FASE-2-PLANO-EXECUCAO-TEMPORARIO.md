@@ -241,6 +241,15 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 
 **Critério de conclusão:** fluxo administrativo completo consistente com as decisões aprovadas e coberto por testes.
 
+**Decisão aprovada após a revisão transversal — separação de visibilidade administrativa e pública:**
+
+- O GET autenticado `GET /publico/perfil` deve retornar os valores e as datas de atualização efetivamente persistidos para todas as modalidades do professor, independentemente de `mostrarValores`. A resposta alimenta o editor e permite reconstruir o snapshot completo após recarregar a página.
+- A consulta pública `GET /publico/{slug}` continua respeitando `mostrarValores`: quando falso, deve retornar `valor=null` e `valorAtualizadoEm=null` (ou a representação pública equivalente já definida no contrato), sem disponibilizar os preços ao visitante.
+- A regra `mostrarValores` controla a exposição pública, não a capacidade do titular autenticado de consultar e administrar seus próprios dados.
+- A publicação continua preservando os preços persistidos quando `mostrarValores=false`; não apagar nem sobrescrever esses valores apenas por estarem ocultos publicamente.
+- Esta decisão não altera banco, migrations, payload de publicação ou persistência. Antes de implementar a consulta pública da Fase 2.4, atualizar a SPEC `docs/specs/pagina-publica.md` e o OpenAPI para separar explicitamente os DTOs/ schemas administrativo e público. Não reutilizar um schema de modalidade com semânticas diferentes sem documentar a distinção.
+- O comportamento anterior da resposta administrativa, que ocultava preços quando `mostrarValores=false`, fica substituído por esta decisão.
+
 **Nota de responsabilidade:** a prévia é estado temporário no Frontend. Esta trilha de Backend não deve criar persistência ou endpoint para prévia.
 
 ### 2.4 — Consulta pública por slug: `GET /publico/{slug}`
@@ -250,7 +259,7 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 Escopo:
 - Compor DTO a partir de dados públicos do professor, perfil e modalidades publicadas.
 - Retornar somente conteúdo efetivamente publicado.
-- Respeitar `mostrar_valores` e as regras de exibição de preço/data de atualização.
+- Respeitar `mostrar_valores` exclusivamente na representação pública: quando falso, não disponibilizar `valor` nem `valor_atualizado_em` ao visitante. O GET administrativo autenticado mantém acesso aos valores persistidos para edição.
 - Expor apenas campos explicitamente permitidos; nunca dados de alunos, responsáveis, agenda, pagamentos, credenciais ou atributos internos.
 - Validar slug inexistente/não publicado, URLs e conteúdo conforme SPEC.
 - Testar isolamento entre professores e ausência de vazamento de dados.
