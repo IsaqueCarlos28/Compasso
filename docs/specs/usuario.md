@@ -186,6 +186,31 @@ Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv
 - `Content-Disposition`: `attachment; filename="compasso-exportacao-conta-<AAAAMMDD>.csv"`, onde `<AAAAMMDD>` é a data civil no fuso `America/Sao_Paulo` no momento da exportação. O nome do arquivo não deve incluir dados pessoais.
 - A exportação permanece disponível com aceite legal pendente.
 
+### Encerramento da conta (RF44)
+
+O encerramento é uma operação transversal, iniciada após a exportação CSV ser oferecida e o professor confirmar explicitamente a operação com nova autenticação por senha. A opção “Não aceito: encerrar conta” utiliza exatamente este fluxo e permanece disponível mesmo com aceite legal pendente.
+
+#### Destinação dos dados dos alunos
+
+- Todos os alunos que ainda possuam dados pessoais identificáveis são anonimizados imediatamente no encerramento da conta, estejam ativos ou inativos.
+- Para cada aluno ativo, aplicar primeiro os efeitos da inativação previstos no RF15: cancelar aulas futuras, cancelar as cobranças pendentes vinculadas a essas aulas e encerrar o plano de pagamento. Preservar cobranças pagas e demais cobranças conforme as regras do RF15.
+- Para alunos já inativos, não repetir os efeitos de inativação; executar a anonimização dos dados pessoais remanescentes.
+- Alunos já anonimizados permanecem anonimizados; não tentar reconstruir dados pessoais.
+- Remover dados pessoais do aluno e textos livres identificáveis de aulas/cobranças. Preservar somente registros históricos e financeiros mínimos e referências necessárias, sem identificação do aluno, conforme a política de retenção.
+- O prazo de 2 anos para dados cadastrais e histórico identificáveis é um limite máximo de conservação, contado da inativação do aluno; não obriga a manter dados pessoais durante todo o período e não impede anonimização antecipada.
+- Registros financeiros mínimos permanecem sem identificação durante o prazo de 5 anos previsto na política do produto e são eliminados ao final. O marco inicial exato de contagem dos 5 anos ainda deve ser definido na política de retenção; a implementação não deve presumir esse marco nem estender a retenção por conveniência.
+
+#### Destinação dos demais dados e efeitos da operação
+
+- Despublicar o perfil público e remover seu conteúdo público.
+- Remover todos os tokens de conta vinculados ao usuário.
+- Preservar apenas evidências mínimas de aceite e registros financeiros cuja retenção esteja justificada; não manter dados cadastrais ou de segurança sem finalidade definida.
+- Invalidar todas as sessões HTTP ativas do usuário, não apenas a sessão que iniciou o encerramento. A solução deve respeitar a arquitetura stateful em memória do MVP (D-014), sem introduzir Redis ou Spring Session distribuído.
+- Bloquear definitivamente a autenticação da conta encerrada.
+- Executar as mutações de domínio em uma única transação. Se qualquer etapa transacional falhar, realizar rollback integral e não deixar a conta parcialmente encerrada.
+- Solicitar o e-mail de confirmação somente após o commit. Falha do provedor de e-mail não deve reverter o encerramento já confirmado.
+- A resposta HTTP permanece `204 No Content`; o cliente não deve depender de um relatório individualizado de cada registro tratado. A tela final apresenta a política geral de destinação dos dados.
+
 ## 4. Modelo e persistência
 
 Referência A14 v3.4:
