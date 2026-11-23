@@ -9,7 +9,7 @@
 
 Registrar a decomposição da Fase 2 em entregas pequenas, verificáveis e com foco único, para preservar a continuidade do trabalho entre sessões e ferramentas de IA.
 
-A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #28. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
+A Fase 2 trata da conclusão das funcionalidades de Backend que ainda constam como pendentes no inventário técnico, considerando as entregas integradas até a PR #29, mantendo a base já registrada anteriormente. A implementação deve seguir as SPECs, a A14 v3.4, as decisões aprovadas e o contrato OpenAPI vigente.
 
 Este arquivo é um **roteiro temporário de execução**, não uma nova fonte de requisitos. Em caso de divergência, não inventar comportamento: interromper o trecho afetado, localizar a fonte normativa (SPEC, A14, decisão registrada e/ou OpenAPI) e solicitar decisão quando necessário.
 
@@ -213,11 +213,12 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 
 #### 2.3.2 — Publicação do snapshot: `POST /publico/perfil/publicacao`
 
-**Estado:** Em QA.
+**Estado:** Concluída.
 
 - Implementação da publicação realizada na branch `feature/backend-perfil-publico-inicial`.
 - Correções da primeira rodada de QA implementadas; commits `9a68cdc`, `e366726` e `c13fab3` registram as correções e a atualização documental.
-- Branch aguarda nova revisão técnica; a etapa ainda não foi aprovada definitivamente.
+- A implementação e as correções passaram pela revisão técnica.
+- A entrega continua na branch `feature/backend-perfil-publico-inicial`, ainda sem PR/merge.
 
 - Receber o snapshot completo aprovado pelo usuário.
 - Validar perfil, modalidades e canais públicos.
@@ -230,7 +231,7 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 
 #### 2.3.3 — Revisão de consistência da administração
 
-**Estado:** não iniciada.
+**Estado:** Em análise.
 
 - Conferir coerência entre consulta, snapshot de publicação, persistência e SPEC.
 - Conferir datas de atualização de valores, estado publicado e modalidades.
@@ -344,8 +345,8 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.2 | Em QA | 2.2.1–2.2.4 concluídas; 2.2.5–2.2.6 parcialmente concluídas na branch `feature/backend-resend-email` (testes automatizados 21/0/0/0 e 228/0/0/0 em PostgreSQL 17.11/Testcontainers; smoke HTTP local aprovado; entrega real Resend confirmada pelo usuário na caixa autorizada, com verificação 204). | Pendentes: configurar secrets no ambiente hospedado; validar CI no SHA final; revisar/integrar por PR; validar no ambiente hospedado quando configurado; validar cenários não exercitados integralmente via HTTP quando houver condições; limitação `onboarding@resend.dev` até domínio verificado. Não declarar Fase 2.2 integralmente concluída. |
 | 2.3.0 | Concluída | `19c9876` feat(pagina-publica): criar perfil publico inicial no cadastro; `3c9f780` test(pagina-publica): cobrir criacao inicial e backfill do perfil publico (branch `feature/backend-perfil-publico-inicial`) | Integrada na sequência da Fase 2.3; sem merge em `main`/PR nesta rodada. |
 | 2.3.1 | Concluída | `fd7ead2` feat(pagina-publica): consultar perfil publico administrativo; `ea6c8c9` test(pagina-publica): cobrir GET administrativo do perfil publico (branch `feature/backend-perfil-publico-inicial`) | GET administrativo validado; sem merge em `main`/PR nesta rodada. |
-| 2.3.2 | Em QA | Implementação: `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback. Correções QA: `9a68cdc` fix(pagina-publica): validar limites de publicação; `e366726` test(pagina-publica): cobrir presença e atualização de valores; `c13fab3` docs(pagina-publica): alinhar contrato e plano da fase 2.3 | Implementação concluída; correções de QA implementadas; aprovação técnica final ainda pendente. Aguardando nova revisão técnica. Não declarar concluída antes da aprovação. |
-| 2.3.3 | Não iniciada | — | Revisão transversal após aprovação da 2.3.2. |
+| 2.3.2 | Concluída | Implementação: `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback. Correções QA: `9a68cdc` fix(pagina-publica): validar limites de publicação; `e366726` test(pagina-publica): cobrir presença e atualização de valores; `c13fab3` docs(pagina-publica): alinhar contrato e plano da fase 2.3; `c0a01cb` docs(pagina-publica): finalizar ajustes documentais do QA. | Aprovação técnica concedida após revisão e correções; entrega permanece na branch `feature/backend-perfil-publico-inicial`, sem PR/merge na `main`. |
+| 2.3.3 | Em análise | — | Revisão transversal de consistência em andamento nesta rodada; sem implementação corretiva. |
 | 2.4 | Não iniciada | — | — |
 | 2.5 | Não iniciada | — | — |
 | 2.6 | Não iniciada | — | — |
