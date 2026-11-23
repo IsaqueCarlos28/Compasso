@@ -419,6 +419,187 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         assertThat(totalModalidadesDepois).isEqualTo(totalModalidadesAntes);
     }
 
+    @Test
+    void publicacaoValidaLimitesDeDuracaoDaModalidade() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        for (Integer duracao : List.of(1, 32767)) {
+            Map<String, Object> request = requestValido("slug-duracao-ok-" + duracao, List.of(
+                    modalidade(null, "M", "INDIVIDUAL", null, null, duracao, true)));
+            postJson(CAMINHO, request, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+        }
+
+        Map<String, Object> requestNull = requestValido("slug-duracao-null", List.of(
+                modalidade(null, "M", "INDIVIDUAL", null, null, null, true)));
+        postJson(CAMINHO, requestNull, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Integer totalAntes = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM modalidade_aula WHERE professor_id = ?", Integer.class, professorId);
+
+        for (Integer duracaoInvalida : List.of(0, -1, 32768)) {
+            Map<String, Object> request = requestValido("slug-duracao-inv-" + duracaoInvalida, List.of(
+                    modalidade(null, "Invalida", "INDIVIDUAL", null, null, duracaoInvalida, true)));
+            postJson(CAMINHO, request, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+        }
+
+        Integer totalDepois = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM modalidade_aula WHERE professor_id = ?", Integer.class, professorId);
+        assertThat(totalDepois).isEqualTo(totalAntes);
+    }
+
+    @Test
+    void publicacaoValidaLimitesDeCanaisDeContato() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        // @Email (Jakarta/Hibernate) aplica regras de formato, incluindo limite de 64 chars no local-part.
+        // Um endereço com 254 chars totais e local-part longo pode ser rejeitado por formato, não por tamanho.
+        // Usamos um e-mail válido próximo/compatível com o limite e comprovamos rejeição acima de 254.
+        String emailValidoNoLimite = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "."
+                + "d".repeat(57) + ".com"; // 254 chars, labels DNS válidos
+        assertThat(emailValidoNoLimite).hasSize(254);
+        Map<String, Object> ok = requestValido("slug-contato-ok", List.of());
+        ok.put("emailContato", emailValidoNoLimite);
+        ok.put("telefoneContato", "1".repeat(30));
+        ok.put("instagramUrl", "https://instagram.com/" + "a".repeat(478)); // 500
+        assertThat(ok.get("instagramUrl").toString()).hasSize(500);
+        postJson(CAMINHO, ok, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> emailLongo = requestValido("slug-email-longo", List.of());
+        emailLongo.put("emailContato", ("a".repeat(243)) + "@exemplo.com"); // 255
+        postJson(CAMINHO, emailLongo, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+
+        Map<String, Object> instaLongo = requestValido("slug-insta-longo", List.of());
+        instaLongo.put("instagramUrl", "https://instagram.com/" + "a".repeat(479)); // 501
+        postJson(CAMINHO, instaLongo, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+
+        Map<String, Object> instaEsquema = requestValido("slug-insta-esquema", List.of());
+        instaEsquema.put("instagramUrl", "ftp://instagram.com/perfil");
+        postJson(CAMINHO, instaEsquema, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+
+        Map<String, Object> telOk = requestValido("slug-tel-ok", List.of());
+        telOk.put("telefoneContato", "9".repeat(30));
+        postJson(CAMINHO, telOk, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> telLongo = requestValido("slug-tel-longo", List.of());
+        telLongo.put("telefoneContato", "9".repeat(31));
+        postJson(CAMINHO, telLongo, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void publicacaoRejeitaPropriedadeObrigatoriaAusenteMasAceitaNullQuandoPermitido() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> semTitulo = requestValido("slug-sem-titulo", List.of());
+        semTitulo.remove("titulo");
+        postJson(CAMINHO, semTitulo, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+
+        Map<String, Object> tituloNull = requestValido("slug-titulo-null", List.of());
+        tituloNull.put("titulo", null);
+        tituloNull.put("apresentacao", null);
+        tituloNull.put("whatsappNumero", null);
+        tituloNull.put("whatsappMensagem", null);
+        tituloNull.put("emailContato", null);
+        tituloNull.put("telefoneContato", null);
+        tituloNull.put("instagramUrl", null);
+        postJson(CAMINHO, tituloNull, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Map<String, Object> mostrarValoresNull = requestValido("slug-mv-null", List.of());
+        mostrarValoresNull.put("mostrarValores", null);
+        postJson(CAMINHO, mostrarValoresNull, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+
+        Map<String, Object> modalidadeSemDescricao = modalidade(null, "M", "INDIVIDUAL", null, null, 30, true);
+        modalidadeSemDescricao.remove("descricao");
+        Map<String, Object> requestModalidade = requestValido("slug-mod-sem-desc", List.of(modalidadeSemDescricao));
+        postJson(CAMINHO, requestModalidade, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void publicacaoRejeitaPropriedadeDesconhecidaDeValorAtualizadoEm() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> mod = modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("10.00"), 30, true);
+        mod.put("valorAtualizadoEm", "2026-11-22T10:00:00Z");
+        Map<String, Object> request = requestValido("slug-vau", List.of(mod));
+        postJson(CAMINHO, request, conta.csrf(), conta.sessao()).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void publicacaoControlaValorAtualizadoEmConformeAlteracaoEfetiva() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        UUID idSemPreco = inserirModalidade(professorId, "Sem preco", "individual", null, null, null, 30, true);
+        UUID idComPreco = inserirModalidade(professorId, "Com preco", "individual", null,
+                new BigDecimal("10.00"), Instant.parse("2026-01-01T10:00:00Z"), 30, true);
+        UUID idRemoverPreco = inserirModalidade(professorId, "Remover preco", "individual", null,
+                new BigDecimal("20.00"), Instant.parse("2026-01-02T10:00:00Z"), 30, true);
+        UUID idMesmoPreco = inserirModalidade(professorId, "Mesmo preco", "individual", null,
+                new BigDecimal("30.00"), Instant.parse("2026-01-03T10:00:00Z"), 30, true);
+
+        // 1) criação com preço / sem preço
+        Map<String, Object> novaComPreco = modalidade(null, "Nova com preco", "INDIVIDUAL", null, new BigDecimal("15.00"), 30, true);
+        Map<String, Object> novaSemPreco = modalidade(null, "Nova sem preco", "INDIVIDUAL", null, null, 30, true);
+        // 3) alteração efetiva
+        Map<String, Object> alteraPreco = modalidade(idComPreco, "Com preco", "INDIVIDUAL", null, new BigDecimal("11.00"), 30, true);
+        // 4) mesmo preço
+        Map<String, Object> mesmoPreco = modalidade(idMesmoPreco, "Mesmo preco", "INDIVIDUAL", null, new BigDecimal("30.00"), 30, true);
+        // 6) remoção do preço
+        Map<String, Object> removePreco = modalidade(idRemoverPreco, "Remover preco", "INDIVIDUAL", null, null, 30, true);
+        // manter sem preco
+        Map<String, Object> mantemSemPreco = modalidade(idSemPreco, "Sem preco", "INDIVIDUAL", null, null, 30, true);
+
+        Map<String, Object> request = requestValido("slug-vau-regra", List.of(
+                novaComPreco, novaSemPreco, alteraPreco, mesmoPreco, removePreco, mantemSemPreco));
+        request.put("mostrarValores", true);
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk()).andReturn();
+        JsonNode body = json(resultado);
+
+        JsonNode criadaComPreco = nos(body.get("modalidades")).stream()
+                .filter(n -> "Nova com preco".equals(n.get("nome").asText())).findFirst().orElseThrow();
+        assertThat(criadaComPreco.get("valorAtualizadoEm").isNull()).isFalse();
+
+        JsonNode criadaSemPreco = nos(body.get("modalidades")).stream()
+                .filter(n -> "Nova sem preco".equals(n.get("nome").asText())).findFirst().orElseThrow();
+        assertThat(criadaSemPreco.get("valorAtualizadoEm").isNull()).isTrue();
+
+        Instant tsComPreco = jdbcTemplate.queryForObject(
+                "SELECT valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?",
+                Timestamp.class, idComPreco).toInstant();
+        assertThat(tsComPreco).isAfter(Instant.parse("2026-01-01T10:00:00Z"));
+
+        Timestamp tsMesmoPreco = jdbcTemplate.queryForObject(
+                "SELECT valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?",
+                Timestamp.class, idMesmoPreco);
+        assertThat(tsMesmoPreco.toInstant()).isEqualTo(Instant.parse("2026-01-03T10:00:00Z"));
+
+        Timestamp tsRemovido = jdbcTemplate.queryForObject(
+                "SELECT valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?",
+                Timestamp.class, idRemoverPreco);
+        assertThat(tsRemovido).isNull();
+
+        // 5) escala decimal diferente, numericamente equivalente
+        Map<String, Object> escalaDiferente = modalidade(idMesmoPreco, "Mesmo preco", "INDIVIDUAL", null, new BigDecimal("30.0"), 30, true);
+        Map<String, Object> requestEscala = requestValido("slug-vau-escala", List.of(
+                escalaDiferente, modalidade(idSemPreco, "Sem preco", "INDIVIDUAL", null, null, 30, true),
+                modalidade(idComPreco, "Com preco", "INDIVIDUAL", null, new BigDecimal("11.00"), 30, true),
+                modalidade(idRemoverPreco, "Remover preco", "INDIVIDUAL", null, null, 30, true)));
+        requestEscala.put("mostrarValores", true);
+        postJson(CAMINHO, requestEscala, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        Timestamp tsAposEscala = jdbcTemplate.queryForObject(
+                "SELECT valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?",
+                Timestamp.class, idMesmoPreco);
+        assertThat(tsAposEscala.toInstant()).isEqualTo(Instant.parse("2026-01-03T10:00:00Z"));
+    }
+
     private Map<String, Object> requestValido(String slug, List<Map<String, Object>> modalidades) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("slug", slug);
