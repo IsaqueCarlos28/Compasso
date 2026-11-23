@@ -1,8 +1,8 @@
 # Plano temporário de execução — Fase 2 do Backend
 
 > **Status:** planejamento operacional temporário  
-> **Data de referência:** 22/11/2026  
-> **Base:** `origin/main` após o merge da PR #29 (`92f49cea3c11f3dffefc75b0e106a220e1a8c89f`); PR #28 já integrada anteriormente (`612478a4e3ef0db03dee305a680f8c39ce29727b`)  
+> **Data de referência:** 23/11/2026
+> **Base:** `origin/main` após o merge da PR #30 (`a049a30c90a0eebc16020bbe1f09efcd261e6728`); PRs #28 e #29 já integradas anteriormente
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
@@ -268,15 +268,78 @@ Escopo:
 
 ### 2.5 — Analytics anônimo da página pública
 
-**Objetivo:** registrar eventos permitidos e fornecer indicadores agregados.
+**Objetivo:** registrar eventos permitidos e fornecer indicadores agregados, preservando anonimato.
 
-Escopo:
+Escopo geral:
 - Implementar registro de visita e clique no CTA em `POST /publico/{slug}/eventos`.
 - Implementar consulta autenticada de totais em `GET /publico/indicadores`.
 - Persistir somente tipo e momento do evento, associados ao perfil/professor conforme modelo aprovado.
 - Não registrar IP, cookies, fingerprint ou identificador do visitante.
 - Exibir totais e conversão sem filtros temporais, conforme SPEC.
 - Garantir que falha de analytics não prejudique a renderização/consulta da página pública.
+
+#### 2.5.0 — Auditoria e consolidação documental
+
+- Revisão da SPEC `docs/specs/pagina-publica.md`.
+- Revisão do OpenAPI `docs/api/openapi.yaml`.
+- Revisão deste plano.
+- Compatibilidade com A14 e migration V1 existente (tabela `evento_analytics`).
+
+**Critério de conclusão:** documentação coerente com as decisões aprovadas; esta etapa é apenas documental e não deve ser considerada concluída antes da revisão da alteração.
+
+#### 2.5.1 — Persistência de Analytics
+
+- Entidade/mapeamento conforme arquitetura existente.
+- Persistência dos dois tipos de evento.
+- Associação correta a professor e perfil.
+- Mapeamento dos enums (`VISITA`/`CLIQUE_WHATSAPP` → `visualizacao`/`clique_whatsapp`).
+- Testes de persistência e anonimato.
+
+**Fora do escopo:** nova migration, coluna ou tabela.
+
+#### 2.5.2 — Registro público de eventos
+
+- `POST /api/v1/publico/{slug}/eventos`.
+- Validação de slug e perfil publicado.
+- Validação do tipo de evento.
+- Obtenção de professor e perfil a partir do próprio perfil (`PerfilPublicoService.consultarPorSlug()`).
+- Segurança, CSRF e filtros transversais (matcher genérico de GET, `LegalAcceptanceFilter`).
+- Testes de API.
+
+#### 2.5.3 — Consulta de indicadores
+
+- `GET /api/v1/publico/indicadores`.
+- Autorização por professor autenticado.
+- Consulta agregada no PostgreSQL.
+- Cálculo da taxa de conversão: `(totalCliques / totalVisitas) * 100`, duas casas decimais, `0.00` sem visitas, sem limite de 100%.
+- Testes de isolamento e cálculos.
+
+#### 2.5.4 — Revisão transversal e QA
+
+- Testes de regressão.
+- Revisão de anonimato.
+- Revisão de segurança.
+- Verificação OpenAPI.
+- Revisão de arquitetura.
+- Validação final antes de PR.
+
+**Testes previstos (PostgreSQL via Testcontainers; não utilizar H2):**
+- Persistência de visita e clique; associação correta de professor e perfil; mapeamento API/banco; restrições de integridade.
+- Slug inexistente ou não publicado; tipos inválidos.
+- Requisição anônima com CSRF válido; requisição sem CSRF.
+- Usuário autenticado com aceite legal pendente.
+- Indicadores sem eventos; taxa normal; taxa com cliques superiores a visitas; taxa com zero visitas.
+- Isolamento entre professores; acesso anônimo aos indicadores.
+- Falhas de persistência; independência da renderização da página em relação ao Analytics.
+
+**Observações arquiteturais a preservar:**
+- `PerfilPublicoService.consultarPorSlug()` já localiza perfis públicos publicados; o perfil contém `professorId`.
+- Não acessar diretamente repositórios de outros módulos; usar Services públicos (`ProfessorService` é a interface pública do módulo de professor).
+- O endpoint de indicadores deve resolver o professor autenticado pelo serviço apropriado.
+- A consulta de indicadores deve ser agregada no PostgreSQL, sem carregar todos os eventos em memória.
+- A consulta pública da página não deve depender do sucesso do Analytics.
+- Segurança transversal: matcher genérico GET `/api/v1/publico/*` pode incluir indevidamente o endpoint de indicadores; garantir precedência de autenticação para `GET /api/v1/publico/indicadores`; POST `/api/v1/publico/*/eventos` permitido para anônimo mantendo CSRF; não liberar genericamente todas as rotas públicas.
+- `LegalAcceptanceFilter` deve ser avaliado para evitar que sessão autenticada com aceite legal pendente impeça acesso à página pública ou registro de evento.
 
 **Critério de conclusão:** eventos e indicadores correspondem às regras de anonimato e agregação, com testes de persistência, autorização e falha isolada.
 
@@ -358,8 +421,8 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.3.1 | Concluída | `fd7ead2` feat(pagina-publica): consultar perfil publico administrativo; `ea6c8c9` test(pagina-publica): cobrir GET administrativo do perfil publico (branch `feature/backend-perfil-publico-inicial`) | GET administrativo validado; sem merge em `main`/PR nesta rodada. |
 | 2.3.2 | Concluída | Implementação: `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback. Correções QA: `9a68cdc` fix(pagina-publica): validar limites de publicação; `e366726` test(pagina-publica): cobrir presença e atualização de valores; `c13fab3` docs(pagina-publica): alinhar contrato e plano da fase 2.3; `c0a01cb` docs(pagina-publica): finalizar ajustes documentais do QA. | Aprovação técnica concedida após revisão e correções; entrega permanece na branch `feature/backend-perfil-publico-inicial`, sem PR/merge na `main`. |
 | 2.3.3 | Concluída | Análise: `b68470c` docs(plano-fase-2): registrar revisao transversal da fase 2.3.3. Correções: `909d8f9` fix(pagina-publica): preservar valores ocultos e validar slug e preco; `bf2da68` test(pagina-publica): cobrir correcoes da revisao transversal 2.3.3; `332b0d7` docs(api): documentar erro interno no GET de perfil publico. | Bloqueadora/importantes resolvidas e validadas (pagina_publica 40/0/0/0; suíte 271/0/0/0; OpenAPI lint válido, 8 warnings preexistentes). Ressalva não bloqueante: cenário viável de outra violação de integridade não-slug não foi isolado em teste de integração; tratamento no código distingue explicitamente `uq_perfil_slug`. Sem PR/merge na `main`. |
-| 2.4 | Não iniciada | — | — |
-| 2.5 | Não iniciada | — | — |
+| 2.4 | Concluída | PR #30; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`; CI Backend #147 reportado como bem-sucedido pelo responsável pelo projeto. | Consulta pública por slug integrada à `main`. Sem filtros temporais de analytics nesta entrega. |
+| 2.5 | Em análise | 2.5.0 — consolidação documental em andamento na branch `feature/backend-analytics-anonimo` (base `a049a30`). | 2.5.0 só deve ser considerada documentalmente concluída após revisão desta alteração. Implementação não iniciada. |
 | 2.6 | Não iniciada | — | — |
 | 2.7 | Não iniciada | — | — |
 | 2.8 | Não iniciada | — | — |
