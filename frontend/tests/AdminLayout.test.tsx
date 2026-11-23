@@ -34,12 +34,20 @@ function mockMatchMedia(matches: boolean) {
   }
 }
 
-function renderLayout() {
-  return render(
-    <AdminLayout title="Painel" navItems={NAV_ITEMS} activeItemId="visao-geral">
-      <p>Conteúdo principal</p>
-    </AdminLayout>,
-  )
+function renderLayout(activeItemId = 'visao-geral', onNavigate = vi.fn()) {
+  return {
+    onNavigate,
+    ...render(
+      <AdminLayout
+        title="Painel"
+        navItems={NAV_ITEMS}
+        activeItemId={activeItemId}
+        onNavigate={onNavigate}
+      >
+        <p>Conteúdo principal</p>
+      </AdminLayout>,
+    ),
+  }
 }
 
 afterEach(() => {
@@ -75,7 +83,7 @@ describe('AdminLayout mobile navigation', () => {
     expect(aside).not.toHaveAttribute('inert')
   })
 
-  it('moves focus into menu, traps keyboard navigation, and closes on Escape returning focus', async () => {
+  it('moves focus into menu, traps Tab to drawer focusables, and closes on Escape returning focus', async () => {
     mockMatchMedia(false)
     const user = userEvent.setup()
     renderLayout()
@@ -86,14 +94,13 @@ describe('AdminLayout mobile navigation', () => {
     const closeButton = screen.getByRole('button', { name: 'Fechar menu' })
     expect(closeButton).toHaveFocus()
 
+    // Roving tabindex: nav has single tab stop (active item). Drawer trap includes Close + active nav item.
     await user.tab()
     expect(screen.getByRole('button', { name: 'Visão geral' })).toHaveFocus()
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Alunos' })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('button', { name: 'Agenda' })).toHaveFocus()
-    await user.tab()
     expect(closeButton).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Visão geral' })).toHaveFocus()
 
     await user.keyboard('{Escape}')
     expect(openButton).toHaveAttribute('aria-expanded', 'false')
@@ -144,7 +151,8 @@ describe('AdminLayout mobile navigation', () => {
     expect(outsideLink).toHaveFocus()
 
     await user.tab({ shift: true })
-    expect(screen.getByRole('button', { name: 'Agenda' })).toHaveFocus()
+    // Last tabbable in drawer with roving tabindex is the active/roving nav item.
+    expect(screen.getByRole('button', { name: 'Visão geral' })).toHaveFocus()
   })
 
   it('moves focus to visible desktop navigation when breakpoint closes an open mobile menu', async () => {
@@ -159,15 +167,68 @@ describe('AdminLayout mobile navigation', () => {
     media.setMatches(true)
 
     const aside = screen.getByLabelText('Navegação administrativa', { selector: 'aside' })
-    const desktopNav = within(aside).getByRole('navigation', { name: 'Seções administrativas' })
     const openButton = screen.getByRole('button', { name: 'Menu', hidden: true })
+    const activeNavItem = within(aside).getByRole('button', { name: 'Visão geral' })
 
     await waitFor(() => {
       expect(aside).not.toHaveAttribute('aria-hidden')
       expect(aside).not.toHaveAttribute('inert')
-      expect(desktopNav).toHaveFocus()
+      expect(activeNavItem).toHaveFocus()
     })
     expect(openButton).not.toHaveFocus()
     expect(document.body).not.toHaveFocus()
+  })
+})
+
+describe('AdminLayout keyboard navigation (roving tabindex)', () => {
+  it('uses a single tab stop in desktop nav and arrows/Home/End move focus', async () => {
+    mockMatchMedia(true)
+    const user = userEvent.setup()
+    renderLayout()
+
+    const aside = screen.getByLabelText('Navegação administrativa', { selector: 'aside' })
+    const visao = within(aside).getByRole('button', { name: 'Visão geral' })
+    const alunos = within(aside).getByRole('button', { name: 'Alunos' })
+    const agenda = within(aside).getByRole('button', { name: 'Agenda' })
+
+    expect(visao).toHaveAttribute('tabindex', '0')
+    expect(alunos).toHaveAttribute('tabindex', '-1')
+    expect(agenda).toHaveAttribute('tabindex', '-1')
+
+    visao.focus()
+    expect(visao).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(alunos).toHaveFocus()
+    expect(alunos).toHaveAttribute('tabindex', '0')
+    expect(visao).toHaveAttribute('tabindex', '-1')
+
+    await user.keyboard('{End}')
+    expect(agenda).toHaveFocus()
+
+    await user.keyboard('{Home}')
+    expect(visao).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}')
+    expect(agenda).toHaveFocus()
+  })
+
+  it('activates focused nav item with Enter and Space', async () => {
+    mockMatchMedia(true)
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderLayout('visao-geral', onNavigate)
+
+    const aside = screen.getByLabelText('Navegação administrativa', { selector: 'aside' })
+    const alunos = within(aside).getByRole('button', { name: 'Alunos' })
+    alunos.focus()
+    await user.keyboard('{Enter}')
+    expect(onNavigate).toHaveBeenCalledWith('alunos')
+
+    onNavigate.mockClear()
+    const agenda = within(aside).getByRole('button', { name: 'Agenda' })
+    agenda.focus()
+    await user.keyboard(' ')
+    expect(onNavigate).toHaveBeenCalledWith('agenda')
   })
 })

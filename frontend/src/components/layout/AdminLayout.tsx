@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTheme } from '../../theme/useTheme'
 import { Button } from '../ui/Button'
 import { ThemeToggle } from '../ui/ThemeToggle'
@@ -43,13 +43,28 @@ export function AdminLayout({
   const { theme, toggleTheme } = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
   const [isDesktop, setIsDesktop] = useState(getIsDesktop)
+  const [rovingId, setRovingId] = useState(() =>
+    navItems.some((item) => item.id === activeItemId) ? activeItemId : (navItems[0]?.id ?? ''),
+  )
+  const [prevActiveItemId, setPrevActiveItemId] = useState(activeItemId)
   const openButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const asideRef = useRef<HTMLElement>(null)
-  const desktopNavRef = useRef<HTMLElement>(null)
+  const navItemRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const wasOpenRef = useRef(false)
 
   const mobileMenuOpen = menuOpen && !isDesktop
+  if (prevActiveItemId !== activeItemId) {
+    setPrevActiveItemId(activeItemId)
+    if (navItems.some((item) => item.id === activeItemId)) {
+      setRovingId(activeItemId)
+    }
+  }
+  const resolvedRovingId = navItems.some((item) => item.id === rovingId)
+    ? rovingId
+    : navItems.some((item) => item.id === activeItemId)
+      ? activeItemId
+      : (navItems[0]?.id ?? '')
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
@@ -71,7 +86,7 @@ export function AdminLayout({
     document.body.style.overflow = 'hidden'
     closeButtonRef.current?.focus()
 
-    const handleKeyDown = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
         setMenuOpen(false)
@@ -112,17 +127,55 @@ export function AdminLayout({
   useEffect(() => {
     if (wasOpenRef.current && !mobileMenuOpen) {
       if (isDesktop) {
-        desktopNavRef.current?.focus()
+        navItemRefs.current[resolvedRovingId]?.focus()
       } else {
         openButtonRef.current?.focus()
       }
     }
     wasOpenRef.current = mobileMenuOpen
-  }, [isDesktop, mobileMenuOpen])
+  }, [isDesktop, mobileMenuOpen, resolvedRovingId])
 
   const handleNavigate = (id: string) => {
     onNavigate?.(id)
     setMenuOpen(false)
+  }
+
+  const focusNavItem = (index: number) => {
+    const item = navItems[index]
+    if (!item) return
+    setRovingId(item.id)
+    navItemRefs.current[item.id]?.focus()
+  }
+
+  const handleNavKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const lastIndex = navItems.length - 1
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowRight':
+        event.preventDefault()
+        focusNavItem(index >= lastIndex ? 0 : index + 1)
+        break
+      case 'ArrowUp':
+      case 'ArrowLeft':
+        event.preventDefault()
+        focusNavItem(index <= 0 ? lastIndex : index - 1)
+        break
+      case 'Home':
+        event.preventDefault()
+        focusNavItem(0)
+        break
+      case 'End':
+        event.preventDefault()
+        focusNavItem(lastIndex)
+        break
+      case ' ':
+      case 'Spacebar':
+        event.preventDefault()
+        handleNavigate(navItems[index]?.id ?? activeItemId)
+        break
+      default:
+        break
+    }
   }
 
   const navHidden = !isDesktop && !menuOpen
@@ -139,7 +192,7 @@ export function AdminLayout({
       <aside
         id="navegacao-administrativa"
         ref={asideRef}
-        className={`surface fixed inset-y-0 left-0 z-50 w-72 border-r border-[var(--border)] p-4 transition-transform lg:static lg:z-auto lg:w-auto lg:translate-x-0 lg:transform-none ${
+        className={`surface fixed inset-y-0 left-0 z-50 w-72 border-r border-[var(--border)] p-4 transition-transform lg:sticky lg:inset-y-auto lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 lg:transform-none lg:overflow-y-auto ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         aria-label="Navegação administrativa"
@@ -170,25 +223,30 @@ export function AdminLayout({
           Navegação visual de demonstração. Itens não representam rotas funcionais nesta fase.
         </p>
 
-        <nav
-          ref={desktopNavRef}
-          className="mt-6"
-          aria-label="Seções administrativas"
-          tabIndex={-1}
-        >
+        <nav className="mt-6" aria-label="Seções administrativas">
           <ul className="space-y-1">
-            {navItems.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className="nav-item"
-                  aria-current={item.id === activeItemId ? 'page' : undefined}
-                  onClick={() => handleNavigate(item.id)}
-                >
-                  {item.label}
-                </button>
-              </li>
-            ))}
+            {navItems.map((item, index) => {
+              const isCurrent = item.id === activeItemId
+              const isTabStop = item.id === resolvedRovingId
+              return (
+                <li key={item.id}>
+                  <button
+                    ref={(node) => {
+                      navItemRefs.current[item.id] = node
+                    }}
+                    type="button"
+                    className="nav-item"
+                    aria-current={isCurrent ? 'page' : undefined}
+                    tabIndex={isTabStop ? 0 : -1}
+                    onFocus={() => setRovingId(item.id)}
+                    onKeyDown={(event) => handleNavKeyDown(event, index)}
+                    onClick={() => handleNavigate(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         </nav>
       </aside>
