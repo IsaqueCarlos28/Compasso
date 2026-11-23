@@ -187,8 +187,11 @@ paths:
       tags: [Usuário]
       summary: Exportar dados da conta do professor em CSV antes do encerramento
       description: >
-        Exige nova autenticação por senha. A exportação não encerra a conta nem invalida a sessão.
-        É permitida mesmo com o aceite legal pendente, como parte do fluxo RF35 de recusa e encerramento.
+        Exige nova autenticação por senha. Exporta em um único CSV os dados de professor/conta,
+        alunos, planos de pagamento e financeiro. Não inclui agenda como conjunto independente,
+        página pública, analytics, aceites legais ou credenciais/tokens/sessões/controles internos.
+        A exportação não encerra a conta nem invalida a sessão. É permitida mesmo com o aceite
+        legal pendente, como parte do fluxo RF35 de recusa e encerramento.
       operationId: exportAccountCsv
       requestBody:
         required: true
