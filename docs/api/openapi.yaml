@@ -248,9 +248,14 @@ paths:
         Na conclusão, anonimiza imediatamente todos os alunos ainda identificáveis, ativos ou inativos;
         para alunos ativos, aplica antes os efeitos de inativação do RF15. Alunos já anonimizados
         permanecem assim. Preserva somente registros históricos/financeiros mínimos e referências
-        necessárias, sem identificação, conforme a política de retenção. Despublica o perfil público,
-        remove tokens e invalida todas as sessões ativas. As mutações de domínio são atômicas; o e-mail
-        de confirmação é solicitado após o commit. Também é o destino da opção "Não aceito: encerrar
+        necessárias, sem identificação, conforme a política de retenção. Despublica o perfil público, remove tokens, anonimiza os dados cadastrais do professor e remove suas
+        credenciais. O e-mail cadastrado é mantido somente até a tentativa de envio da confirmação pós-commit,
+        sendo removido em seguida. Dos aceites legais, preserva apenas versão e data/hora, sem IP ou user-agent.
+        Registros financeiros sem identificação seguem a política de 5 anos: pagamento contado da confirmação,
+        cancelamento contado do cancelamento quando justificado; pendências não iniciam automaticamente o prazo.
+        Invalida todas as sessões autenticadas registradas no SessionRegistry, inclusive a atual, e expira o cookie
+        da resposta corrente. A estratégia em memória pressupõe uma única instância. As mutações de domínio são
+        atômicas; o e-mail de confirmação é solicitado após o commit. Também é o destino da opção "Não aceito: encerrar
         conta" e deve permanecer acessível mesmo com o aceite pendente.
       operationId: closeAccount
       requestBody:
