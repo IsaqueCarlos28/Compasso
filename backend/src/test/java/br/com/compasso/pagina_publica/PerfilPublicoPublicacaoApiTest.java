@@ -950,4 +950,60 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 "SELECT slug FROM perfil_publico WHERE professor_id = ?", String.class, professorId);
         assertThat(slugPersistido).isEqualTo("PERFIL");
     }
+
+    @Test
+    void publicacaoRejeitaSlugReservadoIndicadores() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> request = requestValido("indicadores", List.of());
+
+        postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("slug"))
+                .andExpect(jsonPath("$.errors[0].code").value("INVALID_VALUE"));
+    }
+
+    @Test
+    void publicacaoNaoSobrescreveSlugAnteriorQuandoReservadoIndicadores() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        Map<String, Object> valido = requestValido("slug-valido-inicial", List.of());
+        postJson(CAMINHO, valido, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk());
+
+        Map<String, Object> reservado = requestValido("indicadores", List.of());
+        postJson(CAMINHO, reservado, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest());
+
+        String slugPersistido = jdbcTemplate.queryForObject(
+                "SELECT slug FROM perfil_publico WHERE professor_id = ?", String.class, professorId);
+        assertThat(slugPersistido).isEqualTo("slug-valido-inicial");
+    }
+
+    @Test
+    void publicacaoAceitaSlugIndicadoresComCaixaDiferente() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        Map<String, Object> request = requestValido("Indicadores", List.of());
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andReturn();
+
+        JsonNode body = json(resultado);
+        assertThat(body.get("slug").asText()).isEqualTo("Indicadores");
+        assertThat(body.get("publicado").asBoolean()).isTrue();
+
+        String slugPersistido = jdbcTemplate.queryForObject(
+                "SELECT slug FROM perfil_publico WHERE professor_id = ?", String.class, professorId);
+        assertThat(slugPersistido).isEqualTo("Indicadores");
+    }
 }

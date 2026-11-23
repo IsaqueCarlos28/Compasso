@@ -9,7 +9,8 @@ import java.util.Set;
 final class SlugsReservados {
 
     private static final Set<String> RESERVADOS = Set.of(
-            "perfil"
+            "perfil",
+            "indicadores"
     );
 
     private SlugsReservados() {

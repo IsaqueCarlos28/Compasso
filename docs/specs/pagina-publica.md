@@ -48,8 +48,8 @@ Contrato oficial em `docs/api/openapi.yaml`:
 - `POST /publico/perfil/publicacao`: recebe o snapshot completo aprovado (perfil, modalidades e canais públicos de contato) e persiste/publica tudo em uma única operação transacional coordenada por `application`. A resposta retorna a representação administrativa atualizada, com os mesmos critérios de `GET /publico/perfil`, incluindo preços persistidos independentemente de `mostrarValores`.
 - `PATCH /professor` não altera os canais públicos de contato; evita contornar a aprovação da página. `GET /professor` pode retorná-los para consulta, mas a escrita é feita pelo caso de uso de publicação.
 - `GET /publico/{slug}`: consulta pública composta por allowlist: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades publicadas vêm de `MODALIDADE_AULA`. Quando `mostrarValores=true`, os valores e datas de atualização podem ser disponibilizados conforme as demais regras da SPEC. Quando `mostrarValores=false`, a resposta pública retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades; os campos permanecem presentes. Nenhum dado exclusivamente administrativo deve ser exposto.
-- `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo.
-- `GET /publico/indicadores`: totais autenticados.
+- `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo. Aceita apenas os tipos `VISITA` e `CLIQUE_WHATSAPP`, mapeados na persistência para `visualizacao` e `clique_whatsapp`. Endpoint público sem autenticação de usuário, mas sujeito à proteção CSRF global (cookie `XSRF-TOKEN` e cabeçalho `X-XSRF-TOKEN`).
+- `GET /publico/indicadores`: totais autenticados do professor da sessão, sem parâmetro de professor e sem filtros temporais. Retorna `totalVisitas`, `totalCliques` e `taxaConversao`.
 
 Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui integralmente a configuração editorial e representa o snapshot completo das modalidades e dos canais públicos de contato gerenciados no editor. IDs informados identificam modalidades existentes do mesmo professor; modalidades sem ID são novas. Modalidades existentes omitidas do snapshot deixam de ser publicadas (`publicada=false`), sem exclusão física, pois podem estar referenciadas por aulas. Os canais gerais de contato ficam armazenados em `PROFESSOR`, mas só são alterados por esta operação de publicação.
 
@@ -107,7 +107,102 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - D-015: professor reativa a exibição (`mostrarValores=true`) sem precisar cadastrar novamente os preços; `GET /publico/{slug}` passa a disponibilizar os preços conforme a configuração.
 - D-015: modalidades não publicadas continuam disponíveis na representação administrativa e ausentes da consulta pública.
 
-## 10. Pendências
+## 10. Analytics anônimo (Fase 2.5)
+
+### 10.1 Escopo
+
+Os indicadores de Analytics são estritamente limitados a três valores:
+
+- Total de visitas à página pública.
+- Total de cliques no CTA do WhatsApp.
+- Taxa de conversão entre esses dois totais.
+
+Não existem outras métricas, séries temporais, filtros ou dimensões.
+
+### 10.2 Eventos contabilizados
+
+Existem somente dois tipos de evento:
+
+| Evento na API | Valor persistido no banco |
+|---|---|
+| `VISITA` | `visualizacao` |
+| `CLIQUE_WHATSAPP` | `clique_whatsapp` |
+
+Regras de contabilização:
+
+- Cada visualização válida da página pública gera um evento de visita.
+- Cada acionamento do CTA do WhatsApp gera um evento de clique.
+- Atualizar ou recarregar a página gera uma nova visita.
+- Cliques repetidos são contabilizados individualmente.
+- Não existe deduplicação.
+- Não existe identificação de visitante.
+- Cliques em Instagram, e-mail ou outros elementos não são contabilizados.
+- Um clique representa uma tentativa de contato, não uma conversa efetivamente concluída.
+- Não existem filtros temporais: os indicadores representam o histórico completo.
+
+### 10.3 Anonimato
+
+Não registrar nem utilizar para identificação ou rastreamento:
+
+- IP.
+- Cookies de rastreamento.
+- Identificadores de visitante.
+- Identificadores de sessão destinados ao rastreamento.
+- Fingerprinting.
+- Origem ou referência de tráfego.
+- Dados de localização ou dispositivo.
+
+O UUID interno de cada evento (`id_evento`) é apenas o identificador do registro e não representa um visitante.
+
+O cookie técnico de sessão/CSRF (`JSESSIONID`, `XSRF-TOKEN`) não é um identificador de visitante e não deve ser persistido no Analytics.
+
+Registrar apenas `tipo_evento` e `data_hora`, associados ao professor e ao perfil conforme o modelo aprovado.
+
+### 10.4 Taxa de conversão
+
+Fórmula aprovada:
+
+`(totalCliques / totalVisitas) * 100`
+
+Regras:
+
+- É uma relação entre eventos registrados, não entre visitantes únicos.
+- Exibir duas casas decimais.
+- Se não houver visitas, retornar `0.00`.
+- Cliques podem superar visitas.
+- Não limitar a taxa a 100%.
+- Não aplicar filtros temporais.
+
+Exemplos:
+
+- Visitas: 100; cliques: 15; taxa: 15,00%.
+- Visitas: 2; cliques: 5; taxa: 250,00%.
+
+### 10.5 Falhas e independência da página pública
+
+- A falha no registro de um evento não deve impedir a consulta ou a renderização da página pública.
+- O endpoint de registro deve comunicar falha de persistência adequadamente, sem retornar sucesso quando o evento não tiver sido registrado.
+- Não inventar política de retry, fila ou processamento assíncrono.
+
+### 10.6 Modelo e persistência
+
+- Utilizar a tabela `evento_analytics` existente na migration V1, sem nova migration, coluna ou tabela.
+- Campos: `id_evento` (UUID), `professor_id` (UUID), `perfil_id` (UUID), `tipo_evento` (VARCHAR(30)), `data_hora` (TIMESTAMPTZ).
+- FKs para professor e perfil, restrição de propriedade do perfil e CHECK `ck_evento_analytics_tipo` (`visualizacao`, `clique_whatsapp`) já existem.
+- O mapeamento entre os enums da API (`VISITA`, `CLIQUE_WHATSAPP`) e os valores do banco (`visualizacao`, `clique_whatsapp`) é realizado na persistência.
+- A consulta de indicadores deve ser agregada no PostgreSQL, sem carregar todos os eventos em memória.
+
+### 10.7 Segurança e arquitetura
+
+- `GET /publico/indicadores` exige sessão autenticada e resolve o professor pelo serviço apropriado, sem receber professor ID como parâmetro.
+- `POST /publico/{slug}/eventos` é público para usuário anônimo e mantém a proteção CSRF.
+- O perfil público já localizado por `PerfilPublicoService.consultarPorSlug()` fornece `professorId`; não acessar repositórios de outros módulos diretamente.
+- A consulta pública da página não deve depender do sucesso do Analytics.
+- Requisito obrigatório de segurança (SecurityConfig): o matcher genérico `GET /api/v1/publico/*` utiliza `permitAll()`. Portanto, `GET /api/v1/publico/indicadores` deve exigir autenticação, com regra específica posicionada antes desse matcher genérico; `POST /api/v1/publico/{slug}/eventos` deve permitir usuário anônimo mantendo CSRF; não liberar genericamente todas as rotas públicas.
+- Requisito obrigatório de segurança (LegalAcceptanceFilter): a página pública e o registro público de eventos devem possuir exceções específicas, permitindo seu funcionamento mesmo quando existe sessão autenticada com aceite legal pendente; `GET /api/v1/publico/indicadores` deve continuar sujeito às regras de autenticação e aceite legal; não criar exceção genérica para `/api/v1/publico/**`.
+- O `LegalAcceptanceFilter` atual bloqueia usuários autenticados com aceite legal pendente em praticamente todas as rotas `/api/`, exceto as expressamente liberadas, o que pode bloquear `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`.
+
+## 11. Pendências
 
 - Durante a implementação, conferir limites e constraints diretamente na A14 v3.4 e nas migrations vigentes.
 - A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados. A `MODALIDADE_AULA` usa `publicada` e `valor_atualizado_em`; não substituir por `ativa` nem permitir que o frontend defina a data de atualização do valor.
