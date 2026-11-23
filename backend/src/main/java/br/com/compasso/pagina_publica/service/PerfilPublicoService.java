@@ -82,6 +82,12 @@ public class PerfilPublicoService {
     }
 
     @Transactional(readOnly = true)
+    public PerfilPublico obterPublicadoPorSlug(String slug) {
+        return perfilPublicoRepository.findBySlugAndPublicadoTrue(slug)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Página pública não encontrada."));
+    }
+
+    @Transactional(readOnly = true)
     public PublicPageResponse consultarPorSlug(String slug) {
         PerfilPublico perfil = perfilPublicoRepository.findBySlugAndPublicadoTrue(slug)
                 .orElseThrow(() -> Exceptions.naoEncontrado("Página pública não encontrada."));
