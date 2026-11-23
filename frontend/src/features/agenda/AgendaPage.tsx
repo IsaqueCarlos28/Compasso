@@ -3,7 +3,7 @@ import { AgendaIndicators } from './components/AgendaIndicators'
 import { AgendaToolbar } from './components/AgendaToolbar'
 import { DayView } from './components/DayView'
 import { WeekView } from './components/WeekView'
-import { agendaIndicatorsFixture, agendaLessonsFixture, AGENDA_REFERENCE_DATE } from './data/fixtures'
+import { agendaIndicatorsFixture, agendaLessonsFixture } from './data/fixtures'
 import type { AgendaIndicator, AgendaLesson, AgendaViewMode } from './types'
 import { getTodayISODate, getWeekDays, isSameISODate, movePeriod } from './utils/date'
 export interface AgendaPageProps {
@@ -29,7 +29,7 @@ export function AgendaPage({
   today,
 }: AgendaPageProps) {
   const resolvedToday = today ?? getTodayISODate()
-  const [selectedDate, setSelectedDate] = useState(initialDate ?? AGENDA_REFERENCE_DATE)
+  const [selectedDate, setSelectedDate] = useState(initialDate ?? resolvedToday)
   const [view, setView] = useState<AgendaViewMode>(() => initialView ?? getResponsiveDefaultView())
 
   const handleViewChange = (nextView: AgendaViewMode) => {

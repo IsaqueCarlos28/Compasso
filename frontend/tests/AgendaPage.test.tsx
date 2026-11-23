@@ -110,6 +110,9 @@ describe('AgendaPage - C1', () => {
     expect(within(table).getAllByRole('columnheader').length).toBe(8)
     expect(within(table).getAllByRole('rowheader').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Sem aula/i).length).toBeGreaterThan(0)
+    expect(table.querySelector('caption')).toHaveTextContent(
+      'Agenda semanal com aulas organizadas por horário e dia da semana.',
+    )
   })
 
   it('alterna entre visualização diária e semanal', async () => {
@@ -142,10 +145,16 @@ describe('AgendaPage - C1', () => {
     expect((screen.getByLabelText('Selecionar data') as HTMLInputElement).value).toBe('2026-11-23')
   })
 
-  it('retorna à data atual pelo botão Hoje', async () => {
+  it('usa today como data inicial padrão e preserva initialDate quando informado', async () => {
     const user = userEvent.setup()
-    renderAgenda({ initialDate: '2026-11-25', initialView: 'day', today: '2026-11-23' })
+    const { unmount } = render(
+      <AgendaPage lessons={BASE_LESSONS} today="2026-11-23" initialView="day" />,
+    )
 
+    expect((screen.getByLabelText('Selecionar data') as HTMLInputElement).value).toBe('2026-11-23')
+    unmount()
+
+    renderAgenda({ initialDate: '2026-11-25', initialView: 'day', today: '2026-11-23' })
     expect((screen.getByLabelText('Selecionar data') as HTMLInputElement).value).toBe('2026-11-25')
     await user.click(screen.getByRole('button', { name: 'Hoje' }))
     expect((screen.getByLabelText('Selecionar data') as HTMLInputElement).value).toBe('2026-11-23')

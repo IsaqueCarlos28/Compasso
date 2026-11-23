@@ -23,6 +23,9 @@ export function WeekView({ selectedDate, lessons }: WeekViewProps) {
 
       <div className="table-wrap">
         <table className="data-table min-w-[920px]" aria-label="Agenda semanal">
+          <caption className="sr-only">
+            Agenda semanal com aulas organizadas por horário e dia da semana.
+          </caption>
           <thead>
             <tr>
               <th scope="col">Horário</th>
