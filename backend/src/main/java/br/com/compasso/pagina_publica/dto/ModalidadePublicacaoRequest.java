@@ -4,12 +4,15 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** Item do snapshot de modalidades na publicação do perfil público. */
+@JsonDeserialize(using = ModalidadePublicacaoRequestDeserializer.class)
 public record ModalidadePublicacaoRequest(
         UUID id,
 
@@ -26,6 +29,7 @@ public record ModalidadePublicacaoRequest(
         BigDecimal valor,
 
         @Min(value = 1, message = "A duração da modalidade deve ser maior que zero.")
+        @Max(value = 32767, message = "A duração da modalidade deve ser no máximo 32767 minutos.")
         Integer duracaoMinutos,
 
         @NotNull(message = "O estado de publicação da modalidade é obrigatório.")

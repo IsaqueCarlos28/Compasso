@@ -8,8 +8,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** Snapshot completo aprovado para publicação do perfil público. */
+@JsonDeserialize(using = PublicProfilePublicationRequestDeserializer.class)
 public record PublicProfilePublicationRequest(
         @NotBlank(message = "O slug é obrigatório.")
         @Size(max = 120, message = "O slug deve ter no máximo 120 caracteres.")
@@ -31,11 +33,13 @@ public record PublicProfilePublicationRequest(
         Boolean mostrarValores,
 
         @Email(message = "Informe um endereço de e-mail de contato válido.")
+        @Size(max = 254, message = "O e-mail de contato deve ter no máximo 254 caracteres.")
         String emailContato,
 
         @Size(max = 30, message = "O telefone de contato deve ter no máximo 30 caracteres.")
         String telefoneContato,
 
+        @Size(max = 500, message = "A URL do Instagram deve ter no máximo 500 caracteres.")
         String instagramUrl,
 
         @NotNull(message = "A lista de modalidades é obrigatória.")
