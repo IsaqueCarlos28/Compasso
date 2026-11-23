@@ -1,6 +1,6 @@
 # SPEC — Aluno
 
-**Status:** núcleo, reativação, exportação individual, inativação transversa e histórico de aulas implementados. A anonimização RF40 possui implementação inicial no módulo `aluno`; a limpeza transversal de dados pessoais em Agenda e Financeiro permanece como correção pendente.  
+**Status:** núcleo, reativação, exportação individual, inativação transversal, histórico de aulas e anonimização transversal RF40 implementados. A limpeza de textos livres inclui `AULA.observacoes` e `PAGAMENTO.descricao`, inclusive cobranças canceladas por exceção controlada no banco, preservando histórico financeiro.
 **Módulo:** `aluno`  
 **Rastreabilidade:** RF11–RF15, RF37, RF39–RF40; RN15–RN19; A09; A14; D-012.
 

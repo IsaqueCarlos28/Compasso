@@ -1,6 +1,7 @@
 package br.com.compasso.agenda;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doAnswer;
@@ -24,7 +25,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
@@ -50,6 +55,9 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
     @MockitoSpyBean
     private FinanceiroService financeiroServiceSpy;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     @AfterEach
     void restaurarSpies() {
         doCallRealMethod().when(alunoServiceSpy).anonimizarDadosPessoais(any());
@@ -74,19 +82,17 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID aulaFaltaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 6), 10, "Obs falta");
         registrarStatus(conta, aulaFaltaId, "FALTA", "2026-03-06T13:30:00Z");
         UUID aulaCanceladaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 21), 10, "Obs cancelada");
+        UUID cobrancaCanceladaId = cobrancaDaAula(aulaCanceladaId).orElseThrow().id();
+        definirDescricaoCobranca(cobrancaCanceladaId, "Descricao cancelada sensivel");
         postSemCorpo("/api/v1/aulas/" + aulaCanceladaId + "/cancelamento", conta.csrf(), conta.sessao())
                 .andExpect(status().isNoContent());
+        Map<String, Object> canceladaAntes = snapshotCobranca(cobrancaCanceladaId);
 
         UUID cobrancaPendenteId = cobrancaDaAula(aulaAgendadaId).orElseThrow().id();
         definirDescricaoCobranca(cobrancaPendenteId, "Descricao pendente");
         UUID cobrancaPagaId = cobrancaDaAula(aulaDadaId).orElseThrow().id();
         baixarCobranca(conta, cobrancaPagaId, LocalDate.of(2026, 3, 10));
         definirDescricaoCobranca(cobrancaPagaId, "Descricao paga");
-        UUID cobrancaCanceladaId = cobrancaDaAula(aulaCanceladaId).orElseThrow().id();
-        // Cobrança cancelada: o trigger validar_e_proteger_pagamento (V2) torna
-        // cobranças canceladas totalmente imutáveis, bloqueando limpeza de descricao
-        // sem alteração de migration. O requisito RF40 pede limpeza inclusive de
-        // canceladas; o bloqueio é registrado como incompatibilidade no relatório.
 
         UUID planoId = jdbcTemplate.queryForObject(
                 "SELECT id_plano FROM plano_pagamento WHERE aluno_id = ? AND professor_id = ? LIMIT 1",
@@ -128,6 +134,13 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         assertThat(statusCobranca(cobrancaPendenteId)).isEqualTo("pendente");
         assertThat(statusCobranca(cobrancaPagaId)).isEqualTo("pago");
         assertThat(statusCobranca(cobrancaCanceladaId)).isEqualTo("cancelado");
+
+        Map<String, Object> canceladaDepois = snapshotCobranca(cobrancaCanceladaId);
+        assertThat(canceladaDepois.get("descricao")).isNull();
+        assertThat(canceladaDepois)
+                .usingRecursiveComparison()
+                .ignoringFields("descricao", "atualizado_em")
+                .isEqualTo(canceladaAntes);
     }
 
     @Test
@@ -217,11 +230,15 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
     @Test
     void falhaAoAnonimizarAlunoFazRollbackIntegral() throws Exception {
         ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
         UUID professorId = professorIdDaConta(conta);
         UUID modalidadeId = criarModalidade(professorId, "Teclado");
         JsonNode aluno = criarAluno(conta, "Aluno Rollback Final");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
         UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs aula");
+        UUID cobrancaId = cobrancaDaAula(aulaId).orElseThrow().id();
+        definirDescricaoCobranca(cobrancaId, "Desc rollback");
 
         doThrow(new RuntimeException("falha aluno")).when(alunoServiceSpy).anonimizarDadosPessoais(any());
 
@@ -232,6 +249,8 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
                 .isEqualTo("Aluno Rollback Final");
         assertThat(jdbcTemplate.queryForObject("SELECT observacoes FROM aula WHERE id_aula = ?", String.class, aulaId))
                 .isEqualTo("Obs aula");
+        assertThat(jdbcTemplate.queryForObject("SELECT descricao FROM pagamento WHERE id_pagamento = ?", String.class, cobrancaId))
+                .isEqualTo("Desc rollback");
         assertThat(jdbcTemplate.queryForObject("SELECT anonimizado_em IS NULL FROM aluno WHERE id_aluno = ?", Boolean.class, alunoId)).isTrue();
     }
 
@@ -289,7 +308,7 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
     }
 
     @Test
-    void anonimizarBloqueiaQuandoCobrancaCanceladaTemDescricaoPorTriggerDeBanco() throws Exception {
+    void anonimizarLimpaDescricaoDeCobrancaCanceladaPreservandoDemaisCampos() throws Exception {
         ContaTeste conta = contaComAceite();
         clock.fixar(LocalDate.of(2026, 3, 10));
         UUID professorId = professorIdDaConta(conta);
@@ -298,20 +317,128 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs");
+        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs aula");
         UUID cobrancaId = cobrancaDaAula(aulaId).orElseThrow().id();
         definirDescricaoCobranca(cobrancaId, "Descricao sensivel");
         postSemCorpo("/api/v1/aulas/" + aulaId + "/cancelamento", conta.csrf(), conta.sessao())
                 .andExpect(status().isNoContent());
+        Map<String, Object> antes = snapshotCobranca(cobrancaId);
 
         postJson("/api/v1/alunos/" + alunoId + "/anonimizacao",
                 Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao())
-                .andExpect(status().isConflict());
+                .andExpect(status().isNoContent());
 
+        Map<String, Object> depois = snapshotCobranca(cobrancaId);
+        assertThat(depois.get("descricao")).isNull();
+        assertThat(depois.get("status")).isEqualTo("cancelado");
+        assertThat(depois)
+                .usingRecursiveComparison()
+                .ignoringFields("descricao", "atualizado_em")
+                .isEqualTo(antes);
+        assertThat(jdbcTemplate.queryForObject("SELECT observacoes FROM aula WHERE id_aula = ?", String.class, aulaId)).isNull();
         assertThat(jdbcTemplate.queryForObject("SELECT nome FROM aluno WHERE id_aluno = ?", String.class, alunoId))
-                .isEqualTo("Aluno Cancelada");
-        assertThat(jdbcTemplate.queryForObject("SELECT descricao FROM pagamento WHERE id_pagamento = ?", String.class, cobrancaId))
-                .isEqualTo("Descricao sensivel");
+                .isEqualTo("Aluno anonimizado");
+    }
+
+    @Test
+    void triggerCobrancaCanceladaPermiteApenasLimpezaDeDescricaoParaNull() throws Exception {
+        UUID cobrancaId = criarCobrancaCanceladaComDescricao("Descricao original");
+        Map<String, Object> antes = snapshotCobranca(cobrancaId);
+
+        jdbcTemplate.update("UPDATE pagamento SET descricao = NULL, atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+
+        Map<String, Object> depois = snapshotCobranca(cobrancaId);
+        assertThat(depois.get("descricao")).isNull();
+        assertThat(depois.get("status")).isEqualTo("cancelado");
+        assertThat(depois)
+                .usingRecursiveComparison()
+                .ignoringFields("descricao", "atualizado_em")
+                .isEqualTo(antes);
+    }
+
+    @Test
+    void triggerCobrancaCanceladaBloqueiaAlteracoesNaoAutorizadas() throws Exception {
+        UUID cobrancaId = criarCobrancaCanceladaComDescricao("Descricao original");
+        UUID outroAluno = UUID.randomUUID();
+        UUID outroPlano = UUID.randomUUID();
+        UUID outraAula = UUID.randomUUID();
+        UUID outroProfessor = UUID.randomUUID();
+
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET valor = 99.99, atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET vencimento_em = DATE '2026-04-01', atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET status = 'pendente', atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET status = 'pago', data_pagamento = DATE '2026-03-10', atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET aluno_id = ?, atualizado_em = NOW() WHERE id_pagamento = ?", outroAluno, cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET plano_id = ?, atualizado_em = NOW() WHERE id_pagamento = ?", outroPlano, cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET aula_id = ?, atualizado_em = NOW() WHERE id_pagamento = ?", outraAula, cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET professor_id = ?, atualizado_em = NOW() WHERE id_pagamento = ?", outroProfessor, cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET descricao = 'outro texto', atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET forma_pagamento = 'pix', atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET data_pagamento = DATE '2026-03-10', atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET periodo_inicio = DATE '2026-03-02', atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET periodo_fim = DATE '2026-03-02', atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+        assertAtualizacaoCanceladaBloqueada("UPDATE pagamento SET criado_em = NOW(), atualizado_em = NOW() WHERE id_pagamento = ?", cobrancaId);
+    }
+
+    @Test
+    void cancelamentoNormalETratamentoDeCobrancasPendentesEPagasContinuamFuncionando() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Violino");
+        JsonNode aluno = criarAluno(conta, "Aluno Regressao");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+
+        UUID aulaPendenteId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs pendente");
+        UUID cobrancaPendenteId = cobrancaDaAula(aulaPendenteId).orElseThrow().id();
+        UUID aulaPagaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 5), 10, "Obs paga");
+        registrarStatus(conta, aulaPagaId, "DADA", "2026-03-05T13:30:00Z");
+        UUID cobrancaPagaId = cobrancaDaAula(aulaPagaId).orElseThrow().id();
+        baixarCobranca(conta, cobrancaPagaId, LocalDate.of(2026, 3, 10));
+
+        postSemCorpo("/api/v1/aulas/" + aulaPendenteId + "/cancelamento", conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        assertThat(statusCobranca(cobrancaPendenteId)).isEqualTo("cancelado");
+        assertThat(statusCobranca(cobrancaPagaId)).isEqualTo("pago");
+    }
+
+    private UUID criarCobrancaCanceladaComDescricao(String descricao) throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Trigger");
+        JsonNode aluno = criarAluno(conta, "Aluno Trigger");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs trigger");
+        UUID cobrancaId = cobrancaDaAula(aulaId).orElseThrow().id();
+        definirDescricaoCobranca(cobrancaId, descricao);
+        postSemCorpo("/api/v1/aulas/" + aulaId + "/cancelamento", conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+        return cobrancaId;
+    }
+
+    private void assertAtualizacaoCanceladaBloqueada(String sql, Object... params) {
+        UUID cobrancaId = (UUID) params[params.length - 1];
+        Map<String, Object> antes = snapshotCobranca(cobrancaId);
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> jdbcTemplate.update(sql, params)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        Map<String, Object> depois = snapshotCobranca(cobrancaId);
+        assertThat(depois)
+                .usingRecursiveComparison()
+                .ignoringFields("atualizado_em")
+                .isEqualTo(antes);
+    }
+
+    private Map<String, Object> snapshotCobranca(UUID cobrancaId) {
+        return jdbcTemplate.queryForMap(
+                "SELECT id_pagamento, professor_id, aluno_id, plano_id, aula_id, valor, vencimento_em, periodo_inicio, periodo_fim, "
+                        + "data_pagamento, status, forma_pagamento, descricao, criado_em, atualizado_em "
+                        + "FROM pagamento WHERE id_pagamento = ?",
+                cobrancaId);
     }
 
     private UUID criarAula(ContaTeste conta, UUID alunoId, UUID modalidadeId, LocalDate data, int hora, String observacoes) throws Exception {

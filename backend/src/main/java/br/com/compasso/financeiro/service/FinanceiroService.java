@@ -628,7 +628,9 @@ public class FinanceiroService implements GeracaoCobrancaService {
     /**
      * Bloqueia todas as cobranças do aluno (qualquer estado) e limpa descrições
      * textuais para a anonimização (RF40). O chamador deve garantir a ordem de
-     * locks aluno → plano → aula → cobrança na mesma transação.
+     * locks aluno → plano → aula → cobrança na mesma transação. A limpeza de
+     * descrição em cobrança cancelada é permitida por exceção controlada no banco
+     * (V7), restrita à transição não nulo -> NULL sem alterar outros campos.
      */
     @Transactional
     public void limparDescricoesParaAnonimizacao(UUID professorId, UUID alunoId) {
@@ -636,10 +638,6 @@ public class FinanceiroService implements GeracaoCobrancaService {
         for (Cobranca cobranca : cobrancas) {
             if (cobranca.getDescricao() == null) {
                 continue;
-            }
-            if (cobranca.getStatus() == CobrancaStatus.CANCELADO) {
-                throw Exceptions.conflito(ErrorCodes.CONFLICT,
-                        "A anonimização não pode limpar a descrição de cobrança cancelada porque a integridade do banco trata cobranças canceladas como imutáveis. Revise a constraint de pagamento antes de concluir a anonimização.");
             }
             cobranca.limparDescricao();
         }
