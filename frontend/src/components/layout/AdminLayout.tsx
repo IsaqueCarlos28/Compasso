@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTheme } from '../../theme/useTheme'
 import { Button } from '../ui/Button'
 import { ThemeToggle } from '../ui/ThemeToggle'
@@ -17,6 +17,21 @@ export interface AdminLayoutProps {
   children: ReactNode
 }
 
+const DESKTOP_QUERY = '(min-width: 1024px)'
+
+function getIsDesktop() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia(DESKTOP_QUERY).matches
+}
+
+function getFocusableElements(container: HTMLElement) {
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => !element.hasAttribute('disabled') && element.tabIndex !== -1)
+}
+
 export function AdminLayout({
   title,
   subtitle,
@@ -27,11 +42,84 @@ export function AdminLayout({
 }: AdminLayoutProps) {
   const { theme, toggleTheme } = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [isDesktop, setIsDesktop] = useState(getIsDesktop)
+  const openButtonRef = useRef<HTMLButtonElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const asideRef = useRef<HTMLElement>(null)
+  const wasOpenRef = useRef(false)
+
+  const mobileMenuOpen = menuOpen && !isDesktop
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+
+    const mediaQuery = window.matchMedia(DESKTOP_QUERY)
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsDesktop(event.matches)
+      if (event.matches) setMenuOpen(false)
+    }
+
+    mediaQuery.addEventListener('change', handleChange)
+    return () => mediaQuery.removeEventListener('change', handleChange)
+  }, [])
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeButtonRef.current?.focus()
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setMenuOpen(false)
+        return
+      }
+
+      if (event.key !== 'Tab' || !asideRef.current) return
+
+      const focusable = getFocusableElements(asideRef.current)
+      if (focusable.length === 0) {
+        event.preventDefault()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement as HTMLElement | null
+
+      if (event.shiftKey) {
+        if (active === first || !asideRef.current.contains(active)) {
+          event.preventDefault()
+          last?.focus()
+        }
+      } else if (active === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [mobileMenuOpen])
+
+  useEffect(() => {
+    if (wasOpenRef.current && !mobileMenuOpen) {
+      openButtonRef.current?.focus()
+    }
+    wasOpenRef.current = mobileMenuOpen
+  }, [mobileMenuOpen])
 
   const handleNavigate = (id: string) => {
     onNavigate?.(id)
     setMenuOpen(false)
   }
+
+  const navHidden = !isDesktop && !menuOpen
 
   return (
     <div className="app-shell min-h-screen lg:grid lg:grid-cols-[280px_1fr]">
@@ -44,10 +132,13 @@ export function AdminLayout({
 
       <aside
         id="navegacao-administrativa"
-        className={`surface fixed inset-y-0 left-0 z-50 w-72 border-r border-[var(--border)] p-4 transition-transform lg:static lg:z-auto lg:w-auto lg:translate-x-0 ${
+        ref={asideRef}
+        className={`surface fixed inset-y-0 left-0 z-50 w-72 border-r border-[var(--border)] p-4 transition-transform lg:static lg:z-auto lg:w-auto lg:translate-x-0 lg:transform-none ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         aria-label="Navegação administrativa"
+        aria-hidden={navHidden || undefined}
+        inert={navHidden ? true : undefined}
       >
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -59,6 +150,7 @@ export function AdminLayout({
             </p>
           </div>
           <Button
+            ref={closeButtonRef}
             variant="ghost"
             className="lg:hidden"
             aria-label="Fechar menu"
@@ -90,7 +182,7 @@ export function AdminLayout({
         </nav>
       </aside>
 
-      {menuOpen ? (
+      {mobileMenuOpen ? (
         <button
           type="button"
           className="fixed inset-0 z-40 bg-black/40 lg:hidden"
@@ -99,10 +191,11 @@ export function AdminLayout({
         />
       ) : null}
 
-      <div className="min-w-0">
+      <div className="min-w-0" aria-hidden={mobileMenuOpen || undefined} inert={mobileMenuOpen ? true : undefined}>
         <header className="surface sticky top-0 z-30 border-b border-[var(--border)] px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Button
+              ref={openButtonRef}
               variant="ghost"
               className="lg:hidden"
               aria-expanded={menuOpen}
