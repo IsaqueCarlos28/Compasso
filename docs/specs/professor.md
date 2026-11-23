@@ -44,6 +44,7 @@ Contrato detalhado em `docs/api/openapi.yaml`.
 ## 6. Validações e erros
 
 - Validar tamanho, formato de e-mail/URL e CNPJ, incluindo o formato alfanumérico e os dígitos verificadores.
+- Limites técnicos dos canais públicos armazenados em `PROFESSOR`: `email_contato` até 254 caracteres, `telefone_contato` até 30 e `instagram_url` até 500. Esses limites devem permanecer coerentes com o contrato/OpenAPI e com a validação da publicação.
 - Campos opcionais podem ser limpos por null somente quando permitido pelo schema. Os canais públicos de contato são validados na operação de publicação, não no PATCH cadastral.
 - Rejeitar propriedades desconhecidas.
 - 401 sem sessão; 400 para entrada inválida; 409 para conflito de unicidade; 500 genérico para falhas inesperadas.

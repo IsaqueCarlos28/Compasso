@@ -2,7 +2,7 @@
 
 > **Status:** planejamento operacional temporário  
 > **Data de referência:** 22/11/2026  
-> **Base:** `main` após o merge da PR #28 (`612478a4e3ef0db03dee305a680f8c39ce29727b`)  
+> **Base:** `origin/main` após o merge da PR #29 (`92f49cea3c11f3dffefc75b0e106a220e1a8c89f`); PR #28 já integrada anteriormente (`612478a4e3ef0db03dee305a680f8c39ce29727b`)  
 > **Escopo:** trilha individual de desenvolvimento do Backend. Este documento **não define a ordem de trabalho da equipe**.
 
 ## 1. Objetivo
@@ -191,7 +191,18 @@ Esses pontos não são classificados como falhas da implementação.
 
 Esta frente deve ser dividida para evitar misturar consulta, publicação transacional e validações.
 
+#### 2.3.0 — Garantia do perfil inicial
+
+**Estado:** concluída.
+
+- Garantir a criação do perfil público inicial no cadastro do professor e backfill para professores existentes, conforme migrations e serviços da Fase 2.3.0.
+- Preservar atomicidade do cadastro e idempotência do backfill.
+
+**Critério de conclusão:** perfil público inicial criado de forma consistente para professores novos e existentes; testes e regressão aprovados.
+
 #### 2.3.1 — Consulta autenticada da configuração: `GET /publico/perfil`
+
+**Estado:** concluída.
 
 - Consultar a configuração editorial e modalidades do professor autenticado.
 - Compor a resposta com os canais públicos de contato mantidos no módulo `professor`, conforme a SPEC.
@@ -201,6 +212,8 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 **Critério de conclusão:** resposta administrativa correta para o titular, sem dados de outros professores ou campos internos, com testes de autorização e contrato.
 
 #### 2.3.2 — Publicação do snapshot: `POST /publico/perfil/publicacao`
+
+**Estado:** em QA, aguardando conclusão das correções e nova revisão.
 
 - Receber o snapshot completo aprovado pelo usuário.
 - Validar perfil, modalidades e canais públicos.
@@ -212,6 +225,8 @@ Esta frente deve ser dividida para evitar misturar consulta, publicação transa
 **Critério de conclusão:** publicação completa e atômica; qualquer falha reverte todas as alterações; testes de sucesso, validação, isolamento e rollback.
 
 #### 2.3.3 — Revisão de consistência da administração
+
+**Estado:** não iniciada.
 
 - Conferir coerência entre consulta, snapshot de publicação, persistência e SPEC.
 - Conferir datas de atualização de valores, estado publicado e modalidades.
@@ -302,14 +317,15 @@ Atividades:
 | 1 | 2.0 | Preparação e delimitação |
 | 2 | 2.1 | `PATCH /professor` |
 | 3 | 2.2 | E-mail transacional real |
-| 4 | 2.3.1 | Consulta administrativa da página |
-| 5 | 2.3.2 | Publicação transacional |
-| 6 | 2.3.3 | Revisão de consistência |
-| 7 | 2.4 | Consulta pública por slug |
-| 8 | 2.5 | Analytics |
-| 9 | 2.6 | Exportação da conta |
-| 10 | 2.7 | Encerramento da conta |
-| 11 | 2.8 | Regressão e fechamento |
+| 4 | 2.3.0 | Garantia do perfil inicial |
+| 5 | 2.3.1 | Consulta administrativa da página |
+| 6 | 2.3.2 | Publicação transacional |
+| 7 | 2.3.3 | Revisão de consistência |
+| 8 | 2.4 | Consulta pública por slug |
+| 9 | 2.5 | Analytics |
+| 10 | 2.6 | Exportação da conta |
+| 11 | 2.7 | Encerramento da conta |
+| 12 | 2.8 | Regressão e fechamento |
 
 A sequência acima é a ordem de foco individual proposta para este plano. Dependências técnicas descobertas na etapa 2.0 podem justificar reordenamento, desde que a mudança seja registrada e não contrarie decisões aprovadas.
 
@@ -322,9 +338,10 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.0 | Concluída | Auditoria em 21/11/2026; main `1722b35074104085a88e2083cd8a45f13cbc0b7d` | Divergência documental A14/SPEC/OpenAPI sobre CNPJ registrada; não afeta o escopo do PATCH. |
 | 2.1 | Concluída | [PR #28](https://github.com/IsaqueCarlos28/Compasso/pull/28); HEAD validado `23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad` | QA técnico aprovado; 207 testes, 0 falhas/erros; CI #142 aprovada (Backend PostgreSQL 17.11/Testcontainers e validação OpenAPI). Permanecem 8 warnings `tag-description` preexistentes no OpenAPI, não bloqueantes. Merge autorizado em 22/11/2026. |
 | 2.2 | Em QA | 2.2.1–2.2.4 concluídas; 2.2.5–2.2.6 parcialmente concluídas na branch `feature/backend-resend-email` (testes automatizados 21/0/0/0 e 228/0/0/0 em PostgreSQL 17.11/Testcontainers; smoke HTTP local aprovado; entrega real Resend confirmada pelo usuário na caixa autorizada, com verificação 204). | Pendentes: configurar secrets no ambiente hospedado; validar CI no SHA final; revisar/integrar por PR; validar no ambiente hospedado quando configurado; validar cenários não exercitados integralmente via HTTP quando houver condições; limitação `onboarding@resend.dev` até domínio verificado. Não declarar Fase 2.2 integralmente concluída. |
-| 2.3.1 | Não iniciada | — | — |
-| 2.3.2 | Não iniciada | — | — |
-| 2.3.3 | Não iniciada | — | — |
+| 2.3.0 | Concluída | `19c9876` feat(pagina-publica): criar perfil publico inicial no cadastro; `3c9f780` test(pagina-publica): cobrir criacao inicial e backfill do perfil publico (branch `feature/backend-perfil-publico-inicial`) | Integrada na sequência da Fase 2.3; sem merge em `main`/PR nesta rodada. |
+| 2.3.1 | Concluída | `fd7ead2` feat(pagina-publica): consultar perfil publico administrativo; `ea6c8c9` test(pagina-publica): cobrir GET administrativo do perfil publico (branch `feature/backend-perfil-publico-inicial`) | GET administrativo validado; sem merge em `main`/PR nesta rodada. |
+| 2.3.2 | Em QA | `7b8b2b7` feat(pagina-publica): publicar snapshot transacional do perfil publico; `c064434` test(pagina-publica): cobrir publicacao transacional e rollback; correções de QA em andamento nesta rodada | Aguardando conclusão das correções QA, nova validação e revisão técnica. Não declarar concluída antes da revisão. |
+| 2.3.3 | Não iniciada | — | Revisão transversal após aprovação da 2.3.2. |
 | 2.4 | Não iniciada | — | — |
 | 2.5 | Não iniciada | — | — |
 | 2.6 | Não iniciada | — | — |

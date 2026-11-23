@@ -54,6 +54,8 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 
 - Slug único.
 - Validar formato e tamanho de URLs, e-mail, telefone, mensagem e texto.
+- Limites técnicos confirmados no modelo/OpenAPI: `emailContato` até 254 caracteres; `telefoneContato` até 30; `instagramUrl` até 500 (URI HTTP/HTTPS válida); `duracaoMinutos` inteiro entre 1 e 32767 quando informado.
+- No snapshot de publicação, propriedades obrigatórias do contrato devem estar presentes mesmo quando seus valores podem ser `null`, conforme `required` do OpenAPI.
 - Valores não negativos; publicação de valores somente quando mostrarValores=true.
 - Rejeitar propriedades desconhecidas.
 - Página não publicada/inexistente retorna 404.
