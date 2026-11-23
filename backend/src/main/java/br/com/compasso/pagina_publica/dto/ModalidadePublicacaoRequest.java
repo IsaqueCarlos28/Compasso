@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -26,6 +27,7 @@ public record ModalidadePublicacaoRequest(
         String descricao,
 
         @DecimalMin(value = "0", inclusive = true, message = "O valor da modalidade não pode ser negativo.")
+        @Digits(integer = 8, fraction = 2, message = "O valor da modalidade deve ter no máximo 8 dígitos inteiros e 2 casas decimais.")
         BigDecimal valor,
 
         @Min(value = 1, message = "A duração da modalidade deve ser maior que zero.")

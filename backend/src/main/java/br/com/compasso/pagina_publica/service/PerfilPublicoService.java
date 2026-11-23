@@ -10,11 +10,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -125,7 +127,7 @@ public class PerfilPublicoService {
                 continue;
             }
             if (modalidade.id() != null && !idsVistos.add(modalidade.id())) {
-                erros.add(new ValidationError(prefixo + ".id", ErrorCodes.CONFLICT,
+                erros.add(new ValidationError(prefixo + ".id", "DUPLICATE_VALUE",
                         "A mesma modalidade não pode ser informada mais de uma vez no snapshot."));
             }
             if (modalidade.formato() == null || !FORMATOS_PERMITIDOS.contains(modalidade.formato().toUpperCase(Locale.ROOT))) {
@@ -151,15 +153,44 @@ public class PerfilPublicoService {
     }
 
     private void aplicarPerfil(PerfilPublico perfil, PublicProfilePublicationRequest request, Instant agora) {
+        String slug = request.slug().trim();
+        validarSlugDisponivel(slug, perfil.getProfessorId());
+
         perfil.publicar(
-                request.slug().trim(),
+                slug,
                 normalizarOpcional(request.titulo()),
                 normalizarOpcional(request.apresentacao()),
                 normalizarOpcional(request.whatsappNumero()),
                 normalizarOpcional(request.whatsappMensagem()),
                 Boolean.TRUE.equals(request.mostrarValores()),
                 agora);
-        perfilPublicoRepository.saveAndFlush(perfil);
+        try {
+            perfilPublicoRepository.saveAndFlush(perfil);
+        } catch (DataIntegrityViolationException ex) {
+            if (violacaoUnicidadeSlug(ex)) {
+                throw Exceptions.conflito(ErrorCodes.CONFLICT, "O slug informado já está em uso.");
+            }
+            throw ex;
+        }
+    }
+
+    private void validarSlugDisponivel(String slug, UUID professorId) {
+        Optional<PerfilPublico> existente = perfilPublicoRepository.findBySlug(slug);
+        if (existente.isPresent() && !existente.get().getProfessorId().equals(professorId)) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O slug informado já está em uso.");
+        }
+    }
+
+    private boolean violacaoUnicidadeSlug(DataIntegrityViolationException ex) {
+        Throwable atual = ex;
+        while (atual != null) {
+            String mensagem = atual.getMessage();
+            if (mensagem != null && mensagem.contains("uq_perfil_slug")) {
+                return true;
+            }
+            atual = atual.getCause();
+        }
+        return false;
     }
 
     private void aplicarModalidades(UUID professorId, PublicProfilePublicationRequest request, Instant agora) {
@@ -169,20 +200,21 @@ public class PerfilPublicoService {
             existentesPorId.put(modalidade.getId(), modalidade);
         }
 
+        boolean exibirValores = Boolean.TRUE.equals(request.mostrarValores());
         Set<UUID> idsNoSnapshot = new HashSet<>();
         List<ModalidadeAula> paraSalvar = new ArrayList<>();
         List<ModalidadePublicacaoRequest> modalidades = request.modalidades() == null ? List.of() : request.modalidades();
 
         for (ModalidadePublicacaoRequest item : modalidades) {
             String formato = item.formato().trim().toLowerCase(Locale.ROOT);
-            BigDecimal valor = item.valor();
             Integer duracaoMinutos = item.duracaoMinutos();
             boolean publicada = Boolean.TRUE.equals(item.publicada());
 
             if (item.id() == null) {
-                Instant valorAtualizadoEm = valor != null ? agora : null;
+                BigDecimal valorAplicar = exibirValores ? item.valor() : null;
+                Instant valorAtualizadoEm = valorAplicar != null ? agora : null;
                 ModalidadeAula nova = new ModalidadeAula(professorId, item.nome().trim(), formato,
-                        normalizarOpcional(item.descricao()), valor, valorAtualizadoEm, duracaoMinutos, publicada);
+                        normalizarOpcional(item.descricao()), valorAplicar, valorAtualizadoEm, duracaoMinutos, publicada);
                 paraSalvar.add(nova);
                 continue;
             }
@@ -193,8 +225,19 @@ public class PerfilPublicoService {
                 throw Exceptions.naoEncontrado("Modalidade não encontrada.");
             }
             idsNoSnapshot.add(item.id());
-            Instant valorAtualizadoEm = calcularValorAtualizadoEm(existente, valor, agora);
-            existente.atualizar(item.nome().trim(), formato, normalizarOpcional(item.descricao()), valor,
+
+            BigDecimal valorAplicar;
+            Instant valorAtualizadoEm;
+            if (exibirValores) {
+                valorAplicar = item.valor();
+                valorAtualizadoEm = calcularValorAtualizadoEm(existente, valorAplicar, agora);
+            } else {
+                // Exibição desativada: preserva preço e data persistidos; o snapshot envia valor null.
+                valorAplicar = existente.getValor();
+                valorAtualizadoEm = existente.getValorAtualizadoEm();
+            }
+
+            existente.atualizar(item.nome().trim(), formato, normalizarOpcional(item.descricao()), valorAplicar,
                     valorAtualizadoEm, duracaoMinutos, publicada);
             paraSalvar.add(existente);
         }

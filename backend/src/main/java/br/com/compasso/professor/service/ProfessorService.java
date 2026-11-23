@@ -63,6 +63,10 @@ public class ProfessorService {
         return professorRepository.save(professor);
     }
 
+    /**
+     * Atualiza canais públicos pelo fluxo de publicação da página.
+     * Pré-condição: valores já validados/normalizados pela borda da API de publicação.
+     */
     @Transactional
     public Professor atualizarCanaisPublicos(UUID idUsuario, String emailContato, String telefoneContato,
             String instagramUrl) {
