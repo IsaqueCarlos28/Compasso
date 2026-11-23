@@ -186,6 +186,42 @@ Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv
 - `Content-Disposition`: `attachment; filename="compasso-exportacao-conta-<AAAAMMDD>.csv"`, onde `<AAAAMMDD>` é a data civil no fuso `America/Sao_Paulo` no momento da exportação. O nome do arquivo não deve incluir dados pessoais.
 - A exportação permanece disponível com aceite legal pendente.
 
+### Encerramento da conta (RF44; decisão D-016)
+
+O encerramento é uma operação transversal, iniciada após a exportação CSV ser oferecida e o professor confirmar explicitamente a operação com nova autenticação por senha. A opção “Não aceito: encerrar conta” utiliza exatamente este fluxo e permanece disponível mesmo com aceite legal pendente.
+
+#### Destinação dos dados dos alunos
+
+- Todos os alunos que ainda possuam dados pessoais identificáveis são anonimizados imediatamente no encerramento da conta, estejam ativos ou inativos.
+- Para cada aluno ativo, aplicar primeiro os efeitos da inativação previstos no RF15: cancelar aulas futuras, cancelar as cobranças pendentes vinculadas a essas aulas e encerrar o plano de pagamento. Preservar cobranças pagas e demais cobranças conforme as regras do RF15.
+- Para alunos já inativos, não repetir os efeitos de inativação; executar a anonimização dos dados pessoais remanescentes.
+- Alunos já anonimizados permanecem anonimizados; não tentar reconstruir dados pessoais.
+- Remover dados pessoais do aluno e textos livres identificáveis de aulas/cobranças. Preservar somente registros históricos e financeiros mínimos e referências necessárias, sem identificação do aluno, conforme a política de retenção.
+- O prazo de 2 anos para dados cadastrais e histórico identificáveis é um limite máximo de conservação, contado da inativação do aluno; não obriga a manter dados pessoais durante todo o período e não impede anonimização antecipada.
+- Registros financeiros mínimos permanecem sem identificação por 5 anos, contados da confirmação efetiva do pagamento para cobranças pagas e do cancelamento para cobranças canceladas, quando sua conservação ainda for justificada. Cobranças pendentes não iniciam automaticamente esse prazo enquanto permanecerem pendentes: preserva-se apenas o necessário para representar a obrigação; após liquidação ou cancelamento, aplica-se o marco correspondente. Os prazos são política do produto, não afirmação de obrigação legal universal.
+
+#### Destinação dos demais dados e efeitos da operação
+
+- Despublicar o perfil público e remover seu conteúdo público.
+- Remover todos os tokens de conta vinculados ao usuário.
+- Anonimizar/remover imediatamente os dados cadastrais do professor (nome, razão social, CNPJ, telefone e demais dados pessoais). Preservar o e-mail apenas até a tentativa de envio da confirmação pós-commit e removê-lo em seguida; remover também hash de senha e demais credenciais. O registro técnico mínimo da conta pode permanecer apenas para sustentar referências internas, sem PII e definitivamente bloqueado para autenticação.
+- Dos aceites legais, preservar somente evidência mínima não identificável: versão do documento e data/hora do aceite. Não preservar IP, user-agent ou outro identificador pessoal/técnico sem justificativa específica.
+- Registrar sessões autenticadas no SessionRegistry, integrado ao ciclo de autenticação do Spring Security, e invalidar todas as sessões do usuário, inclusive a atual. A resposta do encerramento também expira o cookie da sessão corrente. A implementação em memória atende a uma única instância; não introduzir Redis/Spring Session distribuído no MVP. Se a aplicação passar a operar com múltiplas instâncias, a estratégia deverá ser revista antes desse deploy.
+- Bloquear definitivamente a autenticação da conta encerrada.
+- Executar as mutações de domínio em uma única transação. Se qualquer etapa transacional falhar, realizar rollback integral e não deixar a conta parcialmente encerrada.
+- Solicitar o e-mail de confirmação somente após o commit. Falha do provedor de e-mail não deve reverter o encerramento já confirmado.
+- A resposta HTTP permanece `204 No Content`; o cliente não deve depender de um relatório individualizado de cada registro tratado. A tela final apresenta a política geral de destinação dos dados.
+
+
+#### Destinação do professor, aceites e retenção financeira — decisões aprovadas em 23/11/2026
+
+- Dados cadastrais do professor (nome, razão social, CNPJ, telefone e demais PII): anonimização/remoção imediata no encerramento.
+- E-mail: manter somente até a tentativa de envio da confirmação solicitada após o commit; remover em seguida. Remover hash de senha e demais credenciais. Um registro técnico mínimo sem PII pode permanecer apenas para referências internas e deve ficar definitivamente bloqueado para autenticação.
+- Aceites legais: preservar apenas versão do documento e data/hora do aceite, como evidência mínima não identificável. Não preservar IP, user-agent ou identificadores adicionais sem justificativa específica.
+- Retenção financeira de 5 anos: cobranças pagas contam da confirmação efetiva do pagamento; cobranças canceladas contam do cancelamento, quando a conservação ainda for justificada; cobranças pendentes não iniciam automaticamente o prazo enquanto pendentes, devendo ser mantido apenas o necessário para representar a obrigação. Após liquidação ou cancelamento, aplica-se o marco correspondente.
+- Os prazos acima são política do produto para o MVP e não devem ser descritos como prazos legais universais.
+- Sessões: utilizar SessionRegistry integrado ao ciclo de autenticação do Spring Security para registrar e invalidar todas as sessões autenticadas, inclusive a atual. Expirar o cookie da resposta corrente. A solução em memória é válida para uma única instância; eventual implantação multi-instância exige revisão arquitetural, sem antecipar Redis/Spring Session distribuído no MVP.
+
 ## 4. Modelo e persistência
 
 Referência A14 v3.4:

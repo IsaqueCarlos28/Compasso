@@ -22,9 +22,9 @@ Esta sequência organiza o foco individual do desenvolvimento; não determina a 
 3. **Docker e conteinerização:** preparar Dockerfiles, Docker Compose, configuração por ambiente e validar a aplicação conteinerizada.
 4. **CD e preparação do deploy:** preparar build e publicação de artefatos versionados, pipeline, secrets/variáveis, health checks, smoke tests e procedimento de rollback.
 5. **Deploy de produção:** realizar somente na preparação para a apresentação e entrega do PI, conforme a SDA-010, mediante aprovação/acionamento explícito.
-6. **Desenvolvimento funcional do Frontend:** concentrar o foco individual no Frontend após a conclusão do Backend, consumindo a API concluída e disponibilizada.
+Esta trilha cobre exclusivamente o Backend. O desenvolvimento funcional do Frontend não é uma etapa deste plano; UX/UI, protótipos e planejamento visual podem continuar em paralelo, sem alterar a sequência técnica do Backend.
 
-Enquanto o Backend é finalizado, UX/UI, protótipos e planejamento visual do Frontend podem avançar em paralelo. Essa sequência não antecipa a implementação funcional das telas. Backend pronto para consumo pelo Frontend não significa publicação em produção; Docker e CD são preparados antes, e o deploy de produção permanece reservado à janela definida pela SDA-010.
+Backend pronto para consumo pelo Frontend não significa publicação em produção; Docker e CD são preparados nas etapas próprias, e o deploy de produção permanece reservado à janela definida pela SDA-010.
 
 ## 2. Princípios de execução
 
@@ -460,17 +460,28 @@ Escopo geral:
 
 **Objetivo:** implementar o encerramento coordenado da conta, respeitando retenção e obrigações legais.
 
-**Pré-condição obrigatória:** antes de implementar, revisar as regras de retenção, anonimização/exclusão e dependências entre módulos com base nas fontes normativas. Se houver lacuna ou ambiguidade, solicitar decisão; não inferir política legal.
+**Pré-condição documental:** concluída em 23/11/2026. As regras de retenção, anonimização e dependências foram revisadas; as decisões pendentes foram respondidas pelo responsável pelo projeto e devem ser refletidas nas fontes normativas. Não reabrir essas decisões durante a implementação sem evidência de conflito técnico ou nova autorização.
 
-Escopo após validação:
-- Exigir senha e confirmação explícita.
-- Coordenar os módulos envolvidos pela camada `application`.
-- Preservar registros sujeitos à retenção legal e aplicar as regras aprovadas.
-- Garantir atomicidade das alterações de domínio.
-- Invalidar a sessão após conclusão.
-- Solicitar e-mail de confirmação após a conclusão.
-- Manter o fluxo acessível mesmo com aceite legal pendente, conforme SPEC.
-- Testar autorização, isolamento, rollback, estado final e efeitos de sessão/notificação.
+**Decisões funcionais consolidadas (23/11/2026; D-016):**
+- Exigir senha e confirmação explícita; oferecer a exportação CSV antes da confirmação.
+- Encerrar a conta por operação transversal coordenada na camada `application`, sem exclusão física simplista.
+- Anonimizar imediatamente todos os alunos ainda identificáveis, ativos ou inativos, após a exportação e a confirmação do encerramento.
+- Para alunos ativos, aplicar primeiro os efeitos do RF15: cancelar aulas futuras, cancelar cobranças pendentes vinculadas a essas aulas e encerrar o plano; preservar cobranças pagas e demais cobranças conforme RF15.
+- Para alunos já inativos, não repetir efeitos de inativação; alunos já anonimizados permanecem assim.
+- Remover dados pessoais e textos livres identificáveis dos alunos; preservar somente registros históricos/financeiros mínimos e referências necessárias, sem identificação.
+- O prazo de 2 anos é limite máximo de conservação de dados cadastrais/histórico identificáveis, não obrigação de manter PII por todo o período. A anonimização pode ocorrer antes.
+- Preservar registros financeiros mínimos sem identificação por 5 anos: cobrança paga, a partir da confirmação efetiva do pagamento; cobrança cancelada, a partir do cancelamento, quando a conservação ainda for justificada; cobrança pendente, sem iniciar automaticamente o prazo enquanto permanecer pendente, preservando apenas o necessário para representar a obrigação. Ao ser liquidada ou cancelada, aplica-se o marco correspondente. Os prazos são política do produto, não afirmação de obrigação legal universal.
+- Despublicar/remover o perfil público, remover tokens de conta e invalidar todas as sessões ativas.
+- Garantir atomicidade das alterações de domínio; solicitar e-mail de confirmação após o commit, sem reverter o encerramento se o provedor falhar.
+- Manter o fluxo acessível mesmo com aceite legal pendente, conforme RF35/RF44.
+- Não implementar RF46 (automação/avisos de anonimização), Redis/Spring Session distribuído ou qualquer etapa funcional do Frontend nesta fase.
+
+**Escopo técnico a validar durante a implementação:**
+- Reutilizar Services públicos dos módulos e respeitar a ordem de locks/integridade já adotada pelo RF40; não acessar Repositories de outros módulos.
+- Implementar registro e invalidação de todas as sessões autenticadas com SessionRegistry integrado ao ciclo de autenticação do Spring Security; invalidar também a sessão atual e expirar o cookie da resposta corrente. A solução em memória atende a uma única instância; não adicionar Redis/Spring Session distribuído no MVP. Se houver múltiplas instâncias, reabrir a decisão arquitetural antes do deploy.
+- Anonimizar/remover imediatamente os dados cadastrais do professor (nome, razão social, CNPJ, telefone e demais PII); preservar o e-mail somente até a tentativa de envio da confirmação pós-commit e removê-lo em seguida, junto com hash de senha e demais credenciais. Manter o registro técnico mínimo da conta apenas quando necessário às referências internas, bloqueado definitivamente para autenticação.
+- Preservar dos aceites somente evidência mínima não identificável: versão do documento e data/hora do aceite, sem IP, user-agent ou outro identificador pessoal/técnico não justificado. Remover tokens e dados do perfil público.
+- Testar autorização, isolamento, rollback, estado final, concorrência, integridade referencial, sessões e falhas de notificação.
 
 **Critério de conclusão:** encerramento consistente e atômico, com retenções respeitadas, sessão invalidada e notificação solicitada; testes e revisão de segurança aprovados.
 
@@ -522,7 +533,7 @@ Manter este quadro atualizado ao final de cada etapa:
 | 2.4 | Concluída | PR #30 — consulta e publicação de perfil público; merge commit `a049a30c90a0eebc16020bbe1f09efcd261e6728`. | — |
 | 2.5 | Concluída | Integrada à `main` pela PR #33 (merge commit `0014fd754c77d93c7c2ec21811327a7ecc1234be`); CI Backend #152 aprovado antes da integração. | — |
 | 2.6 | Concluída | RF40 pré-requisito aprovado; RF44 integrada à `main` pela PR #32 (merge commit `ee59d0c116791fa7ebdb33eed0ffafa887d120fc`). Suíte completa local no HEAD integrado `5ae07cbae1cff7b7119e884a9a3e43f68832e4a2`: 31 classes, 350 testes aprovados, 0 falhas/erros/ignorados. CI Backend #156 aprovada no HEAD integrado; CI pós-merge no commit da `main`: execução #45272458363, OpenAPI e Backend PostgreSQL 17.11 aprovados. Validação E2E e manual Excel/LibreOffice concluída; limitações conhecidas permanecem registradas na PR #32. | — |
-| 2.7 | Não iniciada | — | — |
+| 2.7 | Em análise | Consolidação documental e decisões funcionais aprovadas em 23/11/2026; branch `docs/backend-fase-2-7-politica-encerramento`. | Iniciar implementação backend após concluir a sincronização das SPECs e revisar os pontos técnicos ainda abertos. |
 | 2.8 | Não iniciada | — | — |
 
 Estados permitidos: **Não iniciada**, **Em análise**, **Em implementação**, **Em QA**, **Aguardando decisão**, **Concluída** e **Bloqueada**.
