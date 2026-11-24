@@ -40,6 +40,7 @@ import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import br.com.compasso.usuario.service.UsuarioService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Predicate;
@@ -69,6 +70,7 @@ public class AgendaService {
     private final AlunoService alunoService;
     private final ModalidadeAulaService modalidadeAulaService;
     private final GeracaoCobrancaService geracaoCobrancaService;
+    private final UsuarioService usuarioService;
     private final Clock clock;
     private final EntityManager entityManager;
 
@@ -77,6 +79,7 @@ public class AgendaService {
             AlunoService alunoService,
             ModalidadeAulaService modalidadeAulaService,
             GeracaoCobrancaService geracaoCobrancaService,
+            UsuarioService usuarioService,
             Clock clock,
             EntityManager entityManager) {
         this.aulaRepository = aulaRepository;
@@ -84,6 +87,7 @@ public class AgendaService {
         this.alunoService = alunoService;
         this.modalidadeAulaService = modalidadeAulaService;
         this.geracaoCobrancaService = geracaoCobrancaService;
+        this.usuarioService = usuarioService;
         this.clock = clock;
         this.entityManager = entityManager;
     }
@@ -130,8 +134,9 @@ public class AgendaService {
      */
     @Transactional
     public AulaCreationResult criar(UUID usuarioId, AulaCreateRequest requisicao) {
+        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        // Ordem de bloqueios: aluno → plano → aula → cobrança.
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, requisicao.alunoId());
         if (!aluno.isAtivo()) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novas aulas.");
@@ -178,6 +183,8 @@ public class AgendaService {
 
     @Transactional
     public Aula editar(UUID usuarioId, UUID aulaId, AulaPatchRequest patch) {
+        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aula atual = buscarDoProfessor(professor.getId(), aulaId);
         recusarCancelada(atual);
@@ -235,13 +242,13 @@ public class AgendaService {
 
     @Transactional
     public Aula remarcar(UUID usuarioId, UUID aulaId, RemarcacaoRequest requisicao) {
+        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         // Consulta apenas o aluno: não carregue Aula antes dos locks, pois outra
         // transação pode alterar/cancelar a linha enquanto esta aguarda o plano.
         UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
         validarPeriodo(requisicao.inicioEm(), requisicao.fimEm());
-
-        // Ordem de bloqueios: aluno → plano → aula → cobrança.
         alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
         geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
 
@@ -278,11 +285,12 @@ public class AgendaService {
 
     @Transactional
     public void cancelar(UUID usuarioId, UUID aulaId) {
+        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         // Consulta apenas o aluno: não carregue Aula antes dos locks, pois outra
         // transação pode alterar/cancelar a linha enquanto esta aguarda o plano.
         UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
-        // Ordem de bloqueios: aluno → plano → aula → cobrança.
         alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
         geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
 
@@ -298,9 +306,10 @@ public class AgendaService {
 
     @Transactional
     public Aula registrarStatus(UUID usuarioId, UUID aulaId, AulaStatusPatchRequest requisicao) {
+        // Ordem de bloqueios: conta → aluno → aula (sem plano/cobrança neste fluxo).
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
-        // Ordem de bloqueios: aluno → plano → aula → cobrança (sem plano/cobrança neste fluxo).
         alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
 
         Aula aula = buscarParaAtualizacao(professor.getId(), aulaId);
