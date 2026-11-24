@@ -310,6 +310,8 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
     @Test
     void falhaNaInvalidacaoDeSessoesNaoImpedeTentativaDeEmailDeConfirmacao() throws Exception {
         ContaTeste conta = contaAutenticada();
+        UUID usuarioId = jdbcTemplate.queryForObject(
+                "SELECT id_usuario FROM usuario WHERE email = ?", UUID.class, conta.email());
 
         doThrow(new RuntimeException("falha simulada no SessionRegistry"))
                 .when(sessionRegistry).getAllPrincipals();
@@ -321,10 +323,7 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         verify(emailSender).enviar(any(EmailMessage.class));
 
         Boolean encerrada = jdbcTemplate.queryForObject(
-                "SELECT encerrada_em IS NOT NULL FROM usuario WHERE email = ?",
-                Boolean.class, "encerrado-" + jdbcTemplate.queryForObject(
-                        "SELECT id_usuario FROM usuario WHERE email LIKE 'encerrado-%@conta-encerrada.invalid' ORDER BY criado_em DESC LIMIT 1",
-                        UUID.class) + "@conta-encerrada.invalid");
+                "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, usuarioId);
         assertThat(encerrada).isTrue();
     }
 
