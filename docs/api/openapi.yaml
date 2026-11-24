@@ -416,16 +416,26 @@ paths:
     get:
       tags: [Alunos]
       summary: Consultar histórico de aulas do aluno
+      description: "Paginação D-API: page/size padrão 0/20 (size máx. 100). sort no formato campo,direcao; campos permitidos: id, inicioEm, fimEm, status; padrão inicioEm,desc; desempate estável por id quando ausente."
       operationId: getAlunoAulas
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
       responses:
         '200':
           description: Histórico paginado.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Page' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      content:
+                        type: array
+                        items: { $ref: '#/components/schemas/Aula' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /alunos/{alunoId}/inativacao:
@@ -887,6 +897,7 @@ paths:
     get:
       tags: [Financeiro]
       summary: Listar cobranças e filtrar por mês, status e aluno
+      description: "Paginação D-API: page/size padrão 0/20 (size máx. 100). sort no formato campo,direcao; campos permitidos: id, vencimentoEm, periodoInicio, periodoFim, valor, status; padrão id,asc; desempate estável por id quando ausente."
       operationId: listCobrancas
       parameters:
         - name: mes
@@ -901,6 +912,7 @@ paths:
           schema: { type: string, format: uuid }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
       responses:
         '200':
           description: Cobranças paginadas.
