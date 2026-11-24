@@ -22,7 +22,7 @@ describe('AgendaPage - filtragem pelo dia e horário local', () => {
     vi.stubEnv('TZ', 'America/Sao_Paulo')
     const localDate = '2026-11-23'
 
-    const { rerender } = render(
+    const { unmount } = render(
       <AgendaPage
         lessons={[lesson]}
         initialDate={localDate}
@@ -34,7 +34,8 @@ describe('AgendaPage - filtragem pelo dia e horário local', () => {
     expect(screen.getByRole('button', { name: /Aluno Fuso.*Abrir detalhes/i })).toBeInTheDocument()
     expect(screen.getByText('22:00 - 23:00')).toBeInTheDocument()
 
-    rerender(
+    unmount()
+    render(
       <AgendaPage
         lessons={[lesson]}
         initialDate="2026-11-24"
