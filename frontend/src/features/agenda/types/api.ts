@@ -69,3 +69,31 @@ export interface AulaCreationResultApi {
   totalCriadas: number
   totalCobrancasPrevistas: number
 }
+
+export interface AulaPatchApi {
+  modalidadeId?: string
+  inicioEm?: string
+  fimEm?: string
+  observacoes?: string | null
+}
+
+export interface AulaRemarcacaoApi {
+  inicioEm: string
+  fimEm: string
+}
+
+export interface AulaStatusPatchApi {
+  status: 'AGENDADA' | 'DADA' | 'FALTA'
+}
+
+export interface CobrancaCancelamentoApi {
+  status: 'PENDENTE' | 'PAGO' | 'CANCELADO'
+  valor: number
+  vencimentoEm: string
+}
+
+export interface AulaCancelamentoPreviewApi {
+  aulaId: string
+  status: AgendaLessonStatus
+  cobranca: CobrancaCancelamentoApi | null
+}

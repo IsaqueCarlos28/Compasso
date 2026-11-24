@@ -20,6 +20,10 @@ interface LessonCreatePanelProps {
   initialDate: string
   onClose: () => void
   onCreated: () => void
+  initialAluno?: AlunoResumoApi | null
+  initialModalidadeId?: string | null
+  title?: string
+  description?: string
 }
 
 interface FormErrors {
@@ -120,11 +124,19 @@ function validate(form: {
   return errors
 }
 
-export function LessonCreatePanel({ initialDate, onClose, onCreated }: LessonCreatePanelProps) {
+export function LessonCreatePanel({
+  initialDate,
+  onClose,
+  onCreated,
+  initialAluno = null,
+  initialModalidadeId = null,
+  title = 'Criar aula ou série semanal',
+  description = 'Preencha os dados, gere a prévia e confirme a criação.',
+}: LessonCreatePanelProps) {
   const titleId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
-  const [alunoId, setAlunoId] = useState('')
-  const [modalidadeId, setModalidadeId] = useState('')
+  const [alunoId, setAlunoId] = useState(initialAluno?.id ?? '')
+  const [modalidadeId, setModalidadeId] = useState(initialModalidadeId ?? '')
   const [data, setData] = useState(initialDate)
   const [inicio, setInicio] = useState('09:00')
   const [fim, setFim] = useState('10:00')
@@ -178,14 +190,20 @@ export function LessonCreatePanel({ initialDate, onClose, onCreated }: LessonCre
     try {
       const response = await listAlunos({ page, size: 20, nome: nome || undefined, ativo: true })
       if (requestId !== alunosRequestRef.current) return
-      setAlunos((current) => (append ? [...current, ...response.content] : response.content))
+      setAlunos((current) => {
+        const base = append ? [...current, ...response.content] : response.content
+        if (!append && initialAluno && !base.some((a) => a.id === initialAluno.id)) {
+          return [initialAluno, ...base]
+        }
+        return base
+      })
       setAlunosPage(response.page)
       setAlunosLast(response.last)
     } catch (err) {
       if (requestId !== alunosRequestRef.current) return
       setAlunosError(getErrorMessage(err))
       if (!append) {
-        setAlunos([])
+        setAlunos(initialAluno ? [initialAluno] : [])
         setAlunosLast(true)
       }
     } finally {
@@ -320,11 +338,9 @@ export function LessonCreatePanel({ initialDate, onClose, onCreated }: LessonCre
             Nova aula
           </p>
           <h3 id={titleId} className="text-lg font-semibold">
-            Criar aula ou série semanal
+            {title}
           </h3>
-          <p className="text-sm text-[var(--muted)]">
-            Preencha os dados, gere a prévia e confirme a criação.
-          </p>
+          <p className="text-sm text-[var(--muted)]">{description}</p>
         </div>
         <Button ref={closeRef} variant="secondary" onClick={onClose}>
           Fechar
