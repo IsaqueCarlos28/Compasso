@@ -9,6 +9,7 @@ import { agendaIndicatorsFixture } from './data/fixtures'
 import { useAgendaLessons } from './hooks/useAgendaLessons'
 import type { AgendaIndicator, AgendaLesson, AgendaViewMode } from './types'
 import { getTodayISODate, getWeekDays, isSameISODate, movePeriod } from './utils/date'
+import { getLessonDate } from './utils/lessons'
 
 export interface AgendaPageProps {
   lessons?: AgendaLesson[]
@@ -92,7 +93,7 @@ export function AgendaPage({
 
   const visibleDates = view === 'week' ? getWeekDays(selectedDate) : [selectedDate]
   const visibleLessons = lessons.filter((lesson) =>
-    visibleDates.some((date) => isSameISODate(date, lesson.inicioEm.slice(0, 10))),
+    visibleDates.some((date) => isSameISODate(date, getLessonDate(lesson))),
   )
 
   const loadError = error ? getLoadErrorMessage(error) : null
