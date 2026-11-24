@@ -624,6 +624,7 @@ paths:
           schema: { $ref: '#/components/schemas/StatusAula' }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
       responses:
         '200':
           description: Aulas no intervalo.
@@ -1147,8 +1148,8 @@ components:
     Sort:
       name: sort
       in: query
-      description: Campo permitido pelo endpoint e direção asc ou desc. Padrão id,asc; UUID é desempate secundário quando o campo principal difere.
-      schema: { type: string, default: 'id,asc', example: 'nome,asc' }
+      description: Campo permitido pelo endpoint e direção asc ou desc no formato campo,direcao. Campos ordenáveis e ordenação padrão são definidos por operação; UUID é desempate secundário estável quando o campo principal difere.
+      schema: { type: string, example: 'id,asc' }
     AlunoId:
       name: alunoId
       in: path
