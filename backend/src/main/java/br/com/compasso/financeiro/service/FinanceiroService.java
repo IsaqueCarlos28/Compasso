@@ -43,6 +43,7 @@ import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.uuid.UuidV7;
 import br.com.compasso.usuario.service.AutenticacaoService;
+import br.com.compasso.usuario.service.UsuarioService;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
 import br.com.compasso.shared.web.PageResponse;
@@ -63,6 +64,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
     private final PlanoPagamentoRepository planoRepository;
     private final CobrancaRepository cobrancaRepository;
     private final AutenticacaoService autenticacaoService;
+    private final UsuarioService usuarioService;
     private final Clock clock;
     private final EntityManager entityManager;
 
@@ -71,6 +73,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
             PlanoPagamentoRepository planoRepository,
             CobrancaRepository cobrancaRepository,
             AutenticacaoService autenticacaoService,
+            UsuarioService usuarioService,
             Clock clock,
             EntityManager entityManager) {
         this.professorService = professorService;
@@ -78,14 +81,16 @@ public class FinanceiroService implements GeracaoCobrancaService {
         this.planoRepository = planoRepository;
         this.cobrancaRepository = cobrancaRepository;
         this.autenticacaoService = autenticacaoService;
+        this.usuarioService = usuarioService;
         this.clock = clock;
         this.entityManager = entityManager;
     }
 
     @Transactional
     public PlanoResponse criar(UUID usuarioId, UUID alunoId, PlanoCreateRequest requisicao) {
+        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        // Ordem de bloqueios: aluno → plano → aula → cobrança.
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, alunoId);
         if (!aluno.isAtivo()) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novos planos.");
@@ -158,6 +163,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public PlanoResponse atualizar(UUID usuarioId, UUID planoId, PlanoPatchRequest patch) {
+        // Ordem de bloqueios: conta → plano.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
@@ -223,6 +230,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public void encerrar(UUID usuarioId, UUID planoId) {
+        // Ordem de bloqueios: conta → plano.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
@@ -291,13 +300,15 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public CobrancaResponse baixar(UUID usuarioId, UUID cobrancaId, CobrancaBaixaRequest requisicao) {
+        // Ordem de bloqueios: conta → plano → aula → cobrança.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
 
         // Step 1: Busca cobrança para obter plano/aula (escopo do professor).
         Cobranca cobrancaInicial = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
-        // Step 2: Lock do plano primeiro (ordem de aplicação: Plano → Aula → Cobrança).
+        // Step 2: Lock do plano primeiro (ordem de aplicação: conta → plano → aula → cobrança).
         planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
@@ -330,13 +341,15 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public void cancelar(UUID usuarioId, UUID cobrancaId) {
+        // Ordem de bloqueios: conta → plano → aula → cobrança.
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
 
         // Step 1: Busca cobrança para obter plano/aula (escopo do professor).
         Cobranca cobrancaInicial = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
-        // Step 2: Lock do plano primeiro (ordem de aplicação: Plano → Aula → Cobrança).
+        // Step 2: Lock do plano primeiro (ordem de aplicação: conta → plano → aula → cobrança).
         planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
@@ -376,7 +389,15 @@ public class FinanceiroService implements GeracaoCobrancaService {
     }
 
     private void gerarCobrancasMensaisParaPlano(UUID planoId, UUID professorId, LocalDate hoje) {
-        // Lock plano first (order: Plano → Aula → Cobrança)
+        // Rotina automática: serializa com encerramento de conta (RF44) sem aplicar a guarda 409
+        // de endpoints do professor. Ordem: conta → plano → cobrança.
+        Professor professor = professorService.obterPorId(professorId);
+        br.com.compasso.usuario.entity.Usuario usuario = usuarioService.obterPorIdParaAtualizacao(professor.getIdUsuario());
+        if (usuario.isContaEncerrada()) {
+            return;
+        }
+
+        // Lock plano after conta (order: conta → plano → cobrança)
         PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professorId).orElse(null);
         if (plano == null || plano.getEncerradoEm() != null || plano.getPeriodicidade() != PeriodicidadePlano.MENSAL) {
             return;

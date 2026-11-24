@@ -74,6 +74,11 @@ public class ProfessorService {
         return professorRepository.existsByCnpj(cnpj);
     }
 
+    @Transactional(readOnly = true)
+    public boolean isContaEncerrada(UUID professorId) {
+        return professorRepository.isContaEncerradaPorProfessorId(professorId);
+    }
+
     @Transactional
     public Professor criar(UUID idUsuario, String nome, String razaoSocial, String cnpj, String emailContato,
             String telefoneContato) {
