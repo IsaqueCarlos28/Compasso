@@ -913,7 +913,9 @@ paths:
                       content:
                         type: array
                         items: { $ref: '#/components/schemas/Cobranca' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /cobrancas/{cobrancaId}:
     parameters:
       - name: cobrancaId
@@ -1066,6 +1068,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /publico/perfil/publicacao:
     post:
@@ -1093,6 +1096,7 @@ paths:
               schema: { $ref: '#/components/schemas/PublicProfile' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /publico/indicadores:
@@ -1465,7 +1469,7 @@ components:
       additionalProperties: false
       required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
-        slug: { type: string, minLength: 1, maxLength: 120, not: { enum: [perfil] }, description: "Slug público único. O valor 'perfil' é reservado por conflitar com rota administrativa fixa; a comparação considera o valor após remoção de espaços nas extremidades e diferencia maiúsculas e minúsculas." }
+        slug: { type: string, minLength: 1, maxLength: 120, not: { enum: [perfil, indicadores] }, description: "Slug público único. Os valores 'perfil' e 'indicadores' são reservados por conflitarem com rotas fixas sob /api/v1/publico; a comparação considera o valor após remoção de espaços nas extremidades e diferencia maiúsculas e minúsculas." }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
@@ -1535,27 +1539,36 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
       description: Sessão válida, mas operação não permitida.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     NotFound:
       description: Recurso inexistente ou pertencente a outro professor.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
       description: Conflito com o estado atual ou regra de negócio.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     InternalServerError:
       description: Erro interno inesperado.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     TooManyRequests:
       description: Limite específico do fluxo excedido.
       headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
         Retry-After: { schema: { type: integer } }
       content:
         application/problem+json:
