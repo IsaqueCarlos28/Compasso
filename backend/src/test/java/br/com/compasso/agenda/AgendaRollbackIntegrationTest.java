@@ -140,4 +140,40 @@ class AgendaRollbackIntegrationTest extends AbstractAgendaIntegrationTest {
         assertThat(cobrancaDepois.periodoFim()).isEqualTo(cobrancaAntes.periodoFim());
         assertThat(cobrancaDepois.vencimentoEm()).isEqualTo(cobrancaAntes.vencimentoEm());
     }
+
+    @Test
+    void edicaoComMudancaDeDataFazRollbackIntegralQuandoFalhaAjusteFinanceiro() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, "Ana Souza");
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID modalidadeId = criarModalidade(professorId, "Pilates");
+        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+                "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
+        UUID aulaId = UUID.fromString(criacao.get("aulas").get(0).get("id").asText());
+        CobrancaAula cobrancaAntes = cobrancaDaAula(aulaId).orElseThrow();
+
+        doThrow(new RuntimeException("falha simulada no ajuste financeiro da edicao"))
+                .when(geracaoCobrancaService)
+                .ajustarCobrancaPendentePorAula(any(), any(), any(), any());
+
+        patchMerge(CAMINHO_AULAS + "/" + aulaId, Map.of(
+                "inicioEm", "2026-02-17T10:00:00-03:00",
+                "fimEm", "2026-02-17T11:00:00-03:00"), conta)
+                .andExpect(status().is5xxServerError());
+
+        LocalDate dataInicioAula = jdbcTemplate.queryForObject("""
+                SELECT (inicio_em AT TIME ZONE 'America/Sao_Paulo')::date
+                  FROM aula WHERE id_aula = ?
+                """, LocalDate.class, aulaId);
+        assertThat(dataInicioAula).isEqualTo(LocalDate.of(2026, 2, 10));
+
+        CobrancaAula cobrancaDepois = cobrancaDaAula(aulaId).orElseThrow();
+        assertThat(cobrancaDepois.status()).isEqualTo(cobrancaAntes.status());
+        assertThat(cobrancaDepois.periodoInicio()).isEqualTo(cobrancaAntes.periodoInicio());
+        assertThat(cobrancaDepois.periodoFim()).isEqualTo(cobrancaAntes.periodoFim());
+        assertThat(cobrancaDepois.vencimentoEm()).isEqualTo(cobrancaAntes.vencimentoEm());
+    }
 }
