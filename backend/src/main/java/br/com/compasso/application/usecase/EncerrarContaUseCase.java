@@ -153,7 +153,7 @@ public class EncerrarContaUseCase {
         }
 
         // A tentativa de confirmação não pode depender do sucesso da invalidação das sessões.
-        enviarConfirmacaoERemoverEmail(emailConfirmacao);
+        enviarConfirmacao(emailConfirmacao);
     }
 
     private void invalidarSessoes(UUID usuarioId) {
@@ -166,7 +166,7 @@ public class EncerrarContaUseCase {
         }
     }
 
-    private void enviarConfirmacaoERemoverEmail(String emailConfirmacao) {
+    private void enviarConfirmacao(String emailConfirmacao) {
         if (emailConfirmacao == null || emailConfirmacao.isBlank()) {
             return;
         }
