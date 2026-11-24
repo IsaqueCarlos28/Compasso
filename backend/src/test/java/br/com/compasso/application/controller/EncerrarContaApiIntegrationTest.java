@@ -308,6 +308,27 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void falhaNaInvalidacaoDeSessoesNaoImpedeTentativaDeEmailDeConfirmacao() throws Exception {
+        ContaTeste conta = contaAutenticada();
+
+        doThrow(new RuntimeException("falha simulada no SessionRegistry"))
+                .when(sessionRegistry).getAllPrincipals();
+        clearInvocations(emailSender);
+
+        postJson(CAMINHO, Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        verify(emailSender).enviar(any(EmailMessage.class));
+
+        Boolean encerrada = jdbcTemplate.queryForObject(
+                "SELECT encerrada_em IS NOT NULL FROM usuario WHERE email = ?",
+                Boolean.class, "encerrado-" + jdbcTemplate.queryForObject(
+                        "SELECT id_usuario FROM usuario WHERE email LIKE 'encerrado-%@conta-encerrada.invalid' ORDER BY criado_em DESC LIMIT 1",
+                        UUID.class) + "@conta-encerrada.invalid");
+        assertThat(encerrada).isTrue();
+    }
+
+    @Test
     void falhaNoEnvioDeEmailNaoReverteEncerramentoERemoveEmail() throws Exception {
         ContaTeste conta = contaAutenticada();
         UUID usuarioId = jdbcTemplate.queryForObject("SELECT id_usuario FROM usuario WHERE email = ?",
