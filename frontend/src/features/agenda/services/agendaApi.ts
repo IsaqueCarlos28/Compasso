@@ -3,9 +3,13 @@ import type { AgendaLessonStatus } from '../types'
 import type {
   AlunoResumoApi,
   AulaApi,
+  AulaCancelamentoPreviewApi,
   AulaCreateApi,
   AulaCreationPreviewApi,
   AulaCreationResultApi,
+  AulaPatchApi,
+  AulaRemarcacaoApi,
+  AulaStatusPatchApi,
   ListAulasParams,
   ModalidadeResumoApi,
   PageResponse,
@@ -93,6 +97,44 @@ export async function previewAulaCreation(payload: AulaCreateApi): Promise<AulaC
 export async function createAulas(payload: AulaCreateApi): Promise<AulaCreationResultApi> {
   return apiRequest<AulaCreationResultApi>('/aulas', {
     method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function patchAula(aulaId: string, payload: AulaPatchApi): Promise<AulaApi> {
+  return apiRequest<AulaApi>(`/aulas/${encodeURIComponent(aulaId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function rescheduleAula(aulaId: string, payload: AulaRemarcacaoApi): Promise<AulaApi> {
+  return apiRequest<AulaApi>(`/aulas/${encodeURIComponent(aulaId)}/remarcacao`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function previewAulaCancellation(aulaId: string): Promise<AulaCancelamentoPreviewApi> {
+  return apiRequest<AulaCancelamentoPreviewApi>(
+    `/aulas/${encodeURIComponent(aulaId)}/cancelamento/previa`,
+  )
+}
+
+export async function cancelAula(aulaId: string): Promise<void> {
+  await apiRequest<void>(`/aulas/${encodeURIComponent(aulaId)}/cancelamento`, {
+    method: 'POST',
+  })
+}
+
+export async function updateAulaStatus(
+  aulaId: string,
+  payload: AulaStatusPatchApi,
+): Promise<AulaApi> {
+  return apiRequest<AulaApi>(`/aulas/${encodeURIComponent(aulaId)}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/merge-patch+json' },
     body: JSON.stringify(payload),
   })
 }

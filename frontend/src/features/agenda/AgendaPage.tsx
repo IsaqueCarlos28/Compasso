@@ -9,6 +9,7 @@ import { WeekView } from './components/WeekView'
 import { agendaIndicatorsFixture } from './data/fixtures'
 import { useAgendaLessons } from './hooks/useAgendaLessons'
 import type { AgendaIndicator, AgendaLesson, AgendaViewMode } from './types'
+import type { AlunoResumoApi } from './types/api'
 import { getTodayISODate, getWeekDays, isSameISODate, movePeriod } from './utils/date'
 import { getLessonDate } from './utils/lessons'
 
@@ -61,6 +62,10 @@ export function AgendaPage({
   const [view, setView] = useState<AgendaViewMode>(() => initialView ?? getResponsiveDefaultView())
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [createPrefill, setCreatePrefill] = useState<{
+    aluno: AlunoResumoApi
+    modalidadeId: string
+  } | null>(null)
 
   const { lessons, isLoading, isRefreshing, error, refetch } = useAgendaLessons({
     date: selectedDate,
@@ -115,6 +120,7 @@ export function AgendaPage({
         onCreateLesson={
           !isStaticMode
             ? () => {
+                setCreatePrefill(null)
                 setIsCreateOpen(true)
                 setSelectedLessonId(null)
               }
@@ -131,8 +137,20 @@ export function AgendaPage({
       {isCreateOpen && !isStaticMode ? (
         <LessonCreatePanel
           initialDate={selectedDate}
-          onClose={() => setIsCreateOpen(false)}
+          initialAluno={createPrefill?.aluno ?? null}
+          initialModalidadeId={createPrefill?.modalidadeId ?? null}
+          title={createPrefill ? 'Criar reposição' : 'Criar aula ou série semanal'}
+          description={
+            createPrefill
+              ? 'Crie uma nova aula de reposição. Esta aula não terá vínculo com a aula original.'
+              : 'Preencha os dados, gere a prévia e confirme a criação.'
+          }
+          onClose={() => {
+            setIsCreateOpen(false)
+            setCreatePrefill(null)
+          }}
           onCreated={() => {
+            setCreatePrefill(null)
             refetch()
           }}
         />
@@ -195,6 +213,20 @@ export function AgendaPage({
           onClose={() => setSelectedLessonId(null)}
           staticLesson={
             isStaticMode ? lessons.find((lesson) => lesson.id === selectedLessonId) : undefined
+          }
+          onLessonMutated={!isStaticMode ? refetch : undefined}
+          onRequestReposicao={
+            !isStaticMode
+              ? (lesson) => {
+                  if (!lesson.alunoId || !lesson.modalidadeId) return
+                  setCreatePrefill({
+                    aluno: { id: lesson.alunoId, nome: lesson.alunoNome },
+                    modalidadeId: lesson.modalidadeId,
+                  })
+                  setSelectedLessonId(null)
+                  setIsCreateOpen(true)
+                }
+              : undefined
           }
         />
       ) : null}
