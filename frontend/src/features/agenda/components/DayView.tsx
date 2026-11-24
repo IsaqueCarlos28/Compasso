@@ -32,7 +32,9 @@ export function DayView({ selectedDate, lessons, onSelectLesson, selectedLessonI
 
       <div className="space-y-3" aria-label={`Agenda diária de ${formatDateLong(selectedDate)}`}>
         {hours.map((hour) => {
-          const lessonsAtHour = dayLessons.filter((lesson) => getLessonTime(lesson.inicioEm).slice(0, 2) === hour.slice(0, 2))
+          const lessonsAtHour = dayLessons.filter(
+            (lesson) => getLessonTime(lesson.inicioEm).slice(0, 2) === hour.slice(0, 2),
+          )
           return (
             <div
               key={hour}

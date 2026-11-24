@@ -3,7 +3,11 @@ import { Badge, Button, Notice } from '../../../components/ui'
 import type { ApiError } from '../../../types/api'
 import { fetchLessonDetails } from '../hooks/useAgendaLessons'
 import type { AgendaLesson } from '../types'
-import { formatLessonTimeRange, LESSON_STATUS_LABELS, LESSON_STATUS_VARIANTS } from '../utils/lessons'
+import {
+  formatLessonTimeRange,
+  LESSON_STATUS_LABELS,
+  LESSON_STATUS_VARIANTS,
+} from '../utils/lessons'
 
 interface LessonDetailsPanelProps {
   lessonId: string
@@ -15,7 +19,10 @@ function getErrorMessage(error: unknown): { title: string; message: string } {
   const apiError = error as Partial<ApiError> | null
   const status = apiError?.status
   if (status === 404) {
-    return { title: 'Aula não encontrada', message: 'A aula selecionada não foi encontrada ou não está mais disponível.' }
+    return {
+      title: 'Aula não encontrada',
+      message: 'A aula selecionada não foi encontrada ou não está mais disponível.',
+    }
   }
   if (status === 401 || status === 403) {
     return {
@@ -86,10 +93,7 @@ export function LessonDetailsPanel({ lessonId, onClose, staticLesson }: LessonDe
   const errorInfo = error ? getErrorMessage(error) : null
 
   return (
-    <aside
-      aria-labelledby="detalhes-aula-titulo"
-      className="card p-5 sm:p-6"
-    >
+    <aside aria-labelledby="detalhes-aula-titulo" className="card p-5 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <h3 id="detalhes-aula-titulo" className="text-lg font-semibold">
@@ -103,7 +107,9 @@ export function LessonDetailsPanel({ lessonId, onClose, staticLesson }: LessonDe
       </div>
 
       <div className="mt-4" aria-live="polite">
-        {isLoading ? <p className="text-sm text-[var(--muted)]">Carregando detalhes da aula...</p> : null}
+        {isLoading ? (
+          <p className="text-sm text-[var(--muted)]">Carregando detalhes da aula...</p>
+        ) : null}
 
         {!isLoading && errorInfo ? (
           <Notice variant="error" title={errorInfo.title}>
@@ -114,15 +120,21 @@ export function LessonDetailsPanel({ lessonId, onClose, staticLesson }: LessonDe
         {!isLoading && !error && lesson ? (
           <dl className="grid gap-4 sm:grid-cols-2">
             <div>
-              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">Aluno</dt>
+              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
+                Aluno
+              </dt>
               <dd className="mt-1 text-sm text-[var(--ink)]">{lesson.alunoNome}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">Modalidade</dt>
+              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
+                Modalidade
+              </dt>
               <dd className="mt-1 text-sm text-[var(--ink)]">{lesson.modalidade}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">Início</dt>
+              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
+                Início
+              </dt>
               <dd className="mt-1 text-sm text-[var(--ink)]">{formatDateTime(lesson.inicioEm)}</dd>
             </div>
             <div>
@@ -130,18 +142,28 @@ export function LessonDetailsPanel({ lessonId, onClose, staticLesson }: LessonDe
               <dd className="mt-1 text-sm text-[var(--ink)]">{formatDateTime(lesson.fimEm)}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">Horário</dt>
+              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
+                Horário
+              </dt>
               <dd className="mt-1 text-sm text-[var(--ink)]">{formatLessonTimeRange(lesson)}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">Status</dt>
+              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
+                Status
+              </dt>
               <dd className="mt-1">
-                <Badge variant={LESSON_STATUS_VARIANTS[lesson.status]}>{LESSON_STATUS_LABELS[lesson.status]}</Badge>
+                <Badge variant={LESSON_STATUS_VARIANTS[lesson.status]}>
+                  {LESSON_STATUS_LABELS[lesson.status]}
+                </Badge>
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">Observações</dt>
-              <dd className="mt-1 text-sm text-[var(--ink)]">{lesson.observacoes?.trim() || 'Sem observações.'}</dd>
+              <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
+                Observações
+              </dt>
+              <dd className="mt-1 text-sm text-[var(--ink)]">
+                {lesson.observacoes?.trim() || 'Sem observações.'}
+              </dd>
             </div>
           </dl>
         ) : null}

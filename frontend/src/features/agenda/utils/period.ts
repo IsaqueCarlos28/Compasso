@@ -20,7 +20,10 @@ function toLocalRFC3339(date: string, hour: number, minute: number, second: numb
   return `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}T${pad(local.getHours())}:${pad(local.getMinutes())}:${pad(local.getSeconds())}${offset}`
 }
 
-export function getPeriodRange(date: string, view: AgendaViewMode): { inicio: string; fim: string } {
+export function getPeriodRange(
+  date: string,
+  view: AgendaViewMode,
+): { inicio: string; fim: string } {
   if (view === 'day') {
     return { inicio: toLocalRFC3339(date, 0, 0, 0), fim: toLocalRFC3339(date, 23, 59, 59) }
   }

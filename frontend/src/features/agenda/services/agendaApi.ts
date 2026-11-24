@@ -1,6 +1,12 @@
 import { apiRequest } from '../../../services/api'
 import type { AgendaLessonStatus } from '../types'
-import type { AlunoResumoApi, AulaApi, ListAulasParams, ModalidadeResumoApi, PageResponse } from '../types/api'
+import type {
+  AlunoResumoApi,
+  AulaApi,
+  ListAulasParams,
+  ModalidadeResumoApi,
+  PageResponse,
+} from '../types/api'
 
 function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
   const search = new URLSearchParams()

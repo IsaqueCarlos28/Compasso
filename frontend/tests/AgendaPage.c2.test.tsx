@@ -37,7 +37,10 @@ function mockMatchMedia(matches: boolean) {
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   } as unknown as MediaQueryList
-  vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => mql))
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockImplementation(() => mql),
+  )
 }
 
 function page<T>(content: T[]) {
@@ -74,7 +77,9 @@ afterEach(() => {
 })
 
 function renderApiAgenda(props?: Partial<Parameters<typeof AgendaPage>[0]>) {
-  return render(<AgendaPage initialDate="2026-11-23" today="2026-11-23" initialView="week" {...props} />)
+  return render(
+    <AgendaPage initialDate="2026-11-23" today="2026-11-23" initialView="week" {...props} />,
+  )
 }
 
 describe('AgendaPage - C2 integração', () => {
@@ -103,7 +108,9 @@ describe('AgendaPage - C2 integração', () => {
     const user = userEvent.setup()
     renderApiAgenda({ initialView: 'week' })
 
-    await waitFor(() => expect(screen.getByRole('table', { name: 'Agenda semanal' })).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByRole('table', { name: 'Agenda semanal' })).toBeInTheDocument(),
+    )
     await user.click(screen.getByRole('button', { name: 'Dia' }))
     expect(screen.getByRole('heading', { name: 'Dia' })).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: 'Agenda semanal' })).not.toBeInTheDocument()
@@ -142,7 +149,9 @@ describe('AgendaPage - C2 integração', () => {
 
   it('exibe erro de consulta e permite tentar novamente', async () => {
     const user = userEvent.setup()
-    mockedApi.listAulas.mockRejectedValueOnce(Object.assign(new Error('falha'), { status: 500, problem: null }))
+    mockedApi.listAulas.mockRejectedValueOnce(
+      Object.assign(new Error('falha'), { status: 500, problem: null }),
+    )
     mockedApi.listAulas.mockResolvedValueOnce(page([AULA_1]))
 
     renderApiAgenda({ initialView: 'day' })
@@ -165,7 +174,9 @@ describe('AgendaPage - C2 integração', () => {
 
   it('trata aula não encontrada nos detalhes sem quebrar a agenda', async () => {
     const user = userEvent.setup()
-    mockedApi.getAula.mockRejectedValueOnce(Object.assign(new Error('not found'), { status: 404, problem: null }))
+    mockedApi.getAula.mockRejectedValueOnce(
+      Object.assign(new Error('not found'), { status: 404, problem: null }),
+    )
     renderApiAgenda({ initialView: 'day', initialDate: '2026-11-23' })
     await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
 
@@ -175,15 +186,21 @@ describe('AgendaPage - C2 integração', () => {
   })
 
   it('trata erro de autenticação/autorização na consulta', async () => {
-    mockedApi.listAulas.mockRejectedValueOnce(Object.assign(new Error('unauthorized'), { status: 401, problem: null }))
+    mockedApi.listAulas.mockRejectedValueOnce(
+      Object.assign(new Error('unauthorized'), { status: 401, problem: null }),
+    )
     renderApiAgenda()
 
-    await waitFor(() => expect(screen.getByText('Sessão inválida ou sem permissão')).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText('Sessão inválida ou sem permissão')).toBeInTheDocument(),
+    )
   })
 
   it('trata erro de autorização nos detalhes', async () => {
     const user = userEvent.setup()
-    mockedApi.getAula.mockRejectedValueOnce(Object.assign(new Error('forbidden'), { status: 403, problem: null }))
+    mockedApi.getAula.mockRejectedValueOnce(
+      Object.assign(new Error('forbidden'), { status: 403, problem: null }),
+    )
     renderApiAgenda({ initialView: 'day', initialDate: '2026-11-23' })
     await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
 
@@ -195,6 +212,8 @@ describe('AgendaPage - C2 integração', () => {
     renderApiAgenda({ initialView: 'day', initialDate: '2026-11-23' })
     await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
     expect(screen.queryByText('Aluno Exemplo A')).not.toBeInTheDocument()
-    expect(screen.queryByText(/demonstração da estrutura da Agenda \(C1\)/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/demonstração da estrutura da Agenda \(C1\)/i),
+    ).not.toBeInTheDocument()
   })
 })

@@ -28,7 +28,10 @@ function mockMatchMedia(matches: boolean) {
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   } as unknown as MediaQueryList
-  vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => mql))
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockImplementation(() => mql),
+  )
 }
 
 function page<T>(content: T[], last = true, pageNumber = 0, totalPages = 1) {
@@ -162,7 +165,9 @@ describe('Agenda C2 - correção paginação', () => {
 
     render(<AgendaPage initialDate="2026-11-23" today="2026-11-23" initialView="day" />)
 
-    await waitFor(() => expect(screen.getByText(/limite de segurança de paginação/i)).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText(/limite de segurança de paginação/i)).toBeInTheDocument(),
+    )
     expect(screen.queryByText('Aluno Real A')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())

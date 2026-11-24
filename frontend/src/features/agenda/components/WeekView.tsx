@@ -10,7 +10,12 @@ interface WeekViewProps {
   selectedLessonId?: string | null
 }
 
-export function WeekView({ selectedDate, lessons, onSelectLesson, selectedLessonId }: WeekViewProps) {
+export function WeekView({
+  selectedDate,
+  lessons,
+  onSelectLesson,
+  selectedLessonId,
+}: WeekViewProps) {
   const days = getWeekDays(selectedDate)
   const hours = getAgendaHours(lessons)
 
@@ -20,7 +25,9 @@ export function WeekView({ selectedDate, lessons, onSelectLesson, selectedLesson
         <h3 id="agenda-semana-titulo" className="text-lg font-semibold">
           Semana
         </h3>
-        <p className="text-sm text-[var(--muted)]">Exibição semanal com horários e aulas agendadas.</p>
+        <p className="text-sm text-[var(--muted)]">
+          Exibição semanal com horários e aulas agendadas.
+        </p>
       </div>
 
       <div className="table-wrap">

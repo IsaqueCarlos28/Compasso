@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getAlunoNome, getAula, listAlunosResumo, listAulas, listModalidadesResumo } from '../services/agendaApi'
+import {
+  getAlunoNome,
+  getAula,
+  listAlunosResumo,
+  listAulas,
+  listModalidadesResumo,
+} from '../services/agendaApi'
 import { createLookupMap, mapAulaToLesson } from '../services/lessonMapper'
 import type { AgendaLesson, AgendaViewMode } from '../types'
 import type { AulaApi } from '../types/api'
@@ -43,7 +49,11 @@ async function fetchAllAulas(inicio: string, fim: string): Promise<AulaApi[]> {
   return all
 }
 
-export function useAgendaLessons({ date, view, staticLessons }: UseAgendaLessonsOptions): UseAgendaLessonsResult {
+export function useAgendaLessons({
+  date,
+  view,
+  staticLessons,
+}: UseAgendaLessonsOptions): UseAgendaLessonsResult {
   const isStatic = staticLessons !== undefined
   const [lessons, setLessons] = useState<AgendaLesson[]>(staticLessons ?? [])
   const [isLoading, setIsLoading] = useState(!isStatic)
@@ -51,7 +61,10 @@ export function useAgendaLessons({ date, view, staticLessons }: UseAgendaLessons
   const [error, setError] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const hasDataRef = useRef(isStatic)
-  const lookupsRef = useRef<{ alunos: Map<string, string>; modalidades: Map<string, string> } | null>(null)
+  const lookupsRef = useRef<{
+    alunos: Map<string, string>
+    modalidades: Map<string, string>
+  } | null>(null)
 
   useEffect(() => {
     if (isStatic) {
@@ -76,15 +89,22 @@ export function useAgendaLessons({ date, view, staticLessons }: UseAgendaLessons
       try {
         const lookupsPromise = lookupsRef.current
           ? Promise.resolve(lookupsRef.current)
-          : Promise.all([listAlunosResumo().catch(() => []), listModalidadesResumo().catch(() => [])]).then(
-              ([alunos, modalidades]) => {
-                const value = { alunos: createLookupMap(alunos), modalidades: createLookupMap(modalidades) }
-                lookupsRef.current = value
-                return value
-              },
-            )
+          : Promise.all([
+              listAlunosResumo().catch(() => []),
+              listModalidadesResumo().catch(() => []),
+            ]).then(([alunos, modalidades]) => {
+              const value = {
+                alunos: createLookupMap(alunos),
+                modalidades: createLookupMap(modalidades),
+              }
+              lookupsRef.current = value
+              return value
+            })
 
-        const [aulas, lookups] = await Promise.all([fetchAllAulas(range.inicio, range.fim), lookupsPromise])
+        const [aulas, lookups] = await Promise.all([
+          fetchAllAulas(range.inicio, range.fim),
+          lookupsPromise,
+        ])
         if (!active) return
         setLessons(aulas.map((aula) => mapAulaToLesson(aula, lookups.alunos, lookups.modalidades)))
         hasDataRef.current = true

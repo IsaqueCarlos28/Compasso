@@ -23,12 +23,7 @@ describe('AgendaPage - filtragem pelo dia e horário local', () => {
     const localDate = '2026-11-23'
 
     const { unmount } = render(
-      <AgendaPage
-        lessons={[lesson]}
-        initialDate={localDate}
-        today={localDate}
-        initialView="day"
-      />,
+      <AgendaPage lessons={[lesson]} initialDate={localDate} today={localDate} initialView="day" />,
     )
 
     expect(screen.getByRole('button', { name: /Aluno Fuso.*Abrir detalhes/i })).toBeInTheDocument()
@@ -44,7 +39,9 @@ describe('AgendaPage - filtragem pelo dia e horário local', () => {
       />,
     )
 
-    expect(screen.queryByRole('button', { name: /Aluno Fuso.*Abrir detalhes/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Aluno Fuso.*Abrir detalhes/i }),
+    ).not.toBeInTheDocument()
     expect(screen.getByText('Nenhuma aula agendada para este dia.')).toBeInTheDocument()
   })
 
