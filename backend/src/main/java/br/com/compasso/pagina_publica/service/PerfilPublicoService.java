@@ -35,6 +35,7 @@ import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import br.com.compasso.usuario.service.UsuarioService;
 
 /** Serviço público do perfil público. */
 @Service
@@ -49,12 +50,15 @@ public class PerfilPublicoService {
     private final PerfilPublicoRepository perfilPublicoRepository;
     private final ModalidadeAulaRepository modalidadeAulaRepository;
     private final ProfessorService professorService;
+    private final UsuarioService usuarioService;
 
     public PerfilPublicoService(PerfilPublicoRepository perfilPublicoRepository,
-            ModalidadeAulaRepository modalidadeAulaRepository, ProfessorService professorService) {
+            ModalidadeAulaRepository modalidadeAulaRepository, ProfessorService professorService,
+            UsuarioService usuarioService) {
         this.perfilPublicoRepository = perfilPublicoRepository;
         this.modalidadeAulaRepository = modalidadeAulaRepository;
         this.professorService = professorService;
+        this.usuarioService = usuarioService;
     }
 
     /**
@@ -105,6 +109,7 @@ public class PerfilPublicoService {
 
     @Transactional
     public PublicProfileResponse publicar(UUID idUsuario, PublicProfilePublicationRequest request) {
+        usuarioService.garantirContaAtivaParaEscrita(idUsuario);
         Professor professor = professorService.obterPorUsuarioId(idUsuario);
         PerfilPublico perfil = perfilPublicoRepository.findByProfessorId(professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Perfil público não encontrado para a conta autenticada."));

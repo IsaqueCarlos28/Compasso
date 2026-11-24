@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import br.com.compasso.aluno.service.AlunoService;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.support.AbstractApiIntegrationTest;
+import br.com.compasso.usuario.service.UsuarioService;
 
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTest {
@@ -49,9 +50,12 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
     @MockitoSpyBean
     private ProfessorService professorService;
 
+    @MockitoSpyBean
+    private UsuarioService usuarioService;
+
     @AfterEach
     void resetSpies() {
-        org.mockito.Mockito.reset(sessionRegistry, alunoService, professorService);
+        org.mockito.Mockito.reset(sessionRegistry, alunoService, professorService, usuarioService);
     }
 
     @Test
@@ -93,6 +97,11 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
 
             assertThat(loginNoRegistro.await(15, TimeUnit.SECONDS)).isTrue();
 
+            CountDownLatch encTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockEnc = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, encTentouLock, observarLockEnc);
+
+            observarLockEnc.set(true);
             Future<?> fEnc = pool.submit(() -> {
                 try {
                     resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
@@ -102,8 +111,8 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
                 }
             });
 
-            // Encerramento aguarda o lock do usuário segurado pela transação de login.
-            TimeUnit.MILLISECONDS.sleep(300);
+            // Encerramento deve chegar ao lock do usuário e aguardar a transação de login.
+            assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
             assertThat(fEnc.isDone()).isFalse();
 
             liberarLogin.countDown();
@@ -164,6 +173,11 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
 
             assertThat(encerramentoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
 
+            CountDownLatch loginTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockLogin = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, loginTentouLock, observarLockLogin);
+
+            observarLockLogin.set(true);
             Future<?> fLogin = pool.submit(() -> {
                 try {
                     resultadoLogin.set(postJson("/api/v1/auth/login",
@@ -173,7 +187,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
                 }
             });
 
-            TimeUnit.MILLISECONDS.sleep(300);
+            assertThat(loginTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
             assertThat(fLogin.isDone()).isFalse();
 
             liberarEncerramento.countDown();
@@ -255,6 +269,11 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
 
             assertThat(encerramentoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
 
+            CountDownLatch criacaoTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockCriacao = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, criacaoTentouLock, observarLockCriacao);
+
+            observarLockCriacao.set(true);
             Future<?> fCriacao = pool.submit(() -> {
                 try {
                     resultadoCriacao.set(postJson("/api/v1/alunos", Map.of(
@@ -267,7 +286,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
                 }
             });
 
-            TimeUnit.MILLISECONDS.sleep(300);
+            assertThat(criacaoTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
             assertThat(fCriacao.isDone()).isFalse();
 
             liberarEncerramento.countDown();
@@ -373,6 +392,11 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
 
             assertThat(criacaoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
 
+            CountDownLatch encTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockEnc = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, encTentouLock, observarLockEnc);
+
+            observarLockEnc.set(true);
             Future<?> fEnc = pool.submit(() -> {
                 try {
                     resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
@@ -382,7 +406,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
                 }
             });
 
-            TimeUnit.MILLISECONDS.sleep(300);
+            assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
             assertThat(fEnc.isDone()).isFalse();
 
             liberarCriacao.countDown();
@@ -460,6 +484,11 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
 
             assertThat(atualizacaoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
 
+            CountDownLatch encTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockEnc = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, encTentouLock, observarLockEnc);
+
+            observarLockEnc.set(true);
             Future<?> fEnc = pool.submit(() -> {
                 try {
                     resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
@@ -469,7 +498,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
                 }
             });
 
-            TimeUnit.MILLISECONDS.sleep(300);
+            assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
             assertThat(fEnc.isDone()).isFalse();
 
             liberarAtualizacao.countDown();
@@ -532,6 +561,11 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
 
             assertThat(encerramentoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
 
+            CountDownLatch atualizacaoTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockAtualizacao = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, atualizacaoTentouLock, observarLockAtualizacao);
+
+            observarLockAtualizacao.set(true);
             Future<?> fAtualizacao = pool.submit(() -> {
                 try {
                     MockHttpServletRequestBuilder req = MockMvcRequestBuilders.patch("/api/v1/alunos/" + alunoId)
@@ -546,7 +580,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
                 }
             });
 
-            TimeUnit.MILLISECONDS.sleep(300);
+            assertThat(atualizacaoTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
             assertThat(fAtualizacao.isDone()).isFalse();
 
             liberarEncerramento.countDown();
@@ -640,6 +674,455 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
         }
     }
 
+    @Test
+    void atualizacaoProfessorIniciadaPrimeiro_encerramentoEsperaEAnonimizaDadosAtualizados() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID usuarioId = usuarioIdPorEmail(conta.email());
+        SessaoAutenticada sessaoEnc = login(conta.email(), SENHA_PADRAO, csrf());
+
+        CountDownLatch atualizacaoNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarAtualizacao = new CountDownLatch(1);
+        AtomicReference<Boolean> pausarAtualizacao = new AtomicReference<>(false);
+
+        doAnswer(inv -> {
+            Object resultado = inv.callRealMethod();
+            if (Boolean.TRUE.equals(pausarAtualizacao.get()) && usuarioId.equals(inv.getArgument(0))
+                    && atualizacaoNoPonto.getCount() > 0) {
+                atualizacaoNoPonto.countDown();
+                await(liberarAtualizacao);
+            }
+            return resultado;
+        }).when(professorService).obterPorUsuarioId(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<MvcResult> resultadoAtualizacao = new AtomicReference<>();
+            AtomicReference<Throwable> erroAtualizacao = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoEnc = new AtomicReference<>();
+            AtomicReference<Throwable> erroEnc = new AtomicReference<>();
+
+            pausarAtualizacao.set(true);
+            Future<?> fAtualizacao = pool.submit(() -> {
+                try {
+                    MockHttpServletRequestBuilder req = MockMvcRequestBuilders.patch("/api/v1/professor")
+                            .contentType("application/merge-patch+json")
+                            .content("{\"nome\":\"Nome Atualizado Concorrente\",\"razaoSocial\":\"Razao Atualizada\"}")
+                            .session(conta.sessao())
+                            .header("X-XSRF-TOKEN", conta.csrf().token())
+                            .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", conta.csrf().token()));
+                    resultadoAtualizacao.set(mockMvc.perform(req).andReturn());
+                } catch (Throwable t) {
+                    erroAtualizacao.set(t);
+                } finally {
+                    pausarAtualizacao.set(false);
+                }
+            });
+
+            assertThat(atualizacaoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
+
+            CountDownLatch encTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockEnc = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, encTentouLock, observarLockEnc);
+
+            observarLockEnc.set(true);
+            Future<?> fEnc = pool.submit(() -> {
+                try {
+                    resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
+                            Map.of("senha", SENHA_PADRAO, "confirmar", true), sessaoEnc.csrf(), sessaoEnc.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEnc.set(t);
+                }
+            });
+
+            assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            assertThat(fEnc.isDone()).isFalse();
+
+            liberarAtualizacao.countDown();
+            fAtualizacao.get(15, TimeUnit.SECONDS);
+            fEnc.get(15, TimeUnit.SECONDS);
+
+            if (erroAtualizacao.get() != null) throw new AssertionError("atualização professor falhou", erroAtualizacao.get());
+            if (erroEnc.get() != null) throw new AssertionError("encerramento falhou", erroEnc.get());
+
+            assertThat(resultadoAtualizacao.get().getResponse().getStatus()).isEqualTo(200);
+            assertThat(resultadoEnc.get().getResponse().getStatus()).isEqualTo(204);
+
+            Map<String, Object> professor = jdbcTemplate.queryForMap(
+                    "SELECT nome, razao_social, email_contato, telefone_contato, instagram_url, cnpj FROM professor WHERE id_usuario = ?",
+                    usuarioId);
+            assertThat(String.valueOf(professor.get("nome"))).doesNotContain("Atualizado Concorrente");
+            assertThat(String.valueOf(professor.get("razao_social"))).doesNotContain("Razao Atualizada");
+            assertThat(professor.get("email_contato")).isNull();
+            assertThat(professor.get("telefone_contato")).isNull();
+            assertThat(professor.get("instagram_url")).isNull();
+            assertThat(String.valueOf(professor.get("cnpj"))).doesNotContain(conta.cnpj());
+        } finally {
+            liberarAtualizacao.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void encerramentoIniciadoPrimeiro_atualizacaoProfessorFalhaSemReintroduzirPii() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID usuarioId = usuarioIdPorEmail(conta.email());
+        UUID professorId = professorIdPorUsuario(usuarioId);
+
+        CountDownLatch encerramentoNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarEncerramento = new CountDownLatch(1);
+
+        doAnswer(inv -> {
+            UUID pid = inv.getArgument(0);
+            if (professorId.equals(pid) && encerramentoNoPonto.getCount() > 0) {
+                encerramentoNoPonto.countDown();
+                await(liberarEncerramento);
+            }
+            return inv.callRealMethod();
+        }).when(alunoService).listarTodosParaEncerramento(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<MvcResult> resultadoEnc = new AtomicReference<>();
+            AtomicReference<Throwable> erroEnc = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoAtualizacao = new AtomicReference<>();
+            AtomicReference<Throwable> erroAtualizacao = new AtomicReference<>();
+
+            Future<?> fEnc = pool.submit(() -> {
+                try {
+                    resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
+                            Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEnc.set(t);
+                }
+            });
+
+            assertThat(encerramentoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
+
+            CountDownLatch atualizacaoTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockAtualizacao = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, atualizacaoTentouLock, observarLockAtualizacao);
+
+            observarLockAtualizacao.set(true);
+            Future<?> fAtualizacao = pool.submit(() -> {
+                try {
+                    MockHttpServletRequestBuilder req = MockMvcRequestBuilders.patch("/api/v1/professor")
+                            .contentType("application/merge-patch+json")
+                            .content("{\"nome\":\"Nao Deve Voltar\",\"razaoSocial\":\"Nao Deve\"}")
+                            .session(conta.sessao())
+                            .header("X-XSRF-TOKEN", conta.csrf().token())
+                            .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", conta.csrf().token()));
+                    resultadoAtualizacao.set(mockMvc.perform(req).andReturn());
+                } catch (Throwable t) {
+                    erroAtualizacao.set(t);
+                }
+            });
+
+            assertThat(atualizacaoTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            assertThat(fAtualizacao.isDone()).isFalse();
+
+            liberarEncerramento.countDown();
+            fEnc.get(15, TimeUnit.SECONDS);
+            fAtualizacao.get(15, TimeUnit.SECONDS);
+
+            if (erroEnc.get() != null) throw new AssertionError("encerramento falhou", erroEnc.get());
+            if (erroAtualizacao.get() != null) throw new AssertionError("atualização professor falhou", erroAtualizacao.get());
+
+            assertThat(resultadoEnc.get().getResponse().getStatus()).isEqualTo(204);
+            assertThat(resultadoAtualizacao.get().getResponse().getStatus()).isIn(401, 403, 409);
+
+            Map<String, Object> professor = jdbcTemplate.queryForMap(
+                    "SELECT nome, razao_social, email_contato, telefone_contato FROM professor WHERE id_usuario = ?",
+                    usuarioId);
+            assertThat(String.valueOf(professor.get("nome"))).doesNotContain("Nao Deve Voltar");
+            assertThat(String.valueOf(professor.get("razao_social"))).doesNotContain("Nao Deve");
+            assertThat(professor.get("email_contato")).isNull();
+            assertThat(professor.get("telefone_contato")).isNull();
+        } finally {
+            liberarEncerramento.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void publicacaoIniciadaPrimeiro_encerramentoEsperaERemovePerfil() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID usuarioId = usuarioIdPorEmail(conta.email());
+        UUID professorId = professorIdPorUsuario(usuarioId);
+        SessaoAutenticada sessaoEnc = login(conta.email(), SENHA_PADRAO, csrf());
+
+        CountDownLatch publicacaoNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarPublicacao = new CountDownLatch(1);
+        AtomicReference<Boolean> pausarPublicacao = new AtomicReference<>(false);
+
+        doAnswer(inv -> {
+            Object resultado = inv.callRealMethod();
+            if (Boolean.TRUE.equals(pausarPublicacao.get()) && usuarioId.equals(inv.getArgument(0))
+                    && publicacaoNoPonto.getCount() > 0) {
+                publicacaoNoPonto.countDown();
+                await(liberarPublicacao);
+            }
+            return resultado;
+        }).when(professorService).obterPorUsuarioId(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<MvcResult> resultadoPublicacao = new AtomicReference<>();
+            AtomicReference<Throwable> erroPublicacao = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoEnc = new AtomicReference<>();
+            AtomicReference<Throwable> erroEnc = new AtomicReference<>();
+
+            pausarPublicacao.set(true);
+            Future<?> fPublicacao = pool.submit(() -> {
+                try {
+                    resultadoPublicacao.set(postJson("/api/v1/publico/perfil/publicacao",
+                            payloadPublicacao("slug-concorrente-" + usuarioId.toString().substring(0, 8)),
+                            conta.csrf(), conta.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroPublicacao.set(t);
+                } finally {
+                    pausarPublicacao.set(false);
+                }
+            });
+
+            assertThat(publicacaoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
+
+            CountDownLatch encTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockEnc = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, encTentouLock, observarLockEnc);
+
+            observarLockEnc.set(true);
+            Future<?> fEnc = pool.submit(() -> {
+                try {
+                    resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
+                            Map.of("senha", SENHA_PADRAO, "confirmar", true), sessaoEnc.csrf(), sessaoEnc.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEnc.set(t);
+                }
+            });
+
+            boolean lockTentado = encTentouLock.await(15, TimeUnit.SECONDS);
+            assertThat(lockTentado).as("enc deveria tentar lock; fEnc.done=" + fEnc.isDone()
+                    + (fEnc.isDone() && resultadoEnc.get() != null ? " status=" + resultadoEnc.get().getResponse().getStatus() + " body=" + resultadoEnc.get().getResponse().getContentAsString() : "")
+                    + " err=" + erroEnc.get()).isTrue();
+            assertThat(fEnc.isDone()).isFalse();
+
+            liberarPublicacao.countDown();
+            fPublicacao.get(15, TimeUnit.SECONDS);
+            fEnc.get(15, TimeUnit.SECONDS);
+
+            if (erroPublicacao.get() != null) throw new AssertionError("publicação falhou", erroPublicacao.get());
+            if (erroEnc.get() != null) throw new AssertionError("encerramento falhou", erroEnc.get());
+
+            assertThat(resultadoPublicacao.get().getResponse().getStatus()).isEqualTo(200);
+            assertThat(resultadoEnc.get().getResponse().getStatus()).isEqualTo(204);
+
+            Integer perfis = jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM perfil_publico WHERE professor_id = ?", Integer.class, professorId);
+            assertThat(perfis).isZero();
+            Map<String, Object> professor = jdbcTemplate.queryForMap(
+                    "SELECT nome, razao_social, email_contato, telefone_contato, instagram_url FROM professor WHERE id_usuario = ?",
+                    usuarioId);
+            assertThat(String.valueOf(professor.get("nome"))).doesNotContain("Atualizado");
+            assertThat(professor.get("email_contato")).isNull();
+            assertThat(professor.get("telefone_contato")).isNull();
+            assertThat(professor.get("instagram_url")).isNull();
+        } finally {
+            liberarPublicacao.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void encerramentoIniciadoPrimeiro_publicacaoFalhaSemRepublicarPerfil() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID usuarioId = usuarioIdPorEmail(conta.email());
+        UUID professorId = professorIdPorUsuario(usuarioId);
+
+        CountDownLatch encerramentoNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarEncerramento = new CountDownLatch(1);
+
+        doAnswer(inv -> {
+            UUID pid = inv.getArgument(0);
+            if (professorId.equals(pid) && encerramentoNoPonto.getCount() > 0) {
+                encerramentoNoPonto.countDown();
+                await(liberarEncerramento);
+            }
+            return inv.callRealMethod();
+        }).when(alunoService).listarTodosParaEncerramento(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<MvcResult> resultadoEnc = new AtomicReference<>();
+            AtomicReference<Throwable> erroEnc = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoPublicacao = new AtomicReference<>();
+            AtomicReference<Throwable> erroPublicacao = new AtomicReference<>();
+
+            Future<?> fEnc = pool.submit(() -> {
+                try {
+                    resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
+                            Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEnc.set(t);
+                }
+            });
+
+            assertThat(encerramentoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
+
+            CountDownLatch publicacaoTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockPublicacao = new AtomicReference<>(false);
+            observarTentativaLockUsuario(usuarioId, publicacaoTentouLock, observarLockPublicacao);
+
+            observarLockPublicacao.set(true);
+            Future<?> fPublicacao = pool.submit(() -> {
+                try {
+                    resultadoPublicacao.set(postJson("/api/v1/publico/perfil/publicacao",
+                            payloadPublicacao("slug-nao-deve-" + usuarioId.toString().substring(0, 8)),
+                            conta.csrf(), conta.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroPublicacao.set(t);
+                }
+            });
+
+            assertThat(publicacaoTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            assertThat(fPublicacao.isDone()).isFalse();
+
+            liberarEncerramento.countDown();
+            fEnc.get(15, TimeUnit.SECONDS);
+            fPublicacao.get(15, TimeUnit.SECONDS);
+
+            if (erroEnc.get() != null) throw new AssertionError("encerramento falhou", erroEnc.get());
+            if (erroPublicacao.get() != null) throw new AssertionError("publicação falhou", erroPublicacao.get());
+
+            assertThat(resultadoEnc.get().getResponse().getStatus()).isEqualTo(204);
+            assertThat(resultadoPublicacao.get().getResponse().getStatus()).isIn(401, 403, 409);
+
+            Integer perfis = jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM perfil_publico WHERE professor_id = ?", Integer.class, professorId);
+            assertThat(perfis).isZero();
+            Map<String, Object> professor = jdbcTemplate.queryForMap(
+                    "SELECT nome, razao_social, email_contato, telefone_contato, instagram_url FROM professor WHERE id_usuario = ?",
+                    usuarioId);
+            assertThat(String.valueOf(professor.get("nome"))).doesNotContain("Nao Deve");
+            assertThat(professor.get("email_contato")).isNull();
+            assertThat(professor.get("telefone_contato")).isNull();
+            assertThat(professor.get("instagram_url")).isNull();
+        } finally {
+            liberarEncerramento.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void encerramentoProfessorA_naoBloqueiaAtualizacaoEPublicacaoProfessorB() throws Exception {
+        ContaTeste contaA = contaAutenticada();
+        aceitarDocumentosLegais(contaA);
+        ContaTeste contaB = contaAutenticada();
+        aceitarDocumentosLegais(contaB);
+        UUID usuarioA = usuarioIdPorEmail(contaA.email());
+        UUID professorA = professorIdPorUsuario(usuarioA);
+
+        CountDownLatch encerramentoNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarEncerramento = new CountDownLatch(1);
+
+        doAnswer(inv -> {
+            UUID pid = inv.getArgument(0);
+            if (professorA.equals(pid) && encerramentoNoPonto.getCount() > 0) {
+                encerramentoNoPonto.countDown();
+                await(liberarEncerramento);
+            }
+            return inv.callRealMethod();
+        }).when(alunoService).listarTodosParaEncerramento(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        try {
+            AtomicReference<MvcResult> resultadoEnc = new AtomicReference<>();
+            AtomicReference<Throwable> erroEnc = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoAtualizacaoB = new AtomicReference<>();
+            AtomicReference<Throwable> erroAtualizacaoB = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoPublicacaoB = new AtomicReference<>();
+            AtomicReference<Throwable> erroPublicacaoB = new AtomicReference<>();
+
+            Future<?> fEnc = pool.submit(() -> {
+                try {
+                    resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
+                            Map.of("senha", SENHA_PADRAO, "confirmar", true), contaA.csrf(), contaA.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEnc.set(t);
+                }
+            });
+
+            assertThat(encerramentoNoPonto.await(15, TimeUnit.SECONDS)).isTrue();
+
+            Future<?> fAtualizacaoB = pool.submit(() -> {
+                try {
+                    MockHttpServletRequestBuilder req = MockMvcRequestBuilders.patch("/api/v1/professor")
+                            .contentType("application/merge-patch+json")
+                            .content("{\"nome\":\"Professor B Atualizado\"}")
+                            .session(contaB.sessao())
+                            .header("X-XSRF-TOKEN", contaB.csrf().token())
+                            .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", contaB.csrf().token()));
+                    resultadoAtualizacaoB.set(mockMvc.perform(req).andReturn());
+                } catch (Throwable t) {
+                    erroAtualizacaoB.set(t);
+                }
+            });
+
+            Future<?> fPublicacaoB = pool.submit(() -> {
+                try {
+                    resultadoPublicacaoB.set(postJson("/api/v1/publico/perfil/publicacao",
+                            payloadPublicacao("slug-prof-b-" + UUID.randomUUID().toString().substring(0, 8)),
+                            contaB.csrf(), contaB.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroPublicacaoB.set(t);
+                }
+            });
+
+            fAtualizacaoB.get(15, TimeUnit.SECONDS);
+            fPublicacaoB.get(15, TimeUnit.SECONDS);
+            assertThat(fEnc.isDone()).isFalse();
+
+            liberarEncerramento.countDown();
+            fEnc.get(15, TimeUnit.SECONDS);
+
+            if (erroEnc.get() != null) throw new AssertionError("encerramento falhou", erroEnc.get());
+            if (erroAtualizacaoB.get() != null) throw new AssertionError("atualização B falhou", erroAtualizacaoB.get());
+            if (erroPublicacaoB.get() != null) throw new AssertionError("publicação B falhou", erroPublicacaoB.get());
+
+            assertThat(resultadoEnc.get().getResponse().getStatus()).isEqualTo(204);
+            assertThat(resultadoAtualizacaoB.get().getResponse().getStatus()).isEqualTo(200);
+            assertThat(resultadoPublicacaoB.get().getResponse().getStatus()).isEqualTo(200);
+        } finally {
+            liberarEncerramento.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    private void observarTentativaLockUsuario(UUID usuarioId, CountDownLatch latch, AtomicReference<Boolean> observar) {
+        doAnswer(inv -> {
+            UUID id = inv.getArgument(0);
+            if (Boolean.TRUE.equals(observar.get()) && usuarioId.equals(id) && latch.getCount() > 0) {
+                latch.countDown();
+            }
+            return inv.callRealMethod();
+        }).when(usuarioService).obterPorIdParaAtualizacao(any());
+        doAnswer(inv -> {
+            UUID id = inv.getArgument(0);
+            if (Boolean.TRUE.equals(observar.get()) && usuarioId.equals(id) && latch.getCount() > 0) {
+                latch.countDown();
+            }
+            return inv.callRealMethod();
+        }).when(usuarioService).garantirContaAtivaParaEscrita(any());
+    }
+
     private void await(CountDownLatch latch) throws InterruptedException {
         if (!latch.await(15, TimeUnit.SECONDS)) {
             throw new AssertionError("timeout aguardando latch");
@@ -667,5 +1150,20 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return UUID.fromString(objectMapper.readTree(resposta).get("id").asText());
+    }
+
+    private Map<String, Object> payloadPublicacao(String slug) {
+        Map<String, Object> payload = new java.util.HashMap<>();
+        payload.put("slug", slug);
+        payload.put("titulo", null);
+        payload.put("apresentacao", null);
+        payload.put("whatsappNumero", null);
+        payload.put("whatsappMensagem", null);
+        payload.put("mostrarValores", false);
+        payload.put("emailContato", null);
+        payload.put("telefoneContato", null);
+        payload.put("instagramUrl", null);
+        payload.put("modalidades", java.util.List.of());
+        return payload;
     }
 }
