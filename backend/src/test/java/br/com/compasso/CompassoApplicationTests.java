@@ -149,6 +149,7 @@ class CompassoApplicationTests {
                 JOIN pg_class c ON c.oid = i.indexrelid
                 JOIN pg_namespace n ON n.oid = c.relnamespace
                 WHERE n.nspname = 'public'
+                  AND i.indrelid = 'public.pagamento'::regclass
                   AND c.relname = 'uq_pagamento_plano_periodo_inicio_mensal'
                 """,
                 Boolean.class
@@ -165,6 +166,7 @@ class CompassoApplicationTests {
                 JOIN unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true
                 JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
                 WHERE n.nspname = 'public'
+                  AND i.indrelid = 'public.pagamento'::regclass
                   AND idx.relname = 'uq_pagamento_plano_periodo_inicio_mensal'
                 ORDER BY k.ord
                 """,
@@ -180,6 +182,7 @@ class CompassoApplicationTests {
                 JOIN pg_class c ON c.oid = i.indexrelid
                 JOIN pg_namespace n ON n.oid = c.relnamespace
                 WHERE n.nspname = 'public'
+                  AND i.indrelid = 'public.pagamento'::regclass
                   AND c.relname = 'uq_pagamento_plano_periodo_inicio_mensal'
                 """,
                 String.class
