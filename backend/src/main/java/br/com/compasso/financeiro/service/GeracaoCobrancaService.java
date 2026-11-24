@@ -40,9 +40,11 @@ public interface GeracaoCobrancaService {
     Optional<CobrancaAulaResumo> consultarCobrancaDaAula(UUID professorId, UUID aulaId);
 
     /**
-     * Bloqueia, na ordem plano → aula → cobrança, o plano relacionado à aula.
-     * Usa o plano da cobrança pendente quando existir; caso contrário, bloqueia
-     * o plano ativo do aluno. Não falha quando não há plano.
+     * Bloqueia o plano relacionado à aula para serializar operações Agenda/Financeiro.
+     * Usa o plano da cobrança pendente quando existir; caso contrário, bloqueia o plano
+     * ativo do aluno. Não bloqueia aula nem cobrança: o chamador deve adquirir os locks
+     * restantes na ordem acordada (conta → aluno → plano → aula → cobrança).
+     * Não falha quando não há plano.
      */
     void bloquearPlanoRelacionadoAAula(UUID professorId, UUID alunoId, UUID aulaId);
 
