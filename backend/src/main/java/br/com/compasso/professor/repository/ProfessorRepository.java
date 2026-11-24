@@ -25,12 +25,4 @@ public interface ProfessorRepository extends JpaRepository<Professor, UUID> {
             """)
     Optional<br.com.compasso.professor.dto.ProfessorExportacaoDados> buscarDadosExportacaoPorUsuarioId(
             @Param("idUsuario") UUID idUsuario);
-
-    @Query("""
-            select case when count(u) > 0 then true else false end
-            from Usuario u
-            join Professor p on p.idUsuario = u.id
-            where p.id = :professorId and u.encerradaEm is not null
-            """)
-    boolean isContaEncerradaPorProfessorId(@Param("professorId") UUID professorId);
 }

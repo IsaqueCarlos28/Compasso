@@ -36,6 +36,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import br.com.compasso.aluno.service.AlunoService;
+import br.com.compasso.financeiro.service.FinanceiroService;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.support.AbstractApiIntegrationTest;
 import br.com.compasso.usuario.service.UsuarioService;
@@ -65,6 +66,9 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     @MockitoSpyBean
     private UsuarioService usuarioService;
 
+    @Autowired
+    private FinanceiroService financeiroService;
+
     @AfterEach
     void resetSpies() {
         org.mockito.Mockito.reset(alunoService, professorService, usuarioService);
@@ -78,7 +82,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
         Cenario c = prepararCenarioAgenda();
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> postJson("/api/v1/aulas", corpoCriarAula(c.alunoId, c.modalidadeId, "Observacao nova"), c.conta.csrf(), c.conta.sessao()).andReturn(),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         Integer aulasComObservacao = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM aula WHERE professor_id = ? AND observacoes = 'Observacao nova'",
@@ -94,7 +102,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> patchMerge("/api/v1/aulas/" + aulaId, Map.of("observacoes", "PII NAO DEVE VOLTAR"), c.conta),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         String observacoes = jdbcTemplate.queryForObject("SELECT observacoes FROM aula WHERE id_aula = ?", String.class, aulaId);
         assertThat(observacoes).isNull();
@@ -111,7 +123,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
                 () -> postJson("/api/v1/aulas/" + aulaId + "/remarcacao", Map.of(
                         "inicioEm", "2027-01-10T10:00:00-03:00",
                         "fimEm", "2027-01-10T11:00:00-03:00"), c.conta.csrf(), c.conta.sessao()).andReturn(),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         String inicioAtual = jdbcTemplate.queryForObject("SELECT inicio_em::text FROM aula WHERE id_aula = ?", String.class, aulaId);
         assertThat(inicioAtual).isEqualTo(inicioOriginal);
@@ -125,7 +141,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> postJson("/api/v1/aulas/" + aulaId + "/cancelamento", Map.of(), c.conta.csrf(), c.conta.sessao()).andReturn(),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         Boolean encerrada = jdbcTemplate.queryForObject(
                 "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, c.usuarioId);
@@ -145,7 +165,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> patchMerge("/api/v1/aulas/" + aulaId + "/status", Map.of("status", "DADA"), c.conta),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         String statusAtual = jdbcTemplate.queryForObject("SELECT status FROM aula WHERE id_aula = ?", String.class, aulaId);
         assertThat(statusAtual).isEqualTo(statusOriginal);
@@ -163,7 +187,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> postJson("/api/v1/alunos/" + c.alunoId + "/planos", corpo, c.conta.csrf(), c.conta.sessao()).andReturn(),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         Integer planos = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM plano_pagamento WHERE professor_id = ? AND aluno_id = ?",
@@ -180,7 +208,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> patchMerge("/api/v1/planos/" + c.planoId, Map.of("valor", "999.99"), c.conta),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         BigDecimal valorAtual = jdbcTemplate.queryForObject(
                 "SELECT valor FROM plano_pagamento WHERE id_plano = ?", BigDecimal.class, c.planoId);
@@ -194,7 +226,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> postJson("/api/v1/planos/" + c.planoId + "/encerramento", Map.of(), c.conta.csrf(), c.conta.sessao()).andReturn(),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         Boolean contaEncerrada = jdbcTemplate.queryForObject(
                 "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, c.usuarioId);
@@ -214,7 +250,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
                 () -> postJson("/api/v1/cobrancas/" + c.cobrancaId + "/baixa",
                         Map.of("recebidoEm", LocalDate.now(ZONA).toString(), "formaPagamento", "pix"),
                         c.conta.csrf(), c.conta.sessao()).andReturn(),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         String statusCobranca = jdbcTemplate.queryForObject(
                 "SELECT status FROM pagamento WHERE id_pagamento = ?", String.class, c.cobrancaId);
@@ -228,7 +268,11 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> postJson("/api/v1/cobrancas/" + c.cobrancaId + "/cancelamento", Map.of(), c.conta.csrf(), c.conta.sessao()).andReturn(),
-                resultado -> assertThat(resultado.getResponse().getStatus()).isIn(401, 403, 409));
+                resultado -> {
+                    assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
+                            .isEqualTo("CONFLICT");
+                });
 
         String statusCobranca = jdbcTemplate.queryForObject(
                 "SELECT status FROM pagamento WHERE id_pagamento = ?", String.class, c.cobrancaId);
@@ -346,6 +390,174 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
         assertThat(planosB).isEqualTo(1);
     }
 
+
+    // ===================== CENÁRIO S - Scheduler mensal vs encerramento =====================
+
+    @Test
+    @DisplayName("S1 - scheduler adquire lock primeiro: encerramento aguarda e ambos concluem")
+    void schedulerPrimeiro_encerramentoAguardaEConclui() throws Exception {
+        Cenario c = prepararCenarioFinanceiroComPlanoMensal();
+        int cobrancasAntes = contarCobrancasDoPlano(c.planoId);
+
+        CountDownLatch schedulerNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarScheduler = new CountDownLatch(1);
+        AtomicReference<Boolean> pausarScheduler = new AtomicReference<>(false);
+
+        doAnswer(inv -> {
+            Object resultado = inv.callRealMethod();
+            UUID usuarioId = inv.getArgument(0);
+            if (Boolean.TRUE.equals(pausarScheduler.get()) && c.usuarioId.equals(usuarioId)
+                    && schedulerNoPonto.getCount() > 0) {
+                schedulerNoPonto.countDown();
+                await(liberarScheduler);
+            }
+            return resultado;
+        }).when(usuarioService).obterPorIdParaAtualizacao(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<Throwable> erroScheduler = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoEnc = new AtomicReference<>();
+            AtomicReference<Throwable> erroEnc = new AtomicReference<>();
+
+            pausarScheduler.set(true);
+            Future<?> fScheduler = pool.submit(() -> {
+                try {
+                    financeiroService.gerarCobrancasMensais();
+                } catch (Throwable t) {
+                    erroScheduler.set(t);
+                } finally {
+                    pausarScheduler.set(false);
+                }
+            });
+
+            assertThat(schedulerNoPonto.await(15, TimeUnit.SECONDS))
+                    .as("scheduler deve alcançar ponto após lock da conta e antes de concluir processamento")
+                    .isTrue();
+
+            CountDownLatch encTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockEnc = new AtomicReference<>(false);
+            observarTentativaLockUsuario(c.usuarioId, encTentouLock, observarLockEnc);
+
+            observarLockEnc.set(true);
+            Future<?> fEnc = pool.submit(() -> {
+                try {
+                    resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
+                            Map.of("senha", SENHA_PADRAO, "confirmar", true), c.conta.csrf(), c.conta.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEnc.set(t);
+                }
+            });
+
+            assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).as("encerramento deve tentar lock da conta").isTrue();
+            aguardarBloqueioRealUsuario(c.usuarioId);
+            assertThat(fEnc.isDone()).as("encerramento deve aguardar scheduler").isFalse();
+
+            liberarScheduler.countDown();
+            fScheduler.get(30, TimeUnit.SECONDS);
+            fEnc.get(30, TimeUnit.SECONDS);
+
+            if (erroScheduler.get() != null) throw new AssertionError("scheduler falhou", erroScheduler.get());
+            if (erroEnc.get() != null) throw new AssertionError("encerramento falhou", erroEnc.get());
+
+            assertThat(resultadoEnc.get().getResponse().getStatus()).as("encerramento deve concluir").isEqualTo(204);
+
+            Boolean contaEncerrada = jdbcTemplate.queryForObject(
+                    "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, c.usuarioId);
+            assertThat(contaEncerrada).isTrue();
+
+            int cobrancasDepois = contarCobrancasDoPlano(c.planoId);
+            assertThat(cobrancasDepois).as("scheduler deve ter gerado cobranças antes do encerramento concluir")
+                    .isGreaterThan(cobrancasAntes);
+        } finally {
+            liberarScheduler.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    @DisplayName("S2 - encerramento adquire lock primeiro: scheduler aguarda, reconhece conta encerrada e não gera cobranças")
+    void encerramentoPrimeiro_schedulerAguardaENaoGera() throws Exception {
+        Cenario c = prepararCenarioFinanceiroComPlanoMensal();
+        int cobrancasAntes = contarCobrancasDoPlano(c.planoId);
+
+        CountDownLatch encerramentoNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarEncerramento = new CountDownLatch(1);
+
+        doAnswer(inv -> {
+            UUID pid = inv.getArgument(0);
+            if (c.professorId.equals(pid) && encerramentoNoPonto.getCount() > 0) {
+                encerramentoNoPonto.countDown();
+                await(liberarEncerramento);
+            }
+            return inv.callRealMethod();
+        }).when(alunoService).listarTodosParaEncerramento(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<MvcResult> resultadoEnc = new AtomicReference<>();
+            AtomicReference<Throwable> erroEnc = new AtomicReference<>();
+            AtomicReference<Throwable> erroScheduler = new AtomicReference<>();
+
+            Future<?> fEnc = pool.submit(() -> {
+                try {
+                    resultadoEnc.set(postJson(CAMINHO_ENCERRAMENTO,
+                            Map.of("senha", SENHA_PADRAO, "confirmar", true), c.conta.csrf(), c.conta.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEnc.set(t);
+                }
+            });
+
+            assertThat(encerramentoNoPonto.await(15, TimeUnit.SECONDS))
+                    .as("encerramento deve alcançar ponto pausado após lock da conta").isTrue();
+
+            CountDownLatch schedulerTentouLock = new CountDownLatch(1);
+            AtomicReference<Boolean> observarLockScheduler = new AtomicReference<>(false);
+            observarTentativaLockUsuario(c.usuarioId, schedulerTentouLock, observarLockScheduler);
+
+            observarLockScheduler.set(true);
+            Future<?> fScheduler = pool.submit(() -> {
+                try {
+                    financeiroService.gerarCobrancasMensais();
+                } catch (Throwable t) {
+                    erroScheduler.set(t);
+                }
+            });
+
+            assertThat(schedulerTentouLock.await(15, TimeUnit.SECONDS))
+                    .as("scheduler deve tentar lock da conta").isTrue();
+            aguardarBloqueioRealUsuario(c.usuarioId);
+            assertThat(fScheduler.isDone()).as("scheduler deve aguardar encerramento").isFalse();
+
+            liberarEncerramento.countDown();
+            fEnc.get(30, TimeUnit.SECONDS);
+            fScheduler.get(30, TimeUnit.SECONDS);
+
+            if (erroEnc.get() != null) throw new AssertionError("encerramento falhou", erroEnc.get());
+            if (erroScheduler.get() != null) throw new AssertionError("scheduler falhou", erroScheduler.get());
+
+            assertThat(resultadoEnc.get().getResponse().getStatus()).as("encerramento deve concluir").isEqualTo(204);
+
+            Boolean contaEncerrada = jdbcTemplate.queryForObject(
+                    "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, c.usuarioId);
+            assertThat(contaEncerrada).isTrue();
+
+            int cobrancasDepois = contarCobrancasDoPlano(c.planoId);
+            assertThat(cobrancasDepois).as("scheduler não deve gerar novas cobranças após encerramento")
+                    .isEqualTo(cobrancasAntes);
+        } finally {
+            liberarEncerramento.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    private int contarCobrancasDoPlano(UUID planoId) {
+        Integer total = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM pagamento WHERE plano_id = ?", Integer.class, planoId);
+        return total == null ? 0 : total;
+    }
 
     // ===================== Helpers de orquestração =====================
 
