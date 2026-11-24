@@ -310,6 +310,83 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
     }
 
     @Test
+    void historicoAulasSuportaOrdenacaoPermitidaEDesempateEstavel() throws Exception {
+        ContaTeste conta = contaComAceite();
+        clock.fixar(LocalDate.of(2026, 3, 10));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Piano");
+        JsonNode aluno = criarAluno(conta, "Aluno Sort Historico");
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+
+        MvcResult r1 = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
+                emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        MvcResult r2 = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                emSaoPaulo(LocalDate.of(2026, 3, 21), 10, 0),
+                emSaoPaulo(LocalDate.of(2026, 3, 21), 11, 0)), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        MvcResult r3 = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                emSaoPaulo(LocalDate.of(2026, 3, 22), 10, 0),
+                emSaoPaulo(LocalDate.of(2026, 3, 22), 11, 0)), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+
+        String id1 = json(r1).get("aulas").get(0).get("id").asText();
+        String id2 = json(r2).get("aulas").get(0).get("id").asText();
+        String id3 = json(r3).get("aulas").get(0).get("id").asText();
+
+        postSemCorpo("/api/v1/aulas/" + id2 + "/cancelamento", conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        getJson("/api/v1/alunos/" + alunoId + "/historico-aulas", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].id").value(id3))
+                .andExpect(jsonPath("$.content[1].id").value(id2))
+                .andExpect(jsonPath("$.content[2].id").value(id1));
+
+        getJson("/api/v1/alunos/" + alunoId + "/historico-aulas?sort=inicioEm,asc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(id1))
+                .andExpect(jsonPath("$.content[2].id").value(id3));
+
+        getJson("/api/v1/alunos/" + alunoId + "/historico-aulas?sort=fimEm,asc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(id1));
+
+        String menorIdAgendada = id1.compareTo(id3) < 0 ? id1 : id3;
+        String maiorIdAgendada = id1.compareTo(id3) < 0 ? id3 : id1;
+
+        getJson("/api/v1/alunos/" + alunoId + "/historico-aulas?sort=status,asc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].id").value(menorIdAgendada))
+                .andExpect(jsonPath("$.content[1].id").value(maiorIdAgendada))
+                .andExpect(jsonPath("$.content[2].id").value(id2));
+
+        String menorId = id1.compareTo(id2) < 0 ? (id1.compareTo(id3) < 0 ? id1 : id3) : (id2.compareTo(id3) < 0 ? id2 : id3);
+
+        getJson("/api/v1/alunos/" + alunoId + "/historico-aulas?sort=id,asc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(menorId));
+
+        getJson("/api/v1/alunos/" + alunoId + "/historico-aulas?sort=invalido,asc", conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
+
+        getJson("/api/v1/alunos/" + alunoId + "/historico-aulas?sort=inicioEm,direcao-invalida", conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.type").isNotEmpty())
+                .andExpect(jsonPath("$.title").isNotEmpty())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.requestId").isNotEmpty());
+    }
+
+    @Test
     void concorrenciaInativacaoVsCriacaoDeAulaBloqueiaCriacao() throws Exception {
         ContaTeste conta = contaComAceite();
         clock.fixar(LocalDate.of(2026, 3, 10));

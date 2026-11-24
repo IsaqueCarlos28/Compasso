@@ -30,7 +30,7 @@ Decisões arquiteturais aprovadas não significam que as funcionalidades estejam
 - Ordenação padrão: `id,asc`, quando o endpoint aceitar ordenação; cada endpoint restringe os campos permitidos.
 - UUID é usado como critério secundário para manter a ordenação estável quando necessário.
 - Filtros são query params específicos por endpoint.
-- Propriedades JSON desconhecidas são rejeitadas com `400 Bad Request`.
+- Corpos JSON de requisição rejeitam propriedades desconhecidas com `400 Bad Request`, inclusive em objetos aninhados. A política aplica-se aos corpos JSON de entrada; estruturas intencionalmente dinâmicas só são aceitas quando explicitamente identificadas e documentadas. Não há exceções implícitas.
 - Enums são strings `UPPER_SNAKE_CASE`, independentes dos nomes Java.
 - DTOs de entrada e saída são distintos; Entities JPA nunca são expostas.
 
@@ -106,6 +106,18 @@ Em erros de validação, o campo `errors[].code` usa códigos de campo: `REQUIRE
 
 ## Paginação
 
+Convenção global aprovada (D-API) para endpoints paginados:
+
+| Propriedade | Regra |
+|---|---|
+| `page` | Índice iniciado em zero; padrão `0` |
+| `size` | Padrão `20`; máximo `100` |
+| `sort` | Formato `campo,direcao` |
+| Campos ordenáveis | Somente os permitidos por endpoint |
+| Ordenação padrão | Definida por operação |
+
+Quando a operação for paginada, o contrato deve documentar a estrutura de resposta com:
+
 ```json
 {
   "content": [],
@@ -118,7 +130,7 @@ Em erros de validação, o campo `errors[].code` usa códigos de campo: `REQUIRE
 }
 ```
 
-Quando a operação for paginada, os metadados acima são obrigatórios. O critério UUID secundário garante ordenação estável entre páginas.
+Os metadados acima são obrigatórios nas respostas paginadas. O critério UUID secundário garante ordenação estável entre páginas. A paginação não é obrigatória para todos os endpoints; aplica-se somente às operações que efetivamente a utilizam.
 
 ## Autenticação e sessão
 
