@@ -153,7 +153,7 @@ export function LessonDetailsPanel({
   }, [lessonId])
 
   useEffect(() => {
-    if (lesson?.status === 'CANCELADA') {
+    if (lesson?.status !== 'AGENDADA') {
       setEditOpen(false)
       setRescheduleOpen(false)
       setCancelPreview(null)
@@ -201,6 +201,12 @@ export function LessonDetailsPanel({
   const errorInfo = error ? getErrorMessage(error) : null
   const isStatic = staticLesson !== undefined
   const canMutate = !isStatic && !!lesson
+  const isMutating =
+    editLoading ||
+    rescheduleLoading ||
+    cancelPreviewLoading ||
+    cancelConfirmLoading ||
+    statusLoading !== null
 
   async function ensureModalidades() {
     if (modalidades.length > 0 || modalidadesLoading) return
@@ -217,7 +223,7 @@ export function LessonDetailsPanel({
   }
 
   function openEdit() {
-    if (!lesson) return
+    if (!lesson || lesson.status !== 'AGENDADA' || isMutating) return
     setEditModalidadeId(lesson.modalidadeId ?? '')
     setEditObservacoes(lesson.observacoes ?? '')
     setEditOpen(true)
@@ -229,7 +235,7 @@ export function LessonDetailsPanel({
   }
 
   function openReschedule() {
-    if (!lesson) return
+    if (!lesson || lesson.status !== 'AGENDADA' || isMutating) return
     setRescheduleDate(toDateInput(lesson.inicioEm))
     setRescheduleInicio(toTimeInput(lesson.inicioEm))
     setRescheduleFim(toTimeInput(lesson.fimEm))
@@ -242,7 +248,7 @@ export function LessonDetailsPanel({
 
   async function handleEditSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!lesson || editLoading) return
+    if (!lesson || lesson.status !== 'AGENDADA' || isMutating) return
     if (!editModalidadeId) {
       setActionError('Selecione uma modalidade.')
       return
@@ -284,7 +290,7 @@ export function LessonDetailsPanel({
 
   async function handleRescheduleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!lesson || rescheduleLoading) return
+    if (!lesson || lesson.status !== 'AGENDADA' || isMutating) return
     if (!rescheduleDate || !rescheduleInicio || !rescheduleFim) {
       setActionError('Informe data, horário de início e fim para remarcar.')
       return
@@ -317,7 +323,7 @@ export function LessonDetailsPanel({
   }
 
   async function handlePreviewCancel() {
-    if (!lesson || cancelPreviewLoading) return
+    if (!lesson || lesson.status !== 'AGENDADA' || isMutating) return
     setCancelPreviewLoading(true)
     setActionError(null)
     setActionMessage(null)
@@ -334,7 +340,7 @@ export function LessonDetailsPanel({
   }
 
   async function handleConfirmCancel() {
-    if (!lesson || cancelConfirmLoading) return
+    if (!lesson || lesson.status !== 'AGENDADA' || isMutating) return
     setCancelConfirmLoading(true)
     setActionError(null)
     setActionMessage(null)
@@ -354,7 +360,7 @@ export function LessonDetailsPanel({
   }
 
   async function handleStatusChange(next: AgendaLessonStatus) {
-    if (!lesson || statusLoading) return
+    if (!lesson || isMutating) return
     setStatusLoading(next)
     setActionError(null)
     setActionMessage(null)
@@ -478,36 +484,40 @@ export function LessonDetailsPanel({
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-[var(--ink)]">Ações</p>
                   <div className="flex flex-wrap gap-2">
-                    {lesson.status !== 'CANCELADA' ? (
+                    {lesson.status === 'AGENDADA' ? (
                       <>
-                        <Button variant="secondary" onClick={openEdit} disabled={editLoading}>
+                        <Button variant="secondary" onClick={openEdit} disabled={isMutating}>
                           Editar aula
                         </Button>
-                        <Button
-                          variant="secondary"
-                          onClick={openReschedule}
-                          disabled={rescheduleLoading}
-                        >
+                        <Button variant="secondary" onClick={openReschedule} disabled={isMutating}>
                           Remarcar
                         </Button>
                         <Button
                           variant="danger"
                           onClick={() => void handlePreviewCancel()}
-                          disabled={cancelPreviewLoading || cancelConfirmLoading}
+                          disabled={isMutating}
                           loading={cancelPreviewLoading}
                         >
                           Cancelar aula
                         </Button>
                       </>
                     ) : null}
-                    <Button variant="secondary" onClick={() => onRequestReposicao?.(lesson)}>
-                      Criar reposição
-                    </Button>
+                    {lesson.status === 'CANCELADA' ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() => onRequestReposicao?.(lesson)}
+                        disabled={isMutating}
+                      >
+                        Criar reposição
+                      </Button>
+                    ) : null}
                   </div>
                   <p className="text-xs text-[var(--muted)]">
-                    {lesson.status === 'CANCELADA'
-                      ? 'Aula cancelada. Você pode criar uma nova aula de reposição sem vínculo com a original.'
-                      : 'Editar altera modalidade/observações (PATCH). Remarcar altera data/horário e preserva a mesma aula (POST /remarcacao).'}
+                    {lesson.status === 'AGENDADA'
+                      ? 'Editar altera modalidade/observações (PATCH). Remarcar altera data/horário e preserva a mesma aula (POST /remarcacao).'
+                      : lesson.status === 'CANCELADA'
+                        ? 'Aula cancelada. Você pode criar uma nova aula de reposição sem vínculo com a original.'
+                        : 'Ações de edição, remarcação e cancelamento estão disponíveis apenas para aulas agendadas.'}
                   </p>
                 </div>
 
@@ -521,7 +531,7 @@ export function LessonDetailsPanel({
                           variant="secondary"
                           onClick={() => void handleStatusChange(next)}
                           loading={statusLoading === next}
-                          disabled={statusLoading !== null}
+                          disabled={isMutating}
                         >
                           {next === 'AGENDADA'
                             ? 'Desfazer para agendada'
@@ -583,7 +593,7 @@ export function LessonDetailsPanel({
                       onChange={(e) => setEditObservacoes(e.target.value)}
                     />
                     <div className="flex flex-wrap gap-2">
-                      <Button type="submit" loading={editLoading}>
+                      <Button type="submit" loading={editLoading} disabled={isMutating}>
                         Salvar edição
                       </Button>
                       <Button
@@ -647,7 +657,7 @@ export function LessonDetailsPanel({
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Button type="submit" loading={rescheduleLoading}>
+                      <Button type="submit" loading={rescheduleLoading} disabled={isMutating}>
                         Confirmar remarcação
                       </Button>
                       <Button
@@ -693,7 +703,7 @@ export function LessonDetailsPanel({
                         variant="danger"
                         onClick={() => void handleConfirmCancel()}
                         loading={cancelConfirmLoading}
-                        disabled={cancelConfirmLoading}
+                        disabled={isMutating}
                       >
                         Confirmar cancelamento
                       </Button>

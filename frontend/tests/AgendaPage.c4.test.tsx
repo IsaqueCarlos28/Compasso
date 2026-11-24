@@ -19,6 +19,7 @@ const AULA_AGENDADA = {
 }
 
 const AULA_DADA = { ...AULA_AGENDADA, status: 'DADA' as const }
+const AULA_FALTA = { ...AULA_AGENDADA, status: 'FALTA' as const }
 const AULA_CANCELADA = { ...AULA_AGENDADA, status: 'CANCELADA' as const }
 
 function page<T>(content: T[]) {
@@ -291,7 +292,15 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
   })
 
   it('cria reposição como nova aula sem vínculo reutilizando fluxo C3', async () => {
-    const user = await openDetails()
+    mockedApi.listAulas.mockResolvedValue(page([AULA_CANCELADA]))
+    mockedApi.getAula.mockResolvedValue(AULA_CANCELADA)
+
+    const user = userEvent.setup()
+    renderAgenda()
+    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
+    await screen.findByRole('heading', { name: 'Detalhes da aula' })
+
     await user.click(screen.getByRole('button', { name: 'Criar reposição' }))
 
     await screen.findByRole('heading', { name: 'Criar reposição' })
@@ -320,5 +329,99 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
       }),
     )
     expect(await screen.findByText('Aula criada com sucesso')).toBeInTheDocument()
+  })
+
+  it('não exibe edição, remarcação e cancelamento para aulas DADA e FALTA', async () => {
+    for (const aula of [AULA_DADA, AULA_FALTA]) {
+      cleanup()
+      vi.resetAllMocks()
+      mockMatchMedia(true)
+      mockedApi.listAulas.mockResolvedValue(page([aula]))
+      mockedApi.getAula.mockResolvedValue(aula)
+      mockedApi.listAlunosResumo.mockResolvedValue([{ id: 'aluno-1', nome: 'Aluno Ativo' }])
+      mockedApi.listModalidadesResumo.mockResolvedValue([{ id: 'mod-1', nome: 'Violão' }])
+      mockedApi.getAlunoNome.mockResolvedValue({ id: 'aluno-1', nome: 'Aluno Ativo' })
+
+      const user = userEvent.setup()
+      renderAgenda()
+      await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+      await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
+      await screen.findByRole('heading', { name: 'Detalhes da aula' })
+
+      expect(screen.queryByRole('button', { name: 'Editar aula' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Remarcar' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Cancelar aula' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Criar reposição' })).not.toBeInTheDocument()
+      // status actions still available for DADA/FALTA
+      expect(
+        screen.getAllByRole('button', {
+          name: /Desfazer para agendada|Marcar como dada|Marcar como falta/,
+        }).length,
+      ).toBeGreaterThan(0)
+    }
+  })
+
+  it('não exibe edição, remarcação, cancelamento e status para aula CANCELADA', async () => {
+    mockedApi.listAulas.mockResolvedValue(page([AULA_CANCELADA]))
+    mockedApi.getAula.mockResolvedValue(AULA_CANCELADA)
+
+    const user = userEvent.setup()
+    renderAgenda()
+    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
+    await screen.findByRole('heading', { name: 'Detalhes da aula' })
+
+    expect(screen.queryByRole('button', { name: 'Editar aula' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remarcar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar aula' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Desfazer para agendada' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marcar como dada' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marcar como falta' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Criar reposição' })).toBeInTheDocument()
+  })
+
+  it('exibe reposição somente para aula CANCELADA', async () => {
+    for (const aula of [AULA_AGENDADA, AULA_DADA, AULA_FALTA]) {
+      cleanup()
+      vi.resetAllMocks()
+      mockMatchMedia(true)
+      mockedApi.listAulas.mockResolvedValue(page([aula]))
+      mockedApi.getAula.mockResolvedValue(aula)
+      mockedApi.listAlunosResumo.mockResolvedValue([{ id: 'aluno-1', nome: 'Aluno Ativo' }])
+      mockedApi.listModalidadesResumo.mockResolvedValue([{ id: 'mod-1', nome: 'Violão' }])
+      mockedApi.getAlunoNome.mockResolvedValue({ id: 'aluno-1', nome: 'Aluno Ativo' })
+
+      const user = userEvent.setup()
+      renderAgenda()
+      await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+      await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
+      await screen.findByRole('heading', { name: 'Detalhes da aula' })
+
+      expect(screen.queryByRole('button', { name: 'Criar reposição' })).not.toBeInTheDocument()
+    }
+  })
+
+  it('bloqueia ações concorrentes durante uma mutação', async () => {
+    let resolveStatus: ((value: typeof AULA_DADA) => void) | undefined
+    mockedApi.updateAulaStatus.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveStatus = resolve as (value: typeof AULA_DADA) => void
+        }),
+    )
+
+    const user = await openDetails()
+    await user.click(screen.getByRole('button', { name: 'Marcar como dada' }))
+
+    await waitFor(() => expect(mockedApi.updateAulaStatus).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'Editar aula' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remarcar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancelar aula' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Marcar como falta' })).toBeDisabled()
+
+    resolveStatus?.({ ...AULA_AGENDADA, status: 'DADA' })
+    await waitFor(() =>
+      expect(screen.getByText(/Status atualizado para Dada/i)).toBeInTheDocument(),
+    )
   })
 })
