@@ -10,12 +10,17 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -56,6 +61,7 @@ import br.com.compasso.shared.web.PageResponse;
 @Service
 public class FinanceiroService implements GeracaoCobrancaService {
 
+    private static final Logger log = LoggerFactory.getLogger(FinanceiroService.class);
     private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");
     private static final Pattern MES_PATTERN = Pattern.compile("^([0-9]{4})-(0[1-9]|1[0-2])$");
 
@@ -67,6 +73,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
     private final UsuarioService usuarioService;
     private final Clock clock;
     private final EntityManager entityManager;
+    private final TransactionTemplate transacaoRequerNova;
 
     public FinanceiroService(ProfessorService professorService,
             AlunoService alunoService,
@@ -75,7 +82,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
             AutenticacaoService autenticacaoService,
             UsuarioService usuarioService,
             Clock clock,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            PlatformTransactionManager transactionManager) {
         this.professorService = professorService;
         this.alunoService = alunoService;
         this.planoRepository = planoRepository;
@@ -84,6 +92,9 @@ public class FinanceiroService implements GeracaoCobrancaService {
         this.usuarioService = usuarioService;
         this.clock = clock;
         this.entityManager = entityManager;
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.transacaoRequerNova = template;
     }
 
     @Transactional
@@ -378,13 +389,27 @@ public class FinanceiroService implements GeracaoCobrancaService {
     }
 
     @Override
-    @Transactional
     public void gerarCobrancasMensais() {
         LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
         List<PlanoPagamento> planosAtivos = planoRepository.findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
 
+        List<String> falhas = new ArrayList<>();
         for (PlanoPagamento planoResumo : planosAtivos) {
-            gerarCobrancasMensaisParaPlano(planoResumo.getId(), planoResumo.getProfessorId(), hoje);
+            UUID planoId = planoResumo.getId();
+            UUID professorId = planoResumo.getProfessorId();
+            try {
+                transacaoRequerNova.executeWithoutResult(
+                        status -> gerarCobrancasMensaisParaPlano(planoId, professorId, hoje));
+            } catch (RuntimeException ex) {
+                String detalhe = "planoId=" + planoId + ", professorId=" + professorId;
+                log.error("Falha ao gerar cobranças mensais para {}.", detalhe, ex);
+                falhas.add(detalhe + ": " + ex.getMessage());
+            }
+        }
+
+        if (!falhas.isEmpty()) {
+            throw new IllegalStateException(
+                    "Falha ao gerar cobranças mensais para " + falhas.size() + " plano(s): " + String.join(" | ", falhas));
         }
     }
 

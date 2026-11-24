@@ -36,6 +36,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import br.com.compasso.aluno.service.AlunoService;
+import br.com.compasso.financeiro.entity.PeriodicidadePlano;
+import br.com.compasso.financeiro.repository.PlanoPagamentoRepository;
 import br.com.compasso.financeiro.service.FinanceiroService;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.support.AbstractApiIntegrationTest;
@@ -66,12 +68,15 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     @MockitoSpyBean
     private UsuarioService usuarioService;
 
+    @MockitoSpyBean
+    private PlanoPagamentoRepository planoRepository;
+
     @Autowired
     private FinanceiroService financeiroService;
 
     @AfterEach
     void resetSpies() {
-        org.mockito.Mockito.reset(alunoService, professorService, usuarioService);
+        org.mockito.Mockito.reset(alunoService, professorService, usuarioService, planoRepository);
     }
 
     // ===================== CENÁRIO B (encerramento primeiro) - guarda obrigatória para todos os 10 pontos =====================
@@ -548,6 +553,204 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
                     .isEqualTo(cobrancasAntes);
         } finally {
             liberarEncerramento.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    @DisplayName("S3 - lock liberado antes do término do lote: A conclui e libera lock enquanto B está pausado")
+    void schedulerLiberaLockDeAAntesDoFimDoLote() throws Exception {
+        Cenario a = prepararCenarioFinanceiroComPlanoMensal();
+        Cenario b = prepararCenarioFinanceiroComPlanoMensal();
+        int cobrancasAantes = contarCobrancasDoPlano(a.planoId);
+        int cobrancasBantes = contarCobrancasDoPlano(b.planoId);
+
+        var planoA = planoRepository.findById(a.planoId).orElseThrow();
+        var planoB = planoRepository.findById(b.planoId).orElseThrow();
+        org.mockito.Mockito.doReturn(java.util.List.of(planoA, planoB))
+                .when(planoRepository).findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
+
+        CountDownLatch aCommitou = new CountDownLatch(1);
+        CountDownLatch bNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarB = new CountDownLatch(1);
+        AtomicReference<Boolean> pausarScheduler = new AtomicReference<>(false);
+
+        doAnswer(inv -> {
+            Object resultado = inv.callRealMethod();
+            UUID usuarioId = inv.getArgument(0);
+            if (Boolean.TRUE.equals(pausarScheduler.get())) {
+                if (a.usuarioId.equals(usuarioId) && aCommitou.getCount() > 0
+                        && org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+                    org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                            new org.springframework.transaction.support.TransactionSynchronization() {
+                                @Override
+                                public void afterCommit() {
+                                    aCommitou.countDown();
+                                }
+                            });
+                }
+                if (b.usuarioId.equals(usuarioId) && bNoPonto.getCount() > 0) {
+                    bNoPonto.countDown();
+                    await(liberarB);
+                }
+            }
+            return resultado;
+        }).when(usuarioService).obterPorIdParaAtualizacao(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<Throwable> erroScheduler = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoEscritaA = new AtomicReference<>();
+            AtomicReference<Throwable> erroEscritaA = new AtomicReference<>();
+
+            pausarScheduler.set(true);
+            Future<?> fScheduler = pool.submit(() -> {
+                try {
+                    financeiroService.gerarCobrancasMensais();
+                } catch (Throwable t) {
+                    erroScheduler.set(t);
+                } finally {
+                    pausarScheduler.set(false);
+                }
+            });
+
+            assertThat(aCommitou.await(15, TimeUnit.SECONDS))
+                    .as("processamento de A deve concluir e commitar antes de pausar em B").isTrue();
+            assertThat(bNoPonto.await(15, TimeUnit.SECONDS))
+                    .as("scheduler deve pausar no processamento de B após lock da conta").isTrue();
+
+            // Enquanto B está pausado, operação de escrita válida em A deve concluir.
+            // Isso prova que o lock de A foi liberado ao término da sua unidade transacional.
+            Future<?> fEscritaA = pool.submit(() -> {
+                try {
+                    String email = "aluno-s3+" + UUID.randomUUID() + "@exemplo.test";
+                    resultadoEscritaA.set(postJson("/api/v1/alunos", Map.of(
+                            "nome", "Aluno S3",
+                            "telefone", "11999999999",
+                            "email", email,
+                            "dataNascimento", "2000-01-01"), a.conta.csrf(), a.conta.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEscritaA.set(t);
+                }
+            });
+
+            fEscritaA.get(15, TimeUnit.SECONDS);
+            if (erroEscritaA.get() != null) throw new AssertionError("escrita em A falhou", erroEscritaA.get());
+            assertThat(resultadoEscritaA.get().getResponse().getStatus())
+                    .as("escrita em A deve concluir enquanto B ainda está pausado").isEqualTo(201);
+            assertThat(fScheduler.isDone()).as("scheduler ainda deve estar pausado em B").isFalse();
+
+            liberarB.countDown();
+            fScheduler.get(30, TimeUnit.SECONDS);
+
+            if (erroScheduler.get() != null) throw new AssertionError("scheduler falhou", erroScheduler.get());
+
+            int cobrancasAdepois = contarCobrancasDoPlano(a.planoId);
+            int cobrancasBdepois = contarCobrancasDoPlano(b.planoId);
+            assertThat(cobrancasAdepois).as("A deve ter cobranças geradas").isGreaterThan(cobrancasAantes);
+            assertThat(cobrancasBdepois).as("B deve ter cobranças geradas após liberação").isGreaterThan(cobrancasBantes);
+        } finally {
+            liberarB.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    @DisplayName("S4 - encerramento de A durante processamento de B: encerramento de A não é bloqueado")
+    void encerramentoDeANaoBloqueiaEnquantoSchedulerProcessaB() throws Exception {
+        Cenario a = prepararCenarioFinanceiroComPlanoMensal();
+        Cenario b = prepararCenarioFinanceiroComPlanoMensal();
+        int cobrancasAantes = contarCobrancasDoPlano(a.planoId);
+
+        var planoA = planoRepository.findById(a.planoId).orElseThrow();
+        var planoB = planoRepository.findById(b.planoId).orElseThrow();
+        org.mockito.Mockito.doReturn(java.util.List.of(planoA, planoB))
+                .when(planoRepository).findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
+
+        CountDownLatch aCommitou = new CountDownLatch(1);
+        CountDownLatch bNoPonto = new CountDownLatch(1);
+        CountDownLatch liberarB = new CountDownLatch(1);
+        AtomicReference<Boolean> pausarScheduler = new AtomicReference<>(false);
+
+        doAnswer(inv -> {
+            Object resultado = inv.callRealMethod();
+            UUID usuarioId = inv.getArgument(0);
+            if (Boolean.TRUE.equals(pausarScheduler.get())) {
+                if (a.usuarioId.equals(usuarioId) && aCommitou.getCount() > 0
+                        && org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+                    org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                            new org.springframework.transaction.support.TransactionSynchronization() {
+                                @Override
+                                public void afterCommit() {
+                                    aCommitou.countDown();
+                                }
+                            });
+                }
+                if (b.usuarioId.equals(usuarioId) && bNoPonto.getCount() > 0) {
+                    bNoPonto.countDown();
+                    await(liberarB);
+                }
+            }
+            return resultado;
+        }).when(usuarioService).obterPorIdParaAtualizacao(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            AtomicReference<Throwable> erroScheduler = new AtomicReference<>();
+            AtomicReference<MvcResult> resultadoEncA = new AtomicReference<>();
+            AtomicReference<Throwable> erroEncA = new AtomicReference<>();
+
+            pausarScheduler.set(true);
+            Future<?> fScheduler = pool.submit(() -> {
+                try {
+                    financeiroService.gerarCobrancasMensais();
+                } catch (Throwable t) {
+                    erroScheduler.set(t);
+                } finally {
+                    pausarScheduler.set(false);
+                }
+            });
+
+            assertThat(aCommitou.await(15, TimeUnit.SECONDS))
+                    .as("processamento de A deve concluir e commitar").isTrue();
+            assertThat(bNoPonto.await(15, TimeUnit.SECONDS))
+                    .as("scheduler deve pausar no processamento de B após lock da conta").isTrue();
+
+            // Enquanto B está pausado, encerramento de A deve prosseguir.
+            Future<?> fEncA = pool.submit(() -> {
+                try {
+                    resultadoEncA.set(postJson(CAMINHO_ENCERRAMENTO,
+                            Map.of("senha", SENHA_PADRAO, "confirmar", true), a.conta.csrf(), a.conta.sessao()).andReturn());
+                } catch (Throwable t) {
+                    erroEncA.set(t);
+                }
+            });
+
+            fEncA.get(30, TimeUnit.SECONDS);
+            if (erroEncA.get() != null) throw new AssertionError("encerramento de A falhou", erroEncA.get());
+            assertThat(resultadoEncA.get().getResponse().getStatus())
+                    .as("encerramento de A deve concluir enquanto B está pausado").isEqualTo(204);
+            assertThat(fScheduler.isDone()).as("scheduler ainda deve estar pausado em B").isFalse();
+
+            Boolean aEncerrada = jdbcTemplate.queryForObject(
+                    "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, a.usuarioId);
+            assertThat(aEncerrada).isTrue();
+
+            liberarB.countDown();
+            fScheduler.get(30, TimeUnit.SECONDS);
+
+            if (erroScheduler.get() != null) throw new AssertionError("scheduler falhou", erroScheduler.get());
+
+            int cobrancasAdepois = contarCobrancasDoPlano(a.planoId);
+            assertThat(cobrancasAdepois).as("A não deve receber novas cobranças indevidas pelo fluxo").isGreaterThanOrEqualTo(cobrancasAantes);
+
+            Boolean bEncerrada = jdbcTemplate.queryForObject(
+                    "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, b.usuarioId);
+            assertThat(bEncerrada).isFalse();
+        } finally {
+            liberarB.countDown();
             pool.shutdownNow();
             pool.awaitTermination(15, TimeUnit.SECONDS);
         }
