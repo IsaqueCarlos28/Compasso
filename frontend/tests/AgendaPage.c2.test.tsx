@@ -88,11 +88,14 @@ describe('AgendaPage - C2 integração', () => {
     expect(mockedApi.listAulas).toHaveBeenCalled()
   })
 
-  it('consulta aulas por período com inicio e fim', async () => {
+  it('consulta aulas por período com inicio e fim em RFC 3339', async () => {
     renderApiAgenda({ initialView: 'day', initialDate: '2026-11-23' })
     await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalled())
     expect(mockedApi.listAulas).toHaveBeenCalledWith(
-      expect.objectContaining({ inicio: '2026-11-23T00:00:00', fim: '2026-11-23T23:59:59' }),
+      expect.objectContaining({
+        inicio: expect.stringMatching(/^2026-11-23T00:00:00[+-]\d{2}:\d{2}$/),
+        fim: expect.stringMatching(/^2026-11-23T23:59:59[+-]\d{2}:\d{2}$/),
+      }),
     )
   })
 
@@ -114,7 +117,10 @@ describe('AgendaPage - C2 integração', () => {
     await user.click(screen.getByRole('button', { name: 'Próximo período' }))
     await waitFor(() =>
       expect(mockedApi.listAulas).toHaveBeenLastCalledWith(
-        expect.objectContaining({ inicio: '2026-11-24T00:00:00', fim: '2026-11-24T23:59:59' }),
+        expect.objectContaining({
+          inicio: expect.stringMatching(/^2026-11-24T00:00:00[+-]\d{2}:\d{2}$/),
+          fim: expect.stringMatching(/^2026-11-24T23:59:59[+-]\d{2}:\d{2}$/),
+        }),
       ),
     )
   })

@@ -33,6 +33,14 @@ function getLoadErrorMessage(error: unknown): { title: string; message: string }
       message: 'Não foi possível carregar a agenda. Verifique sua sessão e tente novamente.',
     }
   }
+
+  if (error instanceof Error && error.message.trim()) {
+    return {
+      title: 'Erro ao carregar agenda',
+      message: error.message,
+    }
+  }
+
   return {
     title: 'Erro ao carregar agenda',
     message: 'Não foi possível carregar as aulas. Tente novamente em instantes.',

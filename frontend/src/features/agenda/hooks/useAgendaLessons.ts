@@ -19,6 +19,8 @@ interface UseAgendaLessonsResult {
   refetch: () => void
 }
 
+const MAX_AULA_PAGES = 20
+
 async function fetchAllAulas(inicio: string, fim: string): Promise<AulaApi[]> {
   const all: AulaApi[] = []
   let page = 0
@@ -28,8 +30,14 @@ async function fetchAllAulas(inicio: string, fim: string): Promise<AulaApi[]> {
     const response = await listAulas({ inicio, fim, page, size: 100 })
     all.push(...response.content)
     last = response.last
+
+    if (!last && page + 1 >= MAX_AULA_PAGES) {
+      throw new Error(
+        'Não foi possível carregar todos os resultados da agenda. O limite de segurança de paginação foi atingido.',
+      )
+    }
+
     page += 1
-    if (page > 20) break
   }
 
   return all
