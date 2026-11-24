@@ -88,4 +88,14 @@ public class ProfessorService {
         professor.atualizarCanaisPublicos(emailContato, telefoneContato, instagramUrl);
         return professorRepository.save(professor);
     }
+
+    /** Anonimiza dados cadastrais do professor no encerramento da conta (RF44). */
+    @Transactional
+    public Professor anonimizarParaEncerramento(UUID usuarioId) {
+        Professor professor = obterPorUsuarioId(usuarioId);
+        String base = professor.getId().toString().replace("-", "").toUpperCase();
+        String cnpjAnonimo = base.substring(0, 12) + "00";
+        professor.anonimizarDadosPessoais("Professor encerrado", "Conta encerrada", cnpjAnonimo);
+        return professorRepository.save(professor);
+    }
 }

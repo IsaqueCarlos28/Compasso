@@ -123,6 +123,12 @@ public class AlunoService {
         return alunoRepository.listarDadosExportacaoPorProfessorId(professorId);
     }
 
+    /** Encerramento RF44: lista e bloqueia todos os alunos do professor, em ordem determinística. */
+    @Transactional
+    public List<Aluno> listarTodosParaEncerramento(UUID professorId) {
+        return alunoRepository.findAllByProfessorIdForUpdate(professorId);
+    }
+
     @Transactional(readOnly = true)
     public Aluno obter(UUID usuarioId, UUID alunoId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);

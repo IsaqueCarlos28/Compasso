@@ -3,6 +3,7 @@ package br.com.compasso.pagina_publica.repository;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,4 +24,8 @@ public interface EventoAnalyticsRepository extends JpaRepository<EventoAnalytics
             where e.professorId = :professorId
             """)
     TotaisAnalytics somarTotaisPorProfessor(@Param("professorId") UUID professorId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("delete from EventoAnalytics e where e.professorId = :professorId")
+    int deleteByProfessorId(@Param("professorId") UUID professorId);
 }

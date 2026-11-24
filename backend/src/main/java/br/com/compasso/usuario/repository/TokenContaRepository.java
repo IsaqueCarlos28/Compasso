@@ -40,4 +40,8 @@ public interface TokenContaRepository extends JpaRepository<TokenConta, UUID> {
             """, nativeQuery = true)
     int invalidarPendentes(@Param("usuarioId") UUID usuarioId, @Param("tipo") String tipo,
             @Param("agora") Instant agora);
+
+    @Modifying(flushAutomatically = true)
+    @Query("delete from TokenConta t where t.usuarioId = :usuarioId")
+    int deleteByUsuarioId(@Param("usuarioId") UUID usuarioId);
 }

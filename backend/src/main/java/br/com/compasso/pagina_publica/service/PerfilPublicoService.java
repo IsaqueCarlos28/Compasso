@@ -307,6 +307,11 @@ public class PerfilPublicoService {
         return comporSlug(base, sufixo);
     }
 
+    @Transactional
+    public void removerPorProfessorId(UUID professorId) {
+        perfilPublicoRepository.deleteByProfessorId(professorId);
+    }
+
     private static String comporSlug(String base, String sufixo) {
         int limiteBase = Math.max(1, LIMITE_SLUG - sufixo.length() - 1);
         String baseLimitada = base.length() > limiteBase ? base.substring(0, limiteBase) : base;

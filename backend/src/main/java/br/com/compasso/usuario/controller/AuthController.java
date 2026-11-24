@@ -10,6 +10,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -51,11 +52,12 @@ public class AuthController {
     private final LegalDocumentService legalDocumentService;
     private final SecurityContextRepository securityContextRepository;
     private final CookieCsrfTokenRepository csrfTokenRepository;
+    private final SessionRegistry sessionRegistry;
 
     public AuthController(CadastroProfessorUseCase cadastroProfessorUseCase,
             AutenticacaoService autenticacaoService, ContaService contaService, UsuarioService usuarioService,
             LegalDocumentService legalDocumentService, SecurityContextRepository securityContextRepository,
-            CookieCsrfTokenRepository csrfTokenRepository) {
+            CookieCsrfTokenRepository csrfTokenRepository, SessionRegistry sessionRegistry) {
         this.cadastroProfessorUseCase = cadastroProfessorUseCase;
         this.autenticacaoService = autenticacaoService;
         this.contaService = contaService;
@@ -63,6 +65,7 @@ public class AuthController {
         this.legalDocumentService = legalDocumentService;
         this.securityContextRepository = securityContextRepository;
         this.csrfTokenRepository = csrfTokenRepository;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @PostMapping("/register")
@@ -90,6 +93,7 @@ public class AuthController {
         Usuario usuario = autenticacaoService.autenticar(requisicao.email(), requisicao.senha());
 
         HttpSession sessaoExistente = request.getSession(false);
+        String idSessaoAnterior = sessaoExistente != null ? sessaoExistente.getId() : null;
         if (sessaoExistente != null) {
             request.changeSessionId();
         }
@@ -102,7 +106,12 @@ public class AuthController {
         contexto.setAuthentication(autenticacao);
         SecurityContextHolder.setContext(contexto);
         securityContextRepository.saveContext(contexto, request, response);
-        request.getSession(true);
+        HttpSession sessao = request.getSession(true);
+
+        if (idSessaoAnterior != null && !idSessaoAnterior.equals(sessao.getId())) {
+            sessionRegistry.removeSessionInformation(idSessaoAnterior);
+        }
+        sessionRegistry.registerNewSession(sessao.getId(), principal);
 
         // Renova o token CSRF depois de autenticar. O login gera e emite um novo
         // token CSRF (cookie XSRF-TOKEN + header X-XSRF-TOKEN); o cliente deve

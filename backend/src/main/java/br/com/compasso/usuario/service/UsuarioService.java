@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.compasso.shared.error.Exceptions;
@@ -77,5 +78,33 @@ public class UsuarioService {
     /** Consome tempo equivalente a uma verificação real, sem revelar ausência da conta. */
     public void executarComparacaoFicticia(String senha) {
         passwordEncoder.matches(senha, hashFicticio);
+    }
+
+    @Transactional
+    public Usuario obterPorIdParaAtualizacao(UUID id) {
+        return usuarioRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Conta não encontrada."));
+    }
+
+    public String gerarSenhaInutilizavel() {
+        return passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+    /**
+     * Remove o e-mail após a tentativa de envio da confirmação pós-commit (RF44).
+     * Executa em transação independente para não depender da transação encerrada.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void anonimizarEmailAposConfirmacao(UUID usuarioId) {
+        Usuario usuario = usuarioRepository.findByIdForUpdate(usuarioId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Conta não encontrada."));
+        if (!usuario.isContaEncerrada()) {
+            return;
+        }
+        String emailAnonimo = "encerrado-" + usuarioId + "@conta-encerrada.invalid";
+        if (emailAnonimo.equals(usuario.getEmail())) {
+            return;
+        }
+        usuario.anonimizarEmailAposConfirmacao(emailAnonimo);
     }
 }

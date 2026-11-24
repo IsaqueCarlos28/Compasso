@@ -46,7 +46,7 @@ public class AutenticacaoService {
             throw credenciaisInvalidas();
         }
 
-        Usuario usuario = encontrado.get();
+        Usuario usuario = usuarioService.obterPorIdParaAtualizacao(encontrado.get().getId());
 
         if (usuario.estaBloqueado(agora)) {
             throw bloqueado(agora, usuario.getBloqueadoAte());
