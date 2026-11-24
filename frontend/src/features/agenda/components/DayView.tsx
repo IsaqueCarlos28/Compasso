@@ -6,9 +6,11 @@ import { LessonCard } from './LessonCard'
 interface DayViewProps {
   selectedDate: string
   lessons: AgendaLesson[]
+  onSelectLesson?: (lesson: AgendaLesson) => void
+  selectedLessonId?: string | null
 }
 
-export function DayView({ selectedDate, lessons }: DayViewProps) {
+export function DayView({ selectedDate, lessons, onSelectLesson, selectedLessonId }: DayViewProps) {
   const dayLessons = getLessonsForDate(lessons, selectedDate)
   const hours = getAgendaHours(dayLessons.length > 0 ? dayLessons : lessons)
   const hasAnyLesson = dayLessons.length > 0
@@ -40,7 +42,12 @@ export function DayView({ selectedDate, lessons }: DayViewProps) {
               {lessonsAtHour.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   {lessonsAtHour.map((lesson) => (
-                    <LessonCard key={lesson.id} lesson={lesson} />
+                    <LessonCard
+                      key={lesson.id}
+                      lesson={lesson}
+                      onSelect={onSelectLesson}
+                      isSelected={selectedLessonId === lesson.id}
+                    />
                   ))}
                 </div>
               ) : (
