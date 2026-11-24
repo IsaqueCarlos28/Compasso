@@ -6,6 +6,9 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Connection;
+import java.sql.Statement;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.test.annotation.DirtiesContext;
@@ -33,6 +37,8 @@ import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.support.AbstractApiIntegrationTest;
 import br.com.compasso.usuario.service.UsuarioService;
 
+import javax.sql.DataSource;
+
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTest {
 
@@ -40,6 +46,9 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private DataSource dataSource;
 
     @MockitoSpyBean
     private SessionRegistry sessionRegistry;
@@ -113,6 +122,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
 
             // Encerramento deve chegar ao lock do usuário e aguardar a transação de login.
             assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fEnc.isDone()).isFalse();
 
             liberarLogin.countDown();
@@ -188,6 +198,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
             });
 
             assertThat(loginTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fLogin.isDone()).isFalse();
 
             liberarEncerramento.countDown();
@@ -287,6 +298,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
             });
 
             assertThat(criacaoTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fCriacao.isDone()).isFalse();
 
             liberarEncerramento.countDown();
@@ -407,6 +419,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
             });
 
             assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fEnc.isDone()).isFalse();
 
             liberarCriacao.countDown();
@@ -499,6 +512,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
             });
 
             assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fEnc.isDone()).isFalse();
 
             liberarAtualizacao.countDown();
@@ -581,6 +595,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
             });
 
             assertThat(atualizacaoTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fAtualizacao.isDone()).isFalse();
 
             liberarEncerramento.countDown();
@@ -736,6 +751,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
             });
 
             assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fEnc.isDone()).isFalse();
 
             liberarAtualizacao.countDown();
@@ -821,6 +837,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
             });
 
             assertThat(atualizacaoTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fAtualizacao.isDone()).isFalse();
 
             liberarEncerramento.countDown();
@@ -905,10 +922,8 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
                 }
             });
 
-            boolean lockTentado = encTentouLock.await(15, TimeUnit.SECONDS);
-            assertThat(lockTentado).as("enc deveria tentar lock; fEnc.done=" + fEnc.isDone()
-                    + (fEnc.isDone() && resultadoEnc.get() != null ? " status=" + resultadoEnc.get().getResponse().getStatus() + " body=" + resultadoEnc.get().getResponse().getContentAsString() : "")
-                    + " err=" + erroEnc.get()).isTrue();
+            assertThat(encTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fEnc.isDone()).isFalse();
 
             liberarPublicacao.countDown();
@@ -991,6 +1006,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
             });
 
             assertThat(publicacaoTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
+            aguardarBloqueioRealUsuario(usuarioId);
             assertThat(fPublicacao.isDone()).isFalse();
 
             liberarEncerramento.countDown();
@@ -1106,10 +1122,88 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
         }
     }
 
+    /**
+     * Evid?ncia determin?stica de bloqueio real no PostgreSQL: a sess?o da opera??o
+     * concorrente (identificada por application_name rf44-&lt;usuarioId&gt;) est?
+     * bloqueada em lock na rela??o usuario, com pg_blocking_pids apontando para a
+     * transa??o bloqueadora ativa/idle in transaction.
+     */
+    private void aguardarBloqueioRealUsuario(UUID usuarioId) {
+        String appName = applicationNameBloqueio(usuarioId);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        List<Map<String, Object>> bloqueados = List.of();
+        while (System.nanoTime() < deadline) {
+            bloqueados = jdbcTemplate.queryForList(
+                    """
+                    SELECT blocked.pid AS blocked_pid,
+                           blocked.application_name,
+                           pg_blocking_pids(blocked.pid)::text AS blockers,
+                           blocked.wait_event_type,
+                           blocked.state,
+                           blocked.query,
+                           holder.pid AS holder_pid,
+                           holder.state AS holder_state,
+                           holder.application_name AS holder_application_name
+                    FROM pg_stat_activity blocked
+                    JOIN LATERAL unnest(pg_blocking_pids(blocked.pid)) AS holder_pid ON true
+                    JOIN pg_stat_activity holder ON holder.pid = holder_pid
+                    WHERE blocked.datname = current_database()
+                      AND blocked.pid <> pg_backend_pid()
+                      AND blocked.application_name = ?
+                      AND cardinality(pg_blocking_pids(blocked.pid)) > 0
+                      AND blocked.wait_event_type = 'Lock'
+                      AND holder.state IN ('active', 'idle in transaction')
+                      AND (
+                          EXISTS (
+                              SELECT 1
+                              FROM pg_locks l
+                              JOIN pg_class c ON c.oid = l.relation
+                              WHERE l.pid = blocked.pid
+                                AND NOT l.granted
+                                AND c.relname = 'usuario'
+                          )
+                          OR (
+                              blocked.query ILIKE '%usuario%'
+                              AND (blocked.query ILIKE '%for update%' OR blocked.query ILIKE '%for no key update%')
+                          )
+                      )
+                    """,
+                    appName);
+            if (!bloqueados.isEmpty()) {
+                return;
+            }
+            try {
+                TimeUnit.MILLISECONDS.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("interrompido aguardando bloqueio real no PostgreSQL", e);
+            }
+        }
+        List<Map<String, Object>> snapshot = jdbcTemplate.queryForList(
+                "SELECT pid, application_name, state, wait_event_type, pg_blocking_pids(pid)::text AS blockers, query " +
+                "FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()");
+        throw new AssertionError("Timeout aguardando bloqueio real no PostgreSQL para " + appName
+                + " na rela??o usuario. Snapshot=" + snapshot + " ultimoResultado=" + bloqueados);
+    }
+
+    private String applicationNameBloqueio(UUID usuarioId) {
+        return "rf44-" + usuarioId;
+    }
+
+    private void marcarApplicationNameParaBloqueio(UUID usuarioId) {
+        Connection conexao = DataSourceUtils.getConnection(dataSource);
+        try (Statement stmt = conexao.createStatement()) {
+            stmt.execute("SET LOCAL application_name = '" + applicationNameBloqueio(usuarioId) + "'");
+        } catch (Exception e) {
+            throw new RuntimeException("Falha ao marcar application_name para observa??o de bloqueio", e);
+        }
+    }
+
     private void observarTentativaLockUsuario(UUID usuarioId, CountDownLatch latch, AtomicReference<Boolean> observar) {
         doAnswer(inv -> {
             UUID id = inv.getArgument(0);
             if (Boolean.TRUE.equals(observar.get()) && usuarioId.equals(id) && latch.getCount() > 0) {
+                marcarApplicationNameParaBloqueio(usuarioId);
                 latch.countDown();
             }
             return inv.callRealMethod();
@@ -1117,6 +1211,7 @@ class EncerrarContaConcorrenciaIntegrationTest extends AbstractApiIntegrationTes
         doAnswer(inv -> {
             UUID id = inv.getArgument(0);
             if (Boolean.TRUE.equals(observar.get()) && usuarioId.equals(id) && latch.getCount() > 0) {
+                marcarApplicationNameParaBloqueio(usuarioId);
                 latch.countDown();
             }
             return inv.callRealMethod();
