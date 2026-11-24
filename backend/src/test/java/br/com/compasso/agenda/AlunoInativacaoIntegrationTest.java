@@ -376,6 +376,14 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors[0].field").value("sort"));
+
+        getJson("/api/v1/alunos/" + alunoId + "/historico-aulas?sort=inicioEm,direcao-invalida", conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.type").isNotEmpty())
+                .andExpect(jsonPath("$.title").isNotEmpty())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.requestId").isNotEmpty());
     }
 
     @Test
