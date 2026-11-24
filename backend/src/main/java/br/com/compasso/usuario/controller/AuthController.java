@@ -1,19 +1,15 @@
 package br.com.compasso.usuario.controller;
 
 import java.time.Duration;
-import java.util.List;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -90,37 +86,8 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void login(@Valid @RequestBody LoginRequest requisicao, HttpServletRequest request,
             HttpServletResponse response) {
-        Usuario usuario = autenticacaoService.autenticar(requisicao.email(), requisicao.senha());
-
-        HttpSession sessaoExistente = request.getSession(false);
-        String idSessaoAnterior = sessaoExistente != null ? sessaoExistente.getId() : null;
-        if (sessaoExistente != null) {
-            request.changeSessionId();
-        }
-
-        UsuarioAutenticado principal = new UsuarioAutenticado(usuario.getId(), usuario.getEmail());
-        var autenticacao = UsernamePasswordAuthenticationToken.authenticated(principal, null,
-                List.of(new SimpleGrantedAuthority("ROLE_PROFESSOR")));
-
-        var contexto = SecurityContextHolder.createEmptyContext();
-        contexto.setAuthentication(autenticacao);
-        SecurityContextHolder.setContext(contexto);
-        securityContextRepository.saveContext(contexto, request, response);
-        HttpSession sessao = request.getSession(true);
-
-        if (idSessaoAnterior != null && !idSessaoAnterior.equals(sessao.getId())) {
-            sessionRegistry.removeSessionInformation(idSessaoAnterior);
-        }
-        sessionRegistry.registerNewSession(sessao.getId(), principal);
-
-        // Renova o token CSRF depois de autenticar. O login gera e emite um novo
-        // token CSRF (cookie XSRF-TOKEN + header X-XSRF-TOKEN); o cliente deve
-        // utilizar o novo par. O mecanismo double-submit stateless não revoga
-        // server-side um par antigo completo.
-        CsrfToken novoToken = csrfTokenRepository.generateToken(request);
-        csrfTokenRepository.saveToken(novoToken, request, response);
-        request.setAttribute(CsrfToken.class.getName(), novoToken);
-        request.setAttribute(novoToken.getParameterName(), novoToken);
+        autenticacaoService.autenticarERegistrarSessao(requisicao.email(), requisicao.senha(), request, response,
+                securityContextRepository, csrfTokenRepository, sessionRegistry);
     }
 
     @PostMapping("/logout")

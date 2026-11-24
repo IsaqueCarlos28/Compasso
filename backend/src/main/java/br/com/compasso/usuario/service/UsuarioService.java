@@ -7,23 +7,28 @@ import java.util.UUID;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.usuario.entity.Usuario;
 import br.com.compasso.usuario.repository.UsuarioRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 @Service
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EntityManager entityManager;
     private final String hashFicticio;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
+            EntityManager entityManager) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.entityManager = entityManager;
         // Hash descartável usado para manter tempo de resposta semelhante quando
         // o e-mail informado não existe.
         this.hashFicticio = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -82,29 +87,30 @@ public class UsuarioService {
 
     @Transactional
     public Usuario obterPorIdParaAtualizacao(UUID id) {
-        return usuarioRepository.findByIdForUpdate(id)
+        Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> Exceptions.naoEncontrado("Conta não encontrada."));
+        // Garante estado atualizado quando a entidade já estava no persistence context
+        // (ex.: busca por e-mail seguida de lock concorrente com encerramento RF44).
+        entityManager.refresh(usuario, LockModeType.PESSIMISTIC_WRITE);
+        return usuario;
+    }
+
+    /**
+     * Serializa escritas do professor com o encerramento de conta (RF44/RF45):
+     * adquire lock pessimista no usuário e rejeita conta encerrada.
+     */
+    @Transactional
+    public Usuario garantirContaAtivaParaEscrita(UUID usuarioId) {
+        Usuario usuario = obterPorIdParaAtualizacao(usuarioId);
+        if (usuario.isContaEncerrada()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A conta está encerrada.");
+        }
+        return usuario;
     }
 
     public String gerarSenhaInutilizavel() {
         return passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    /**
-     * Remove o e-mail após a tentativa de envio da confirmação pós-commit (RF44).
-     * Executa em transação independente para não depender da transação encerrada.
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void anonimizarEmailAposConfirmacao(UUID usuarioId) {
-        Usuario usuario = usuarioRepository.findByIdForUpdate(usuarioId)
-                .orElseThrow(() -> Exceptions.naoEncontrado("Conta não encontrada."));
-        if (!usuario.isContaEncerrada()) {
-            return;
-        }
-        String emailAnonimo = "encerrado-" + usuarioId + "@conta-encerrada.invalid";
-        if (emailAnonimo.equals(usuario.getEmail())) {
-            return;
-        }
-        usuario.anonimizarEmailAposConfirmacao(emailAnonimo);
-    }
+
 }

@@ -3,17 +3,31 @@ package br.com.compasso.usuario.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import br.com.compasso.shared.error.ApiException;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.LimiteExcedidoException;
 import br.com.compasso.usuario.entity.Usuario;
+import br.com.compasso.usuario.security.UsuarioAutenticado;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * Autenticação por credenciais com bloqueio temporário após cinco falhas
@@ -35,6 +49,50 @@ public class AutenticacaoService {
 
     @Transactional(noRollbackFor = ApiException.class)
     public Usuario autenticar(String emailBruto, String senha) {
+        return autenticarInterno(emailBruto, senha);
+    }
+
+    /**
+     * Autentica e registra a sessão dentro da mesma transação que bloqueia o
+     * usuário. Isso impede que o encerramento de conta invalide sessões conhecidas
+     * e um login concorrente registre uma nova sessão após essa invalidação.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void autenticarERegistrarSessao(String emailBruto, String senha, HttpServletRequest request,
+            HttpServletResponse response, SecurityContextRepository securityContextRepository,
+            CookieCsrfTokenRepository csrfTokenRepository, SessionRegistry sessionRegistry) {
+
+        Usuario usuario = autenticarInterno(emailBruto, senha);
+
+        HttpSession sessaoExistente = request.getSession(false);
+        String idSessaoAnterior = sessaoExistente != null ? sessaoExistente.getId() : null;
+        if (sessaoExistente != null) {
+            request.changeSessionId();
+        }
+
+        UsuarioAutenticado principal = new UsuarioAutenticado(usuario.getId(), usuario.getEmail());
+        var autenticacao = UsernamePasswordAuthenticationToken.authenticated(principal, null,
+                List.of(new SimpleGrantedAuthority("ROLE_PROFESSOR")));
+
+        var contexto = SecurityContextHolder.createEmptyContext();
+        contexto.setAuthentication(autenticacao);
+        SecurityContextHolder.setContext(contexto);
+        securityContextRepository.saveContext(contexto, request, response);
+        HttpSession sessao = request.getSession(true);
+
+        if (idSessaoAnterior != null && !idSessaoAnterior.equals(sessao.getId())) {
+            sessionRegistry.removeSessionInformation(idSessaoAnterior);
+        }
+        removerRegistroSeTransacaoReverter(sessao, sessionRegistry);
+        sessionRegistry.registerNewSession(sessao.getId(), principal);
+
+        CsrfToken novoToken = csrfTokenRepository.generateToken(request);
+        csrfTokenRepository.saveToken(novoToken, request, response);
+        request.setAttribute(CsrfToken.class.getName(), novoToken);
+        request.setAttribute(novoToken.getParameterName(), novoToken);
+    }
+
+    private Usuario autenticarInterno(String emailBruto, String senha) {
         String email = UsuarioService.normalizarEmail(emailBruto);
         Instant agora = clock.instant();
 
@@ -73,6 +131,25 @@ public class AutenticacaoService {
 
         usuario.registrarAcessoBemSucedido(agora);
         return usuario;
+    }
+
+    private void removerRegistroSeTransacaoReverter(HttpSession sessao, SessionRegistry sessionRegistry) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != TransactionSynchronization.STATUS_COMMITTED) {
+                    sessionRegistry.removeSessionInformation(sessao.getId());
+                    try {
+                        sessao.invalidate();
+                    } catch (IllegalStateException ignorada) {
+                        // Sessão já inválida.
+                    }
+                }
+            }
+        });
     }
 
     /**

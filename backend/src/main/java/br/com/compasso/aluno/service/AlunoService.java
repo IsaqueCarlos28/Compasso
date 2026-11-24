@@ -26,6 +26,7 @@ import br.com.compasso.aluno.entity.Aluno;
 import br.com.compasso.aluno.repository.AlunoRepository;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
+import br.com.compasso.usuario.service.UsuarioService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
@@ -58,20 +59,24 @@ public class AlunoService {
     private final AlunoRepository alunoRepository;
     private final ProfessorService professorService;
     private final AutenticacaoService autenticacaoService;
+    private final UsuarioService usuarioService;
     private final Clock clock;
     private final EntityManager entityManager;
 
     public AlunoService(AlunoRepository alunoRepository, ProfessorService professorService,
-            AutenticacaoService autenticacaoService, Clock clock, EntityManager entityManager) {
+            AutenticacaoService autenticacaoService, UsuarioService usuarioService, Clock clock,
+            EntityManager entityManager) {
         this.alunoRepository = alunoRepository;
         this.professorService = professorService;
         this.autenticacaoService = autenticacaoService;
+        this.usuarioService = usuarioService;
         this.clock = clock;
         this.entityManager = entityManager;
     }
 
     @Transactional
     public Aluno criar(UUID usuarioId, AlunoCreateRequest requisicao) {
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
 
         List<ValidationError> erros = new ArrayList<>();
@@ -176,6 +181,7 @@ public class AlunoService {
 
     @Transactional
     public Aluno atualizar(UUID usuarioId, UUID alunoId, AlunoPatchRequest patch) {
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
         if (aluno.isAnonimizado()) {
@@ -235,6 +241,7 @@ public class AlunoService {
      */
     @Transactional
     public void reativar(UUID usuarioId, UUID alunoId) {
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = buscarDoProfessor(professor.getId(), alunoId);
 

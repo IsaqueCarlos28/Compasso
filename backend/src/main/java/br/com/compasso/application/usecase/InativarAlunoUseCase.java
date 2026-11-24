@@ -19,6 +19,7 @@ import br.com.compasso.financeiro.service.FinanceiroService;
 import br.com.compasso.financeiro.service.InativacaoCobrancasResumo;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
+import br.com.compasso.usuario.service.UsuarioService;
 
 /**
  * Coordena a inativação do aluno entre os módulos aluno, agenda e financeiro.
@@ -33,17 +34,20 @@ public class InativarAlunoUseCase {
     private final AlunoService alunoService;
     private final AgendaService agendaService;
     private final FinanceiroService financeiroService;
+    private final UsuarioService usuarioService;
     private final Clock clock;
 
     public InativarAlunoUseCase(ProfessorService professorService,
             AlunoService alunoService,
             AgendaService agendaService,
             FinanceiroService financeiroService,
+            UsuarioService usuarioService,
             Clock clock) {
         this.professorService = professorService;
         this.alunoService = alunoService;
         this.agendaService = agendaService;
         this.financeiroService = financeiroService;
+        this.usuarioService = usuarioService;
         this.clock = clock;
     }
 
@@ -68,6 +72,7 @@ public class InativarAlunoUseCase {
      */
     @Transactional
     public InativacaoResultadoResponse inativar(UUID usuarioId, UUID alunoId) {
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
 
         // 1) Aluno

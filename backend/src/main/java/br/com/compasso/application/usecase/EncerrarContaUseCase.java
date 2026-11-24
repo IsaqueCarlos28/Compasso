@@ -107,7 +107,9 @@ public class EncerrarContaUseCase {
         tokenContaService.removerTodosPorUsuario(usuarioId);
         professorService.anonimizarParaEncerramento(usuarioId);
 
+        String emailAnonimo = "encerrado-" + usuarioId + "@conta-encerrada.invalid";
         usuario.encerrarConta(agora, usuarioService.gerarSenhaInutilizavel());
+        usuario.anonimizarEmailAposConfirmacao(emailAnonimo);
 
         registrarAcoesPosCommit(usuarioId, emailConfirmacao);
     }
@@ -134,14 +136,18 @@ public class EncerrarContaUseCase {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                executarAcoesPosEncerramento(usuarioId, emailConfirmacao);
+                try {
+                    executarAcoesPosEncerramento(usuarioId, emailConfirmacao);
+                } catch (RuntimeException ex) {
+                    log.error("Falha em ação pós-commit do encerramento de conta.", ex);
+                }
             }
         });
     }
 
     private void executarAcoesPosEncerramento(UUID usuarioId, String emailConfirmacao) {
         invalidarSessoes(usuarioId);
-        enviarConfirmacaoERemoverEmail(usuarioId, emailConfirmacao);
+        enviarConfirmacaoERemoverEmail(emailConfirmacao);
     }
 
     private void invalidarSessoes(UUID usuarioId) {
@@ -154,9 +160,8 @@ public class EncerrarContaUseCase {
         }
     }
 
-    private void enviarConfirmacaoERemoverEmail(UUID usuarioId, String emailConfirmacao) {
+    private void enviarConfirmacaoERemoverEmail(String emailConfirmacao) {
         if (emailConfirmacao == null || emailConfirmacao.isBlank()) {
-            usuarioService.anonimizarEmailAposConfirmacao(usuarioId);
             return;
         }
         try {
@@ -164,12 +169,6 @@ public class EncerrarContaUseCase {
             emailSender.enviar(mensagem);
         } catch (RuntimeException ex) {
             log.error("Falha ao enviar e-mail de confirmação de encerramento da conta.", ex);
-        } finally {
-            try {
-                usuarioService.anonimizarEmailAposConfirmacao(usuarioId);
-            } catch (RuntimeException ex) {
-                log.error("Falha ao remover e-mail após tentativa de confirmação de encerramento.", ex);
-            }
         }
     }
 }

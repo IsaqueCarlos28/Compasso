@@ -18,6 +18,7 @@ import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.usuario.service.AutenticacaoService;
+import br.com.compasso.usuario.service.UsuarioService;
 
 /**
  * Coordena a anonimização do aluno (RF40) entre aluno, agenda e financeiro.
@@ -34,17 +35,20 @@ public class AnonimizarAlunoUseCase {
     private final AgendaService agendaService;
     private final FinanceiroService financeiroService;
     private final AutenticacaoService autenticacaoService;
+    private final UsuarioService usuarioService;
 
     public AnonimizarAlunoUseCase(ProfessorService professorService,
             AlunoService alunoService,
             AgendaService agendaService,
             FinanceiroService financeiroService,
-            AutenticacaoService autenticacaoService) {
+            AutenticacaoService autenticacaoService,
+            UsuarioService usuarioService) {
         this.professorService = professorService;
         this.alunoService = alunoService;
         this.agendaService = agendaService;
         this.financeiroService = financeiroService;
         this.autenticacaoService = autenticacaoService;
+        this.usuarioService = usuarioService;
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +81,7 @@ public class AnonimizarAlunoUseCase {
      */
     @Transactional
     public void anonimizar(UUID usuarioId, UUID alunoId, AlunoAnonimizacaoRequest requisicao) {
+        usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
 
         // 1) Aluno

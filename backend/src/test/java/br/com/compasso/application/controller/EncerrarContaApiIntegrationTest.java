@@ -2,6 +2,7 @@ package br.com.compasso.application.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -37,6 +38,9 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
 
     @Autowired
     private br.com.compasso.application.usecase.EncerrarContaUseCase encerrarContaUseCase;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private org.springframework.security.core.session.SessionRegistry sessionRegistry;
 
     @Test
     void semSessao_retorna401() throws Exception {
@@ -84,7 +88,8 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         UUID professorId = jdbcTemplate.queryForObject("SELECT id_professor FROM professor WHERE id_usuario = ?",
                 UUID.class, usuarioId);
 
-        // cria aluno ativo com aula futura e cobrança pendente + aluno inativo + aluno já anonimizado
+        // cria aluno ativo com aula futura e cobrança pendente vinculada + cobrança paga preservada,
+        // aluno inativo (não deve repetir RF15) e aluno já anonimizado
         UUID alunoAtivo = criarAluno(conta, "Aluno Ativo", true);
         UUID alunoInativo = criarAluno(conta, "Aluno Inativo", true);
         postJson("/api/v1/alunos/" + alunoInativo + "/inativacao", Map.of(), conta.csrf(), conta.sessao())
@@ -94,9 +99,12 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
                 Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao())
                 .andExpect(status().isNoContent());
 
-        // plano e cobrança para aluno ativo
-        UUID planoId = criarPlanoMensal(conta, alunoAtivo);
-        UUID cobrancaId = criarCobrancaPendente(professorId, alunoAtivo, planoId);
+        // plano, aula futura agendada e cobrança pendente vinculada à aula (RF15) + cobrança paga preservada
+        UUID planoId = criarPlanoPorAula(conta, alunoAtivo);
+        UUID aulaFuturaId = criarAulaFuturaAgendada(professorId, alunoAtivo);
+        UUID cobrancaPendenteId = criarCobrancaPendente(professorId, alunoAtivo, planoId, aulaFuturaId);
+        UUID aulaPassadaId = criarAulaPassada(professorId, alunoAtivo);
+        UUID cobrancaPagaId = criarCobrancaPaga(professorId, alunoAtivo, planoId, aulaPassadaId);
 
         // perfil público e analytics
         jdbcTemplate.update("""
@@ -168,13 +176,67 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
                 "SELECT count(*) FROM aceite_documento_legal WHERE usuario_id = ?", Integer.class, usuarioId);
         assertThat(aceites).isGreaterThan(0);
 
-        // registros financeiros preservados sem identificação (cobrança ainda existe)
+        // registros financeiros preservados sem identificação (cobranças ainda existem)
         Integer cobrancas = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM pagamento WHERE professor_id = ?", Integer.class, professorId);
-        assertThat(cobrancas).isGreaterThan(0);
+        assertThat(cobrancas).isGreaterThanOrEqualTo(2);
+
+        // RF15 aplicado ao aluno ativo durante o encerramento: aula futura cancelada, cobrança pendente vinculada cancelada,
+        // cobrança paga preservada e plano encerrado.
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM aula WHERE id_aula = ?", String.class, aulaFuturaId))
+                .isEqualTo("cancelada");
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM pagamento WHERE id_pagamento = ?", String.class,
+                cobrancaPendenteId)).isEqualTo("cancelado");
+        Map<String, Object> cobrancaPaga = jdbcTemplate.queryForMap(
+                "SELECT status, data_pagamento, forma_pagamento FROM pagamento WHERE id_pagamento = ?", cobrancaPagaId);
+        assertThat(cobrancaPaga.get("status")).isEqualTo("pago");
+        assertThat(cobrancaPaga.get("data_pagamento")).isNotNull();
+        assertThat(cobrancaPaga.get("forma_pagamento")).isEqualTo("pix");
+        assertThat(jdbcTemplate.queryForObject("SELECT encerrado_em IS NOT NULL FROM plano_pagamento WHERE id_plano = ?",
+                Boolean.class, planoId)).isTrue();
+
+        // aluno já inativo antes do encerramento: permanece anonimizado sem replay de RF15
+        assertThat(jdbcTemplate.queryForObject("SELECT anonimizado_em IS NOT NULL FROM aluno WHERE id_aluno = ?",
+                Boolean.class, alunoInativo)).isTrue();
 
         // sessão atual inválida
         getJson("/api/v1/auth/me", conta.sessao()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void alunoJaInativo_naoRepeteEfeitosDeInativacaoDuranteEncerramento() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        UUID usuarioId = jdbcTemplate.queryForObject("SELECT id_usuario FROM usuario WHERE email = ?",
+                UUID.class, conta.email());
+        UUID professorId = jdbcTemplate.queryForObject("SELECT id_professor FROM professor WHERE id_usuario = ?",
+                UUID.class, usuarioId);
+
+        UUID alunoInativo = criarAluno(conta, "Aluno Inativo", true);
+        UUID planoId = criarPlanoPorAula(conta, alunoInativo);
+        UUID aulaFuturaId = criarAulaFuturaAgendada(professorId, alunoInativo);
+        criarCobrancaPendente(professorId, alunoInativo, planoId, aulaFuturaId);
+
+        postJson("/api/v1/alunos/" + alunoInativo + "/inativacao", Map.of(), conta.csrf(), conta.sessao())
+                .andExpect(status().isOk());
+
+        String statusAulaAntes = jdbcTemplate.queryForObject("SELECT status FROM aula WHERE id_aula = ?",
+                String.class, aulaFuturaId);
+        java.sql.Timestamp inativadoEmAntes = jdbcTemplate.queryForObject(
+                "SELECT inativado_em FROM aluno WHERE id_aluno = ?", java.sql.Timestamp.class, alunoInativo);
+        assertThat(statusAulaAntes).isEqualTo("cancelada");
+        assertThat(inativadoEmAntes).isNotNull();
+
+        postJson(CAMINHO, Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM aula WHERE id_aula = ?", String.class, aulaFuturaId))
+                .isEqualTo("cancelada");
+        assertThat(jdbcTemplate.queryForObject("SELECT inativado_em FROM aluno WHERE id_aluno = ?",
+                java.sql.Timestamp.class, alunoInativo)).isEqualTo(inativadoEmAntes);
+        assertThat(jdbcTemplate.queryForObject("SELECT anonimizado_em IS NOT NULL FROM aluno WHERE id_aluno = ?",
+                Boolean.class, alunoInativo)).isTrue();
     }
 
     @Test
@@ -217,7 +279,7 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
                 UUID.class, usuarioB);
         UUID alunoB = criarAluno(contaB, "Aluno B", true);
         UUID planoB = criarPlanoMensal(contaB, alunoB);
-        UUID cobrancaB = criarCobrancaPendente(professorB, alunoB, planoB);
+        UUID cobrancaB = criarCobrancaPendente(professorB, alunoB, planoB, null);
         jdbcTemplate.update("""
                 INSERT INTO perfil_publico (id_perfil, professor_id, slug, titulo, apresentacao, whatsapp_numero,
                     whatsapp_mensagem, mostrar_valores, publicado, publicado_em, criado_em, atualizado_em)
@@ -267,23 +329,57 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void emailDeConfirmacaoEhEnviadoAposCommit() throws Exception {
+    void emailDeConfirmacaoEhEnviadoAposCommitESemEmailOriginalNoBanco() throws Exception {
         ContaTeste conta = contaAutenticada();
+        String emailOriginal = conta.email();
         UUID usuarioId = jdbcTemplate.queryForObject("SELECT id_usuario FROM usuario WHERE email = ?",
-                UUID.class, conta.email());
+                UUID.class, emailOriginal);
         final boolean[] encerradaNoEnvio = {false};
+        final String[] emailNoBancoNoEnvio = {null};
+        final String[] destinatario = {null};
+        clearInvocations(emailSender);
 
         doAnswer(inv -> {
             Boolean encerrada = jdbcTemplate.queryForObject(
                     "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, usuarioId);
             encerradaNoEnvio[0] = Boolean.TRUE.equals(encerrada);
+            emailNoBancoNoEnvio[0] = jdbcTemplate.queryForObject(
+                    "SELECT email FROM usuario WHERE id_usuario = ?", String.class, usuarioId);
+            br.com.compasso.shared.email.EmailMessage mensagem = inv.getArgument(0);
+            destinatario[0] = mensagem.destinatario();
             return null;
-        }).when(emailSender).enviar(any(EmailMessage.class));
+        }).when(emailSender).enviar(any(br.com.compasso.shared.email.EmailMessage.class));
 
         postJson(CAMINHO, Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao())
                 .andExpect(status().isNoContent());
 
         assertThat(encerradaNoEnvio[0]).isTrue();
+        assertThat(emailNoBancoNoEnvio[0]).isEqualTo("encerrado-" + usuarioId + "@conta-encerrada.invalid");
+        assertThat(emailNoBancoNoEnvio[0]).isNotEqualTo(emailOriginal);
+        assertThat(destinatario[0]).isEqualTo(emailOriginal);
+        verify(emailSender, org.mockito.Mockito.times(1)).enviar(any(br.com.compasso.shared.email.EmailMessage.class));
+    }
+
+    @Test
+    void falhaNoCallbackPosCommit_naoMantemEmailOriginalNoBanco() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        String emailOriginal = conta.email();
+        UUID usuarioId = jdbcTemplate.queryForObject("SELECT id_usuario FROM usuario WHERE email = ?",
+                UUID.class, emailOriginal);
+
+        org.mockito.Mockito.doThrow(new RuntimeException("falha pós-commit"))
+                .when(sessionRegistry).getAllSessions(any(), anyBoolean());
+
+        postJson(CAMINHO, Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        String emailNoBanco = jdbcTemplate.queryForObject("SELECT email FROM usuario WHERE id_usuario = ?",
+                String.class, usuarioId);
+        Boolean encerrada = jdbcTemplate.queryForObject(
+                "SELECT encerrada_em IS NOT NULL FROM usuario WHERE id_usuario = ?", Boolean.class, usuarioId);
+        assertThat(encerrada).isTrue();
+        assertThat(emailNoBanco).isEqualTo("encerrado-" + usuarioId + "@conta-encerrada.invalid");
+        assertThat(emailNoBanco).isNotEqualTo(emailOriginal);
     }
 
     @Test
@@ -329,13 +425,84 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         return UUID.fromString(objectMapper.readTree(resposta).get("id").asText());
     }
 
-    private UUID criarCobrancaPendente(UUID professorId, UUID alunoId, UUID planoId) {
-        UUID cobrancaId = UUID.randomUUID();
+    private UUID criarPlanoPorAula(ContaTeste conta, UUID alunoId) throws Exception {
+        String resposta = postJson("/api/v1/alunos/" + alunoId + "/planos", Map.of(
+                "periodicidade", "POR_AULA",
+                "valor", "80.00",
+                "prazoVencimentoDias", 7,
+                "inicioEm", "2026-01-01"), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return UUID.fromString(objectMapper.readTree(resposta).get("id").asText());
+    }
+
+    private UUID criarAulaFuturaAgendada(UUID professorId, UUID alunoId) {
+        UUID aulaId = UUID.randomUUID();
         jdbcTemplate.update("""
-                INSERT INTO pagamento (id_pagamento, professor_id, aluno_id, plano_id, valor, vencimento_em,
-                    periodo_inicio, periodo_fim, status, criado_em, atualizado_em)
-                VALUES (?, ?, ?, ?, 100.00, '2026-02-10', '2026-02-01', '2026-02-28', 'pendente', now(), now())
-                """, cobrancaId, professorId, alunoId, planoId);
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, inicio_em, fim_em, status,
+                    observacoes, criado_em, atualizado_em)
+                VALUES (?, ?, ?, NULL, now() + interval '7 days', now() + interval '7 days' + interval '1 hour',
+                    'agendada', 'observacao pessoal', now(), now())
+                """, aulaId, professorId, alunoId);
+        return aulaId;
+    }
+
+    private UUID criarCobrancaPendente(UUID professorId, UUID alunoId, UUID planoId, UUID aulaId) {
+        UUID cobrancaId = UUID.randomUUID();
+        java.math.BigDecimal valor = jdbcTemplate.queryForObject("SELECT valor FROM plano_pagamento WHERE id_plano = ?",
+                java.math.BigDecimal.class, planoId);
+        if (aulaId != null) {
+            jdbcTemplate.update("""
+                    INSERT INTO pagamento (id_pagamento, professor_id, aluno_id, plano_id, aula_id, valor, vencimento_em,
+                        periodo_inicio, periodo_fim, status, descricao, criado_em, atualizado_em)
+                    SELECT ?, ?, ?, ?, ?, ?,
+                        ((a.inicio_em AT TIME ZONE 'America/Sao_Paulo')::date + p.prazo_vencimento_dias),
+                        (a.inicio_em AT TIME ZONE 'America/Sao_Paulo')::date,
+                        (a.inicio_em AT TIME ZONE 'America/Sao_Paulo')::date,
+                        'pendente', 'descrição', now(), now()
+                    FROM aula a
+                    JOIN plano_pagamento p ON p.id_plano = ?
+                    WHERE a.id_aula = ?
+                    """, cobrancaId, professorId, alunoId, planoId, aulaId, valor, planoId, aulaId);
+        } else {
+            jdbcTemplate.update("""
+                    INSERT INTO pagamento (id_pagamento, professor_id, aluno_id, plano_id, aula_id, valor, vencimento_em,
+                        periodo_inicio, periodo_fim, status, descricao, criado_em, atualizado_em)
+                    VALUES (?, ?, ?, ?, ?, ?, '2026-02-10', '2026-02-01', '2026-02-28', 'pendente', 'descrição', now(), now())
+                    """, cobrancaId, professorId, alunoId, planoId, aulaId, valor);
+        }
+        return cobrancaId;
+    }
+
+    private UUID criarAulaPassada(UUID professorId, UUID alunoId) {
+        UUID aulaId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, inicio_em, fim_em, status,
+                    observacoes, criado_em, atualizado_em)
+                VALUES (?, ?, ?, NULL, now() - interval '30 days', now() - interval '30 days' + interval '1 hour',
+                    'dada', 'obs passada', now(), now())
+                """, aulaId, professorId, alunoId);
+        return aulaId;
+    }
+
+    private UUID criarCobrancaPaga(UUID professorId, UUID alunoId, UUID planoId, UUID aulaId) {
+        UUID cobrancaId = UUID.randomUUID();
+        java.math.BigDecimal valor = jdbcTemplate.queryForObject("SELECT valor FROM plano_pagamento WHERE id_plano = ?",
+                java.math.BigDecimal.class, planoId);
+        jdbcTemplate.update("""
+                INSERT INTO pagamento (id_pagamento, professor_id, aluno_id, plano_id, aula_id, valor, vencimento_em,
+                    periodo_inicio, periodo_fim, status, data_pagamento, forma_pagamento, descricao, criado_em, atualizado_em)
+                SELECT ?, ?, ?, ?, ?, ?,
+                    ((a.inicio_em AT TIME ZONE 'America/Sao_Paulo')::date + p.prazo_vencimento_dias),
+                    (a.inicio_em AT TIME ZONE 'America/Sao_Paulo')::date,
+                    (a.inicio_em AT TIME ZONE 'America/Sao_Paulo')::date,
+                    'pago',
+                    ((a.inicio_em AT TIME ZONE 'America/Sao_Paulo')::date),
+                    'pix', 'paga', now(), now()
+                FROM aula a
+                JOIN plano_pagamento p ON p.id_plano = ?
+                WHERE a.id_aula = ?
+                """, cobrancaId, professorId, alunoId, planoId, aulaId, valor, planoId, aulaId);
         return cobrancaId;
     }
 }
