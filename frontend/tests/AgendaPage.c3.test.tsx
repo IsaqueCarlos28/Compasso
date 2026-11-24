@@ -84,7 +84,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  vi.clearAllMocks()
+  vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -378,6 +378,149 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await user.clear(screen.getByLabelText('Repetir até'))
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
     expect(await screen.findByText('Informe a data final da repetição.')).toBeInTheDocument()
+  })
+
+  it('ignora resposta antiga de pesquisa de alunos fora de ordem', async () => {
+    let resolveMaria!: (value: ReturnType<typeof page<{ id: string; nome: string }>>) => void
+    let resolveJoao!: (value: ReturnType<typeof page<{ id: string; nome: string }>>) => void
+
+    mockedApi.listAlunos
+      .mockResolvedValueOnce(page([{ id: 'aluno-inicial', nome: 'Aluno Inicial' }]))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveMaria = resolve
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveJoao = resolve
+          }),
+      )
+
+    const user = userEvent.setup()
+    renderAgenda()
+    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Nova aula' }))
+    await screen.findByRole('heading', { name: 'Criar aula ou série semanal' })
+    await waitFor(() =>
+      expect(screen.getByRole('option', { name: 'Aluno Inicial' })).toBeInTheDocument(),
+    )
+
+    await user.clear(screen.getByLabelText('Buscar aluno ativo'))
+    await user.type(screen.getByLabelText('Buscar aluno ativo'), 'Maria')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    await user.clear(screen.getByLabelText('Buscar aluno ativo'))
+    await user.type(screen.getByLabelText('Buscar aluno ativo'), 'João')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    resolveJoao(page([{ id: 'aluno-joao', nome: 'João Silva' }]))
+    await waitFor(() =>
+      expect(screen.getByRole('option', { name: 'João Silva' })).toBeInTheDocument(),
+    )
+
+    resolveMaria(page([{ id: 'aluno-maria', nome: 'Maria Souza' }]))
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: 'Maria Souza' })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('option', { name: 'João Silva' })).toBeInTheDocument()
+  })
+
+  it('ignora paginação atrasada de pesquisa anterior após troca de busca', async () => {
+    let resolveMoreMaria!: (value: ReturnType<typeof page<{ id: string; nome: string }>>) => void
+    let resolveJoao!: (value: ReturnType<typeof page<{ id: string; nome: string }>>) => void
+
+    mockedApi.listAlunos
+      .mockResolvedValueOnce(
+        page([{ id: 'aluno-maria-1', nome: 'Maria 1' }], { page: 0, last: false, totalPages: 2 }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveMoreMaria = resolve
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveJoao = resolve
+          }),
+      )
+
+    const user = userEvent.setup()
+    renderAgenda()
+    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Nova aula' }))
+    await screen.findByRole('heading', { name: 'Criar aula ou série semanal' })
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Maria 1' })).toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Carregar mais alunos' }))
+
+    await user.clear(screen.getByLabelText('Buscar aluno ativo'))
+    await user.type(screen.getByLabelText('Buscar aluno ativo'), 'João')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    resolveJoao(page([{ id: 'aluno-joao-1', nome: 'João 1' }]))
+    await waitFor(() => expect(screen.getByRole('option', { name: 'João 1' })).toBeInTheDocument())
+
+    resolveMoreMaria(
+      page([{ id: 'aluno-maria-2', nome: 'Maria 2' }], { page: 1, last: true, totalPages: 2 }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: 'Maria 2' })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('option', { name: 'João 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Maria 1' })).not.toBeInTheDocument()
+  })
+
+  it('ignora erro atrasado de pesquisa anterior de alunos', async () => {
+    let rejectMaria!: (reason?: unknown) => void
+    let resolveJoao!: (value: ReturnType<typeof page<{ id: string; nome: string }>>) => void
+
+    mockedApi.listAlunos
+      .mockResolvedValueOnce(page([{ id: 'aluno-inicial', nome: 'Aluno Inicial' }]))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectMaria = reject
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveJoao = resolve
+          }),
+      )
+
+    const user = userEvent.setup()
+    renderAgenda()
+    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Nova aula' }))
+    await screen.findByRole('heading', { name: 'Criar aula ou série semanal' })
+    await waitFor(() =>
+      expect(screen.getByRole('option', { name: 'Aluno Inicial' })).toBeInTheDocument(),
+    )
+
+    await user.clear(screen.getByLabelText('Buscar aluno ativo'))
+    await user.type(screen.getByLabelText('Buscar aluno ativo'), 'Maria')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    await user.clear(screen.getByLabelText('Buscar aluno ativo'))
+    await user.type(screen.getByLabelText('Buscar aluno ativo'), 'João')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    resolveJoao(page([{ id: 'aluno-joao', nome: 'João Silva' }]))
+    await waitFor(() =>
+      expect(screen.getByRole('option', { name: 'João Silva' })).toBeInTheDocument(),
+    )
+
+    rejectMaria(new Error('Falha antiga'))
+    await waitFor(() =>
+      expect(screen.queryByText('Erro ao carregar alunos')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('option', { name: 'João Silva' })).toBeInTheDocument()
   })
 
   it('não exibe Nova aula no modo estático C1', async () => {

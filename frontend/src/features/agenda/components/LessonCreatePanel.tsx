@@ -139,6 +139,7 @@ export function LessonCreatePanel({ initialDate, onClose, onCreated }: LessonCre
   const [alunosError, setAlunosError] = useState<string | null>(null)
   const [alunoBusca, setAlunoBusca] = useState('')
   const [alunoBuscaAplicada, setAlunoBuscaAplicada] = useState('')
+  const alunosRequestRef = useRef(0)
 
   const [modalidades, setModalidades] = useState<ModalidadeResumoApi[]>([])
   const [modalidadesLoading, setModalidadesLoading] = useState(true)
@@ -171,21 +172,26 @@ export function LessonCreatePanel({ initialDate, onClose, onCreated }: LessonCre
   }, [])
 
   async function loadAlunos(page: number, nome: string, append: boolean) {
+    const requestId = ++alunosRequestRef.current
     setAlunosLoading(true)
     setAlunosError(null)
     try {
       const response = await listAlunos({ page, size: 20, nome: nome || undefined, ativo: true })
+      if (requestId !== alunosRequestRef.current) return
       setAlunos((current) => (append ? [...current, ...response.content] : response.content))
       setAlunosPage(response.page)
       setAlunosLast(response.last)
     } catch (err) {
+      if (requestId !== alunosRequestRef.current) return
       setAlunosError(getErrorMessage(err))
       if (!append) {
         setAlunos([])
         setAlunosLast(true)
       }
     } finally {
-      setAlunosLoading(false)
+      if (requestId === alunosRequestRef.current) {
+        setAlunosLoading(false)
+      }
     }
   }
 
@@ -371,12 +377,7 @@ export function LessonCreatePanel({ initialDate, onClose, onCreated }: LessonCre
                   }}
                   placeholder="Nome do aluno"
                 />
-                <Button
-                  variant="secondary"
-                  type="button"
-                  onClick={() => void handleBuscarAlunos()}
-                  loading={alunosLoading}
-                >
+                <Button variant="secondary" type="button" onClick={() => void handleBuscarAlunos()}>
                   Buscar
                 </Button>
               </div>
