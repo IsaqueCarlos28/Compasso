@@ -71,9 +71,13 @@ public class UsuarioService {
 
     @Transactional
     public void definirNovaSenha(UUID usuarioId, String novaSenha) {
-        Usuario usuario = obterPorId(usuarioId);
+        Usuario usuario = obterPorIdParaAtualizacao(usuarioId);
         usuario.alterarSenha(passwordEncoder.encode(novaSenha));
         usuario.desbloquear();
+    }
+
+    public String codificarSenha(String senha) {
+        return passwordEncoder.encode(senha);
     }
 
     public boolean senhaConfere(String senha, String senhaHash) {

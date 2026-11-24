@@ -23,6 +23,7 @@ public final class ErrorCodes {
     public static final String EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
     public static final String ACCOUNT_DISABLED = "ACCOUNT_DISABLED";
     public static final String ACCOUNT_LOCKED = "ACCOUNT_LOCKED";
+    public static final String SENSITIVE_REAUTH_LOCKED = "SENSITIVE_REAUTH_LOCKED";
     public static final String TOKEN_INVALID_OR_EXPIRED = "TOKEN_INVALID_OR_EXPIRED";
     public static final String RESEND_TOO_SOON = "RESEND_TOO_SOON";
     public static final String RESEND_LIMIT_EXCEEDED = "RESEND_LIMIT_EXCEEDED";

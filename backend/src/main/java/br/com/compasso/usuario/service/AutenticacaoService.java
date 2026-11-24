@@ -30,20 +30,22 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Autenticação por credenciais com bloqueio temporário após cinco falhas
- * consecutivas. A resposta não distingue e-mail existente de inexistente.
+ * AutenticaÃƒÂ§ÃƒÂ£o por credenciais com bloqueio temporÃƒÂ¡rio apÃƒÂ³s cinco falhas
+ * consecutivas. A resposta nÃƒÂ£o distingue e-mail existente de inexistente.
  */
 @Service
 public class AutenticacaoService {
 
     private final UsuarioService usuarioService;
     private final TentativasEmailInexistente tentativasEmailInexistente;
+    private final LimitadorReautenticacaoSensivel limitadorReautenticacaoSensivel;
     private final Clock clock;
 
     public AutenticacaoService(UsuarioService usuarioService, TentativasEmailInexistente tentativasEmailInexistente,
-            Clock clock) {
+            LimitadorReautenticacaoSensivel limitadorReautenticacaoSensivel, Clock clock) {
         this.usuarioService = usuarioService;
         this.tentativasEmailInexistente = tentativasEmailInexistente;
+        this.limitadorReautenticacaoSensivel = limitadorReautenticacaoSensivel;
         this.clock = clock;
     }
 
@@ -53,9 +55,9 @@ public class AutenticacaoService {
     }
 
     /**
-     * Autentica e registra a sessão dentro da mesma transação que bloqueia o
-     * usuário. Isso impede que o encerramento de conta invalide sessões conhecidas
-     * e um login concorrente registre uma nova sessão após essa invalidação.
+     * Autentica e registra a sessÃƒÂ£o dentro da mesma transaÃƒÂ§ÃƒÂ£o que bloqueia o
+     * usuÃƒÂ¡rio. Isso impede que o encerramento de conta invalide sessÃƒÂµes conhecidas
+     * e um login concorrente registre uma nova sessÃƒÂ£o apÃƒÂ³s essa invalidaÃƒÂ§ÃƒÂ£o.
      */
     @Transactional(noRollbackFor = ApiException.class)
     public void autenticarERegistrarSessao(String emailBruto, String senha, HttpServletRequest request,
@@ -121,12 +123,12 @@ public class AutenticacaoService {
         }
 
         if (!usuario.podeAutenticar()) {
-            throw Exceptions.acessoNegado(ErrorCodes.ACCOUNT_DISABLED, "Esta conta não está disponível para acesso.");
+            throw Exceptions.acessoNegado(ErrorCodes.ACCOUNT_DISABLED, "Esta conta nÃƒÂ£o estÃƒÂ¡ disponÃƒÂ­vel para acesso.");
         }
 
         if (!usuario.isEmailVerificado()) {
             throw Exceptions.acessoNegado(ErrorCodes.EMAIL_NOT_VERIFIED,
-                    "Confirme o endereço de e-mail antes de acessar.");
+                    "Confirme o endereÃƒÂ§o de e-mail antes de acessar.");
         }
 
         usuario.registrarAcessoBemSucedido(agora);
@@ -145,7 +147,7 @@ public class AutenticacaoService {
                     try {
                         sessao.invalidate();
                     } catch (IllegalStateException ignorada) {
-                        // Sessão já inválida.
+                        // SessÃƒÂ£o jÃƒÂ¡ invÃƒÂ¡lida.
                     }
                 }
             }
@@ -153,20 +155,26 @@ public class AutenticacaoService {
     }
 
     /**
-     * Confirma a senha do usuário autenticado para operações sensíveis sem
-     * alterar contadores de tentativa ou bloqueio de login.
+     * Confirma a senha do usuÃ¡rio autenticado para operaÃ§Ãµes sensÃ­veis. O limite
+     * de tentativas Ã© independente do bloqueio de login e compartilhado entre
+     * operaÃ§Ãµes sensÃ­veis do mesmo usuÃ¡rio.
      */
     @Transactional(readOnly = true)
     public boolean confirmarSenha(UUID usuarioId, String senha) {
+        limitadorReautenticacaoSensivel.garantirNaoBloqueado(usuarioId);
         Usuario usuario = usuarioService.obterPorId(usuarioId);
-        return usuarioService.senhaConfere(senha, usuario.getSenhaHash());
+        boolean senhaValida = usuarioService.senhaConfere(senha, usuario.getSenhaHash());
+        if (!senhaValida) {
+            limitadorReautenticacaoSensivel.registrarFalha(usuarioId);
+            return false;
+        }
+        limitadorReautenticacaoSensivel.registrarSucesso(usuarioId);
+        return true;
     }
-
     private LimiteExcedidoException bloqueado(Instant agora, Instant bloqueadoAte) {
         return new LimiteExcedidoException(ErrorCodes.ACCOUNT_LOCKED,
                 "Muitas tentativas de acesso. Tente novamente mais tarde.", Duration.between(agora, bloqueadoAte));
     }
-
     private br.com.compasso.shared.error.ApiException credenciaisInvalidas() {
         return Exceptions.naoAutenticado(ErrorCodes.INVALID_CREDENTIALS, "E-mail ou senha inválidos.");
     }

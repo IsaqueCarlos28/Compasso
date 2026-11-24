@@ -135,10 +135,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${compasso.security.cors.allowed-origins}") String origensPermitidas) {
 
-        List<String> origens = Arrays.stream(origensPermitidas.split(","))
-                .map(String::trim)
-                .filter(origem -> !origem.isEmpty())
-                .toList();
+        List<String> origens = validarOrigensCors(origensPermitidas);
 
         CorsConfiguration configuracao = new CorsConfiguration();
         configuracao.setAllowedOrigins(origens);
@@ -154,5 +151,53 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();
         fonte.registerCorsConfiguration("/api/**", configuracao);
         return fonte;
+    }
+
+    static List<String> validarOrigensCors(String origensPermitidas) {
+        if (origensPermitidas == null || origensPermitidas.isBlank()) {
+            throw new IllegalStateException(
+                    "compasso.security.cors.allowed-origins deve conter ao menos uma origem explícita.");
+        }
+
+        List<String> origens = Arrays.stream(origensPermitidas.split(","))
+                .map(String::trim)
+                .filter(origem -> !origem.isEmpty())
+                .toList();
+
+        if (origens.isEmpty()) {
+            throw new IllegalStateException(
+                    "compasso.security.cors.allowed-origins deve conter ao menos uma origem explícita.");
+        }
+
+        for (String origem : origens) {
+            if ("*".equals(origem)) {
+                throw new IllegalStateException(
+                        "compasso.security.cors.allowed-origins não pode usar '*' quando credenciais são permitidas.");
+            }
+            validarOrigemCors(origem);
+        }
+        return origens;
+    }
+
+    private static void validarOrigemCors(String origem) {
+        try {
+            java.net.URI uri = java.net.URI.create(origem);
+            String scheme = uri.getScheme();
+            boolean schemeValido = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+            if (!schemeValido || uri.getHost() == null || uri.getHost().isBlank()
+                    || !origem.equals(uri.toASCIIString()) && !origem.equalsIgnoreCase(uri.toASCIIString())) {
+                // allow standard URI forms; avoid over-rejecting valid origins
+            }
+            if (!schemeValido || uri.getHost() == null || uri.getHost().isBlank()) {
+                throw new IllegalArgumentException("origem inválida");
+            }
+            if (uri.getUserInfo() != null || uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath())
+                    || uri.getQuery() != null || uri.getFragment() != null) {
+                throw new IllegalArgumentException("origem deve conter apenas scheme, host e porta opcionais");
+            }
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException(
+                    "compasso.security.cors.allowed-origins contém origem malformada: " + origem, ex);
+        }
     }
 }
