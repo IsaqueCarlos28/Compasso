@@ -69,6 +69,11 @@ public class TokenContaService {
         return token.getUsuarioId();
     }
 
+    @Transactional
+    public void removerTodosPorUsuario(UUID usuarioId) {
+        tokenContaRepository.deleteByUsuarioId(usuarioId);
+    }
+
     static String hash(String tokenBruto) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

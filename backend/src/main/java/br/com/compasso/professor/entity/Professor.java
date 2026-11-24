@@ -95,6 +95,19 @@ public class Professor {
         this.instagramUrl = instagramUrl;
     }
 
+    /**
+     * Anonimização definitiva no encerramento da conta (RF44). Remove PII e mantém
+     * apenas registro técnico mínimo necessário às referências internas.
+     */
+    public void anonimizarDadosPessoais(String nomeAnonimo, String razaoSocialAnonima, String cnpjAnonimo) {
+        this.nome = nomeAnonimo;
+        this.razaoSocial = razaoSocialAnonima;
+        this.cnpj = cnpjAnonimo;
+        this.emailContato = null;
+        this.telefoneContato = null;
+        this.instagramUrl = null;
+    }
+
     public UUID getId() {
         return id;
     }
