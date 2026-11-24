@@ -1,14 +1,16 @@
 import type { AgendaLesson } from '../types'
 import { formatDayLabel, getWeekDays } from '../utils/date'
-import { getAgendaHours, getLessonsForDate } from '../utils/lessons'
+import { getAgendaHours, getLessonTime, getLessonsForDate } from '../utils/lessons'
 import { LessonCard } from './LessonCard'
 
 interface WeekViewProps {
   selectedDate: string
   lessons: AgendaLesson[]
+  onSelectLesson?: (lesson: AgendaLesson) => void
+  selectedLessonId?: string | null
 }
 
-export function WeekView({ selectedDate, lessons }: WeekViewProps) {
+export function WeekView({ selectedDate, lessons, onSelectLesson, selectedLessonId }: WeekViewProps) {
   const days = getWeekDays(selectedDate)
   const hours = getAgendaHours(lessons)
 
@@ -44,14 +46,19 @@ export function WeekView({ selectedDate, lessons }: WeekViewProps) {
                 </th>
                 {days.map((day) => {
                   const dayLessons = getLessonsForDate(lessons, day).filter(
-                    (lesson) => lesson.inicioEm.slice(11, 13) === hour.slice(0, 2),
+                    (lesson) => getLessonTime(lesson.inicioEm).slice(0, 2) === hour.slice(0, 2),
                   )
                   return (
                     <td key={`${day}-${hour}`} className="min-w-[180px] align-top">
                       {dayLessons.length > 0 ? (
                         <div className="flex flex-col gap-2">
                           {dayLessons.map((lesson) => (
-                            <LessonCard key={lesson.id} lesson={lesson} />
+                            <LessonCard
+                              key={lesson.id}
+                              lesson={lesson}
+                              onSelect={onSelectLesson}
+                              isSelected={selectedLessonId === lesson.id}
+                            />
                           ))}
                         </div>
                       ) : (

@@ -1,0 +1,40 @@
+import type { AgendaLessonStatus } from './agenda'
+
+export interface AulaApi {
+  id: string
+  alunoId: string
+  modalidadeId: string
+  inicioEm: string
+  fimEm: string
+  status: AgendaLessonStatus
+  observacoes?: string | null
+}
+
+export interface PageResponse<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  first: boolean
+  last: boolean
+}
+
+export interface ListAulasParams {
+  inicio: string
+  fim: string
+  alunoId?: string
+  status?: AgendaLessonStatus
+  page?: number
+  size?: number
+}
+
+export interface AlunoResumoApi {
+  id: string
+  nome: string
+}
+
+export interface ModalidadeResumoApi {
+  id: string
+  nome: string
+}

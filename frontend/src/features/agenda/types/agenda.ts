@@ -9,6 +9,9 @@ export interface AgendaLesson {
   alunoNome: string
   modalidade: string
   status: AgendaLessonStatus
+  alunoId?: string
+  modalidadeId?: string
+  observacoes?: string | null
 }
 
 export interface AgendaIndicator {
