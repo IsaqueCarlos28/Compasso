@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -107,6 +108,117 @@ class CompassoApplicationTests {
         );
 
         assertThat(indexCount).isEqualTo(13);
+    }
+
+    @Test
+    void migrationV2CreatesAulaAlunoProfessorUniqueConstraint() {
+        String contype = jdbcTemplate.queryForObject(
+                """
+                SELECT c.contype::text
+                FROM pg_constraint c
+                WHERE c.conrelid = 'public.aula'::regclass
+                  AND c.conname = 'uq_aula_id_aluno_professor'
+                """,
+                String.class
+        );
+
+        assertThat(contype).isEqualTo("u");
+
+        List<String> columns = jdbcTemplate.queryForList(
+                """
+                SELECT a.attname
+                FROM pg_constraint c
+                JOIN unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord) ON true
+                JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
+                WHERE c.conrelid = 'public.aula'::regclass
+                  AND c.conname = 'uq_aula_id_aluno_professor'
+                ORDER BY k.ord
+                """,
+                String.class
+        );
+
+        assertThat(columns).containsExactly("id_aula", "aluno_id", "professor_id");
+    }
+
+    @Test
+    void migrationV5CreatesPartialUniqueIndexForMonthlyCharges() {
+        Boolean unique = jdbcTemplate.queryForObject(
+                """
+                SELECT i.indisunique
+                FROM pg_index i
+                JOIN pg_class c ON c.oid = i.indexrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public'
+                  AND i.indrelid = 'public.pagamento'::regclass
+                  AND c.relname = 'uq_pagamento_plano_periodo_inicio_mensal'
+                """,
+                Boolean.class
+        );
+
+        assertThat(unique).isTrue();
+
+        List<String> columns = jdbcTemplate.queryForList(
+                """
+                SELECT a.attname
+                FROM pg_index i
+                JOIN pg_class idx ON idx.oid = i.indexrelid
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true
+                JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+                WHERE n.nspname = 'public'
+                  AND i.indrelid = 'public.pagamento'::regclass
+                  AND idx.relname = 'uq_pagamento_plano_periodo_inicio_mensal'
+                ORDER BY k.ord
+                """,
+                String.class
+        );
+
+        assertThat(columns).containsExactly("plano_id", "periodo_inicio");
+
+        String predicate = jdbcTemplate.queryForObject(
+                """
+                SELECT pg_get_expr(i.indpred, i.indrelid)
+                FROM pg_index i
+                JOIN pg_class c ON c.oid = i.indexrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public'
+                  AND i.indrelid = 'public.pagamento'::regclass
+                  AND c.relname = 'uq_pagamento_plano_periodo_inicio_mensal'
+                """,
+                String.class
+        );
+
+        assertThat(predicate).isNotNull();
+        String normalizedPredicate = predicate.replaceAll("[()\\s]+", " ").trim().toLowerCase();
+        assertThat(normalizedPredicate).isEqualTo("aula_id is null");
+    }
+
+    @Test
+    void canceledMonthlyChargeStillBlocksDuplicateForSamePlanAndPeriod() {
+        UUID user = uuid(410);
+        UUID professor = uuid(411);
+        UUID student = uuid(412);
+        UUID plan = uuid(413);
+        UUID canceledPayment = uuid(414);
+
+        insertProfessor(user, professor, "prof-v5-canceled@example.test", "00000000000022");
+        insertStudent(student, professor);
+        insertMonthlyPlan(plan, professor, student);
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO pagamento (
+                    id_pagamento, professor_id, aluno_id, plano_id, valor,
+                    vencimento_em, periodo_inicio, periodo_fim, status
+                )
+                VALUES (?, ?, ?, ?, 100.00, DATE '2026-01-10',
+                        DATE '2026-01-01', DATE '2026-01-31', 'cancelado')
+                """,
+                canceledPayment, professor, student, plan
+        );
+
+        assertThatThrownBy(() -> insertPendingMonthlyPayment(uuid(415), professor, student, plan))
+                .isInstanceOf(DataAccessException.class);
     }
 
 
