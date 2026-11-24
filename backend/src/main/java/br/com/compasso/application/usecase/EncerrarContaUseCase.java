@@ -146,7 +146,13 @@ public class EncerrarContaUseCase {
     }
 
     private void executarAcoesPosEncerramento(UUID usuarioId, String emailConfirmacao) {
-        invalidarSessoes(usuarioId);
+        try {
+            invalidarSessoes(usuarioId);
+        } catch (RuntimeException ex) {
+            log.error("Falha ao invalidar sessões após encerramento da conta.", ex);
+        }
+
+        // A tentativa de confirmação não pode depender do sucesso da invalidação das sessões.
         enviarConfirmacaoERemoverEmail(emailConfirmacao);
     }
 
