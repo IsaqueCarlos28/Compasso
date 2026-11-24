@@ -167,13 +167,16 @@ export function AgendaPage({
         <LessonDetailsPanel
           lessonId={selectedLessonId}
           onClose={() => setSelectedLessonId(null)}
-          staticLesson={isStaticMode ? lessons.find((lesson) => lesson.id === selectedLessonId) : undefined}
+          staticLesson={
+            isStaticMode ? lessons.find((lesson) => lesson.id === selectedLessonId) : undefined
+          }
         />
       ) : null}
 
       {isStaticMode ? (
         <p className="text-xs text-[var(--muted)]">
-          Dados exibidos apenas para demonstração da estrutura da Agenda (C1). Sem integração com backend.
+          Dados exibidos apenas para demonstração da estrutura da Agenda (C1). Sem integração com
+          backend.
         </p>
       ) : null}
     </div>

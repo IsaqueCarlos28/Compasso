@@ -102,7 +102,9 @@ describe('lessons timezone handling', () => {
     const lesson = makeLesson({ inicioEm, fimEm })
 
     expect(getLessonsForDate([lesson], localDay)).toHaveLength(1)
-    expect(getLessonsForDate([lesson], inicioEm.slice(0, 10))).toHaveLength(localDay === inicioEm.slice(0, 10) ? 1 : 0)
+    expect(getLessonsForDate([lesson], inicioEm.slice(0, 10))).toHaveLength(
+      localDay === inicioEm.slice(0, 10) ? 1 : 0,
+    )
   })
 
   it('extrai horário local e formata intervalo corretamente', () => {
@@ -112,7 +114,9 @@ describe('lessons timezone handling', () => {
 
     expect(getLessonTime(inicioEm)).toBe(expectedLocalTime(inicioEm))
     expect(getLessonTime(fimEm)).toBe(expectedLocalTime(fimEm))
-    expect(formatLessonTimeRange(lesson)).toBe(`${expectedLocalTime(inicioEm)} - ${expectedLocalTime(fimEm)}`)
+    expect(formatLessonTimeRange(lesson)).toBe(
+      `${expectedLocalTime(inicioEm)} - ${expectedLocalTime(fimEm)}`,
+    )
   })
 
   it('mantém agrupamento por hora e horas da agenda com horários locais', () => {
