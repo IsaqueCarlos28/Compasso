@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -29,6 +30,8 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import br.com.compasso.shared.error.ErrorCodes;
+import br.com.compasso.shared.error.ProblemResponseWriter;
 import br.com.compasso.usuario.security.LegalAcceptanceFilter;
 import br.com.compasso.usuario.service.LegalDocumentService;
 import tools.jackson.databind.ObjectMapper;
@@ -77,14 +80,9 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                         .maximumSessions(-1)
                         .sessionRegistry(sessionRegistry)
-                        .expiredSessionStrategy(event -> {
-                            var response = event.getResponse();
-                            response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
-                            response.setContentType("application/problem+json;charset=UTF-8");
-                            response.getWriter().write(
-                                    "{\"type\":\"about:blank\",\"title\":\"Não autenticado\",\"status\":401,"
-                                            + "\"detail\":\"A sessão expirou ou foi encerrada.\",\"code\":\"UNAUTHORIZED\"}");
-                        }))
+                        .expiredSessionStrategy(event -> ProblemResponseWriter.escrever(objectMapper, event.getRequest(),
+                                event.getResponse(), HttpStatus.UNAUTHORIZED,
+                                ErrorCodes.UNAUTHORIZED, "A sessão expirou ou foi encerrada.", null)))
                 .securityContext(contexto -> contexto
                         .securityContextRepository(securityContextRepository))
                 .exceptionHandling(excecoes -> excecoes
