@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
 import { useTheme } from '../../theme/useTheme'
 import { Button } from '../ui/Button'
 import { ThemeToggle } from '../ui/ThemeToggle'
@@ -6,15 +7,15 @@ import { ThemeToggle } from '../ui/ThemeToggle'
 export interface AdminNavItem {
   id: string
   label: string
+  to: string
 }
 
 export interface AdminLayoutProps {
   title: string
   subtitle?: string
   navItems: AdminNavItem[]
-  activeItemId: string
-  onNavigate?: (id: string) => void
   children: ReactNode
+  headerActions?: ReactNode
 }
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
@@ -32,37 +33,41 @@ function getFocusableElements(container: HTMLElement) {
   ).filter((element) => !element.hasAttribute('disabled') && element.tabIndex !== -1)
 }
 
+function isActivePath(pathname: string, to: string) {
+  if (to === '/app') return pathname === '/app'
+  return pathname === to || pathname.startsWith(`${to}/`)
+}
+
 export function AdminLayout({
   title,
   subtitle,
   navItems,
-  activeItemId,
-  onNavigate,
   children,
+  headerActions,
 }: AdminLayoutProps) {
   const { theme, toggleTheme } = useTheme()
+  const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [isDesktop, setIsDesktop] = useState(getIsDesktop)
-  const [rovingId, setRovingId] = useState(() =>
-    navItems.some((item) => item.id === activeItemId) ? activeItemId : (navItems[0]?.id ?? ''),
-  )
+  const activeItemId = navItems.find((item) => isActivePath(location.pathname, item.to))?.id
+  const [rovingId, setRovingId] = useState(() => activeItemId ?? navItems[0]?.id ?? '')
   const [prevActiveItemId, setPrevActiveItemId] = useState(activeItemId)
   const openButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const asideRef = useRef<HTMLElement>(null)
-  const navItemRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const navItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({})
   const wasOpenRef = useRef(false)
 
   const mobileMenuOpen = menuOpen && !isDesktop
   if (prevActiveItemId !== activeItemId) {
     setPrevActiveItemId(activeItemId)
-    if (navItems.some((item) => item.id === activeItemId)) {
+    if (activeItemId && navItems.some((item) => item.id === activeItemId)) {
       setRovingId(activeItemId)
     }
   }
   const resolvedRovingId = navItems.some((item) => item.id === rovingId)
     ? rovingId
-    : navItems.some((item) => item.id === activeItemId)
+    : activeItemId && navItems.some((item) => item.id === activeItemId)
       ? activeItemId
       : (navItems[0]?.id ?? '')
 
@@ -135,8 +140,7 @@ export function AdminLayout({
     wasOpenRef.current = mobileMenuOpen
   }, [isDesktop, mobileMenuOpen, resolvedRovingId])
 
-  const handleNavigate = (id: string) => {
-    onNavigate?.(id)
+  const handleNavigate = () => {
     setMenuOpen(false)
   }
 
@@ -147,7 +151,7 @@ export function AdminLayout({
     navItemRefs.current[item.id]?.focus()
   }
 
-  const handleNavKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+  const handleNavKeyDown = (event: KeyboardEvent<HTMLAnchorElement>, index: number) => {
     const lastIndex = navItems.length - 1
     switch (event.key) {
       case 'ArrowDown':
@@ -167,11 +171,6 @@ export function AdminLayout({
       case 'End':
         event.preventDefault()
         focusNavItem(lastIndex)
-        break
-      case ' ':
-      case 'Spacebar':
-        event.preventDefault()
-        handleNavigate(navItems[index]?.id ?? activeItemId)
         break
       default:
         break
@@ -220,7 +219,7 @@ export function AdminLayout({
         </div>
 
         <p className="mt-3 text-xs text-[var(--muted)]">
-          Navegação visual de demonstração. Itens não representam rotas funcionais nesta fase.
+          Navegue pelas áreas da conta do professor.
         </p>
 
         <nav className="mt-6" aria-label="Seções administrativas">
@@ -230,20 +229,21 @@ export function AdminLayout({
               const isTabStop = item.id === resolvedRovingId
               return (
                 <li key={item.id}>
-                  <button
+                  <NavLink
                     ref={(node) => {
                       navItemRefs.current[item.id] = node
                     }}
-                    type="button"
+                    to={item.to}
+                    end={item.to === '/app'}
                     className="nav-item"
                     aria-current={isCurrent ? 'page' : undefined}
                     tabIndex={isTabStop ? 0 : -1}
                     onFocus={() => setRovingId(item.id)}
                     onKeyDown={(event) => handleNavKeyDown(event, index)}
-                    onClick={() => handleNavigate(item.id)}
+                    onClick={handleNavigate}
                   >
                     {item.label}
-                  </button>
+                  </NavLink>
                 </li>
               )
             })}
@@ -260,7 +260,11 @@ export function AdminLayout({
         />
       ) : null}
 
-      <div className="min-w-0" aria-hidden={mobileMenuOpen || undefined} inert={mobileMenuOpen ? true : undefined}>
+      <div
+        className="min-w-0"
+        aria-hidden={mobileMenuOpen || undefined}
+        inert={mobileMenuOpen ? true : undefined}
+      >
         <header className="surface sticky top-0 z-30 border-b border-[var(--border)] px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Button
@@ -275,11 +279,12 @@ export function AdminLayout({
             </Button>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold tracking-[0.16em] text-[var(--muted)] uppercase">
-                Fundação visual
+                Compasso
               </p>
               <h1 className="truncate text-xl sm:text-2xl">{title}</h1>
               {subtitle ? <p className="mt-1 text-sm text-[var(--muted)]">{subtitle}</p> : null}
             </div>
+            {headerActions}
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
           </div>
         </header>
