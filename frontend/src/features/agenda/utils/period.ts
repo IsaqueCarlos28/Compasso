@@ -32,3 +32,17 @@ export function getPeriodRange(
   const end = days[6] ?? addDays(date, 6)
   return { inicio: toLocalRFC3339(start, 0, 0, 0), fim: toLocalRFC3339(end, 23, 59, 59) }
 }
+
+export function toLocalDateTimeRFC3339(date: string, time: string): string {
+  const [hour = '0', minute = '0'] = time.split(':')
+  return toLocalRFC3339(date, Number(hour), Number(minute), 0)
+}
+
+export function addMinutesToTime(time: string, minutesToAdd: number): string {
+  const [hour = 0, minute = 0] = time.split(':').map(Number)
+  const total = hour * 60 + minute + minutesToAdd
+  const normalized = ((total % (24 * 60)) + 24 * 60) % (24 * 60)
+  const nextHour = Math.floor(normalized / 60)
+  const nextMinute = normalized % 60
+  return `${pad(nextHour)}:${pad(nextMinute)}`
+}

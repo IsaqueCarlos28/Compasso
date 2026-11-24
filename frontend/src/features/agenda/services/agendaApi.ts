@@ -3,6 +3,9 @@ import type { AgendaLessonStatus } from '../types'
 import type {
   AlunoResumoApi,
   AulaApi,
+  AulaCreateApi,
+  AulaCreationPreviewApi,
+  AulaCreationResultApi,
   ListAulasParams,
   ModalidadeResumoApi,
   PageResponse,
@@ -42,9 +45,27 @@ export async function getAlunoNome(alunoId: string): Promise<AlunoResumoApi | nu
   }
 }
 
+export interface ListAlunosParams {
+  page?: number
+  size?: number
+  nome?: string
+  ativo?: boolean
+}
+
+export async function listAlunos(
+  params: ListAlunosParams = {},
+): Promise<PageResponse<AlunoResumoApi>> {
+  const query = buildQuery({
+    page: params.page ?? 0,
+    size: params.size ?? 100,
+    nome: params.nome,
+    ativo: params.ativo,
+  })
+  return apiRequest<PageResponse<AlunoResumoApi>>(`/alunos${query}`)
+}
+
 export async function listAlunosResumo(): Promise<AlunoResumoApi[]> {
-  const query = buildQuery({ page: 0, size: 100, ativo: true })
-  const response = await apiRequest<PageResponse<AlunoResumoApi>>(`/alunos${query}`)
+  const response = await listAlunos({ page: 0, size: 100, ativo: true })
   return response.content
 }
 
@@ -58,12 +79,22 @@ interface PublicProfileResponse {
 }
 
 export async function listModalidadesResumo(): Promise<ModalidadeResumoApi[]> {
-  try {
-    const profile = await apiRequest<PublicProfileResponse>('/publico/perfil')
-    return (profile.modalidades ?? []).map((item) => ({ id: item.id, nome: item.nome }))
-  } catch {
-    return []
-  }
+  const profile = await apiRequest<PublicProfileResponse>('/publico/perfil')
+  return (profile.modalidades ?? []).map((item) => ({ id: item.id, nome: item.nome }))
+}
+
+export async function previewAulaCreation(payload: AulaCreateApi): Promise<AulaCreationPreviewApi> {
+  return apiRequest<AulaCreationPreviewApi>('/aulas/previa', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function createAulas(payload: AulaCreateApi): Promise<AulaCreationResultApi> {
+  return apiRequest<AulaCreationResultApi>('/aulas', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 }
 
 export type { AgendaLessonStatus }

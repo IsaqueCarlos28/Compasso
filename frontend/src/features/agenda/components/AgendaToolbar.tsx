@@ -10,6 +10,7 @@ interface AgendaToolbarProps {
   onNext: () => void
   onToday: () => void
   onDateChange: (date: string) => void
+  onCreateLesson?: () => void
 }
 
 export function AgendaToolbar({
@@ -20,12 +21,15 @@ export function AgendaToolbar({
   onNext,
   onToday,
   onDateChange,
+  onCreateLesson,
 }: AgendaToolbarProps) {
   return (
     <section aria-labelledby="agenda-controles-titulo" className="card p-5 sm:p-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="space-y-2">
-          <p className="text-xs font-bold tracking-[0.16em] text-[var(--muted)] uppercase">Agenda</p>
+          <p className="text-xs font-bold tracking-[0.16em] text-[var(--muted)] uppercase">
+            Agenda
+          </p>
           <h2 id="agenda-controles-titulo" className="text-xl font-semibold">
             {getPeriodTitle(view)}
           </h2>
@@ -35,6 +39,8 @@ export function AgendaToolbar({
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          {onCreateLesson ? <Button onClick={onCreateLesson}>Nova aula</Button> : null}
+
           <div role="group" aria-label="Alternar visualização" className="flex flex-wrap gap-2">
             <Button
               variant={view === 'day' ? 'primary' : 'secondary'}

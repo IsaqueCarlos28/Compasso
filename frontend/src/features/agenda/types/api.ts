@@ -38,3 +38,34 @@ export interface ModalidadeResumoApi {
   id: string
   nome: string
 }
+
+export interface RepeticaoSemanalApi {
+  ate: string
+}
+
+export interface AulaCreateApi {
+  alunoId: string
+  modalidadeId: string
+  inicioEm: string
+  fimEm: string
+  observacoes?: string | null
+  repetirSemanalmente?: RepeticaoSemanalApi | null
+}
+
+export interface CobrancaPrevistaApi {
+  inicioEm: string
+  valor: number
+  vencimentoEm: string
+}
+
+export interface AulaCreationPreviewApi {
+  totalAulas: number
+  totalCobrancasPrevistas: number
+  cobrancasPrevistas: CobrancaPrevistaApi[]
+}
+
+export interface AulaCreationResultApi {
+  aulas: AulaApi[]
+  totalCriadas: number
+  totalCobrancasPrevistas: number
+}
