@@ -3,6 +3,7 @@ import { Notice } from '../../components/ui'
 import { AgendaIndicators } from './components/AgendaIndicators'
 import { AgendaToolbar } from './components/AgendaToolbar'
 import { DayView } from './components/DayView'
+import { LessonCreatePanel } from './components/LessonCreatePanel'
 import { LessonDetailsPanel } from './components/LessonDetailsPanel'
 import { WeekView } from './components/WeekView'
 import { agendaIndicatorsFixture } from './data/fixtures'
@@ -59,6 +60,7 @@ export function AgendaPage({
   const [selectedDate, setSelectedDate] = useState(initialDate ?? resolvedToday)
   const [view, setView] = useState<AgendaViewMode>(() => initialView ?? getResponsiveDefaultView())
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null)
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
 
   const { lessons, isLoading, isRefreshing, error, refetch } = useAgendaLessons({
     date: selectedDate,
@@ -110,6 +112,14 @@ export function AgendaPage({
         onNext={handleNext}
         onToday={handleToday}
         onDateChange={handleDateChange}
+        onCreateLesson={
+          !isStaticMode
+            ? () => {
+                setIsCreateOpen(true)
+                setSelectedLessonId(null)
+              }
+            : undefined
+        }
       />
 
       <div aria-live="polite" className="sr-only">
@@ -117,6 +127,16 @@ export function AgendaPage({
           ? `Visualização diária selecionada para ${selectedDate}.`
           : `Visualização semanal selecionada para a semana de ${selectedDate}.`}
       </div>
+
+      {isCreateOpen && !isStaticMode ? (
+        <LessonCreatePanel
+          initialDate={selectedDate}
+          onClose={() => setIsCreateOpen(false)}
+          onCreated={() => {
+            refetch()
+          }}
+        />
+      ) : null}
 
       {isLoading ? (
         <section className="card p-5 sm:p-6" aria-busy="true" aria-live="polite">
@@ -149,14 +169,20 @@ export function AgendaPage({
             <WeekView
               selectedDate={selectedDate}
               lessons={visibleLessons}
-              onSelectLesson={(lesson) => setSelectedLessonId(lesson.id)}
+              onSelectLesson={(lesson) => {
+                setSelectedLessonId(lesson.id)
+                setIsCreateOpen(false)
+              }}
               selectedLessonId={selectedLessonId}
             />
           ) : (
             <DayView
               selectedDate={selectedDate}
               lessons={visibleLessons}
-              onSelectLesson={(lesson) => setSelectedLessonId(lesson.id)}
+              onSelectLesson={(lesson) => {
+                setSelectedLessonId(lesson.id)
+                setIsCreateOpen(false)
+              }}
               selectedLessonId={selectedLessonId}
             />
           )}

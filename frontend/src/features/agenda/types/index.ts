@@ -2,7 +2,12 @@ export type { AgendaIndicator, AgendaLesson, AgendaLessonStatus, AgendaViewMode 
 export type {
   AlunoResumoApi,
   AulaApi,
+  AulaCreateApi,
+  AulaCreationPreviewApi,
+  AulaCreationResultApi,
+  CobrancaPrevistaApi,
   ListAulasParams,
   ModalidadeResumoApi,
   PageResponse,
+  RepeticaoSemanalApi,
 } from './api'
