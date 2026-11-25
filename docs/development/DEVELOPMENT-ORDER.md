@@ -1,6 +1,6 @@
 # Ordem de desenvolvimento do Backend — Compasso
 
-**Status:** ordem de desenvolvimento aprovada para o MVP.  
+**Status:** ordem de desenvolvimento aprovada para o MVP, com priorização de execução atualizada após a auditoria E2E de 25/11/2026.  
 **Base:** arquitetura aprovada em 14/11/2026, D-012, D-013, D-014, RF01–RF61 e SPECs desta pasta.
 
 **Acompanhamento de implementação:** a ordem abaixo representa dependências e sequência recomendada, não o progresso executado. Para o estado real por módulo, migrations, PRs e CI, consulte [IMPLEMENTATION-STATUS.md](IMPLEMENTATION-STATUS.md).
@@ -31,6 +31,20 @@
 | 11 | CD / entrega contínua | Pipeline para empacotar, versionar e disponibilizar artefatos; produção protegida por aprovação manual | Docker, CI e configuração de ambientes |
 | 12 | Apresentação e entrega | Configurar ambiente final, executar deploy de produção, validar health checks, smoke tests e rollback | MVP validado, CD preparada e autorização para publicar |
 
+## Priorização imediata após auditoria E2E (25/11/2026)
+
+A auditoria E2E foi executada em container local após o build/teste do Docker Backend. O relatório completo está em [E2E-AUDIT-2026-11-25.md](../testing/E2E-AUDIT-2026-11-25.md).
+
+A sequência de execução acordada para as próximas atividades é:
+
+1. **Docker Backend 3.2 — concluído:** PR #50 integrada à `main`; imagem e container local validados.
+2. **Documentar auditoria e pendências — em conclusão nesta PR:** preservar cobertura, achados e lacunas sem iniciar correções funcionais nesta etapa.
+3. **CD — próxima implementação:** automatizar build/empacotamento/versionamento e disponibilização de artefatos, com publicação de produção protegida por aprovação explícita.
+4. **Retomar correções da auditoria:** iniciar pelo defeito de encerramento de planos com `inicioEm` futuro; seguir com CSRF público, tratamento de integridade, segurança e lacunas de cobertura.
+5. **Regressão E2E abrangente:** repetir os fluxos após as correções, incluindo os cenários antes pendentes.
+
+Essa priorização posterga deliberadamente a correção dos achados até depois da implementação/validação do CD. Ela não significa que os achados estejam aceitos, resolvidos ou dispensados. A conta usada na auditoria foi encerrada; preparar nova conta de teste antes da próxima execução autenticada. Não usar dados de outros titulares.
+
 ## Observações de dependência e paralelismo
 
 - A fundação pode ser iniciada sem os módulos de negócio.
@@ -40,7 +54,7 @@
 - `application` não precisa ser construído como uma camada completa antecipadamente. Criar os casos de uso quando houver operação transversal real.
 - Página pública pode avançar em paralelo com financeiro/agenda após professor e decisões do perfil estarem estáveis, respeitando as dependências.
 - Exportações e encerramento de conta exigem integração dos módulos e devem ser validados como fluxos ponta a ponta.
-- O fechamento funcional e os testes ponta a ponta/regressão devem anteceder a conclusão da entrega conteinerizada. A preparação técnica de Docker e CD pode ocorrer em paralelo quando os componentes estiverem estáveis; isso não autoriza deploy antecipado em produção.
+- A sequência imediata acima é uma priorização pós-auditoria: Docker 3.2 já está concluído; CD será preparado antes de retomar as correções E2E. O deploy de produção continua condicionado à validação funcional e autorização explícita.
 
 ## Critério de conclusão de cada etapa
 
@@ -57,7 +71,7 @@
 O deploy de produção fica deliberadamente adiado para a preparação da apresentação e entrega do PI. Isso não impede desenvolver Docker, testar a aplicação conteinerizada, preparar ambientes e implementar CD durante o desenvolvimento.
 
 - **Docker:** desenvolver imagens seguras e reproduzíveis; usar Compose para orquestrar os serviços necessários ao desenvolvimento/testes. Não incluir `.env`, tokens, senhas ou credenciais nas imagens.
-- **CD:** automatizar build/empacotamento, versionamento e disponibilização dos artefatos. O estágio de produção deve exigir aprovação/acionamento manual e ficar desabilitado até a janela de apresentação/entrega.
+- **CD:** automatizar build/empacotamento, versionamento e disponibilização dos artefatos. O estágio de produção deve exigir aprovação/acionamento manual e ficar desabilitado até a janela de publicação autorizada.
 - **Deploy final:** executar somente após validação funcional, testes, revisão de segurança, configuração de secrets/variáveis e confirmação do ambiente. Incluir health checks, smoke tests e procedimento de rollback.
 - O provedor de hospedagem e a topologia final ainda não estão definidos; não presumir fornecedor nem acoplar a pipeline a um serviço antes dessa decisão.
 
