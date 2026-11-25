@@ -9,7 +9,7 @@ Este guia prepara o **backend** para execução pelo terminal, inclusive em comp
 | JDK | **Java 21** | Sim |
 | Maven | Maven **3.9.9**, obtido pelo Maven Wrapper 3.3.4 | Não instalar globalmente |
 | Git | Versão compatível com o sistema | Para clonar/atualizar |
-| Docker Engine | Docker Desktop ou equivalente compatível | Apenas para testes de integração |
+| Docker Engine | Docker Desktop ou equivalente compatível | Para testes de integração/Testcontainers e execução conteinerizada; não é necessário para executar a API localmente via Maven/IDE |
 | PowerShell | **7+** (`pwsh`) | Para os scripts de ambiente criptografado |
 | age | Versão disponível para o sistema | Para usar `backend/.env.enc` |
 
@@ -37,7 +37,7 @@ docker version
 docker ps
 ```
 
-`pwsh` e `age` são necessários para o fluxo de ambiente criptografado. Docker é necessário para os testes de integração. `docker version` deve mostrar também a seção **Server**; ter apenas o cliente instalado não significa que o Docker Engine esteja ativo.
+`pwsh` e `age` são necessários para o fluxo de ambiente criptografado. Docker é necessário para os testes de integração/Testcontainers e para executar imagens conteinerizadas; não é necessário no fluxo tradicional de execução da API via Maven/IDE. `docker version` deve mostrar também a seção **Server**; ter apenas o cliente instalado não significa que o Docker Engine esteja ativo.
 
 ## 2. Windows sem acesso de administrador
 
@@ -257,7 +257,7 @@ docker ps
 - `java -version` e `javac -version` devem indicar Java 21.
 - `.\mvnw.cmd -version` deve indicar Maven 3.9.9 e Java 21.
 - Deve existir uma forma válida de fornecer as variáveis: `.env` local ou `.env.enc` com `pwsh` e `age`.
-- `docker ps` precisa funcionar para os testes; não é requisito para iniciar a API normalmente com o Supabase.
+- `docker ps` precisa funcionar para os testes Testcontainers e para executar containers; não é requisito para iniciar a API diretamente via Maven/IDE com o Supabase.
 
 ### 4.3. Problemas comuns
 

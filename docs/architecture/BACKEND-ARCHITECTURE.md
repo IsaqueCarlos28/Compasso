@@ -177,6 +177,6 @@ Pendências deliberadas / dependentes de ambiente:
 - `SameSite`/`Secure`/`Domain` finais de cookies, HTTPS/proxy e CORS de produção após topologia definida.
 - CSP quando frontend/hospedagem estiverem definidos.
 - Escalabilidade horizontal (Redis/sessão distribuída/limitadores distribuídos) somente com decisão futura; não antecipar no MVP.
-- Docker/CD/deploy e validação operacional de produção.
+- Imagem Docker do Backend 3.2 integrada (PR #50); Docker Compose, CD e deploy permanecem pendentes. A auditoria E2E de 25/11/2026 também mantém achados funcionais abertos, registrados em [relatório de auditoria](../testing/E2E-AUDIT-2026-11-25.md).
 
 Essas pendências não autorizam antecipar ferramentas ou ampliar o escopo do MVP.

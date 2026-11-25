@@ -166,7 +166,7 @@ Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcio
 
 ## Estado do Backend
 
-Estado técnico de referência: `main` em `add5e1211b92a09274e22445cbc6f17eeaab74ed` (25/11/2026), após integração da Fase 2.8.6 (PR #47). Detalhamento em [IMPLEMENTATION-STATUS.md](../docs/development/IMPLEMENTATION-STATUS.md).
+Estado técnico de referência: `main` em `237093a210f3865729ff4917f7281899cb2a2d71` (25/11/2026), após integração da entrega Docker 3.2 (PR #50). Detalhamento em [IMPLEMENTATION-STATUS.md](../docs/development/IMPLEMENTATION-STATUS.md).
 
 **Implementado (evidência em código/testes/PRs integradas):**
 
@@ -179,15 +179,18 @@ Estado técnico de referência: `main` em `add5e1211b92a09274e22445cbc6f17eeaab7
 - **Página pública:** perfil/modalidades/publicação, consulta pública por slug, indicadores privados e eventos públicos de analytics.
 - **Conta do titular (RF44):** exportação e encerramento com coordenação transacional e invalidação de sessões.
 - **Fechamento 2.8.x:** PRs #42–#47 (concorrência/atomicidade/revisão funcional/OpenAPI/migrations/segurança).
+- **Docker 3.2:** PR #50 integrada; Dockerfile multi-stage e `.dockerignore`; build e execução local do container validados.
 
 **Pendências reais / dependentes de ambiente:**
 
 - Validação operacional de e-mail em ambiente hospedado com domínio/remetente verificados e credenciais seguras.
 - Configuração final de hospedagem: HTTPS, proxy, domínios, cookies e CORS de produção.
-- Docker, CD e deploy com aprovação manual (planejados, não implementados).
+- **CD e deploy:** ainda não implementados; dependem da etapa seguinte. Docker Compose e automação de migrations em contêiner também permanecem fora da entrega 3.2.
 - Validação ponta a ponta integrada com o Frontend quando as jornadas forem implementadas.
 
 ## Docker (imagem do Backend)
+
+**Entrega 3.2 integrada — PR #50.** A imagem foi validada localmente no container `compasso-backend-test` (`compasso-backend:3.2-test`), com inicialização Spring Boot, conexão PostgreSQL e endpoints Actuator health/liveness/readiness em estado UP. Essa validação local não representa deploy hospedado nem pipeline de CD.
 
 Escopo da atividade 3.2: somente a imagem Docker do Backend. Não há `docker-compose`, serviço de migrações em contêiner nem Docker do Frontend neste escopo.
 
@@ -288,4 +291,4 @@ Após alterações no código ou no `pom.xml`, reconstrua a imagem com o mesmo c
 
 ## Docker, CD e deploy
 
-A imagem Docker do Backend (3.2) está disponível conforme a seção acima. Docker Compose, automação de migrações em contêiner, CD e deploy permanecem pendentes. Não execute deploy nem altere infraestrutura compartilhada sem autorização explícita. Consulte `docs/development/DEPLOYMENT-DOCKER-CD.md`.
+A imagem Docker do Backend (3.2) está integrada e documentada conforme a seção acima. Docker Compose, automação de migrações em contêiner, CD e deploy permanecem pendentes. A auditoria E2E de 25/11/2026 identificou achados funcionais ainda abertos; consulte [relatório e pendências](../docs/testing/E2E-AUDIT-2026-11-25.md). Não execute deploy nem altere infraestrutura compartilhada sem autorização explícita. Consulte `docs/development/DEPLOYMENT-DOCKER-CD.md`.

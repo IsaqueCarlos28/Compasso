@@ -3,8 +3,13 @@ info:
   title: Compasso API
   version: 1.0.0
   description: >
-    Contrato inicial do MVP. Requisitos e regras de negócio permanecem no Notion;
+    Contrato do MVP. Requisitos e regras de negócio permanecem no Notion;
     este arquivo é a fonte oficial das rotas, schemas e respostas HTTP.
+    Proteção CSRF: toda operação mutável (POST, PATCH, PUT ou DELETE) exige
+    o cookie XSRF-TOKEN e o cabeçalho X-XSRF-TOKEN correspondente, inclusive
+    operações públicas que declaram security: [] (sem autenticação de usuário).
+    Clientes devem obter o cookie em uma requisição GET antes da mutação.
+    Falha de CSRF retorna 403. security: [] não desativa a proteção CSRF.
 servers:
   - url: /api/v1
     description: API versionada

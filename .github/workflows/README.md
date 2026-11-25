@@ -13,6 +13,8 @@ Ele executa duas verificações independentes:
 
 O job de backend usa a imagem PostgreSQL 17.11, alinhada à versão principal adotada no ambiente de desenvolvimento. Os testes automatizados devem usar banco descartável via Testcontainers, nunca o Supabase de desenvolvimento.
 
+O filtro de caminhos significa que alterações apenas em documentação geral (por exemplo, `docs/development/**` ou `docs/testing/**`) não acionam o Backend CI. A CI de Backend também não constrói nem publica a imagem Docker; a imagem 3.2 foi integrada pela PR #50 e validada localmente. A automação de CD permanece pendente.
+
 ## Frontend
 
 O workflow `frontend-ci.yml` executa em pull requests para `main` e pushes na `main` quando há alterações no frontend ou em sua configuração/documentação relacionada. Ele:
