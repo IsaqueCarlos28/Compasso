@@ -34,6 +34,7 @@ public class LimitadorReautenticacaoSensivel {
     private final Object travaLimpeza = new Object();
     private final Clock clock;
     private final int limiteEntradas;
+    private volatile java.util.function.BiConsumer<UUID, Object> ganchoAntesDeSincronizarReserva;
 
     @org.springframework.beans.factory.annotation.Autowired
     public LimitadorReautenticacaoSensivel(Clock clock) {
@@ -43,6 +44,11 @@ public class LimitadorReautenticacaoSensivel {
     LimitadorReautenticacaoSensivel(Clock clock, int limiteEntradas) {
         this.clock = clock;
         this.limiteEntradas = limiteEntradas;
+    }
+
+    /** Hook apenas para testes: permite coordenar corrida antes do monitor por estado. */
+    void definirGanchoAntesDeSincronizarReserva(java.util.function.BiConsumer<UUID, Object> gancho) {
+        this.ganchoAntesDeSincronizarReserva = gancho;
     }
 
     /**
@@ -56,6 +62,10 @@ public class LimitadorReautenticacaoSensivel {
             EstadoUsuario estado = estados.get(usuarioId);
             if (estado == null) {
                 estado = obterOuCriarEstado(usuarioId, agora);
+            }
+            var gancho = ganchoAntesDeSincronizarReserva;
+            if (gancho != null) {
+                gancho.accept(usuarioId, estado);
             }
             synchronized (estado) {
                 if (estados.get(usuarioId) != estado) {

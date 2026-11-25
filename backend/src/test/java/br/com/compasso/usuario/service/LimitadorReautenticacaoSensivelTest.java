@@ -250,57 +250,97 @@ class LimitadorReautenticacaoSensivelTest {
         UUID usuarioId = UUID.randomUUID();
 
         LimitadorReautenticacaoSensivel.Reserva reservaOriginal = limitador.reservarTentativa(usuarioId);
-        Object estado = extrairEstado(limitador, usuarioId);
+        Object estadoAntigo = extrairEstado(limitador, usuarioId);
         @SuppressWarnings("unchecked")
         var estados = (java.util.concurrent.ConcurrentHashMap<UUID, Object>) extrairCampo(limitador, "estados");
 
-        CountDownLatch pronto = new CountDownLatch(2);
-        CountDownLatch liberar = new CountDownLatch(1);
-        AtomicInteger bcryptExecutado = new AtomicInteger();
-        AtomicInteger recusas = new AtomicInteger();
+        CountDownLatch t1ObteveReferenciaAntiga = new CountDownLatch(1);
+        CountDownLatch liberarT1 = new CountDownLatch(1);
+        AtomicInteger reservasNoEstadoAntigoObservadas = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<Object> estadoVistoPorT1 = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<LimitadorReautenticacaoSensivel.Reserva> reservaT1 = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Throwable> erroT1 = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread threadPrincipal = Thread.currentThread();
 
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            Future<?> fConfirmar = executor.submit(() -> {
-                pronto.countDown();
-                liberar.await(5, TimeUnit.SECONDS);
-                reservaOriginal.confirmarSucesso();
-                return null;
-            });
-            Future<?> fConcorrente = executor.submit(() -> {
-                pronto.countDown();
-                liberar.await(5, TimeUnit.SECONDS);
-                // tenta reservar repetidamente; nunca deve reservar no estado stale removido
-                for (int i = 0; i < 50; i++) {
-                    try {
-                        var r = limitador.reservarTentativa(usuarioId);
-                        bcryptExecutado.incrementAndGet();
-                        r.confirmarFalha();
-                    } catch (LimiteExcedidoException ex) {
-                        recusas.incrementAndGet();
-                    }
-                }
-                return null;
-            });
-
-            synchronized (estado) {
-                assertThat(pronto.await(5, TimeUnit.SECONDS)).isTrue();
-                // Remove o estado vigente enquanto threads aguardam o monitor do estado.
-                estados.remove(usuarioId, estado);
-                liberar.countDown();
-                // segura o monitor brevemente para forçar contenção
-                Thread.sleep(50);
+        limitador.definirGanchoAntesDeSincronizarReserva((id, estado) -> {
+            if (!usuarioId.equals(id)) {
+                return;
             }
+            if (Thread.currentThread() == threadPrincipal) {
+                return;
+            }
+            if (estado == estadoAntigo) {
+                estadoVistoPorT1.set(estado);
+                t1ObteveReferenciaAntiga.countDown();
+                try {
+                    assertThat(liberarT1.await(10, TimeUnit.SECONDS))
+                            .as("T1 deveria ser liberada após remoção legítima")
+                            .isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new RuntimeException(e);
+                }
+            }
+        });
 
-            fConfirmar.get(10, TimeUnit.SECONDS);
-            fConcorrente.get(10, TimeUnit.SECONDS);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> fT1 = executor.submit(() -> {
+                try {
+                    LimitadorReautenticacaoSensivel.Reserva reserva = limitador.reservarTentativa(usuarioId);
+                    reservaT1.set(reserva);
+                    reserva.confirmarFalha();
+                } catch (Throwable t) {
+                    erroT1.set(t);
+                }
+            });
+
+            assertThat(t1ObteveReferenciaAntiga.await(10, TimeUnit.SECONDS))
+                    .as("T1 deve obter referência antiga antes do monitor")
+                    .isTrue();
+            assertThat(estadoVistoPorT1.get()).isSameAs(estadoAntigo);
+            assertThat(estados.get(usuarioId)).isSameAs(estadoAntigo);
+
+            // Remoção legítima pelo fluxo real: concluir reserva anterior deixa o estado vazio.
+            reservaOriginal.confirmarSucesso();
+
+            assertThat(estados.get(usuarioId))
+                    .as("remoção legítima deve ter ocorrido antes de liberar T1")
+                    .isNotSameAs(estadoAntigo);
+            assertThat(estados.containsKey(usuarioId)).isFalse();
+            assertThat(reservasDoEstado(estadoAntigo)).isZero();
+            assertThat(falhasDoEstado(estadoAntigo)).isZero();
+
+            liberarT1.countDown();
+            fT1.get(10, TimeUnit.SECONDS);
+
+            assertThat(erroT1.get()).as("T1 não deve falhar").isNull();
+            assertThat(reservaT1.get()).as("T1 deve ter obtido reserva no estado vigente").isNotNull();
+
+            Object estadoVigente = estados.get(usuarioId);
+            assertThat(estadoVigente).as("T1 deve ter reavaliado e usado estado vigente").isNotNull();
+            assertThat(estadoVigente).isNotSameAs(estadoAntigo);
+
+            // A referência antiga não recebeu reserva após ficar stale/removida.
+            assertThat(reservasDoEstado(estadoAntigo)).isZero();
+            assertThat(falhasDoEstado(estadoAntigo)).isZero();
+
+            Object estadoDaReservaT1 = extrairCampo(reservaT1.get(), "estado");
+            assertThat(estadoDaReservaT1).isSameAs(estadoVigente);
+            assertThat(estadoDaReservaT1).isNotSameAs(estadoAntigo);
+
+            int tentativasVigente = limitador.tentativasRegistradas(usuarioId);
+            assertThat(tentativasVigente).isBetween(0, LimitadorReautenticacaoSensivel.MAXIMO_TENTATIVAS);
+            assertThat(falhasDoEstado(estadoVigente)).isLessThanOrEqualTo(LimitadorReautenticacaoSensivel.MAXIMO_TENTATIVAS);
+
+            long estadosParaUsuario = estados.entrySet().stream().filter(e -> e.getKey().equals(usuarioId)).count();
+            assertThat(estadosParaUsuario).isLessThanOrEqualTo(1);
         } finally {
+            liberarT1.countDown();
+            limitador.definirGanchoAntesDeSincronizarReserva(null);
             executor.shutdownNow();
+            assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
         }
-
-        // Se uma referência stale tivesse reservado, poderíamos exceder a contagem esperada.
-        // Com a correção, todas as reservas passam pelo estado vigente.
-        assertThat(bcryptExecutado.get()).isLessThanOrEqualTo(LimitadorReautenticacaoSensivel.MAXIMO_TENTATIVAS);
     }
 
     @Test
@@ -326,47 +366,93 @@ class LimitadorReautenticacaoSensivelTest {
     void capacidadeGlobalNaoUltrapassaLimiteSobConcorrencia() throws Exception {
         MutableClock clock = new MutableClock();
         int limite = 50;
+        int totalUsuarios = 120;
         LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock, limite);
-        int threads = 120;
-        ExecutorService executor = Executors.newFixedThreadPool(threads);
-        CountDownLatch pronto = new CountDownLatch(threads);
+        ExecutorService executor = Executors.newFixedThreadPool(totalUsuarios);
+        CountDownLatch pronto = new CountDownLatch(totalUsuarios);
         CountDownLatch largada = new CountDownLatch(1);
         AtomicInteger admitidos = new AtomicInteger();
         AtomicInteger recusados = new AtomicInteger();
+        AtomicInteger recusasFailClosed = new AtomicInteger();
+        java.util.concurrent.ConcurrentLinkedQueue<UUID> usuariosAdmitidos = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        java.util.concurrent.ConcurrentLinkedQueue<UUID> usuariosRecusados = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
         try {
             var futures = new java.util.ArrayList<Future<?>>();
-            for (int i = 0; i < threads; i++) {
+            for (int i = 0; i < totalUsuarios; i++) {
                 final int idx = i;
                 futures.add(executor.submit(() -> {
                     pronto.countDown();
-                    assertThat(largada.await(5, TimeUnit.SECONDS)).isTrue();
-                    UUID usuarioId = UUID.nameUUIDFromBytes(("cap-" + idx).getBytes());
+                    assertThat(largada.await(10, TimeUnit.SECONDS)).isTrue();
+                    UUID usuarioId = UUID.nameUUIDFromBytes(("capacidade-global-" + idx).getBytes());
                     try {
-                        var r = limitador.reservarTentativa(usuarioId);
+                        var reserva = limitador.reservarTentativa(usuarioId);
                         admitidos.incrementAndGet();
-                        r.confirmarFalha();
+                        usuariosAdmitidos.add(usuarioId);
+                        reserva.confirmarFalha();
                     } catch (LimiteExcedidoException ex) {
                         recusados.incrementAndGet();
+                        usuariosRecusados.add(usuarioId);
+                        if (ErrorCodes.SENSITIVE_REAUTH_LOCKED.equals(ex.code())) {
+                            recusasFailClosed.incrementAndGet();
+                        }
                     }
                     return null;
                 }));
             }
-            assertThat(pronto.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(pronto.await(10, TimeUnit.SECONDS)).isTrue();
             largada.countDown();
-            for (Future<?> f : futures) f.get(15, TimeUnit.SECONDS);
+            for (Future<?> f : futures) {
+                f.get(30, TimeUnit.SECONDS);
+            }
         } finally {
             executor.shutdownNow();
+            assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
         }
 
-        assertThat(limitador.entradasRegistradas()).isLessThanOrEqualTo(limite);
-        assertThat(admitidos.get()).isGreaterThan(0);
-        assertThat(admitidos.get() + recusados.get()).isEqualTo(threads);
+        assertThat(admitidos.get()).isEqualTo(limite);
+        assertThat(recusados.get()).isEqualTo(totalUsuarios - limite);
+        assertThat(recusasFailClosed.get()).isEqualTo(totalUsuarios - limite);
+        assertThat(admitidos.get() + recusados.get()).isEqualTo(totalUsuarios);
+
+        assertThat(limitador.entradasRegistradas()).isEqualTo(limite);
+        @SuppressWarnings("unchecked")
+        var estados = (java.util.concurrent.ConcurrentHashMap<UUID, Object>) extrairCampo(limitador, "estados");
+        assertThat(estados).hasSize(limite);
+
+        assertThat(usuariosAdmitidos).hasSize(limite);
+        assertThat(usuariosRecusados).hasSize(totalUsuarios - limite);
+        assertThat(usuariosAdmitidos).doesNotHaveDuplicates();
+        assertThat(usuariosRecusados).doesNotHaveDuplicates();
+
+        java.util.Set<UUID> todos = new java.util.HashSet<>();
+        todos.addAll(usuariosAdmitidos);
+        todos.addAll(usuariosRecusados);
+        assertThat(todos).hasSize(totalUsuarios);
+
+        for (UUID usuarioId : usuariosAdmitidos) {
+            assertThat(estados.containsKey(usuarioId)).as("admitido deve ter estado").isTrue();
+        }
+        for (UUID usuarioId : usuariosRecusados) {
+            assertThat(estados.containsKey(usuarioId)).as("recusado não deve criar estado").isFalse();
+        }
+
+        // Todos os admitidos reservaram normalmente na rajada (reserva obtida antes de confirmarFalha).
+        assertThat(limitador.entradasRegistradas()).isEqualTo(limite);
     }
 
     private static Object extrairEstado(LimitadorReautenticacaoSensivel limitador, UUID usuarioId) throws Exception {
         var estados = (java.util.concurrent.ConcurrentHashMap<?, ?>) extrairCampo(limitador, "estados");
         return estados.get(usuarioId);
+    }
+
+    private static int reservasDoEstado(Object estado) throws Exception {
+        return (int) extrairCampo(estado, "reservas");
+    }
+
+    private static int falhasDoEstado(Object estado) throws Exception {
+        var falhas = (java.util.Deque<?>) extrairCampo(estado, "falhas");
+        return falhas.size();
     }
 
     private static Object extrairCampo(Object alvo, String nome) throws Exception {
