@@ -143,6 +143,7 @@ Os metadados acima são obrigatórios nas respostas paginadas. O critério UUID 
 - Endpoints administrativos exigem sessão, salvo exceção explicitamente pública.
 - CSRF permanece habilitado: cookie `XSRF-TOKEN`, header `X-XSRF-TOKEN`.
 - O cliente obtém o cookie `XSRF-TOKEN` em uma requisição `GET` (por exemplo `GET /auth/me`) e reenvia o valor no header `X-XSRF-TOKEN` em toda operação mutável. Sem o par cookie/header válido, a resposta é `403`.
+- A exigência de CSRF também vale para operações mutáveis públicas que declaram `security: []` no OpenAPI: essa declaração dispensa autenticação de usuário, mas não desativa o filtro CSRF global. Um cliente anônimo deve primeiro fazer uma requisição `GET` para obter o cookie `XSRF-TOKEN` e então enviar o cookie e o header correspondentes no `POST` público. Sem esse par, a resposta é `403`.
 - O login troca o identificador da sessão antes de autenticar, mitigando fixação de sessão, e renova o token CSRF. O cliente deve usar o par cookie/header devolvido na própria resposta de login nas operações seguintes.
 - Como o CSRF usa o padrão double-submit stateless, um par cookie/header antigo ainda é aceito enquanto o cookie existir. Revogação server-side exigiria vincular o token à sessão, decisão fora do MVP.
 - CORS permite origens explícitas e credenciais; nunca wildcard com credenciais.
