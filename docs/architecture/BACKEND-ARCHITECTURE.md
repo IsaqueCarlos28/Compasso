@@ -83,7 +83,7 @@ Ordem de locks deve ser explícita e consistente por caso de uso (ex.: plano ant
 
 - Agendamento diário com Spring `@Scheduled`.
 - Fuso horário explícito: `America/Sao_Paulo`.
-- O agendador atua como coordenador e delega a geração ao serviço da camada de aplicação.
+- O agendador atua como coordenador e delega a geração ao serviço público do módulo Financeiro.
 - A rotina recupera períodos que ficaram sem processamento durante indisponibilidade.
 - Cálculos e regras financeiras permanecem no domínio/caso de uso.
 - Constraints específicas no PostgreSQL protegem contra duplicidade.
