@@ -83,24 +83,24 @@ Ordem de locks deve ser explícita e consistente por caso de uso (ex.: plano ant
 
 - Agendamento diário com Spring `@Scheduled`.
 - Fuso horário explícito: `America/Sao_Paulo`.
-- O agendador apenas identifica trabalho devido e delega a um caso de uso da camada `application`.
+- O agendador atua como coordenador e delega a geração ao serviço da camada de aplicação.
 - A rotina recupera períodos que ficaram sem processamento durante indisponibilidade.
 - Cálculos e regras financeiras permanecem no domínio/caso de uso.
 - Constraints específicas no PostgreSQL protegem contra duplicidade.
 - Não adicionar Quartz, filas ou infraestrutura distribuída no MVP.
 
-Detalhes operacionais do algoritmo e consultas serão definidos durante a implementação, respeitando as regras financeiras já aprovadas no Notion.
+Comportamento implementado (resumido, conforme código atual): planos mensais ativos são identificados e cada plano é processado em transação independente (`REQUIRES_NEW`). Dentro da transação do plano, são aplicados locks e revalidação de estado necessários (incluindo serialização com encerramento de conta/RF44 e lock de plano) antes de calcular/registrar cobranças; a inserção mensal é atômica/idempotente. Falha no processamento de um plano é registrada em log e agregada, sem impedir os demais; ao final, falhas agregadas sinalizam erro da execução.
 
 ## 6. Integração de e-mail
 
-- Definir contrato interno `EmailSender`.
-- Implementar adaptador para o provedor escolhido; o provedor ainda será definido na implementação.
+- Contrato interno `EmailSender`, com adaptadores implementados `noop` e `resend`, selecionados por configuração (`EMAIL_PROVIDER`) e variáveis de ambiente.
+- `EmailDispatcher` agenda o envio após o commit da transação; sem transação ativa, o envio ocorre imediatamente.
 - Persistir token/dados primeiro e tentar enviar somente após o commit.
 - Falha de envio não desfaz operação já persistida.
 - Disponibilizar reenvio de verificação/recuperação.
 - No MVP, não implementar broker, fila, Outbox ou retentativa automática.
 
-Limitação aceita: a aplicação pode cair depois do commit e antes do envio, causando perda daquela tentativa. O usuário poderá solicitar novo envio.
+Limitação aceita: a aplicação pode cair depois do commit e antes do envio, causando perda daquela tentativa. O usuário poderá solicitar novo envio. A entrega real em ambiente hospedado depende de domínio/remetente verificados, credenciais e configuração operacional; não tratar como concluída apenas pela existência dos adaptadores.
 
 ## 7. Autenticação, sessão e segurança web
 
