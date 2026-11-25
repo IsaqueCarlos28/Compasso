@@ -6,6 +6,7 @@ O workflow `backend-ci.yml` está ativo para pull requests direcionados à `main
 - `backend/**`
 - `docs/api/**`
 - `.github/workflows/backend-ci.yml`
+- `.github/workflows/backend-cd.yml`
 
 Ele executa duas verificações independentes:
 1. **Contrato OpenAPI:** lint do arquivo oficial `docs/api/openapi.yaml` com Redocly CLI, validando a especificação OpenAPI 3.1.
@@ -16,7 +17,7 @@ O job de backend usa a imagem PostgreSQL 17.11, alinhada à versão principal ad
 ## Backend CD — GHCR
 
 O workflow `backend-cd.yml` constrói e publica a imagem do Backend no GitHub Container Registry (GHCR):
-- É acionado após a conclusão do **Backend CI** em um push na `main), e só publica quando a CI terminou com sucesso.
+- É acionado após a conclusão do **Backend CI** em um push na `main`, e só publica quando a CI terminou com sucesso.
 - Também permite execução manual (`workflow_dispatch`) na branch `main`, para publicar novamente uma versão validada ou realizar a primeira publicação.
 - Faz checkout do SHA exato validado pela CI, não de um estado móvel posterior.
 - Publica `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` como referência imutável por commit e atualiza `:main` como alias da versão mais recente publicada.
