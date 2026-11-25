@@ -27,29 +27,40 @@ class LimitadorReautenticacaoSensivelTest {
         MutableClock clock = new MutableClock();
         LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock);
         UUID usuarioId = UUID.randomUUID();
+        AtomicInteger bcrypt = new AtomicInteger();
 
         for (int i = 0; i < 4; i++) {
-            limitador.registrarFalha(usuarioId);
+            var r = limitador.reservarTentativa(usuarioId);
+            bcrypt.incrementAndGet();
+            r.confirmarFalha();
         }
         assertThat(limitador.tentativasRegistradas(usuarioId)).isEqualTo(4);
 
-        limitador.registrarSucesso(usuarioId);
+        var sucesso = limitador.reservarTentativa(usuarioId);
+        bcrypt.incrementAndGet();
+        sucesso.confirmarSucesso();
 
         assertThat(limitador.tentativasRegistradas(usuarioId)).isZero();
-        limitador.garantirNaoBloqueado(usuarioId);
+        assertThat(bcrypt.get()).isEqualTo(5);
+        limitador.reservarTentativa(usuarioId).cancelar();
     }
 
     @Test
-    void quintaFalhaBloqueiaELanca429ComRetryAfter() {
+    void quintaTentativaAutorizadaProduzBloqueio() {
         MutableClock clock = new MutableClock();
         LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock);
         UUID usuarioId = UUID.randomUUID();
+        AtomicInteger bcrypt = new AtomicInteger();
 
         for (int i = 0; i < 4; i++) {
-            limitador.registrarFalha(usuarioId);
+            var r = limitador.reservarTentativa(usuarioId);
+            bcrypt.incrementAndGet();
+            r.confirmarFalha();
         }
 
-        assertThatThrownBy(() -> limitador.registrarFalha(usuarioId))
+        var quinta = limitador.reservarTentativa(usuarioId);
+        bcrypt.incrementAndGet();
+        assertThatThrownBy(quinta::confirmarFalha)
                 .isInstanceOf(LimiteExcedidoException.class)
                 .satisfies(ex -> {
                     LimiteExcedidoException limite = (LimiteExcedidoException) ex;
@@ -57,37 +68,43 @@ class LimitadorReautenticacaoSensivelTest {
                     assertThat(limite.segundosDeEspera()).isPositive();
                 });
 
-        assertThatThrownBy(() -> limitador.garantirNaoBloqueado(usuarioId))
+        assertThat(bcrypt.get()).isEqualTo(5);
+        assertThatThrownBy(() -> limitador.reservarTentativa(usuarioId))
                 .isInstanceOf(LimiteExcedidoException.class)
                 .extracting(ex -> ((LimiteExcedidoException) ex).code())
                 .isEqualTo(ErrorCodes.SENSITIVE_REAUTH_LOCKED);
     }
 
     @Test
-    void bloqueioExpiraAposJanela() {
+    void tentativaDuranteBloqueioNaoExecutaBcrypt() {
         MutableClock clock = new MutableClock();
         LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock);
         UUID usuarioId = UUID.randomUUID();
+        AtomicInteger bcrypt = new AtomicInteger();
 
-        for (int i = 0; i < 5; i++) {
-            try {
-                limitador.registrarFalha(usuarioId);
-            } catch (LimiteExcedidoException ignorada) {
-                // esperado na quinta
-            }
+        for (int i = 0; i < 4; i++) {
+            var r = limitador.reservarTentativa(usuarioId);
+            bcrypt.incrementAndGet();
+            r.confirmarFalha();
+        }
+        var quinta = limitador.reservarTentativa(usuarioId);
+        bcrypt.incrementAndGet();
+        assertThatThrownBy(quinta::confirmarFalha).isInstanceOf(LimiteExcedidoException.class);
+
+        int antes = bcrypt.get();
+        for (int i = 0; i < 10; i++) {
+            assertThatThrownBy(() -> {
+                var reserva = limitador.reservarTentativa(usuarioId);
+                bcrypt.incrementAndGet(); // não deve executar
+                reserva.cancelar();
+            }).isInstanceOf(LimiteExcedidoException.class);
         }
 
-        assertThatThrownBy(() -> limitador.garantirNaoBloqueado(usuarioId))
-                .isInstanceOf(LimiteExcedidoException.class);
-
-        clock.avancar(LimitadorReautenticacaoSensivel.JANELA_BLOQUEIO.plusSeconds(1));
-
-        limitador.garantirNaoBloqueado(usuarioId);
-        limitador.registrarSucesso(usuarioId);
+        assertThat(bcrypt.get()).isEqualTo(antes);
     }
 
     @Test
-    void concorrenciaNaoUltrapassaLimite() throws Exception {
+    void rajadaConcorrenteNaoExecutaMaisBcryptQueReservasAutorizadas() throws Exception {
         MutableClock clock = new MutableClock();
         LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock);
         UUID usuarioId = UUID.randomUUID();
@@ -95,22 +112,34 @@ class LimitadorReautenticacaoSensivelTest {
         ExecutorService executor = Executors.newFixedThreadPool(threads);
         CountDownLatch pronto = new CountDownLatch(threads);
         CountDownLatch largada = new CountDownLatch(1);
-        AtomicInteger bloqueios = new AtomicInteger();
-        AtomicInteger falhasRegistradas = new AtomicInteger();
+        AtomicInteger bcryptExecutado = new AtomicInteger();
+        AtomicInteger bloqueiosSemBcrypt = new AtomicInteger();
+        AtomicInteger falhasConfirmadas = new AtomicInteger();
 
         try {
             var futures = new java.util.ArrayList<Future<?>>();
             for (int i = 0; i < threads; i++) {
                 futures.add(executor.submit(() -> {
                     pronto.countDown();
-                    largada.await(5, TimeUnit.SECONDS);
+                    assertThat(largada.await(5, TimeUnit.SECONDS)).isTrue();
+                    LimitadorReautenticacaoSensivel.Reserva reserva;
                     try {
-                        limitador.registrarFalha(usuarioId);
-                        falhasRegistradas.incrementAndGet();
+                        reserva = limitador.reservarTentativa(usuarioId);
                     } catch (LimiteExcedidoException ex) {
-                        if (ErrorCodes.SENSITIVE_REAUTH_LOCKED.equals(ex.code())) {
-                            bloqueios.incrementAndGet();
+                        bloqueiosSemBcrypt.incrementAndGet();
+                        return null;
+                    }
+                    try {
+                        bcryptExecutado.incrementAndGet();
+                        try {
+                            reserva.confirmarFalha();
+                            falhasConfirmadas.incrementAndGet();
+                        } catch (LimiteExcedidoException ex) {
+                            // quinta falha: BCrypt já executado, bloqueio esperado
                         }
+                    } catch (RuntimeException ex) {
+                        reserva.cancelar();
+                        throw ex;
                     }
                     return null;
                 }));
@@ -124,11 +153,94 @@ class LimitadorReautenticacaoSensivelTest {
             executor.shutdownNow();
         }
 
-        assertThat(falhasRegistradas.get() + bloqueios.get()).isEqualTo(threads);
-        assertThat(falhasRegistradas.get()).isLessThan(LimitadorReautenticacaoSensivel.MAXIMO_TENTATIVAS);
-        assertThat(bloqueios.get()).isGreaterThan(0);
-        assertThatThrownBy(() -> limitador.garantirNaoBloqueado(usuarioId))
+        assertThat(bcryptExecutado.get()).isLessThanOrEqualTo(LimitadorReautenticacaoSensivel.MAXIMO_TENTATIVAS);
+        assertThat(bcryptExecutado.get()).isGreaterThan(0);
+        assertThat(bcryptExecutado.get() + bloqueiosSemBcrypt.get()).isEqualTo(threads);
+        assertThat(falhasConfirmadas.get() + bloqueiosSemBcrypt.get() + (bcryptExecutado.get() - falhasConfirmadas.get())).isEqualTo(threads);
+        assertThatThrownBy(() -> limitador.reservarTentativa(usuarioId))
                 .isInstanceOf(LimiteExcedidoException.class);
+    }
+
+    @Test
+    void usuariosDiferentesNaoBloqueiamUnsAosOutros() {
+        MutableClock clock = new MutableClock();
+        LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock);
+        UUID usuarioA = UUID.randomUUID();
+        UUID usuarioB = UUID.randomUUID();
+
+        for (int i = 0; i < 4; i++) {
+            var r = limitador.reservarTentativa(usuarioA);
+            r.confirmarFalha();
+        }
+        var quinta = limitador.reservarTentativa(usuarioA);
+        assertThatThrownBy(quinta::confirmarFalha).isInstanceOf(LimiteExcedidoException.class);
+
+        assertThatThrownBy(() -> limitador.reservarTentativa(usuarioA))
+                .isInstanceOf(LimiteExcedidoException.class);
+
+        var reservaB = limitador.reservarTentativa(usuarioB);
+        reservaB.confirmarSucesso();
+        assertThat(limitador.tentativasRegistradas(usuarioB)).isZero();
+    }
+
+    @Test
+    void falhaInesperadaDuranteComparacaoNaoDeixaReservaOcupada() {
+        MutableClock clock = new MutableClock();
+        LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock);
+        UUID usuarioId = UUID.randomUUID();
+
+        var reserva = limitador.reservarTentativa(usuarioId);
+        reserva.cancelar();
+
+        assertThat(limitador.tentativasRegistradas(usuarioId)).isZero();
+        for (int i = 0; i < LimitadorReautenticacaoSensivel.MAXIMO_TENTATIVAS; i++) {
+            var r = limitador.reservarTentativa(usuarioId);
+            if (i == LimitadorReautenticacaoSensivel.MAXIMO_TENTATIVAS - 1) {
+                assertThatThrownBy(r::confirmarFalha).isInstanceOf(LimiteExcedidoException.class);
+            } else {
+                r.confirmarFalha();
+            }
+        }
+        assertThatThrownBy(() -> limitador.reservarTentativa(usuarioId))
+                .isInstanceOf(LimiteExcedidoException.class);
+    }
+
+    @Test
+    void expiracaoELimpezaContinuamFuncionando() {
+        MutableClock clock = new MutableClock();
+        LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock);
+        UUID usuarioId = UUID.randomUUID();
+
+        for (int i = 0; i < 4; i++) {
+            var r = limitador.reservarTentativa(usuarioId);
+            r.confirmarFalha();
+        }
+        var quinta = limitador.reservarTentativa(usuarioId);
+        assertThatThrownBy(quinta::confirmarFalha).isInstanceOf(LimiteExcedidoException.class);
+
+        clock.avancar(LimitadorReautenticacaoSensivel.JANELA_BLOQUEIO.plusSeconds(1));
+
+        var aposJanela = limitador.reservarTentativa(usuarioId);
+        aposJanela.confirmarSucesso();
+        assertThat(limitador.tentativasRegistradas(usuarioId)).isZero();
+    }
+
+    @Test
+    void saturacaoPermaneceFailClosed() {
+        MutableClock clock = new MutableClock();
+        LimitadorReautenticacaoSensivel limitador = new LimitadorReautenticacaoSensivel(clock);
+
+        for (int i = 0; i < 10_000; i++) {
+            UUID usuarioId = UUID.nameUUIDFromBytes(("usuario-" + i).getBytes());
+            var r = limitador.reservarTentativa(usuarioId);
+            r.confirmarFalha();
+        }
+
+        UUID novoUsuario = UUID.nameUUIDFromBytes("usuario-novo".getBytes());
+        assertThatThrownBy(() -> limitador.reservarTentativa(novoUsuario))
+                .isInstanceOf(LimiteExcedidoException.class)
+                .extracting(ex -> ((LimiteExcedidoException) ex).code())
+                .isEqualTo(ErrorCodes.SENSITIVE_REAUTH_LOCKED);
     }
 
     private static final class MutableClock extends Clock {

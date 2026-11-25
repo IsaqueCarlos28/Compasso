@@ -155,22 +155,29 @@ public class AutenticacaoService {
     }
 
     /**
-     * Confirma a senha do usuÃ¡rio autenticado para operaÃ§Ãµes sensÃ­veis. O limite
-     * de tentativas Ã© independente do bloqueio de login e compartilhado entre
-     * operaÃ§Ãµes sensÃ­veis do mesmo usuÃ¡rio.
+     * Confirma a senha do usuário autenticado para operações sensíveis. A tentativa
+     * é reservada antes da comparação BCrypt para limitar rajadas concorrentes.
+     * O limite é independente do bloqueio de login e compartilhado entre operações
+     * sensíveis do mesmo usuário.
      */
     @Transactional(readOnly = true)
     public boolean confirmarSenha(UUID usuarioId, String senha) {
-        limitadorReautenticacaoSensivel.garantirNaoBloqueado(usuarioId);
-        Usuario usuario = usuarioService.obterPorId(usuarioId);
-        boolean senhaValida = usuarioService.senhaConfere(senha, usuario.getSenhaHash());
-        if (!senhaValida) {
-            limitadorReautenticacaoSensivel.registrarFalha(usuarioId);
-            return false;
+        var reserva = limitadorReautenticacaoSensivel.reservarTentativa(usuarioId);
+        try {
+            Usuario usuario = usuarioService.obterPorId(usuarioId);
+            boolean senhaValida = usuarioService.senhaConfere(senha, usuario.getSenhaHash());
+            if (!senhaValida) {
+                reserva.confirmarFalha();
+                return false;
+            }
+            reserva.confirmarSucesso();
+            return true;
+        } catch (RuntimeException ex) {
+            reserva.cancelar();
+            throw ex;
         }
-        limitadorReautenticacaoSensivel.registrarSucesso(usuarioId);
-        return true;
     }
+
     private LimiteExcedidoException bloqueado(Instant agora, Instant bloqueadoAte) {
         return new LimiteExcedidoException(ErrorCodes.ACCOUNT_LOCKED,
                 "Muitas tentativas de acesso. Tente novamente mais tarde.", Duration.between(agora, bloqueadoAte));

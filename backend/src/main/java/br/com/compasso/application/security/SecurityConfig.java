@@ -184,16 +184,19 @@ public class SecurityConfig {
             java.net.URI uri = java.net.URI.create(origem);
             String scheme = uri.getScheme();
             boolean schemeValido = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
-            if (!schemeValido || uri.getHost() == null || uri.getHost().isBlank()
-                    || !origem.equals(uri.toASCIIString()) && !origem.equalsIgnoreCase(uri.toASCIIString())) {
-                // allow standard URI forms; avoid over-rejecting valid origins
-            }
             if (!schemeValido || uri.getHost() == null || uri.getHost().isBlank()) {
                 throw new IllegalArgumentException("origem inválida");
             }
-            if (uri.getUserInfo() != null || uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath())
-                    || uri.getQuery() != null || uri.getFragment() != null) {
+            if (uri.getUserInfo() != null
+                    || (uri.getPath() != null && !uri.getPath().isEmpty())
+                    || uri.getQuery() != null
+                    || uri.getFragment() != null) {
                 throw new IllegalArgumentException("origem deve conter apenas scheme, host e porta opcionais");
+            }
+            String canonica = scheme.toLowerCase() + "://" + uri.getHost().toLowerCase()
+                    + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
+            if (!origem.equals(canonica)) {
+                throw new IllegalArgumentException("origem deve estar na forma canônica enviada pelo navegador");
             }
         } catch (IllegalArgumentException ex) {
             throw new IllegalStateException(

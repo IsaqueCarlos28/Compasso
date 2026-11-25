@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.stereotype.Component;
 
@@ -14,13 +15,13 @@ import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.LimiteExcedidoException;
 
 /**
- * Limita tentativas de reautenticação sensível (exportação/encerramento de conta)
- * por usuário autenticado. Independente do bloqueio de login: não altera
- * tentativas_login/bloqueado_ate do Usuario.
+ * Limita tentativas de reautenticação sensível por usuário autenticado.
+ * Independente do bloqueio de login: não altera tentativas_login/bloqueado_ate
+ * do Usuario.
  *
- * <p>Estado em memória, compatível com instância única do MVP (D-014). A estrutura
- * é limitada para evitar crescimento ilimitado; em saturação, entradas expiradas
- * são limpas e, se necessário, novas chaves são recusadas de forma fail-closed.</p>
+ * <p>Reserva tentativas de forma atômica por usuário antes da comparação BCrypt,
+ * evitando rajadas concorrentes acima do limite autorizado. Estado em memória,
+ * compatível com instância única do MVP (D-014).</p>
  */
 @Component
 public class LimitadorReautenticacaoSensivel {
@@ -29,139 +30,197 @@ public class LimitadorReautenticacaoSensivel {
     public static final Duration JANELA_BLOQUEIO = Duration.ofMinutes(15);
     static final int LIMITE_ENTRADAS = 10_000;
 
-    private final ConcurrentHashMap<UUID, Deque<Instant>> tentativas = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Instant> bloqueiosAte = new ConcurrentHashMap<>();
-    private final Object trava = new Object();
+    private final ConcurrentHashMap<UUID, EstadoUsuario> estados = new ConcurrentHashMap<>();
+    private final Object travaLimpeza = new Object();
     private final Clock clock;
 
     public LimitadorReautenticacaoSensivel(Clock clock) {
         this.clock = clock;
     }
 
-    /** Recusa a operação se houver bloqueio ativo para reautenticação sensível. */
-    public void garantirNaoBloqueado(UUID usuarioId) {
-        Instant agora = clock.instant();
-        synchronized (trava) {
-            Instant liberarEm = bloqueiosAte.get(usuarioId);
-            if (liberarEm != null && liberarEm.isAfter(agora)) {
-                throw bloqueado(agora, liberarEm);
-            }
-            if (liberarEm != null) {
-                tentativas.remove(usuarioId);
-                bloqueiosAte.remove(usuarioId);
-                return;
-            }
-            limparTentativasAntigas(usuarioId, agora);
-        }
-    }
-
     /**
-     * Registra falha de senha na reautenticação sensível. Ao atingir o limite,
-     * inicia bloqueio temporário e lança 429.
+     * Reserva uma tentativa antes da comparação BCrypt. Se o usuário estiver
+     * bloqueado, saturado ou sem capacidade no limite, lança 429 sem permitir
+     * a comparação de senha.
      */
-    public void registrarFalha(UUID usuarioId) {
+    public Reserva reservarTentativa(UUID usuarioId) {
         Instant agora = clock.instant();
-        synchronized (trava) {
-            Deque<Instant> marcos = tentativas.get(usuarioId);
-
-            if (marcos == null && tentativas.size() >= LIMITE_ENTRADAS) {
+        synchronized (travaLimpeza) {
+            EstadoUsuario estado = estados.get(usuarioId);
+            if (estado == null && estados.size() >= LIMITE_ENTRADAS) {
                 limparExpirados(agora);
             }
-            if (marcos == null && tentativas.size() >= LIMITE_ENTRADAS) {
-                throw new LimiteExcedidoException(ErrorCodes.SENSITIVE_REAUTH_LOCKED,
-                        "Muitas tentativas de confirmação de senha. Tente novamente mais tarde.",
-                        JANELA_BLOQUEIO);
+            if (estado == null && estados.size() >= LIMITE_ENTRADAS) {
+                throw bloqueado(agora, agora.plus(JANELA_BLOQUEIO));
             }
-            if (marcos == null) {
-                marcos = new ArrayDeque<>();
-                tentativas.put(usuarioId, marcos);
+        }
+
+        EstadoUsuario estado = estados.computeIfAbsent(usuarioId, id -> new EstadoUsuario());
+        synchronized (estado) {
+            Instant agoraReserva = clock.instant();
+            limparEstado(estado, agoraReserva);
+
+            if (estado.bloqueadoAte != null && estado.bloqueadoAte.isAfter(agoraReserva)) {
+                throw bloqueado(agoraReserva, estado.bloqueadoAte);
             }
 
-            Instant liberarEm = bloqueiosAte.get(usuarioId);
-            if (liberarEm != null && liberarEm.isAfter(agora)) {
-                throw bloqueado(agora, liberarEm);
-            }
-            if (liberarEm != null) {
-                marcos.clear();
-                bloqueiosAte.remove(usuarioId);
+            int tentativasContabilizadas = estado.falhas.size() + estado.reservas;
+            if (tentativasContabilizadas >= MAXIMO_TENTATIVAS) {
+                if (estado.bloqueadoAte == null || !estado.bloqueadoAte.isAfter(agoraReserva)) {
+                    estado.bloqueadoAte = agoraReserva.plus(JANELA_BLOQUEIO);
+                }
+                throw bloqueado(agoraReserva, estado.bloqueadoAte);
             }
 
-            limparTentativasAntigas(usuarioId, agora);
-            marcos = tentativas.computeIfAbsent(usuarioId, id -> new ArrayDeque<>());
-            marcos.addLast(agora);
-            if (marcos.size() >= MAXIMO_TENTATIVAS) {
-                Instant novoBloqueioAte = agora.plus(JANELA_BLOQUEIO);
-                bloqueiosAte.put(usuarioId, novoBloqueioAte);
-                throw bloqueado(agora, novoBloqueioAte);
-            }
+            estado.reservas++;
+            estado.ultimoAcesso = agoraReserva;
+            return new Reserva(this, usuarioId, estado);
         }
     }
 
-    /** Limpa falhas após confirmação de senha bem-sucedida. */
-    public void registrarSucesso(UUID usuarioId) {
-        synchronized (trava) {
-            tentativas.remove(usuarioId);
-            bloqueiosAte.remove(usuarioId);
+    void confirmarSucesso(UUID usuarioId, EstadoUsuario estado) {
+        synchronized (estado) {
+            if (estado.reservas > 0) {
+                estado.reservas--;
+            }
+            estado.falhas.clear();
+            estado.bloqueadoAte = null;
+            estado.ultimoAcesso = clock.instant();
+        }
+        removerSeVazio(usuarioId, estado);
+    }
+
+    void confirmarFalha(UUID usuarioId, EstadoUsuario estado) {
+        LimiteExcedidoException bloqueio = null;
+        synchronized (estado) {
+            Instant agora = clock.instant();
+            if (estado.reservas > 0) {
+                estado.reservas--;
+            }
+            limparFalhasAntigas(estado, agora);
+            estado.falhas.addLast(agora);
+            estado.ultimoAcesso = agora;
+            if (estado.falhas.size() >= MAXIMO_TENTATIVAS) {
+                estado.bloqueadoAte = agora.plus(JANELA_BLOQUEIO);
+                bloqueio = bloqueado(agora, estado.bloqueadoAte);
+            }
+        }
+        if (bloqueio != null) {
+            throw bloqueio;
+        }
+        removerSeVazio(usuarioId, estado);
+    }
+
+    void cancelarReserva(UUID usuarioId, EstadoUsuario estado) {
+        synchronized (estado) {
+            if (estado.reservas > 0) {
+                estado.reservas--;
+            }
+            estado.ultimoAcesso = clock.instant();
+        }
+        removerSeVazio(usuarioId, estado);
+    }
+
+    int tentativasRegistradas(UUID usuarioId) {
+        EstadoUsuario estado = estados.get(usuarioId);
+        if (estado == null) {
+            return 0;
+        }
+        synchronized (estado) {
+            limparEstado(estado, clock.instant());
+            return estado.falhas.size() + estado.reservas;
         }
     }
 
     int entradasRegistradas() {
-        synchronized (trava) {
-            return tentativas.size();
-        }
-    }
-
-    int tentativasRegistradas(UUID usuarioId) {
-        synchronized (trava) {
-            Deque<Instant> marcos = tentativas.get(usuarioId);
-            return marcos == null ? 0 : marcos.size();
-        }
+        return estados.size();
     }
 
     public void limparParaTestes() {
-        synchronized (trava) {
-            tentativas.clear();
-            bloqueiosAte.clear();
+        synchronized (travaLimpeza) {
+            estados.clear();
         }
     }
 
-    private void limparTentativasAntigas(UUID usuarioId, Instant agora) {
-        Deque<Instant> marcos = tentativas.get(usuarioId);
-        if (marcos == null) {
-            return;
-        }
-        Instant limiteTentativas = agora.minus(JANELA_BLOQUEIO);
-        while (!marcos.isEmpty() && !marcos.peekFirst().isAfter(limiteTentativas)) {
-            marcos.removeFirst();
-        }
-        if (marcos.isEmpty()) {
-            tentativas.remove(usuarioId);
+    private void removerSeVazio(UUID usuarioId, EstadoUsuario estado) {
+        synchronized (estado) {
+            if (estado.reservas == 0 && estado.falhas.isEmpty()
+                    && (estado.bloqueadoAte == null || !estado.bloqueadoAte.isAfter(clock.instant()))) {
+                estados.remove(usuarioId, estado);
+            }
         }
     }
 
     private void limparExpirados(Instant agora) {
-        Instant limiteTentativas = agora.minus(JANELA_BLOQUEIO);
-        tentativas.entrySet().removeIf(entrada -> {
-            UUID usuarioId = entrada.getKey();
-            Instant liberarEm = bloqueiosAte.get(usuarioId);
-            if (liberarEm != null && liberarEm.isAfter(agora)) {
-                return false;
+        estados.entrySet().removeIf(entrada -> {
+            EstadoUsuario estado = entrada.getValue();
+            synchronized (estado) {
+                limparEstado(estado, agora);
+                return estado.reservas == 0 && estado.falhas.isEmpty()
+                        && (estado.bloqueadoAte == null || !estado.bloqueadoAte.isAfter(agora));
             }
-            if (liberarEm != null) {
-                bloqueiosAte.remove(usuarioId);
-                return true;
-            }
-            Deque<Instant> marcos = entrada.getValue();
-            while (!marcos.isEmpty() && !marcos.peekFirst().isAfter(limiteTentativas)) {
-                marcos.removeFirst();
-            }
-            return marcos.isEmpty();
         });
+    }
+
+    private void limparEstado(EstadoUsuario estado, Instant agora) {
+        if (estado.bloqueadoAte != null && !estado.bloqueadoAte.isAfter(agora)) {
+            estado.bloqueadoAte = null;
+            estado.falhas.clear();
+        }
+        limparFalhasAntigas(estado, agora);
+        if (estado.bloqueadoAte == null && estado.falhas.isEmpty() && estado.reservas == 0) {
+            estado.ultimoAcesso = agora;
+        }
+    }
+
+    private void limparFalhasAntigas(EstadoUsuario estado, Instant agora) {
+        Instant limiteTentativas = agora.minus(JANELA_BLOQUEIO);
+        while (!estado.falhas.isEmpty() && !estado.falhas.peekFirst().isAfter(limiteTentativas)) {
+            estado.falhas.removeFirst();
+        }
     }
 
     private LimiteExcedidoException bloqueado(Instant agora, Instant liberarEm) {
         return new LimiteExcedidoException(ErrorCodes.SENSITIVE_REAUTH_LOCKED,
                 "Muitas tentativas de confirmação de senha. Tente novamente mais tarde.",
                 Duration.between(agora, liberarEm));
+    }
+
+    private static final class EstadoUsuario {
+        private final Deque<Instant> falhas = new ArrayDeque<>();
+        private int reservas;
+        private Instant bloqueadoAte;
+        private Instant ultimoAcesso;
+    }
+
+    public static final class Reserva {
+        private final LimitadorReautenticacaoSensivel limitador;
+        private final UUID usuarioId;
+        private final EstadoUsuario estado;
+        private final AtomicBoolean concluida = new AtomicBoolean(false);
+
+        private Reserva(LimitadorReautenticacaoSensivel limitador, UUID usuarioId, EstadoUsuario estado) {
+            this.limitador = limitador;
+            this.usuarioId = usuarioId;
+            this.estado = estado;
+        }
+
+        public void confirmarSucesso() {
+            if (concluida.compareAndSet(false, true)) {
+                limitador.confirmarSucesso(usuarioId, estado);
+            }
+        }
+
+        public void confirmarFalha() {
+            if (concluida.compareAndSet(false, true)) {
+                limitador.confirmarFalha(usuarioId, estado);
+            }
+        }
+
+        public void cancelar() {
+            if (concluida.compareAndSet(false, true)) {
+                limitador.cancelarReserva(usuarioId, estado);
+            }
+        }
     }
 }

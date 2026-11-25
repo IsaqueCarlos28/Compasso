@@ -25,7 +25,25 @@ class SecurityConfigCorsValidationTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://ok.com/path"))
                 .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://ok.com/"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://usuario:senha@ok.com"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://ok.com?x=1"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://ok.com#frag"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("ftp://ok.com"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://ok.com/ "))
+                .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> SecurityConfig.validarOrigensCors(" "))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void aceitaPortaExplicitaEMultiplasOrigensComEspacos() {
+        assertThat(SecurityConfig.validarOrigensCors("https://app.exemplo.com:8443, http://localhost:5173"))
+                .containsExactly("https://app.exemplo.com:8443", "http://localhost:5173");
     }
 }

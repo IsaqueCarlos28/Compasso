@@ -133,15 +133,16 @@ public class ContaService {
     }
 
     private void invalidarSessoes(UUID usuarioId, List<String> sessoesParaInvalidar) {
-        try {
-            for (String sessionId : sessoesParaInvalidar) {
+        for (String sessionId : sessoesParaInvalidar) {
+            try {
                 SessionInformation sessao = sessionRegistry.getSessionInformation(sessionId);
                 if (sessao != null) {
                     sessao.expireNow();
                 }
+            } catch (RuntimeException ex) {
+                log.error("Falha ao invalidar sessão após recuperação de senha. usuarioId={}, sessionId={}",
+                        usuarioId, sessionId, ex);
             }
-        } catch (RuntimeException ex) {
-            log.error("Falha ao invalidar sessões existentes após recuperação de senha. usuarioId={}", usuarioId, ex);
         }
     }
 }
