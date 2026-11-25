@@ -27,7 +27,7 @@
 | 7 | Casos transversais / application | Consolidação de cadastro, inativação, recorrência e operações atômicas entre módulos | Conforme fluxos necessários nas etapas anteriores |
 | 8 | Página pública | Perfil, modalidades, prévia/publicação, página pública e analytics | Professor |
 | 9 | Integração e fechamento funcional | Exportações, encerramento de conta, revisão de critérios legais, testes integrados e regressão | Todos os módulos |
-| 10 | Docker / conteinerização | Dockerfiles, imagens reproduzíveis e Compose para desenvolvimento/testes, sem segredos embutidos | Serviços e configuração estáveis |
+| 10 | Docker / conteinerização | Imagem Docker do Backend 3.2 (Dockerfile multi-stage e `.dockerignore`) — concluída; Compose e automação de migrations em contêiner ficam como complementos pendentes, se necessários | Serviços e configuração estáveis |
 | 11 | CD / entrega contínua | Pipeline para empacotar, versionar e disponibilizar artefatos; produção protegida por aprovação manual | Docker, CI e configuração de ambientes |
 | 12 | Apresentação e entrega | Configurar ambiente final, executar deploy de produção, validar health checks, smoke tests e rollback | MVP validado, CD preparada e autorização para publicar |
 
@@ -70,7 +70,7 @@ Essa priorização posterga deliberadamente a correção dos achados até depois
 
 O deploy de produção fica deliberadamente adiado para a preparação da apresentação e entrega do PI. Isso não impede desenvolver Docker, testar a aplicação conteinerizada, preparar ambientes e implementar CD durante o desenvolvimento.
 
-- **Docker:** desenvolver imagens seguras e reproduzíveis; usar Compose para orquestrar os serviços necessários ao desenvolvimento/testes. Não incluir `.env`, tokens, senhas ou credenciais nas imagens.
+- **Docker:** imagem do Backend 3.2 já concluída e integrada pela PR #50. Compose e orquestração adicional permanecem complementos a decidir/implementar; não incluir `.env`, tokens, senhas ou credenciais nas imagens.
 - **CD:** automatizar build/empacotamento, versionamento e disponibilização dos artefatos. O estágio de produção deve exigir aprovação/acionamento manual e ficar desabilitado até a janela de publicação autorizada.
 - **Deploy final:** executar somente após validação funcional, testes, revisão de segurança, configuração de secrets/variáveis e confirmação do ambiente. Incluir health checks, smoke tests e procedimento de rollback.
 - O provedor de hospedagem e a topologia final ainda não estão definidos; não presumir fornecedor nem acoplar a pipeline a um serviço antes dessa decisão.
