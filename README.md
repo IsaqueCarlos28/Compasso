@@ -2,7 +2,7 @@
 
 Plataforma web de apoio à gestão de aulas particulares de música, com área administrativa para o professor e página pública de divulgação.
 
-> **Status:** em desenvolvimento. A especificação do MVP está consolidada; o Backend está na fase de fechamento técnico (2.8.x) e o Frontend possui fundação técnica com jornadas funcionais ainda pendentes.
+> **Status:** em desenvolvimento. A especificação do MVP está consolidada; o Backend possui os módulos do MVP implementados e a imagem Docker 3.2 integrada. A próxima entrega técnica é CD; o Frontend possui fundação técnica, mas as jornadas funcionais ainda estão pendentes.
 
 ## Fontes de verdade
 
@@ -59,7 +59,7 @@ A API utiliza Java 21, Spring Boot 4.1.2, Spring Data JPA/Hibernate, PostgreSQL 
 
 - Integração/validação operacional real de entrega de e-mail em ambiente hospedado com domínio/remetente verificados (o adaptador Resend e o modo `noop` existem; entrega real depende de configuração e credenciais do ambiente).
 - Configuração final de hospedagem: HTTPS/proxy, domínios reais, política final de cookies (`Secure`/`SameSite`/`Domain`) e CORS por ambiente.
-- Docker, CD e deploy (preparação/execução conforme política do projeto).
+- **CD e deploy:** ainda pendentes. A imagem Docker do Backend 3.2 já foi integrada; Compose e automação de entrega serão avaliados na etapa de CD.
 - Fechamento funcional ponta a ponta com o Frontend quando as jornadas forem implementadas.
 
 ### Frontend
@@ -80,16 +80,18 @@ A fundação React 19, TypeScript, Vite e Tailwind CSS está no repositório, co
 - PR #45: consolidação do contrato OpenAPI.
 - PR #46: testes estruturais das migrations.
 - PR #47: endurecimento de segurança/sessões/reautenticação sensível e validações CORS.
+- PR #50: Dockerização do Backend 3.2 (Dockerfile multi-stage e `.dockerignore`); imagem e execução local do container validadas.
+- PR #51: registro da auditoria E2E de 25/11/2026 e pendências funcionais identificadas.
 
 Consulte [docs/development/IMPLEMENTATION-STATUS.md](docs/development/IMPLEMENTATION-STATUS.md) para o detalhamento por área e validações.
 
 ## Próximas entregas técnicas
 
-1. Desenvolver as jornadas funcionais do Frontend e integrar com a API.
-2. Executar testes ponta a ponta, regressão, segurança e acessibilidade do sistema integrado.
-3. Preparar Docker e CD com aprovação manual para produção, sem antecipar deploy.
-4. Configurar ambiente de hospedagem (HTTPS, domínios, cookies, CORS, secrets, e-mail) com validação operacional.
-5. Executar deploy de produção somente na preparação para a apresentação e entrega do PI, com smoke tests e rollback documentados.
+1. **CD:** automatizar build, versionamento e disponibilização de artefatos do Backend, mantendo publicação protegida por aprovação explícita.
+2. **Auditoria E2E:** corrigir os achados registrados em [E2E-AUDIT-2026-11-25.md](docs/testing/E2E-AUDIT-2026-11-25.md) e executar regressão abrangente.
+3. Desenvolver as jornadas funcionais do Frontend e integrar com a API.
+4. Executar testes ponta a ponta, regressão, segurança e acessibilidade do sistema integrado.
+5. Configurar hospedagem (HTTPS, domínios, cookies, CORS, secrets e e-mail) e realizar deploy somente com autorização explícita, smoke tests e rollback documentados.
 
 Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional.
 
