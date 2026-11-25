@@ -30,6 +30,15 @@ public interface TokenContaRepository extends JpaRepository<TokenConta, UUID> {
     Optional<TokenConta> buscarParaConsumo(@Param("tokenHash") String tokenHash,
             @Param("tipo") TipoToken tipo);
 
+    @Query("""
+            SELECT t.usuarioId
+              FROM TokenConta t
+             WHERE t.tokenHash = :tokenHash
+               AND t.tipo = :tipo
+            """)
+    Optional<UUID> buscarUsuarioIdPorHashETipo(@Param("tokenHash") String tokenHash,
+            @Param("tipo") TipoToken tipo);
+
     @Modifying(flushAutomatically = true)
     @Query(value = """
             UPDATE token_conta

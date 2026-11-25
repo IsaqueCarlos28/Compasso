@@ -278,7 +278,20 @@ class AuthApiTest extends AbstractApiIntegrationTest {
 
         postJson(CAMINHO_LOGIN, Map.of("email", email, "senha", SENHA_PADRAO), csrf, null)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"))
+                .andExpect(jsonPath("$.detail").value("Confirme o endereço de e-mail antes de acessar."));
+    }
+
+    @Test
+    void loginComContaDesabilitadaRetorna403() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        jdbcTemplate.update("UPDATE usuario SET ativo = false WHERE email = ?", conta.email());
+
+        Csrf csrf = csrf();
+        postJson(CAMINHO_LOGIN, Map.of("email", conta.email(), "senha", SENHA_PADRAO), csrf, null)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"))
+                .andExpect(jsonPath("$.detail").value("Esta conta não está disponível para acesso."));
     }
 
     @Test

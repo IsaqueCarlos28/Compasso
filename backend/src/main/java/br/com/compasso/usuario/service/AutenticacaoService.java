@@ -30,8 +30,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * AutenticaÃƒÂ§ÃƒÂ£o por credenciais com bloqueio temporÃƒÂ¡rio apÃƒÂ³s cinco falhas
- * consecutivas. A resposta nÃƒÂ£o distingue e-mail existente de inexistente.
+ * Autenticação por credenciais com bloqueio temporário após cinco falhas
+ * consecutivas. A resposta não distingue e-mail existente de inexistente.
  */
 @Service
 public class AutenticacaoService {
@@ -55,9 +55,9 @@ public class AutenticacaoService {
     }
 
     /**
-     * Autentica e registra a sessÃƒÂ£o dentro da mesma transaÃƒÂ§ÃƒÂ£o que bloqueia o
-     * usuÃƒÂ¡rio. Isso impede que o encerramento de conta invalide sessÃƒÂµes conhecidas
-     * e um login concorrente registre uma nova sessÃƒÂ£o apÃƒÂ³s essa invalidaÃƒÂ§ÃƒÂ£o.
+     * Autentica e registra a sessão dentro da mesma transação que bloqueia o
+     * usuário. Isso impede que o encerramento de conta invalide sessões conhecidas
+     * e um login concorrente registre uma nova sessão após essa invalidação.
      */
     @Transactional(noRollbackFor = ApiException.class)
     public void autenticarERegistrarSessao(String emailBruto, String senha, HttpServletRequest request,
@@ -123,12 +123,12 @@ public class AutenticacaoService {
         }
 
         if (!usuario.podeAutenticar()) {
-            throw Exceptions.acessoNegado(ErrorCodes.ACCOUNT_DISABLED, "Esta conta nÃƒÂ£o estÃƒÂ¡ disponÃƒÂ­vel para acesso.");
+            throw Exceptions.acessoNegado(ErrorCodes.ACCOUNT_DISABLED, "Esta conta não está disponível para acesso.");
         }
 
         if (!usuario.isEmailVerificado()) {
             throw Exceptions.acessoNegado(ErrorCodes.EMAIL_NOT_VERIFIED,
-                    "Confirme o endereÃƒÂ§o de e-mail antes de acessar.");
+                    "Confirme o endereço de e-mail antes de acessar.");
         }
 
         usuario.registrarAcessoBemSucedido(agora);
@@ -147,7 +147,7 @@ public class AutenticacaoService {
                     try {
                         sessao.invalidate();
                     } catch (IllegalStateException ignorada) {
-                        // SessÃƒÂ£o jÃƒÂ¡ invÃƒÂ¡lida.
+                        // Sessão já inválida.
                     }
                 }
             }

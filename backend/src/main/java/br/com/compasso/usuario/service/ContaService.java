@@ -65,8 +65,10 @@ public class ContaService {
 
     @Transactional
     public void verificarEmail(String tokenBruto) {
-        UUID usuarioId = tokenContaService.consumir(tokenBruto, TipoToken.VERIFICACAO_EMAIL);
-        usuarioService.marcarEmailVerificado(usuarioId);
+        UUID usuarioId = tokenContaService.resolverUsuarioId(tokenBruto, TipoToken.VERIFICACAO_EMAIL);
+        Usuario usuario = usuarioService.obterPorIdParaAtualizacao(usuarioId);
+        tokenContaService.consumirAposBloqueioUsuario(tokenBruto, TipoToken.VERIFICACAO_EMAIL, usuario.getId());
+        usuario.marcarEmailVerificado(java.time.Instant.now());
     }
 
     @Transactional
@@ -90,12 +92,13 @@ public class ContaService {
     @Transactional
     public void confirmarRecuperacaoDeSenha(String tokenBruto, String novaSenha) {
         PasswordPolicy.validar(novaSenha);
-        UUID usuarioId = tokenContaService.consumir(tokenBruto, TipoToken.RECUPERACAO_SENHA);
+        UUID usuarioId = tokenContaService.resolverUsuarioId(tokenBruto, TipoToken.RECUPERACAO_SENHA);
         Usuario usuario = usuarioService.obterPorIdParaAtualizacao(usuarioId);
+        tokenContaService.consumirAposBloqueioUsuario(tokenBruto, TipoToken.RECUPERACAO_SENHA, usuario.getId());
         usuario.alterarSenha(usuarioService.codificarSenha(novaSenha));
         usuario.desbloquear();
-        List<String> sessoesParaInvalidar = coletarSessoesDoUsuario(usuarioId);
-        invalidarSessoesAposCommit(usuarioId, sessoesParaInvalidar);
+        List<String> sessoesParaInvalidar = coletarSessoesDoUsuario(usuario.getId());
+        invalidarSessoesAposCommit(usuario.getId(), sessoesParaInvalidar);
     }
 
     @Transactional
