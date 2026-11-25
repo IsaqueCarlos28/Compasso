@@ -189,17 +189,17 @@ Estado tÃ©cnico de referÃªncia: `main` em `add5e1211b92a09274e22445cbc6f17eeaab7
 
 ## Docker (imagem do Backend)
 
-Escopo da atividade 3.2: somente a imagem Docker do Backend. Não há `docker-compose`, serviço de migrações em contêiner nem Docker do Frontend neste escopo.
+Escopo da atividade 3.2: somente a imagem Docker do Backend. NÃ£o hÃ¡ `docker-compose`, serviÃ§o de migraÃ§Ãµes em contÃªiner nem Docker do Frontend neste escopo.
 
-### Pré-requisitos
+### PrÃ©-requisitos
 
-- Docker instalado e em execução.
-- Build a partir da raiz do repositório, utilizando o contexto `backend/` (Dockerfile em `backend/Dockerfile`).
-- Banco PostgreSQL acessível a partir do contêiner conforme `DB_URL` (ou teste apenas para validar falha esperada de conexão/configuração).
+- Docker instalado e em execuÃ§Ã£o.
+- Build a partir da raiz do repositÃ³rio, utilizando o contexto `backend/` (Dockerfile em `backend/Dockerfile`).
+- Banco PostgreSQL acessÃ­vel a partir do contÃªiner conforme `DB_URL` (ou teste apenas para validar falha esperada de conexÃ£o/configuraÃ§Ã£o).
 
 ### Construir a imagem
 
-Na raiz do repositório:
+Na raiz do repositÃ³rio:
 
 ```powershell
 docker build -t compasso-backend:local -f backend/Dockerfile backend
@@ -211,18 +211,18 @@ Linux/macOS (bash):
 docker build -t compasso-backend:local -f backend/Dockerfile backend
 ```
 
-### Executar o contêiner (exemplo)
+### Executar o contÃªiner (exemplo)
 
-O contêiner escuta por padrão na porta **8080** (`PORT`, opcional; padrão `8080`).
+O contÃªiner escuta por padrÃ£o na porta **8080** (`PORT`, opcional; padrÃ£o `8080`).
 
-Variáveis de ambiente:
-- **Obrigatórias:** `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `EMAIL_PROVIDER` (por exemplo, `noop` em desenvolvimento).
-- **Opcionais (com padrão):** `APP_PUBLIC_URL` (padrão `http://localhost:5173`), `CORS_ALLOWED_ORIGINS` (padrão `http://localhost:5173`).
-- Para envio real de e-mail com Resend, além de `EMAIL_PROVIDER=resend`, defina `EMAIL_FROM` e `RESEND_API_KEY` conforme a documentação de configuração.
+VariÃ¡veis de ambiente:
+- **ObrigatÃ³rias:** `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `EMAIL_PROVIDER` (por exemplo, `noop` em desenvolvimento).
+- **Opcionais (com padrÃ£o):** `APP_PUBLIC_URL` (padrÃ£o `http://localhost:5173`), `CORS_ALLOWED_ORIGINS` (padrÃ£o `http://localhost:5173`).
+- Para envio real de e-mail com Resend, alÃ©m de `EMAIL_PROVIDER=resend`, defina `EMAIL_FROM` e `RESEND_API_KEY` conforme a documentaÃ§Ã£o de configuraÃ§Ã£o.
 
-A validação de `CORS_ALLOWED_ORIGINS` é estrita: use apenas origens canônicas (`http(s)://host[:porta]`), sem porta padrão explícita, sem caminho, consulta ou fragmento, e sem wildcard com credenciais.
+A validaÃ§Ã£o de `CORS_ALLOWED_ORIGINS` Ã© estrita: use apenas origens canÃ´nicas (`http(s)://host[:porta]`), sem porta padrÃ£o explÃ­cita, sem caminho, consulta ou fragmento, e sem wildcard com credenciais.
 
-No exemplo abaixo, o contêiner é iniciado em segundo plano (`-d`) **sem** `--rm`. A ausência de `--rm` preserva o contêiner após o encerramento do processo (inclusive em falhas de inicialização), o que facilita consultar os logs para diagnóstico; a remoção passa a ser manual.
+No exemplo abaixo, o contÃªiner Ã© iniciado em segundo plano (`-d`) **sem** `--rm`. A ausÃªncia de `--rm` preserva o contÃªiner apÃ³s o encerramento do processo (inclusive em falhas de inicializaÃ§Ã£o), o que facilita consultar os logs para diagnÃ³stico; a remoÃ§Ã£o passa a ser manual.
 
 **PowerShell (Windows):**
 ```powershell
@@ -250,42 +250,42 @@ docker run -d \
   compasso-backend:local
 ```
 
-Procedimento coerente (na ordem): 1) construir a imagem; 2) criar e iniciar o contêiner em segundo plano, sem `--rm`; 3) consultar os logs com `docker logs -f compasso-backend`; 4) parar o contêiner com `docker stop compasso-backend`; 5) remover o contêiner com `docker rm compasso-backend`.
+Procedimento coerente (na ordem): 1) construir a imagem; 2) criar e iniciar o contÃªiner em segundo plano, sem `--rm`; 3) consultar os logs com `docker logs -f compasso-backend`; 4) parar o contÃªiner com `docker stop compasso-backend`; 5) remover o contÃªiner com `docker rm compasso-backend`.
 
 ### Verificar health (endpoints do Actuator)
 
-Com o contêiner em execução e acessível em `http://localhost:8080`:
+Com o contÃªiner em execuÃ§Ã£o e acessÃ­vel em `http://localhost:8080`:
 
 - `GET http://localhost:8080/actuator/health`
 - `GET http://localhost:8080/actuator/health/liveness`
 - `GET http://localhost:8080/actuator/health/readiness`
 
-Apenas `health` e `info` são expostos (conforme `application.properties`). Não há `HEALTHCHECK` embutido no `Dockerfile` nesta etapa para evitar dependências extras na imagem final; em orquestração futura, utilize esses endpoints.
+Apenas `health` e `info` sÃ£o expostos (conforme `application.properties`). NÃ£o hÃ¡ `HEALTHCHECK` embutido no `Dockerfile` nesta etapa para evitar dependÃªncias extras na imagem final; em orquestraÃ§Ã£o futura, utilize esses endpoints.
 
 ### Logs
 
 - Acompanhar em tempo real (em outro terminal):
   - `docker logs -f compasso-backend`
-- Últimas linhas (exemplo):
+- Ãšltimas linhas (exemplo):
   - `docker logs --tail 200 compasso-backend`
 
-### Parar e remover o contêiner
+### Parar e remover o contÃªiner
 
-- Parar o contêiner: `docker stop compasso-backend`.
-- Remover o contêiner (remoção manual, pois `--rm` não é utilizado): `docker rm compasso-backend`.
-- Como o contêiner não é criado com `--rm`, ele permanece disponível após parar para consulta de logs e diagnóstico; remova-o quando não for mais necessário.
+- Parar o contÃªiner: `docker stop compasso-backend`.
+- Remover o contÃªiner (remoÃ§Ã£o manual, pois `--rm` nÃ£o Ã© utilizado): `docker rm compasso-backend`.
+- Como o contÃªiner nÃ£o Ã© criado com `--rm`, ele permanece disponÃ­vel apÃ³s parar para consulta de logs e diagnÃ³stico; remova-o quando nÃ£o for mais necessÃ¡rio.
 
-### Reconstruir a imagem após alterações
+### Reconstruir a imagem apÃ³s alteraÃ§Ãµes
 
-Após alterações no código ou no `pom.xml`, reconstrua a imagem com o mesmo comando de build. **Reconstruir a imagem não atualiza automaticamente um contêiner já em execução**: é necessário parar e remover o contêiner anterior (`docker stop compasso-backend` e `docker rm compasso-backend`) e criar outro contêiner a partir da imagem reconstruída.
+ApÃ³s alteraÃ§Ãµes no cÃ³digo ou no `pom.xml`, reconstrua a imagem com o mesmo comando de build. **Reconstruir a imagem nÃ£o atualiza automaticamente um contÃªiner jÃ¡ em execuÃ§Ã£o**: Ã© necessÃ¡rio parar e remover o contÃªiner anterior (`docker stop compasso-backend` e `docker rm compasso-backend`) e criar outro contÃªiner a partir da imagem reconstruÃ­da.
 
-### Limitações (3.2)
+### LimitaÃ§Ãµes (3.2)
 
-- Flyway desabilitado por padrão; migrações não são executadas automaticamente nesta imagem.
-- O fluxo atual de migrações com perfil `migration` sobe a aplicação completa (não comprovado como processo que termina sozinho); a estratégia em contêineres será tratada em etapa posterior.
-- Sessões em memória; reiniciar o contêiner encerra sessões.
-- `ENTRYPOINT` em modo exec (`java -jar ...`) permite recebimento de sinais SIGTERM; não há `server.shutdown` gracioso configurado no projeto.
+- Flyway desabilitado por padrÃ£o; migraÃ§Ãµes nÃ£o sÃ£o executadas automaticamente nesta imagem.
+- O fluxo atual de migraÃ§Ãµes com perfil `migration` sobe a aplicaÃ§Ã£o completa (nÃ£o comprovado como processo que termina sozinho); a estratÃ©gia em contÃªineres serÃ¡ tratada em etapa posterior.
+- SessÃµes em memÃ³ria; reiniciar o contÃªiner encerra sessÃµes.
+- `ENTRYPOINT` em modo exec (`java -jar ...`) permite recebimento de sinais SIGTERM; nÃ£o hÃ¡ `server.shutdown` gracioso configurado no projeto.
 
 ## Docker, CD e deploy
 
-A imagem Docker do Backend (3.2) está disponível conforme a seção acima. Docker Compose, automação de migrações em contêiner, CD e deploy permanecem pendentes. Não execute deploy nem altere infraestrutura compartilhada sem autorização explícita. Consulte `docs/development/DEPLOYMENT-DOCKER-CD.md`.
+A imagem Docker do Backend (3.2) estÃ¡ disponÃ­vel conforme a seÃ§Ã£o acima. Docker Compose, automaÃ§Ã£o de migraÃ§Ãµes em contÃªiner, CD e deploy permanecem pendentes. NÃ£o execute deploy nem altere infraestrutura compartilhada sem autorizaÃ§Ã£o explÃ­cita. Consulte `docs/development/DEPLOYMENT-DOCKER-CD.md`.
