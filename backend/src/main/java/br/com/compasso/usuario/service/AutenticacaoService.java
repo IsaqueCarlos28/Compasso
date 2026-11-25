@@ -38,12 +38,14 @@ public class AutenticacaoService {
 
     private final UsuarioService usuarioService;
     private final TentativasEmailInexistente tentativasEmailInexistente;
+    private final LimitadorReautenticacaoSensivel limitadorReautenticacaoSensivel;
     private final Clock clock;
 
     public AutenticacaoService(UsuarioService usuarioService, TentativasEmailInexistente tentativasEmailInexistente,
-            Clock clock) {
+            LimitadorReautenticacaoSensivel limitadorReautenticacaoSensivel, Clock clock) {
         this.usuarioService = usuarioService;
         this.tentativasEmailInexistente = tentativasEmailInexistente;
+        this.limitadorReautenticacaoSensivel = limitadorReautenticacaoSensivel;
         this.clock = clock;
     }
 
@@ -153,20 +155,33 @@ public class AutenticacaoService {
     }
 
     /**
-     * Confirma a senha do usuário autenticado para operações sensíveis sem
-     * alterar contadores de tentativa ou bloqueio de login.
+     * Confirma a senha do usuário autenticado para operações sensíveis. A tentativa
+     * é reservada antes da comparação BCrypt para limitar rajadas concorrentes.
+     * O limite é independente do bloqueio de login e compartilhado entre operações
+     * sensíveis do mesmo usuário.
      */
     @Transactional(readOnly = true)
     public boolean confirmarSenha(UUID usuarioId, String senha) {
-        Usuario usuario = usuarioService.obterPorId(usuarioId);
-        return usuarioService.senhaConfere(senha, usuario.getSenhaHash());
+        var reserva = limitadorReautenticacaoSensivel.reservarTentativa(usuarioId);
+        try {
+            Usuario usuario = usuarioService.obterPorId(usuarioId);
+            boolean senhaValida = usuarioService.senhaConfere(senha, usuario.getSenhaHash());
+            if (!senhaValida) {
+                reserva.confirmarFalha();
+                return false;
+            }
+            reserva.confirmarSucesso();
+            return true;
+        } catch (RuntimeException ex) {
+            reserva.cancelar();
+            throw ex;
+        }
     }
 
     private LimiteExcedidoException bloqueado(Instant agora, Instant bloqueadoAte) {
         return new LimiteExcedidoException(ErrorCodes.ACCOUNT_LOCKED,
                 "Muitas tentativas de acesso. Tente novamente mais tarde.", Duration.between(agora, bloqueadoAte));
     }
-
     private br.com.compasso.shared.error.ApiException credenciaisInvalidas() {
         return Exceptions.naoAutenticado(ErrorCodes.INVALID_CREDENTIALS, "E-mail ou senha inválidos.");
     }

@@ -17,6 +17,7 @@ import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.usuario.entity.TipoToken;
 import br.com.compasso.usuario.entity.TokenConta;
 import br.com.compasso.usuario.repository.TokenContaRepository;
+import jakarta.persistence.EntityManager;
 
 /**
  * Emite e consome tokens de uso único. O banco armazena apenas o hash SHA-256;
@@ -32,10 +33,12 @@ public class TokenContaService {
 
     private final TokenContaRepository tokenContaRepository;
     private final Clock clock;
+    private final EntityManager entityManager;
 
-    public TokenContaService(TokenContaRepository tokenContaRepository, Clock clock) {
+    public TokenContaService(TokenContaRepository tokenContaRepository, Clock clock, EntityManager entityManager) {
         this.tokenContaRepository = tokenContaRepository;
         this.clock = clock;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -60,7 +63,41 @@ public class TokenContaService {
         // uma requisição veja o token ainda não utilizado.
         TokenConta token = tokenContaRepository.buscarParaConsumo(hash(tokenBruto), tipo)
                 .orElseThrow(TokenContaService::tokenInvalido);
+        entityManager.refresh(token, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
 
+        if (token.isUsado() || token.estaExpirado(agora)) {
+            throw tokenInvalido();
+        }
+
+        token.marcarComoUsado(agora);
+        return token.getUsuarioId();
+    }
+
+    /**
+     * Resolve o proprietário do token sem adquirir lock de escrita no token.
+     * A validação completa e o consumo devem ocorrer após lock do usuário e
+     * lock do token, para evitar inversão de ordem de locks.
+     */
+    @Transactional(readOnly = true)
+    public UUID resolverUsuarioId(String tokenBruto, TipoToken tipo) {
+        return tokenContaRepository.buscarUsuarioIdPorHashETipo(hash(tokenBruto), tipo)
+                .orElseThrow(TokenContaService::tokenInvalido);
+    }
+
+    /**
+     * Consome o token após o lock pessimista do usuário já ter sido adquirido.
+     * Revalida todas as condições sob lock de escrita do token.
+     */
+    @Transactional
+    public UUID consumirAposBloqueioUsuario(String tokenBruto, TipoToken tipo, UUID usuarioIdBloqueado) {
+        Instant agora = clock.instant();
+        TokenConta token = tokenContaRepository.buscarParaConsumo(hash(tokenBruto), tipo)
+                .orElseThrow(TokenContaService::tokenInvalido);
+        entityManager.refresh(token, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+
+        if (!usuarioIdBloqueado.equals(token.getUsuarioId())) {
+            throw tokenInvalido();
+        }
         if (token.isUsado() || token.estaExpirado(agora)) {
             throw tokenInvalido();
         }

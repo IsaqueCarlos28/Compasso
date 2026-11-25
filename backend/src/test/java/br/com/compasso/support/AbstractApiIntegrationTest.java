@@ -32,6 +32,7 @@ import org.testcontainers.utility.DockerImageName;
 
 import br.com.compasso.shared.email.EmailMessage;
 import br.com.compasso.shared.email.EmailSender;
+import br.com.compasso.usuario.service.LimitadorReautenticacaoSensivel;
 import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -72,6 +73,16 @@ public abstract class AbstractApiIntegrationTest {
 
     @MockitoBean
     protected EmailSender emailSender;
+
+    @Autowired(required = false)
+    private LimitadorReautenticacaoSensivel limitadorReautenticacaoSensivel;
+
+    @org.junit.jupiter.api.BeforeEach
+    void limparLimitadorReautenticacaoSensivel() {
+        if (limitadorReautenticacaoSensivel != null) {
+            limitadorReautenticacaoSensivel.limparParaTestes();
+        }
+    }
 
     protected static String emailUnico() {
         return "professor" + SEQUENCIA.incrementAndGet() + "@exemplo.test";

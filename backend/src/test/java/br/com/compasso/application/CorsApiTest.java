@@ -63,4 +63,20 @@ class CorsApiTest extends AbstractApiIntegrationTest {
         assertThat(resultado.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS))
                 .isEqualTo("true");
     }
+
+    @Test
+    void requisicaoMutavelRealDeOrigemNaoPermitidaEhRejeitada() throws Exception {
+        Csrf csrf = csrf();
+        MvcResult resultado = mockMvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/login")
+                        .header(HttpHeaders.ORIGIN, ORIGEM_NAO_PERMITIDA)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("email", "a@b.com", "senha", "x")))
+                        .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", csrf.token()))
+                        .header("X-XSRF-TOKEN", csrf.token()))
+                .andExpect(status().isForbidden())
+                .andReturn();
+
+        assertThat(resultado.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN)).isNull();
+    }
 }
