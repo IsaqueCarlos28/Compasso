@@ -560,6 +560,124 @@ Esses itens permanecem no planejamento de preparação/deploy do Backend e serã
 
 O deploy de produção do Backend fica reservado à preparação da apresentação e entrega do PI, conforme a SDA-010. A conclusão técnica do Backend deve deixá-lo funcional, integrado, testado e preparado para consumo pelo Frontend, mas não autoriza publicação antecipada em produção. Docker e CD serão preparados nas etapas próprias; a publicação final dependerá de aprovação/acionamento explícito na janela de entrega.
 
+## Parte 3 — Docker e conteinerização
+
+**Estado:** planejada; não iniciada.
+
+**Objetivo:** preparar o Backend e o Frontend para execução conteinerizada, com configuração reproduzível por ambiente, comunicação entre serviços e persistência local de desenvolvimento. Esta parte é uma continuação da trilha individual do projeto, não uma nova etapa da Fase 2.
+
+### 3.1 — Auditoria e delimitação
+
+- Conferir o estado real do repositório e identificar Dockerfiles, arquivos Compose, scripts, workflows e documentação já existentes.
+- Reutilizar configurações válidas; não criar arquivos ou serviços duplicados.
+- Identificar requisitos de execução do Backend e do Frontend, portas, comandos de inicialização, variáveis de ambiente, dependências e diretórios persistentes.
+- Distinguir configuração local de desenvolvimento, configuração de CI e configuração futura de hospedagem.
+- Registrar decisões e lacunas antes de implementar.
+
+**Critério de conclusão:** inventário dos artefatos existentes, arquitetura de execução proposta e escopo de cada entrega aprovados.
+
+### 3.2 — Dockerização do Backend
+
+- Criar ou ajustar Dockerfile multi-stage, aproveitando o processo de build já adotado pelo projeto.
+- Executar a aplicação com usuário não-root e imagem/runtime compatível com a versão Java do Backend.
+- Manter configuração externa por variáveis de ambiente; não incluir credenciais, tokens ou arquivos .env com segredos na imagem.
+- Definir tratamento adequado de sinais e encerramento gracioso.
+- Configurar health check de acordo com os endpoints de saúde existentes, sem confundir liveness com readiness.
+- Avaliar tamanho da imagem, camadas e arquivos desnecessários sem introduzir otimizações complexas sem benefício demonstrável.
+- Validar build, inicialização, logs, health checks e encerramento localmente.
+
+**Critério de conclusão:** imagem do Backend construída e executada localmente, sem privilégios de root e sem segredos embutidos; comportamento de saúde e encerramento validado.
+
+### 3.3 — Dockerização do Frontend
+
+- Auditar a tecnologia e o processo de build/execução efetivamente usados pelo Frontend antes de escolher a estratégia de imagem.
+- Criar ou ajustar Dockerfile adequado ao modo de entrega do Frontend, preferencialmente multi-stage quando aplicável.
+- Configurar endpoint/base URL da API de forma compatível com os ambientes, sem fixar endereço local de desenvolvimento na imagem de produção.
+- Evitar incluir dependências e arquivos de desenvolvimento desnecessários na imagem final.
+- Validar build e execução local, incluindo acesso às rotas e comunicação com o Backend.
+
+**Critério de conclusão:** imagem do Frontend construída e executada localmente, com configuração de API externalizada e navegação básica validada.
+
+### 3.4 — Ambiente local com Docker Compose
+
+- Criar ou ajustar um Compose para orquestrar Frontend, Backend e PostgreSQL local.
+- Definir rede, portas, variáveis e dependências entre serviços de forma explícita.
+- Usar health checks e condições de prontidão quando necessários; não depender apenas da ordem de inicialização dos containers.
+- Configurar volume nomeado para persistência do PostgreSQL local.
+- Documentar inicialização, parada, reconstrução, consulta de logs e remoção do ambiente.
+- Separar claramente dados locais descartáveis dos bancos compartilhados do projeto.
+- Não apontar o Compose para o Supabase compartilhado por padrão e não executar migrations nesse ambiente sem autorização específica.
+
+**Critério de conclusão:** ambiente local sobe de forma reproduzível, os serviços se comunicam, o PostgreSQL persiste dados no volume e o procedimento de operação está documentado.
+
+### 3.5 — Validação integrada e documentação
+
+- Testar o fluxo Frontend → Backend → PostgreSQL no ambiente conteinerizado.
+- Validar autenticação, sessão, CORS/CSRF e cookies dentro dos limites da topologia local.
+- Verificar logs, health checks, reinicialização e comportamento quando uma dependência fica indisponível.
+- Atualizar README e documentação operacional com pré-requisitos, comandos, variáveis e limitações.
+- Registrar problemas que dependam da topologia de hospedagem real, sem simular como resolvidos.
+
+**Critério de conclusão da Parte 3:** Backend e Frontend conteinerizados; ambiente Compose local reproduzível; persistência local validada; documentação atualizada; testes e revisão aprovados.
+
+**Fora do escopo da Parte 3:** publicação em registry, deploy hospedado ou de produção, alteração do Supabase compartilhado, introdução de Redis/Spring Session distribuído e mudanças funcionais nos módulos. A solução atual de sessões e limitadores em memória pressupõe uma única instância; qualquer implantação com múltiplas instâncias exige reavaliação arquitetural antes de ser considerada suportada.
+
+## Parte 4 — CD e preparação do deploy
+
+**Estado:** planejada; depende da conclusão e validação da Parte 3.
+
+**Objetivo:** preparar um processo controlado e reproduzível de integração/publicação dos artefatos e de implantação em ambiente de validação, mantendo a publicação de produção reservada à janela de entrega do PI, conforme a SDA-010.
+
+### 4.1 — Estratégia de artefatos e ambientes
+
+- Definir quais imagens/artefatos serão produzidos, como serão identificados e versionados e como relacioná-los ao commit de origem.
+- Definir os ambientes necessários (CI, validação/homologação e produção) e as diferenças de configuração entre eles.
+- Escolher registry e estratégia de armazenamento/publicação compatíveis com as restrições de custo e com a infraestrutura disponível; não assumir contratação de serviço pago.
+- Definir política de retenção e rastreabilidade de versões sem introduzir infraestrutura desnecessária.
+
+**Critério de conclusão:** estratégia de artefatos, versionamento, ambientes e custos documentada e aprovada antes de automatizar publicação.
+
+### 4.2 — Pipeline de CI para imagens
+
+- Integrar a construção das imagens aos workflows existentes sem remover ou enfraquecer os checks atuais de Backend, Frontend e OpenAPI.
+- Executar validações de build e inicialização das imagens.
+- Aplicar verificações básicas de configuração e segurança compatíveis com ferramentas gratuitas/disponíveis.
+- Evitar publicar imagens de produção automaticamente a cada merge.
+- Garantir que falhas de build/teste bloqueiem a etapa dependente de publicação.
+
+**Critério de conclusão:** CI valida os artefatos conteinerizados no commit exato e mantém os checks existentes como requisitos.
+
+### 4.3 — Publicação controlada e configuração
+
+- Automatizar publicação somente após a estratégia de registry e credenciais ser aprovada.
+- Armazenar secrets exclusivamente nos mecanismos próprios do ambiente de CI/hospedagem, nunca no repositório, logs ou imagens.
+- Separar variáveis não sensíveis de secrets e documentar sua finalidade por ambiente.
+- Exigir acionamento manual ou aprovação explícita para publicação/implantação em ambiente hospedado.
+- Não executar deploy de produção como consequência automática de merge.
+
+**Critério de conclusão:** publicação de artefatos rastreável, protegida por secrets e com controle explícito de acionamento.
+
+### 4.4 — Implantação em ambiente de validação
+
+- Preparar procedimento de implantação em ambiente não produtivo.
+- Validar conectividade com PostgreSQL, configuração de e-mail, domínio, HTTPS/proxy, CORS, CSRF e cookies conforme a topologia escolhida.
+- Confirmar health checks, logs, reinicialização e smoke tests.
+- Verificar compatibilidade entre a versão implantada do Backend e a versão do Frontend.
+- Não alterar o Supabase compartilhado nem aplicar migrations sem autorização explícita e conferência prévia.
+
+**Critério de conclusão:** ambiente de validação implantado e aprovado em smoke tests, com configuração e limitações registradas.
+
+### 4.5 — Rollback e procedimento operacional
+
+- Definir como identificar a versão anterior estável e restaurar os artefatos correspondentes.
+- Documentar sequência de rollback, critérios de acionamento e verificações pós-rollback.
+- Distinguir rollback de aplicação de eventual rollback de banco; não presumir que migrations são reversíveis.
+- Registrar responsáveis, aprovações necessárias e evidências mínimas de cada implantação.
+
+**Critério de conclusão da Parte 4:** pipeline e procedimento de publicação controlada documentados e validados em ambiente não produtivo; smoke tests e rollback ensaiados; produção continua bloqueada até autorização específica na janela da SDA-010.
+
+**Fora do escopo da Parte 4 nesta etapa:** deploy de produção, migração ou alteração não autorizada do banco compartilhado, compra de domínio/serviços ou adoção de infraestrutura paga sem decisão explícita.
+
 ## 8. Como uma IA deve retomar este plano
 
 Ao retomar o trabalho em outra conversa ou ferramenta:
