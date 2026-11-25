@@ -68,18 +68,20 @@ class RecuperacaoSenhaConcorrenciaApiIntegrationTest extends AbstractApiIntegrat
         CountDownLatch loginTentouLock = new CountDownLatch(1);
         AtomicBoolean coordenarRecovery = new AtomicBoolean(false);
         AtomicReference<Thread> threadRecovery = new AtomicReference<>();
+        String appRecovery = "rf286-rec-h-" + usuarioId;
+        String appLoginWait = "rf286-rec-w-" + usuarioId;
 
         doAnswer(inv -> {
             UUID id = inv.getArgument(0);
             if (usuarioId.equals(id) && coordenarRecovery.get()) {
                 if (Thread.currentThread().equals(threadRecovery.get())) {
-                    marcarApplicationNameParaBloqueio(usuarioId);
+                    marcarApplicationNameParaBloqueio(appRecovery);
                     Object resultado = inv.callRealMethod();
                     recoveryAdquiriuLock.countDown();
                     await(liberarRecovery);
                     return resultado;
                 }
-                marcarApplicationNameParaBloqueio(usuarioId);
+                marcarApplicationNameParaBloqueio(appLoginWait);
                 loginTentouLock.countDown();
             }
             return inv.callRealMethod();
@@ -115,7 +117,7 @@ class RecuperacaoSenhaConcorrenciaApiIntegrationTest extends AbstractApiIntegrat
             });
 
             assertThat(loginTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
-            aguardarBloqueioRealUsuario(usuarioId);
+            aguardarBloqueioRealUsuario(appLoginWait, appRecovery);
             liberarRecovery.countDown();
             fRecovery.get(20, TimeUnit.SECONDS);
             fLogin.get(20, TimeUnit.SECONDS);
@@ -142,7 +144,7 @@ class RecuperacaoSenhaConcorrenciaApiIntegrationTest extends AbstractApiIntegrat
     }
 
     private void await(CountDownLatch latch) throws InterruptedException {
-        if (!latch.await(15, TimeUnit.SECONDS)) {
+        if (!latch.await(60, TimeUnit.SECONDS)) {
             throw new AssertionError("timeout aguardando latch");
         }
     }
@@ -151,25 +153,49 @@ class RecuperacaoSenhaConcorrenciaApiIntegrationTest extends AbstractApiIntegrat
         return jdbcTemplate.queryForObject("SELECT id_usuario FROM usuario WHERE email = ?", UUID.class, email);
     }
 
-    private void aguardarBloqueioRealUsuario(UUID usuarioId) {
-        String appName = "rf286-" + usuarioId;
+    private void aguardarBloqueioRealUsuario(String appNameAguardando, String appNameBloqueador) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        List<Map<String, Object>> bloqueados = List.of();
         while (System.nanoTime() < deadline) {
-            List<Map<String, Object>> bloqueados = jdbcTemplate.queryForList(
+            bloqueados = jdbcTemplate.queryForList(
                     """
-                    SELECT blocked.pid AS blocked_pid
+                    SELECT blocked.pid AS blocked_pid,
+                           blocked.application_name AS blocked_app,
+                           holder.pid AS holder_pid,
+                           holder.application_name AS holder_app,
+                           blocked.query AS blocked_query
                     FROM pg_stat_activity blocked
+                    JOIN LATERAL unnest(pg_blocking_pids(blocked.pid)) AS holder_pid ON true
+                    JOIN pg_stat_activity holder ON holder.pid = holder_pid
                     WHERE blocked.datname = current_database()
                       AND blocked.pid <> pg_backend_pid()
+                      AND blocked.application_name = ?
+                      AND holder.application_name = ?
+                      AND blocked.wait_event_type = 'Lock'
                       AND cardinality(pg_blocking_pids(blocked.pid)) > 0
-                    """);
-            if (!bloqueados.isEmpty()) return;
+                      AND EXISTS (
+                          SELECT 1
+                          FROM pg_locks l
+                          JOIN pg_class c ON c.oid = l.relation
+                          WHERE l.pid = holder.pid
+                            AND l.granted
+                            AND c.relname = 'usuario'
+                      )
+                    """,
+                    appNameAguardando, appNameBloqueador);
+            if (!bloqueados.isEmpty()) {
+                return;
+            }
             try { TimeUnit.MILLISECONDS.sleep(50); } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new AssertionError(e);
+                throw new AssertionError("interrompido aguardando bloqueio real no PostgreSQL", e);
             }
         }
-        throw new AssertionError("Timeout aguardando bloqueio real no PostgreSQL para " + appName);
+        List<Map<String, Object>> snapshot = jdbcTemplate.queryForList(
+                "SELECT pid, application_name, state, wait_event_type, pg_blocking_pids(pid)::text AS blockers, query " +
+                "FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()");
+        throw new AssertionError("Timeout aguardando bloqueio real no PostgreSQL para " + appNameAguardando
+                + " bloqueado por " + appNameBloqueador + ". Snapshot=" + snapshot + " ultimoResultado=" + bloqueados);
     }
 
     @Test
@@ -189,18 +215,20 @@ class RecuperacaoSenhaConcorrenciaApiIntegrationTest extends AbstractApiIntegrat
         CountDownLatch recoveryTentouLock = new CountDownLatch(1);
         AtomicBoolean coordenarLogin = new AtomicBoolean(false);
         AtomicReference<Thread> threadLogin = new AtomicReference<>();
+        String appLogin = "rf286-log-h-" + usuarioId;
+        String appRecoveryWait = "rf286-log-w-" + usuarioId;
 
         doAnswer(inv -> {
             UUID id = inv.getArgument(0);
             if (usuarioId.equals(id) && coordenarLogin.get()) {
                 if (Thread.currentThread().equals(threadLogin.get())) {
-                    marcarApplicationNameParaBloqueio(usuarioId);
+                    marcarApplicationNameParaBloqueio(appLogin);
                     Object resultado = inv.callRealMethod();
                     loginAdquiriuLock.countDown();
                     await(liberarLogin);
                     return resultado;
                 }
-                marcarApplicationNameParaBloqueio(usuarioId);
+                marcarApplicationNameParaBloqueio(appRecoveryWait);
                 recoveryTentouLock.countDown();
             }
             return inv.callRealMethod();
@@ -236,7 +264,7 @@ class RecuperacaoSenhaConcorrenciaApiIntegrationTest extends AbstractApiIntegrat
             });
 
             assertThat(recoveryTentouLock.await(15, TimeUnit.SECONDS)).isTrue();
-            aguardarBloqueioRealUsuario(usuarioId);
+            aguardarBloqueioRealUsuario(appRecoveryWait, appLogin);
             liberarLogin.countDown();
             fLogin.get(20, TimeUnit.SECONDS);
             fRecovery.get(20, TimeUnit.SECONDS);
@@ -260,12 +288,12 @@ class RecuperacaoSenhaConcorrenciaApiIntegrationTest extends AbstractApiIntegrat
         }
     }
 
-    private void marcarApplicationNameParaBloqueio(UUID usuarioId) {
+    private void marcarApplicationNameParaBloqueio(String appName) {
         Connection conexao = DataSourceUtils.getConnection(dataSource);
         try (Statement stmt = conexao.createStatement()) {
-            stmt.execute("SET LOCAL application_name = 'rf286-" + usuarioId + "'");
+            stmt.execute("SET LOCAL application_name = '" + appName + "'");
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("Falha ao marcar application_name para observação de bloqueio", e);
         }
     }
 }

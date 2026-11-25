@@ -159,14 +159,14 @@ public class SecurityConfig {
                     "compasso.security.cors.allowed-origins deve conter ao menos uma origem explícita.");
         }
 
-        List<String> origens = Arrays.stream(origensPermitidas.split(","))
+        String[] tokens = origensPermitidas.split(",", -1);
+        List<String> origens = Arrays.stream(tokens)
                 .map(String::trim)
-                .filter(origem -> !origem.isEmpty())
                 .toList();
 
-        if (origens.isEmpty()) {
+        if (origens.isEmpty() || origens.stream().anyMatch(String::isEmpty)) {
             throw new IllegalStateException(
-                    "compasso.security.cors.allowed-origins deve conter ao menos uma origem explícita.");
+                    "compasso.security.cors.allowed-origins deve conter apenas origens explícitas, sem entradas vazias.");
         }
 
         for (String origem : origens) {
@@ -193,8 +193,17 @@ public class SecurityConfig {
                     || uri.getFragment() != null) {
                 throw new IllegalArgumentException("origem deve conter apenas scheme, host e porta opcionais");
             }
+            int porta = uri.getPort();
+            if (porta != -1 && (porta < 1 || porta > 65535)) {
+                throw new IllegalArgumentException("porta inválida");
+            }
+            boolean portaPadraoExplicita = (porta == 443 && "https".equalsIgnoreCase(scheme))
+                    || (porta == 80 && "http".equalsIgnoreCase(scheme));
+            if (portaPadraoExplicita) {
+                throw new IllegalArgumentException("porta padrão não deve ser explícita na origem canônica");
+            }
             String canonica = scheme.toLowerCase() + "://" + uri.getHost().toLowerCase()
-                    + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
+                    + (porta == -1 ? "" : ":" + porta);
             if (!origem.equals(canonica)) {
                 throw new IllegalArgumentException("origem deve estar na forma canônica enviada pelo navegador");
             }

@@ -39,6 +39,26 @@ class SecurityConfigCorsValidationTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> SecurityConfig.validarOrigensCors(" "))
                 .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors(""))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void rejeitaEntradasVaziasEPortasPadraoExplicitas() {
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://app.exemplo.com,"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors(",https://app.exemplo.com"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://a.com,,https://b.com"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://exemplo.com:443"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("http://exemplo.com:80"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://exemplo.com:0"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SecurityConfig.validarOrigensCors("https://exemplo.com:65536"))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

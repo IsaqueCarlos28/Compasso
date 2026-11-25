@@ -28,14 +28,21 @@ public class LimitadorReautenticacaoSensivel {
 
     public static final int MAXIMO_TENTATIVAS = 5;
     public static final Duration JANELA_BLOQUEIO = Duration.ofMinutes(15);
-    static final int LIMITE_ENTRADAS = 10_000;
+    static final int LIMITE_ENTRADAS_PADRAO = 10_000;
 
     private final ConcurrentHashMap<UUID, EstadoUsuario> estados = new ConcurrentHashMap<>();
     private final Object travaLimpeza = new Object();
     private final Clock clock;
+    private final int limiteEntradas;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public LimitadorReautenticacaoSensivel(Clock clock) {
+        this(clock, LIMITE_ENTRADAS_PADRAO);
+    }
+
+    LimitadorReautenticacaoSensivel(Clock clock, int limiteEntradas) {
         this.clock = clock;
+        this.limiteEntradas = limiteEntradas;
     }
 
     /**
@@ -44,37 +51,53 @@ public class LimitadorReautenticacaoSensivel {
      * a comparação de senha.
      */
     public Reserva reservarTentativa(UUID usuarioId) {
-        Instant agora = clock.instant();
-        synchronized (travaLimpeza) {
+        while (true) {
+            Instant agora = clock.instant();
             EstadoUsuario estado = estados.get(usuarioId);
-            if (estado == null && estados.size() >= LIMITE_ENTRADAS) {
-                limparExpirados(agora);
+            if (estado == null) {
+                estado = obterOuCriarEstado(usuarioId, agora);
             }
-            if (estado == null && estados.size() >= LIMITE_ENTRADAS) {
-                throw bloqueado(agora, agora.plus(JANELA_BLOQUEIO));
+            synchronized (estado) {
+                if (estados.get(usuarioId) != estado) {
+                    continue;
+                }
+                Instant agoraReserva = clock.instant();
+                limparEstado(estado, agoraReserva);
+
+                if (estado.bloqueadoAte != null && estado.bloqueadoAte.isAfter(agoraReserva)) {
+                    throw bloqueado(agoraReserva, estado.bloqueadoAte);
+                }
+
+                int tentativasContabilizadas = estado.falhas.size() + estado.reservas;
+                if (tentativasContabilizadas >= MAXIMO_TENTATIVAS) {
+                    if (estado.bloqueadoAte == null || !estado.bloqueadoAte.isAfter(agoraReserva)) {
+                        estado.bloqueadoAte = agoraReserva.plus(JANELA_BLOQUEIO);
+                    }
+                    throw bloqueado(agoraReserva, estado.bloqueadoAte);
+                }
+
+                estado.reservas++;
+                estado.ultimoAcesso = agoraReserva;
+                return new Reserva(this, usuarioId, estado);
             }
         }
+    }
 
-        EstadoUsuario estado = estados.computeIfAbsent(usuarioId, id -> new EstadoUsuario());
-        synchronized (estado) {
-            Instant agoraReserva = clock.instant();
-            limparEstado(estado, agoraReserva);
-
-            if (estado.bloqueadoAte != null && estado.bloqueadoAte.isAfter(agoraReserva)) {
-                throw bloqueado(agoraReserva, estado.bloqueadoAte);
+    private EstadoUsuario obterOuCriarEstado(UUID usuarioId, Instant agora) {
+        synchronized (travaLimpeza) {
+            EstadoUsuario existente = estados.get(usuarioId);
+            if (existente != null) {
+                return existente;
             }
-
-            int tentativasContabilizadas = estado.falhas.size() + estado.reservas;
-            if (tentativasContabilizadas >= MAXIMO_TENTATIVAS) {
-                if (estado.bloqueadoAte == null || !estado.bloqueadoAte.isAfter(agoraReserva)) {
-                    estado.bloqueadoAte = agoraReserva.plus(JANELA_BLOQUEIO);
-                }
-                throw bloqueado(agoraReserva, estado.bloqueadoAte);
+            if (estados.size() >= limiteEntradas) {
+                limparExpirados(agora);
             }
-
-            estado.reservas++;
-            estado.ultimoAcesso = agoraReserva;
-            return new Reserva(this, usuarioId, estado);
+            if (estados.size() >= limiteEntradas) {
+                throw bloqueado(agora, agora.plus(JANELA_BLOQUEIO));
+            }
+            EstadoUsuario novo = new EstadoUsuario();
+            EstadoUsuario anterior = estados.putIfAbsent(usuarioId, novo);
+            return anterior != null ? anterior : novo;
         }
     }
 
@@ -143,10 +166,12 @@ public class LimitadorReautenticacaoSensivel {
     }
 
     private void removerSeVazio(UUID usuarioId, EstadoUsuario estado) {
-        synchronized (estado) {
-            if (estado.reservas == 0 && estado.falhas.isEmpty()
-                    && (estado.bloqueadoAte == null || !estado.bloqueadoAte.isAfter(clock.instant()))) {
-                estados.remove(usuarioId, estado);
+        synchronized (travaLimpeza) {
+            synchronized (estado) {
+                if (estados.get(usuarioId) == estado && estado.reservas == 0 && estado.falhas.isEmpty()
+                        && (estado.bloqueadoAte == null || !estado.bloqueadoAte.isAfter(clock.instant()))) {
+                    estados.remove(usuarioId, estado);
+                }
             }
         }
     }
