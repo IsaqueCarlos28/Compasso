@@ -189,35 +189,103 @@ Estado tÃ©cnico de referÃªncia: `main` em `add5e1211b92a09274e22445cbc6f17eeaab7
 
 ## Docker (imagem do Backend)
 
-Escopo 3.2: somente imagem Docker do Backend. Nao ha docker-compose, migrate em container nem Docker do Frontend.
+Escopo da atividade 3.2: somente a imagem Docker do Backend. Não há `docker-compose`, serviço de migrações em contêiner nem Docker do Frontend neste escopo.
 
-### Build
-Na raiz do repositorio:
+### Pré-requisitos
+
+- Docker instalado e em execução.
+- Build a partir da raiz do repositório, utilizando o contexto `backend/` (Dockerfile em `backend/Dockerfile`).
+- Banco PostgreSQL acessível a partir do contêiner conforme `DB_URL` (ou teste apenas para validar falha esperada de conexão/configuração).
+
+### Construir a imagem
+
+Na raiz do repositório:
+
 ```powershell
 docker build -t compasso-backend:local -f backend/Dockerfile backend
 ```
 
-### Executar (exemplo)
-Variaveis obrigatorias: DB_URL, DB_USERNAME, DB_PASSWORD, EMAIL_PROVIDER (ex.: noop), APP_PUBLIC_URL, CORS_ALLOWED_ORIGINS (canonico). Nao use localhost como host do DB dentro do container sem ajuste.
-```powershell
-docker run --rm -p 8080:8080 -e PORT=8080 -e DB_URL="jdbc:postgresql://HOST:5432/DB?sslmode=require" -e DB_USERNAME="USUARIO" -e DB_PASSWORD="SENHA" -e EMAIL_PROVIDER="noop" -e APP_PUBLIC_URL="http://localhost:5173" -e CORS_ALLOWED_ORIGINS="http://localhost:5173" --name compasso-backend compasso-backend:local
+Linux/macOS (bash):
+
+```bash
+docker build -t compasso-backend:local -f backend/Dockerfile backend
 ```
 
-### Health
-- GET /actuator/health
-- GET /actuator/health/liveness
-- GET /actuator/health/readiness
-Sem HEALTHCHECK no Dockerfile (3.2); use os endpoints acima no orquestrador.
+### Executar o contêiner (exemplo)
 
-### Logs/parar
-- docker logs -f compasso-backend
-- docker stop compasso-backend
+O contêiner escuta por padrão na porta **8080** (`PORT`, opcional; padrão `8080`).
 
-### Limitacoes 3.2
-- Flyway desabilitado por padrao; migrations nao executam automaticamente.
-- Perfil migration hoje sobe a aplicacao completa (nao comprovado terminar sozinho); estrategia em etapa posterior.
-- Sessoes em memoria; restart encerra sessoes.
-- ENTRYPOINT exec para sinais SIGTERM; sem server.shutdown gracioso configurado.
+Variáveis de ambiente:
+- **Obrigatórias:** `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `EMAIL_PROVIDER` (por exemplo, `noop` em desenvolvimento).
+- **Opcionais (com padrão):** `APP_PUBLIC_URL` (padrão `http://localhost:5173`), `CORS_ALLOWED_ORIGINS` (padrão `http://localhost:5173`).
+- Para envio real de e-mail com Resend, além de `EMAIL_PROVIDER=resend`, defina `EMAIL_FROM` e `RESEND_API_KEY` conforme a documentação de configuração.
+
+A validação de `CORS_ALLOWED_ORIGINS` é estrita: use apenas origens canônicas (`http(s)://host[:porta]`), sem porta padrão explícita, sem caminho, consulta ou fragmento, e sem wildcard com credenciais.
+
+No exemplo abaixo, o contêiner é iniciado em segundo plano (`-d`) com `--rm`: ao ser parado com `docker stop`, ele é removido automaticamente. Se preferir manter o contêiner após parar, remova `--rm` e execute `docker rm compasso-backend` quando necessário.
+
+**PowerShell (Windows):**
+```powershell
+docker run -d --rm `
+  -p 8080:8080 `
+  -e PORT=8080 `
+  -e DB_URL="jdbc:postgresql://HOST:5432/DB?sslmode=require" `
+  -e DB_USERNAME="USUARIO" `
+  -e DB_PASSWORD="SENHA" `
+  -e EMAIL_PROVIDER="noop" `
+  --name compasso-backend `
+  compasso-backend:local
+```
+
+**Linux/macOS (bash):**
+```bash
+docker run -d --rm \
+  -p 8080:8080 \
+  -e PORT=8080 \
+  -e DB_URL="jdbc:postgresql://HOST:5432/DB?sslmode=require" \
+  -e DB_USERNAME="USUARIO" \
+  -e DB_PASSWORD="SENHA" \
+  -e EMAIL_PROVIDER="noop" \
+  --name compasso-backend \
+  compasso-backend:local
+```
+
+Procedimento coerente (na ordem): 1) construir a imagem; 2) iniciar o contêiner em segundo plano; 3) consultar os logs em outro terminal; 4) parar o contêiner; 5) com `--rm`, a remoção ocorre automaticamente ao parar; sem `--rm`, remova manualmente com `docker rm compasso-backend`.
+
+### Verificar health (endpoints do Actuator)
+
+Com o contêiner em execução e acessível em `http://localhost:8080`:
+
+- `GET http://localhost:8080/actuator/health`
+- `GET http://localhost:8080/actuator/health/liveness`
+- `GET http://localhost:8080/actuator/health/readiness`
+
+Apenas `health` e `info` são expostos (conforme `application.properties`). Não há `HEALTHCHECK` embutido no `Dockerfile` nesta etapa para evitar dependências extras na imagem final; em orquestração futura, utilize esses endpoints.
+
+### Logs
+
+- Acompanhar em tempo real (em outro terminal):
+  - `docker logs -f compasso-backend`
+- Últimas linhas (exemplo):
+  - `docker logs --tail 200 compasso-backend`
+
+### Parar e remover o contêiner
+
+- Com `--rm`, ao executar `docker stop compasso-backend` o contêiner é parado e removido automaticamente.
+- Parar manualmente: `docker stop compasso-backend`.
+- Remover manualmente (apenas se **não** usou `--rm`): `docker rm compasso-backend`.
+
+### Reconstruir a imagem após alterações
+
+Após alterações no código ou no `pom.xml`, reconstrua a imagem com o mesmo comando de build. **Reconstruir a imagem não atualiza automaticamente um contêiner já em execução**: é necessário parar (e remover, conforme o modo usado) o contêiner anterior e criar outro contêiner a partir da imagem reconstruída.
+
+### Limitações (3.2)
+
+- Flyway desabilitado por padrão; migrações não são executadas automaticamente nesta imagem.
+- O fluxo atual de migrações com perfil `migration` sobe a aplicação completa (não comprovado como processo que termina sozinho); a estratégia em contêineres será tratada em etapa posterior.
+- Sessões em memória; reiniciar o contêiner encerra sessões.
+- `ENTRYPOINT` em modo exec (`java -jar ...`) permite recebimento de sinais SIGTERM; não há `server.shutdown` gracioso configurado no projeto.
 
 ## Docker, CD e deploy
-Imagem do Backend (3.2) disponivel. Compose, migrate em container, CD e deploy continuam pendentes. Nao fazer deploy sem autorizacao. Ver docs/development/DEPLOYMENT-DOCKER-CD.md.
+
+A imagem Docker do Backend (3.2) está disponível conforme a seção acima. Docker Compose, automação de migrações em contêiner, CD e deploy permanecem pendentes. Não execute deploy nem altere infraestrutura compartilhada sem autorização explícita. Consulte `docs/development/DEPLOYMENT-DOCKER-CD.md`.
