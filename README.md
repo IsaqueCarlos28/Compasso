@@ -81,7 +81,7 @@ A fundação React 19, TypeScript, Vite e Tailwind CSS está no repositório, co
 - PR #46: testes estruturais das migrations.
 - PR #47: endurecimento de segurança/sessões/reautenticação sensível e validações CORS.
 - PR #50: Dockerização do Backend 3.2 (Dockerfile multi-stage e `.dockerignore`); imagem e execução local do container validadas.
-- PR #51: registro da auditoria E2E de 25/11/2026 e pendências funcionais identificadas.
+- PR #51 (em revisão): registro da auditoria E2E de 25/11/2026 e pendências funcionais identificadas.
 
 Consulte [docs/development/IMPLEMENTATION-STATUS.md](docs/development/IMPLEMENTATION-STATUS.md) para o detalhamento por área e validações.
 
