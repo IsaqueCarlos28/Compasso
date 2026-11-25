@@ -1,8 +1,8 @@
 # Arquitetura do Backend — Compasso
 
-**Status:** decisões arquiteturais aprovadas para o MVP; implementação parcial.  
-**Última revisão:** 15/11/2026.  
-**Fonte complementar:** registros SDA-001 a SDA-009 e D-014 no Notion, vinculados na página de decisões do projeto.
+**Status:** decisões arquiteturais aprovadas para o MVP; implementação integrada na `main` com fechamento técnico 2.8.x.  
+**Última revisão:** 25/11/2026 (referência `main` `add5e1211b92a09274e22445cbc6f17eeaab74ed`).  
+**Fonte complementar:** registros SDA-001 a SDA-009, D-012 a D-014 e decisões funcionais no Notion.
 
 ## 1. Objetivo e princípios
 
@@ -64,21 +64,20 @@ Estrutura interna padrão de cada módulo: `controller`, `dto`, `entity`, `repos
 
 ## 4. Camada application e transações
 
-Casos de uso que atravessam módulos ficam na camada `application`. Exemplo: `InativarAlunoUseCase` coordena aluno, agenda e financeiro, enquanto cada módulo mantém a implementação de suas regras.
+Casos de uso que atravessam módulos ficam na camada `application`. Exemplo: `InativarAlunoUseCase` coordena aluno, agenda e financeiro; `EncerrarContaUseCase` coordena encerramento RF44 com efeitos transversais e invalidação pós-commit.
 
-Cada caso de uso possui limite transacional explícito. Quando alterações em vários módulos formam uma única operação de negócio, todas são confirmadas juntas ou revertidas juntas.
+Cada caso de uso possui limite transacional explícito. Quando alterações em vários módulos formam uma única operação de negócio, todas são confirmadas juntas ou revertidas juntas. Efeitos externos (e-mail, invalidação de sessão pós-commit) só devem ocorrer após commit quando a semântica exigir.
 
 A camada `application` coordena a transação. Services dos módulos participam da mesma unidade de trabalho, sem criar transações independentes para cada etapa.
 
 Exemplos de operações transversais:
 - Inativar aluno e tratar aulas, cobranças e plano relacionados.
-- Remarcar aula e atualizar a cobrança pendente correspondente.
-- Cancelar aula e cancelar cobrança pendente correspondente.
-- Criar plano e primeira cobrança, quando aplicável.
-- Criar aulas recorrentes e cobranças correspondentes, quando aplicável.
-- Publicar a página pública: atualizar conteúdo de `PERFIL_PUBLICO` e modalidades em `pagina_publica` e canais públicos de contato armazenados em `PROFESSOR`, na mesma transação. A prévia é local no frontend; a publicação aprovada é a única operação que persiste essas alterações.
+- Remarcar/cancelar aula e atualizar/cancelar cobrança pendente correspondente.
+- Criar plano/primeira cobrança e aulas recorrentes/cobranças quando aplicável.
+- Publicar página pública: atualizar conteúdo/modalidades e canais públicos conforme contrato, na mesma transação.
+- Exportar/encerrar conta do titular (RF44), com serialização adequada e limpeza/invalidação conforme regras aprovadas.
 
-Respeitar a ordem de locks já definida no domínio, incluindo plano antes de aula. Não manter transação aberta durante chamadas externas.
+Ordem de locks deve ser explícita e consistente por caso de uso (ex.: plano antes de aula; usuário/conta antes de token em fluxos de conta/token). Não manter transação aberta durante chamadas externas.
 
 ## 5. Geração mensal de cobranças
 
@@ -106,26 +105,24 @@ Limitação aceita: a aplicação pode cair depois do commit e antes do envio, c
 ## 7. Autenticação, sessão e segurança web
 
 - Spring Security stateful com cookie `JSESSIONID`.
-- Expiração após 30 minutos de inatividade.
-- Sessões armazenadas em memória.
+- Expiração após 30 minutos de inatividade; sessões em memória via `SessionRegistry`.
 - Logout invalida a sessão; reiniciar a aplicação encerra sessões existentes.
-- Uma única instância do backend no MVP.
-- JWT, Redis, sessão compartilhada e escalabilidade horizontal fora do escopo atual.
-- Se múltiplas instâncias forem necessárias, reavaliar a estratégia de sessão antes de adotá-las.
+- Uma única instância do backend no MVP. JWT, Redis, sessão compartilhada e escalabilidade horizontal fora do escopo atual. Se múltiplas instâncias forem necessárias, reavaliar sessão/limitadores antes de adotá-las.
 
 ### CORS, CSRF e cookies
 
-- CORS permite apenas origens explicitamente autorizadas.
-- Credenciais habilitadas; nunca usar wildcard com credenciais.
-- CSRF habilitado com `CookieCsrfTokenRepository`.
-- Cookie CSRF: `XSRF-TOKEN`; header: `X-XSRF-TOKEN`.
-- O login gera um novo token CSRF e o devolve em `Set-Cookie`; o cliente deve usar esse novo par nas operações seguintes.
-- Limitação aceita no MVP: o padrão double-submit é stateless e não revoga server-side um cookie antigo. Bloqueio imediato de um par antigo exigiria armazenar o token vinculado à sessão, decisão arquitetural fora do escopo atual.
-- `JSESSIONID` com `HttpOnly`.
-- Definir `SameSite` quando a topologia de hospedagem frontend/backend for conhecida.
-- HTTPS obrigatório antes do lançamento público.
-- CSP será definida quando o frontend estiver estabelecido.
-- Não incluir `Idempotency-Key` na allowlist CORS do MVP, pois idempotência genérica não foi aprovada.
+- CORS permite apenas origens explicitamente autorizadas e canônicas (`CORS_ALLOWED_ORIGINS`); credenciais habilitadas; wildcard proibido.
+- CSRF habilitado com `CookieCsrfTokenRepository`. Cookie `XSRF-TOKEN`; header `X-XSRF-TOKEN`.
+- O login/fluxos de autenticação devem garantir uso do token CSRF válido pelo cliente conforme contrato e comportamento implementado.
+- `JSESSIONID` com `HttpOnly`. `SameSite`/`Secure`/domínio definitivos dependem da topologia de hospedagem; HTTPS obrigatório antes do lançamento público.
+- CSP será definida quando o frontend/hospedagem estiverem estabelecidos.
+- Não incluir `Idempotency-Key` na allowlist CORS do MVP sem decisão aprovada.
+
+### Endurecimento 2.8.6
+
+- Reautenticação sensível com limitação dedicada (memória, MVP instância única), proteção antes de BCrypt conforme implementação, e resposta 429 estável quando aplicável.
+- Recuperação de senha/encerramento com serialização por locks, invalidação de sessões pós-commit e cobertura de concorrência/rollback.
+- Validação rigorosa de configuração CORS no startup; headers de segurança e testes de regressão cobrindo cenários críticos.
 
 ## 8. Persistência e integridade
 
@@ -147,18 +144,17 @@ A trigger foi mantida deliberadamente como defesa de integridade no PostgreSQL, 
 
 A aplicação deve validar a transição antes de persistir e traduzir eventual rejeição do banco em conflito de estado (409), sem expor SQL ou detalhes internos.
 
-## 9. Testes
+## 9. Testes e CI
 
 - Testes unitários para regras de negócio isoladas.
-- Testes de integração para Services, Repositories, transações e constraints.
-- Testes de API para autenticação, autorização e contratos HTTP.
-- Testcontainers e CI validam PostgreSQL 17.11, alinhado ao ambiente Supabase Dev.
-- Executar migrations Flyway desde um banco descartável limpo em PostgreSQL 17.
-- Não utilizar H2 como substituto do PostgreSQL para testes de persistência.
-- Não utilizar o Supabase de desenvolvimento como banco de testes automatizados.
-- O workflow GitHub Actions está implementado e executa a validação do backend e o lint do contrato OpenAPI.
+- Testes de integração para Services, Repositories, transações, constraints e concorrência.
+- Testes de API para autenticação, autorização, contratos HTTP e Problem Details.
+- Testes estruturais de migrations (2.8.5) em PostgreSQL descartável.
+- Testcontainers e CI validam PostgreSQL 17.11; PostgreSQL 16 não faz parte da matriz atual.
+- Migrations Flyway são validadas em banco limpo/descartável; não usar H2 como substituto de PostgreSQL para persistência.
+- Não usar Supabase compartilhado como banco de testes automatizados.
 
-A CI atual não executa PostgreSQL 16; não declarar essa versão como validada. A execução local de Testcontainers exige Docker acessível ao processo Maven. Se indisponível, registrar a limitação; build sem esses testes não representa validação completa.
+CI (`.github/workflows/backend-ci.yml`): lint OpenAPI com Redocly e `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11/Testcontainers. A execução local de Testcontainers exige Docker acessível ao Maven; sem Docker, build `-DskipTests` não é validação completa.
 
 ## 10. Isolamento e autorização por professor
 
@@ -174,12 +170,13 @@ A identidade do professor deve ser resolvida no backend a partir da sessão aute
 
 ## 12. Decisões relacionadas e pendências
 
-Registros detalhados: SDA-001 a SDA-009 e D-014 na pasta [02_DECISOES](https://www.notion.so/405f51667c7c818bbc4ec21a5d80ecff) do Notion. A [D-014 — sessão HTTP no MVP](https://www.notion.so/419f51667c7c817ba5fdd242ffef34a8) complementa a SDA-006: `JSESSIONID`, 30 minutos de inatividade, armazenamento em memória e uma instância; a tabela `SESSAO` é legada e não é usada pela aplicação.
+Registros detalhados: SDA-001 a SDA-009, D-012 a D-014 e decisões no Notion. D-014 complementa SDA-006: sessão HTTP stateful no MVP, `JSESSIONID`, 30 min inatividade, armazenamento em memória e instância única; tabela `SESSAO` legada não é usada pela aplicação.
 
-Pendências deliberadas para etapas posteriores:
-- Escolha do provedor de e-mail.
-- `SameSite`, origens e configuração final de cookies após definição da hospedagem do frontend.
-- Detalhamento operacional do algoritmo de recuperação do agendador.
-- CSP quando o frontend estiver definido.
+Pendências deliberadas / dependentes de ambiente:
+- Operação real de e-mail em hospedagem (domínio verificado, remetente, secrets, observabilidade) — adaptadores `noop`/`resend` já existem.
+- `SameSite`/`Secure`/`Domain` finais de cookies, HTTPS/proxy e CORS de produção após topologia definida.
+- CSP quando frontend/hospedagem estiverem definidos.
+- Escalabilidade horizontal (Redis/sessão distribuída/limitadores distribuídos) somente com decisão futura; não antecipar no MVP.
+- Docker/CD/deploy e validação operacional de produção.
 
 Essas pendências não autorizam antecipar ferramentas ou ampliar o escopo do MVP.

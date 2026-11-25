@@ -43,40 +43,50 @@ O Spring Boot carrega o arquivo `.env` local quando presente. Variáveis do ambi
 
 ## Migrations e banco compartilhado
 
-A migration inicial está em `src/main/resources/db/migration/V1__create_initial_schema.sql`. Flyway é a fonte de verdade do schema; `schema-reference.sql` é apenas uma cópia de consulta para quem configurar PostgreSQL local.
+Flyway é a fonte de verdade do schema. As migrations versionadas ficam em `backend/src/main/resources/db/migration`; `schema-reference.sql` é apenas cópia de consulta para PostgreSQL local.
 
-A `V4__allow_alphanumeric_cnpj.sql` apenas substitui a constraint de formato de CNPJ para aceitar o padrão alfanumérico oficial (`^[0-9A-Z]{12}[0-9]{2}$`). A coluna `CHAR(14)` já comporta letras e não há reescrita de dados; CNPJs numéricos existentes continuam válidos. A conferência dos dígitos verificadores permanece na aplicação. Como qualquer migration, sua execução no banco compartilhado exige coordenação e aprovação prévias.
+### Cadeia versionada (V1–V7)
 
-Por padrão, Flyway fica desativado ao iniciar a API. Isso evita que qualquer integrante altere o schema compartilhado sem coordenação.
+- **V1** — schema inicial.
+- **V2** — integridade de planos, aulas e cobranças; remove `DELETE` de `plano_pagamento` e `pagamento` do runtime.
+- **V3** — seed das versões legais iniciais.
+- **V4** — CNPJ alfanumérico (`^[0-9A-Z]{12}[0-9]{2}$`), sem reescrita de dados existentes.
+- **V5** — unicidade de cobrança mensal por plano e início de período.
+- **V6** — backfill de perfis públicos para professores existentes.
+- **V7** — ajuste para anonimização de descrição de pagamento cancelado.
 
-A pessoa autorizada a aplicar migrations deve receber credenciais específicas de DDL, preencher localmente `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e ativar o perfil `migration` apenas durante a aplicação.
+A V1 configura privilégios padrão para tabelas futuras criadas pelo papel que executa migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` devem existir antes da execução; criação/credenciais são responsabilidade administrativa do ambiente.
 
-Execute os comandos a partir da pasta `backend`.
+### Estado do Supabase compartilhado (evidência histórica)
 
-Linux/macOS:
-```bash
-SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
-```
+A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. **Esta é evidência histórica:** não foi realizada nova auditoria nesta rodada. Não deduza estado atual do banco compartilhado apenas pela presença de migrations no Git.
 
-Windows PowerShell:
+### Aplicação controlada
+
+Por padrão, Flyway fica desativado ao iniciar a API (`FLYWAY_ENABLED=false`). Para alteração aprovada no banco compartilhado, somente pessoa autorizada deve configurar `FLYWAY_USERNAME`/`FLYWAY_PASSWORD` e usar o profile `migration` uma única vez:
+
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "migration"
 .\mvnw.cmd spring-boot:run
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
-O perfil `migration` usa uma conexão própria do Flyway com as credenciais `FLYWAY_*`. A API mantém `DB_USERNAME` e `DB_PASSWORD` para runtime. Depois da execução, confira a tabela `flyway_schema_history` e não mantenha o perfil `migration` ativado para o uso diário.
+Linux/macOS:
 
-A V1 concede ao papel `compasso_runtime` operações `SELECT`, `INSERT`, `UPDATE` e `DELETE` nas tabelas da aplicação. A V2 remove especificamente a permissão `DELETE` de `plano_pagamento` e `pagamento`, preservando planos encerrados e cobranças canceladas como registros históricos. O runtime mantém leitura da view `vw_pagamento_situacao`. A V1 também configura privilégios padrão para tabelas futuras criadas pelo papel que executa as migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à tabela interna `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` precisam existir antes da execução; sua criação e as credenciais são responsabilidade da configuração administrativa do ambiente, não da migration.
+```bash
+SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
+```
 
-Antes de aplicar uma migration no banco compartilhado:
+O profile `migration` usa conexão própria para Flyway; a API mantém `DB_*` para runtime. Após executar, confira `flyway_schema_history` e não mantenha o profile ativo no uso diário.
 
-- Confirme que a versão do PostgreSQL do Supabase está coberta pela CI atual (PostgreSQL 17.11). A validação de PostgreSQL 16 não faz parte da matriz atual; não presuma compatibilidade testada nessa versão.
-- Revise o SQL e confira sua aderência à A14.
-- Coordene a aplicação com a equipe.
-- Confirme que a migration não apaga ou altera dados de forma destrutiva.
-- Não altere arquivos de migration já aplicados; crie uma nova migration corretiva.
-- Não execute testes que limpem ou recriem tabelas no Supabase compartilhado.
+Antes de aplicar migration no banco compartilhado:
+
+- Confirme cobertura pela CI atual (PostgreSQL 17.11). PostgreSQL 16 não faz parte da matriz atual.
+- Revise SQL e aderência à A14/modelo vigente.
+- Coordene com a equipe e obtenha autorização explícita.
+- Confirme ausência de efeito destrutivo não aprovado.
+- Não edite migration já aplicada; crie migration corretiva.
+- Não execute testes destrutivos no Supabase compartilhado.
 
 ## Problemas comuns
 

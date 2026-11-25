@@ -2,7 +2,7 @@
 
 Plataforma web de apoio à gestão de aulas particulares de música, com área administrativa para o professor e página pública de divulgação.
 
-> **Status:** em desenvolvimento. A especificação do MVP está consolidada e a implementação técnica está em andamento.
+> **Status:** em desenvolvimento. A especificação do MVP está consolidada; o Backend está na fase de fechamento técnico (2.8.x) e o Frontend possui fundação técnica com jornadas funcionais ainda pendentes.
 
 ## Fontes de verdade
 
@@ -27,10 +27,12 @@ Plataforma web de apoio à gestão de aulas particulares de música, com área a
 Consulte o [guia de Setup Local](docs/SETUP.md) para preparar o ambiente e executar o backend pelo terminal, inclusive em Windows sem acesso de administrador. O [README do backend](backend/README.md) contém instruções específicas da API e do banco. Para o frontend, consulte [frontend/README.md](frontend/README.md).
 
 Outras referências:
+
 - [Contribuição](CONTRIBUTING.md)
 - [Segurança](SECURITY.md)
 - [Contexto para IAs](AGENTS.md)
 - [Stack tecnológica](docs/development/TECH-STACK.md)
+- [Status de implementação](docs/development/IMPLEMENTATION-STATUS.md)
 - [Preparação de CI](docs/development/CI-SETUP.md)
 - [Ordem de desenvolvimento do backend](docs/development/DEVELOPMENT-ORDER.md)
 - [Contrato HTTP OpenAPI 3.1](docs/api/openapi.yaml)
@@ -40,22 +42,25 @@ Outras referências:
 
 ### Backend
 
-A API utiliza Java 21, Spring Boot 4.1.2, Spring Data JPA/Hibernate, PostgreSQL 17 e Flyway, organizada como monólito modular.
+A API utiliza Java 21, Spring Boot 4.1.2, Spring Data JPA/Hibernate, PostgreSQL 17 e Flyway, organizada como monólito modular. O estado detalhado e datado está em [docs/development/IMPLEMENTATION-STATUS.md](docs/development/IMPLEMENTATION-STATUS.md).
 
-Implementado na `main`:
-- Fundação compartilhada, autenticação stateful, confirmação de e-mail, recuperação de senha e aceite legal.
-- Consulta do perfil do professor.
-- Núcleo cadastral de alunos, reativação, exportação CSV e anonimização.
-- Núcleo financeiro: planos, cobranças, geração mensal, serviço público de geração por aula, baixa/cancelamento e exportação CSV.
+**Implementado na `main` (evidência em código, testes e PRs integradas):**
 
-Ainda não implementado ou incompleto:
-- Agenda e integração Agenda-Financeiro nos fluxos cobertos: implementadas e integradas pelo PR #22.
-- Casos transversais de Aluno: inativação e seus efeitos sobre aulas, Agenda e Financeiro; regras/efeitos da reativação nesses fluxos; e histórico de aulas.
-- Edição do perfil do professor.
-- Página pública e analytics.
-- Exportação/encerramento da conta do titular e integração com provedor real de e-mail.
+- **Usuário/autenticação:** cadastro, verificação de e-mail, login/logout, sessão stateful (`JSESSIONID`), `/auth/me`, recuperação de senha, reenvio e aceite legal. Segurança com Spring Security, CSRF por cookie/header, CORS restrito por origem explícita, controle de reautenticação sensível e invalidação de sessões em fluxos críticos.
+- **Professor:** consulta e atualização do perfil (`GET/PATCH /professor`).
+- **Aluno:** cadastro, consulta/filtros, edição, reativação, inativação com prévia e efeitos transversais, histórico de aulas, exportação CSV e anonimização.
+- **Agenda:** criação/recorrência, consulta, edição, remarcação, cancelamento, status, prévias e integração transacional com Financeiro.
+- **Financeiro:** planos, cobranças, geração mensal, geração/ajuste por aula, baixa, cancelamento, encerramento e exportação CSV.
+- **Página pública:** perfil público, modalidades, publicação, consulta pública por slug, indicadores privados e registro público de eventos de analytics.
+- **Conta do titular (RF44):** exportação de dados e encerramento de conta, com coordenação transacional e invalidação de sessões conforme implementação.
+- **Contrato HTTP:** OpenAPI 3.1 versionado em `docs/api/openapi.yaml`, com lint na CI; erros no formato Problem Details (RFC 9457).
 
-Consulte [backend/README.md](backend/README.md) para a lista detalhada de operações implementadas e pendências.
+**Pendências reais (não tratadas como concluídas):**
+
+- Integração/validação operacional real de entrega de e-mail em ambiente hospedado com domínio/remetente verificados (o adaptador Resend e o modo `noop` existem; entrega real depende de configuração e credenciais do ambiente).
+- Configuração final de hospedagem: HTTPS/proxy, domínios reais, política final de cookies (`Secure`/`SameSite`/`Domain`) e CORS por ambiente.
+- Docker, CD e deploy (preparação/execução conforme política do projeto).
+- Fechamento funcional ponta a ponta com o Frontend quando as jornadas forem implementadas.
 
 ### Frontend
 
@@ -65,32 +70,29 @@ A fundação React 19, TypeScript, Vite e Tailwind CSS está no repositório, co
 
 ### Banco de dados e contrato
 
-- PostgreSQL 17 é a versão de referência; os testes de integração usam PostgreSQL 17.11 via Testcontainers.
-- Flyway contém migrations V1 a V5. A auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes com os arquivos da `main`. A V5 está versionada e validada em PostgreSQL 17.11/Testcontainers, mas não foi aplicada no banco compartilhado e permanece bloqueada até autorização explícita. A pré-validação da V5 encontrou zero duplicidades. Não deduza o estado do banco compartilhado apenas pela presença das migrations no Git.
-- O contrato HTTP do MVP está especificado em [OpenAPI 3.1](docs/api/openapi.yaml), mas parte dos endpoints ainda não possui implementação.
+- PostgreSQL 17 é a versão de referência; os testes de integração e validações automatizadas usam PostgreSQL 17.11 via Testcontainers.
+- Flyway contém migrations versionadas **V1 a V7** no repositório. A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. Essa é uma evidência histórica: não deduza estado atual do banco compartilhado apenas pela presença das migrations no Git e não execute migrations em banco compartilhado sem autorização explícita.
+- O contrato HTTP do MVP está especificado em [OpenAPI 3.1](docs/api/openapi.yaml). A presença de rota no contrato deve ser conferida contra código e testes antes de ser tratada como comportamento validado.
 
 ## Integração recente
 
-- PR #8: fundação, autenticação e professor inicial.
-- PR #9: fundação React + TypeScript.
-- PRs #11 e #12: núcleo cadastral e operações de dados de alunos.
-- PR #17: núcleo financeiro e sexta rodada de correções, integrado à `main`.
-- PR #22: módulo Agenda e integração com Financeiro nos fluxos cobertos, integrado à `main` em 21/11/2026.
+- PRs #42–#44: fechamento funcional/transversal do Backend (Agenda/Financeiro/RF44, atomicidade/rollback, revisão funcional transversal).
+- PR #45: consolidação do contrato OpenAPI.
+- PR #46: testes estruturais das migrations.
+- PR #47: endurecimento de segurança/sessões/reautenticação sensível e validações CORS.
 
-A base funcional de referência inclui o merge da PR #22 (`39bd410eef6ef167420db39b5ad0cbc7e5b33bb4`, 21/11/2026), que integrou Agenda e os fluxos cobertos de Agenda/Financeiro. A PR #17 registrou 157/157 testes backend aprovados localmente em PostgreSQL 17.11/Testcontainers. Os checks da PR #18 (segurança, testes do backend e validação OpenAPI) foram concluídos com sucesso. Não há status checks associados diretamente ao commit de merge `5eb2c0b` na consulta atual; portanto, não atribua a ele uma nova execução de CI sem evidência.
+Consulte [docs/development/IMPLEMENTATION-STATUS.md](docs/development/IMPLEMENTATION-STATUS.md) para o detalhamento por área e validações.
 
 ## Próximas entregas técnicas
 
-1. Completar operações transversais de Aluno dependentes da Agenda e do Financeiro.
-2. Finalizar operações pendentes do backend e integrar provedor real de e-mail.
-3. Desenvolver as jornadas funcionais do frontend.
-4. Implementar página pública e analytics.
-5. Fechar a integração funcional e executar testes ponta a ponta, regressão, segurança e acessibilidade.
-6. Desenvolver Docker e preparar CD com aprovação manual para produção; essa preparação pode ocorrer em paralelo às etapas funcionais, sem antecipar o deploy.
-7. Executar o deploy de produção somente na preparação para a apresentação e entrega do PI.
+1. Desenvolver as jornadas funcionais do Frontend e integrar com a API.
+2. Executar testes ponta a ponta, regressão, segurança e acessibilidade do sistema integrado.
+3. Preparar Docker e CD com aprovação manual para produção, sem antecipar deploy.
+4. Configurar ambiente de hospedagem (HTTPS, domínios, cookies, CORS, secrets, e-mail) com validação operacional.
+5. Executar deploy de produção somente na preparação para a apresentação e entrega do PI, com smoke tests e rollback documentados.
 
-Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional. A Agenda está implementada na `main`; página pública e telas funcionais ainda são entregas pendentes.
+Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional.
 
 ## Planejamento
 
-A sequência e as dependências de implementação ficam em [docs/development/DEVELOPMENT-ORDER.md](docs/development/DEVELOPMENT-ORDER.md). O andamento detalhado de produto e acadêmico permanece no Notion. A estratégia de conteinerização e entrega está em [docs/development/DEVELOPMENT-ORDER.md](docs/development/DEVELOPMENT-ORDER.md) e [docs/development/DEPLOYMENT-DOCKER-CD.md](docs/development/DEPLOYMENT-DOCKER-CD.md).
+A sequência e as dependências de implementação ficam em [docs/development/DEVELOPMENT-ORDER.md](docs/development/DEVELOPMENT-ORDER.md). O andamento detalhado de produto e acadêmico permanece no Notion. A estratégia de conteinerização e entrega está em [docs/development/DEPLOYMENT-DOCKER-CD.md](docs/development/DEPLOYMENT-DOCKER-CD.md).
