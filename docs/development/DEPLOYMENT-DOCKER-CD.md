@@ -1,6 +1,6 @@
 # Docker, entrega contínua e deploy — Compasso
 
-**Status:** planejamento aprovado; implementação pendente.
+**Status:** Docker Backend 3.2 implementado e integrado pela PR #50; Docker Compose, CD e deploy permanecem pendentes.
 **Decisão vigente (SDA-010):** a primeira implantação hospedada do Backend pode ocorrer assim que estiver implementado, testado e preparado, independentemente da conclusão do Frontend. A apresentação final exige o sistema integrado implantado e validado.
 
 ## Objetivo
@@ -9,13 +9,19 @@ Preparar uma forma reproduzível de construir, testar, empacotar e entregar o Co
 
 ## Docker
 
-- Criar Dockerfile(s) multi-stage para os componentes que serão executados em contêiner.
-- Definir configuração Docker Compose para desenvolvimento e testes, incluindo somente os serviços necessários ao cenário escolhido.
-- Permitir execução e smoke tests dos artefatos conteinerizados.
-- Manter configuração por variáveis de ambiente e secrets externos.
-- Não copiar arquivos `.env`, credenciais, tokens, chaves ou arquivos de ambiente criptografados para as imagens.
-- Fixar versões de imagens-base e documentar build, execução, logs, health checks e limpeza.
-- Não tornar Docker obrigatório para o fluxo de desenvolvimento individual enquanto a equipe não aprovar essa mudança; manter alternativas documentadas quando viáveis.
+### Entregue — Backend 3.2 (PR #50)
+
+- Dockerfile multi-stage do Backend e `.dockerignore` integrados à `main`.
+- Build da imagem e execução local do container validados; inicialização Spring Boot, conexão PostgreSQL e endpoints Actuator health/liveness/readiness confirmados UP.
+- Instruções de build, execução, variáveis, logs, health checks, limpeza e limitações registradas em [backend/README.md](../../backend/README.md).
+- A imagem não inclui `.env`, credenciais, tokens, chaves nem arquivos de ambiente criptografados.
+
+### Fora da entrega 3.2 / ainda pendente
+
+- Avaliar e implementar Docker Compose para desenvolvimento/testes, incluindo somente os serviços necessários ao cenário escolhido.
+- Avaliar automação de migrations em contêiner; Flyway permanece desabilitado por padrão na imagem e não deve ser executado contra banco compartilhado sem autorização.
+- Considerar Docker para outros componentes somente quando houver implementação funcional e decisão de escopo.
+- Manter alternativas documentadas para execução local sem Docker quando viáveis; Docker é necessário para Testcontainers e para executar a imagem.
 
 ## CD — Continuous Delivery
 
@@ -41,8 +47,9 @@ A **apresentação final** exige Backend e Frontend integrados, implantados e va
 
 ## Critérios de conclusão
 
-- Build das imagens reproduzível.
-- Execução por Compose documentada e testada.
+- Build da imagem Docker do Backend reproduzível e validado (concluído na entrega 3.2).
+- Execução local da imagem do Backend documentada e validada (concluído na entrega 3.2).
+- Se Compose for adotado, execução por Compose documentada e testada.
 - Nenhum segredo embutido nas imagens.
 - CD produz artefatos versionados e rastreáveis.
 - A primeira implantação hospedada do Backend é feita com autorização explícita e não depende do Frontend.
