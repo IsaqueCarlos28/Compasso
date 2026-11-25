@@ -222,11 +222,11 @@ Variáveis de ambiente:
 
 A validação de `CORS_ALLOWED_ORIGINS` é estrita: use apenas origens canônicas (`http(s)://host[:porta]`), sem porta padrão explícita, sem caminho, consulta ou fragmento, e sem wildcard com credenciais.
 
-No exemplo abaixo, o contêiner é iniciado em segundo plano (`-d`) com `--rm`: ao ser parado com `docker stop`, ele é removido automaticamente. Se preferir manter o contêiner após parar, remova `--rm` e execute `docker rm compasso-backend` quando necessário.
+No exemplo abaixo, o contêiner é iniciado em segundo plano (`-d`) **sem** `--rm`. A ausência de `--rm` preserva o contêiner após o encerramento do processo (inclusive em falhas de inicialização), o que facilita consultar os logs para diagnóstico; a remoção passa a ser manual.
 
 **PowerShell (Windows):**
 ```powershell
-docker run -d --rm `
+docker run -d `
   -p 8080:8080 `
   -e PORT=8080 `
   -e DB_URL="jdbc:postgresql://HOST:5432/DB?sslmode=require" `
@@ -239,7 +239,7 @@ docker run -d --rm `
 
 **Linux/macOS (bash):**
 ```bash
-docker run -d --rm \
+docker run -d \
   -p 8080:8080 \
   -e PORT=8080 \
   -e DB_URL="jdbc:postgresql://HOST:5432/DB?sslmode=require" \
@@ -250,7 +250,7 @@ docker run -d --rm \
   compasso-backend:local
 ```
 
-Procedimento coerente (na ordem): 1) construir a imagem; 2) iniciar o contêiner em segundo plano; 3) consultar os logs em outro terminal; 4) parar o contêiner; 5) com `--rm`, a remoção ocorre automaticamente ao parar; sem `--rm`, remova manualmente com `docker rm compasso-backend`.
+Procedimento coerente (na ordem): 1) construir a imagem; 2) criar e iniciar o contêiner em segundo plano, sem `--rm`; 3) consultar os logs com `docker logs -f compasso-backend`; 4) parar o contêiner com `docker stop compasso-backend`; 5) remover o contêiner com `docker rm compasso-backend`.
 
 ### Verificar health (endpoints do Actuator)
 
@@ -271,13 +271,13 @@ Apenas `health` e `info` são expostos (conforme `application.properties`). Não h
 
 ### Parar e remover o contêiner
 
-- Com `--rm`, ao executar `docker stop compasso-backend` o contêiner é parado e removido automaticamente.
-- Parar manualmente: `docker stop compasso-backend`.
-- Remover manualmente (apenas se **não** usou `--rm`): `docker rm compasso-backend`.
+- Parar o contêiner: `docker stop compasso-backend`.
+- Remover o contêiner (remoção manual, pois `--rm` não é utilizado): `docker rm compasso-backend`.
+- Como o contêiner não é criado com `--rm`, ele permanece disponível após parar para consulta de logs e diagnóstico; remova-o quando não for mais necessário.
 
 ### Reconstruir a imagem após alterações
 
-Após alterações no código ou no `pom.xml`, reconstrua a imagem com o mesmo comando de build. **Reconstruir a imagem não atualiza automaticamente um contêiner já em execução**: é necessário parar (e remover, conforme o modo usado) o contêiner anterior e criar outro contêiner a partir da imagem reconstruída.
+Após alterações no código ou no `pom.xml`, reconstrua a imagem com o mesmo comando de build. **Reconstruir a imagem não atualiza automaticamente um contêiner já em execução**: é necessário parar e remover o contêiner anterior (`docker stop compasso-backend` e `docker rm compasso-backend`) e criar outro contêiner a partir da imagem reconstruída.
 
 ### Limitações (3.2)
 
