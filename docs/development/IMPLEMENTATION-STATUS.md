@@ -73,8 +73,8 @@
 
 | Área | Pendência | Tipo |
 |---|---|---|
-| Auditoria E2E | Corrigir encerramento de planos com `inicioEm` futuro (AUD-01); alinhar CSRF público e OpenAPI (AUD-02); tratar violações de integridade (AUD-03); confirmar convenções de Merge Patch e enum de cobrança. | Funcional/contrato |
-| Segurança E2E | Executar IDOR cross-tenant com dois titulares de teste e avaliar rate limiting de forma controlada. | Segurança |
+| Auditoria E2E | Corrigir encerramento de planos com `inicioEm` futuro (AUD-01) e tratar violações de integridade (AUD-03). O fluxo CSRF para operações públicas foi documentado no OpenAPI e no guia da API (AUD-02); propriedades desconhecidas e enum de cobrança foram conferidos com o contrato (AUD-04/AUD-05). | Funcional |
+| Segurança E2E | Executar IDOR cross-tenant com dois titulares de teste e avaliar rate limiting de forma controlada. Revalidar a obtenção de CSRF por cliente anônimo em um teste de integração cliente-servidor, se esse cliente for implementado. | Segurança |
 | Autenticação E2E | Concluir verificação de e-mail e recuperação de senha com tokens reais em ambiente de teste. | Testes/ambiente |
 | Regressão E2E | Completar matriz temporal de status de aula e inspeção segura do conteúdo CSV; repetir auditoria após correções. | Qualidade |
 | E-mail | Configurar/validar entrega real em ambiente hospedado (domínio verificado, remetente, secrets, observabilidade operacional). | Ambiente/operação |
