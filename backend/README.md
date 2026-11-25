@@ -1,19 +1,18 @@
 # Backend — Compasso API
 
-> Para instruções completas de preparação do ambiente, execução pelo terminal e uso em Windows sem acesso de administrador, consulte o [guia de Setup Local](../docs/SETUP.md).
+> Para preparação do ambiente, execução pelo terminal e uso em Windows sem acesso de administrador, consulte o [guia de Setup Local](../docs/SETUP.md).
 
-API REST do projeto Compasso, construída com Java 21 e Spring Boot 4.1.2.
+API REST do projeto Compasso, construída com Java 21 e Spring Boot 4.1.2, em monólito modular.
 
 ## Requisitos
 
 - Git.
 - JDK 21.
-- Acesso autorizado ao projeto Supabase de desenvolvimento.
+- Acesso autorizado ao projeto Supabase de desenvolvimento (fluxo padrão de execução).
+- Docker instalado e acessível ao Maven para testes de integração/Testcontainers.
 - IDE compatível com Java (recomendada, mas não obrigatória).
 
-O repositório inclui Maven Wrapper 3.3.4 e utiliza a distribuição Maven 3.9.9. **Não é necessário instalar Maven globalmente.** Os comandos abaixo usam sempre o Wrapper. Ele baixa a distribuição Maven na primeira execução.
-
-> **Importante:** Maven Wrapper elimina a necessidade de instalar Maven na máquina, mas não substitui o JDK. Java 21 precisa estar instalado e disponível para a IDE/terminal. No IntelliJ, confira o Project SDK e o JRE usado pelo Maven Runner.
+O repositório inclui Maven Wrapper 3.3.4 (distribuição Maven 3.9.9). **Não é necessário instalar Maven globalmente.** O Wrapper não substitui o JDK: Java 21 precisa estar instalado e disponível para a IDE/terminal.
 
 ## Configuração do ambiente
 
@@ -66,19 +65,23 @@ Use os valores de host, porta e usuário correspondentes ao método de conexão 
 
 Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SETUP.md) para detalhes e cuidados.
 
-### Variáveis opcionais da aplicação
+### Variáveis de configuração
 
-| Variável | Padrão | Uso |
-| --- | --- | --- |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Origens permitidas, separadas por vírgula. Não usar wildcard com credenciais. |
-| `EMAIL_PROVIDER` | — (obrigatória) | Provedor de e-mail. Deve ser definido explicitamente: `noop` desativa o envio real (apenas registra o assunto, sem enviar) e `resend` seleciona o adaptador real via API REST do Resend. A ausência de configuração impede a inicialização. |
-| `EMAIL_FROM` | — (vazio por padrão) | Remetente das mensagens transacionais. Obrigatória quando `EMAIL_PROVIDER=resend`; com `resend` e `EMAIL_FROM` ausente/vazio, a aplicação falha na inicialização. Em testes limitados com Resend sem domínio verificado, usar `onboarding@resend.dev`. |
-| `RESEND_API_KEY` | — | Obrigatória quando `EMAIL_PROVIDER=resend`. Chave da API Resend; não versione, não registre em log e não coloque em arquivos versionados. A entrega real só pode ser validada com credenciais autorizadas. |
-| `APP_PUBLIC_URL` | `http://localhost:5173` | URL pública usada para montar os links de verificação e recuperação enviados por e-mail. |
+| Variável | Obrigatória | Padrão | Uso |
+| --- | --- | --- | --- |
+| `DB_URL` | Sim | — | URL JDBC PostgreSQL. |
+| `DB_USERNAME` | Sim | — | Usuário de runtime do banco. |
+| `DB_PASSWORD` | Sim | — | Senha de runtime do banco. |
+| `CORS_ALLOWED_ORIGINS` | Não | `http://localhost:5173` | Origens permitidas, separadas por vírgula. Apenas origens explícitas/canônicas; sem wildcard com credenciais. |
+| `EMAIL_PROVIDER` | Sim | — | `noop` (não envia; registra assunto) ou `resend` (API REST). Ausência impede inicialização. |
+| `EMAIL_FROM` | Com `resend` | vazio | Remetente transacional. Obrigatório com `resend`. |
+| `RESEND_API_KEY` | Com `resend` | — | Chave Resend; nunca versionar/logar. |
+| `APP_PUBLIC_URL` | Não | `http://localhost:5173` | Base para links de verificação/recuperação. |
+| `PORT` | Não | `8080` | Porta HTTP. |
+| `FLYWAY_ENABLED` | Não | `false` | Habilita Flyway na inicialização; use apenas com coordenação/autorização. |
+| `FLYWAY_USERNAME` / `FLYWAY_PASSWORD` | Profile `migration` | — | Credenciais separadas para DDL/Flyway. |
 
-Com `EMAIL_PROVIDER=noop`, tokens de verificação e recuperação não são expostos em resposta HTTP, log ou console: sem provedor real, o fluxo de confirmação por e-mail não pode ser concluído manualmente.
-
-**Limitação operacional conhecida (Resend):** enquanto o remetente for `onboarding@resend.dev` (sem domínio próprio verificado no Resend), a entrega real fica restrita ao endereço autorizado pela conta Resend. O envio para destinatários arbitrários depende da verificação de um domínio próprio e do uso de remetente desse domínio.
+**Limitações operacionais:** com `EMAIL_PROVIDER=noop`, o fluxo por e-mail não pode ser concluído manualmente. Com `resend` usando `onboarding@resend.dev` (sem domínio verificado), a entrega real fica restrita ao destinatário autorizado pela conta Resend; envio a destinatários arbitrários exige domínio próprio verificado.
 
 ## Executar
 
@@ -96,25 +99,19 @@ Windows PowerShell:
 
 ## Testes
 
-Linux/macOS:
-```bash
-./mvnw test
-```
+Execute os comandos a partir da pasta `backend`.
 
-Windows PowerShell:
 ```powershell
+# Testes
 .\mvnw.cmd test
+
+# Verificação completa (usada pela CI)
+.\mvnw.cmd --batch-mode --no-transfer-progress verify
 ```
 
-Os testes de integração utilizam PostgreSQL efêmero via Testcontainers. **Docker precisa estar instalado, em execução e acessível ao processo que executa Maven.** Se os testes forem iniciados pelo IntelliJ, o Docker também precisa estar corretamente configurado e acessível a partir do ambiente da IDE. Isso não é requisito para executar a aplicação no fluxo padrão com Supabase.
+Linux/macOS: use `./mvnw` com os mesmos argumentos.
 
-Se Docker não estiver disponível, é possível verificar apenas a compilação/empacotamento sem executar testes com:
-
-```powershell
-.\mvnw.cmd -DskipTests package
-```
-
-Esse comando **não valida os testes** e não deve ser tratado como substituto de `test` ou da CI. A CI executa os testes em runners com Docker disponível. Não use opções para ignorar testes como forma de declarar a validação concluída.
+Os testes de integração utilizam PostgreSQL 17.11 efêmero via Testcontainers. **Docker precisa estar em execução e acessível ao processo Maven.** Se Docker não estiver disponível, `.\mvnw.cmd -DskipTests package` compila/empacota, mas **não valida testes** e não substitui `verify`/CI.
 
 ## Health check
 
@@ -128,30 +125,21 @@ Apenas os endpoints `health` e `info` são expostos via HTTP. Detalhes internos 
 
 ## Banco de dados e migrations
 
-- PostgreSQL é o banco oficial do projeto.
-- Flyway é a fonte versionada do schema em `src/main/resources/db/migration`.
-- Hibernate usa `ddl-auto=validate`: não cria nem altera tabelas.
-- Não faça alterações manuais de schema no painel do Supabase como procedimento normal.
-- Não edite migrations já aplicadas; crie uma nova migration corretiva.
-- Não execute testes automatizados destrutivos no banco compartilhado.
+- PostgreSQL é o banco oficial. Flyway é a fonte versionada do schema em `src/main/resources/db/migration`.
+- Hibernate usa `ddl-auto=validate`; não cria/altera tabelas.
+- A cadeia versionada atual contém **V1–V7**. Não edite migrations aplicadas; crie migration corretiva.
+- A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. Evidência histórica: não deduza estado atual do banco compartilhado apenas pelo Git e não execute migrations no Supabase sem autorização explícita.
+- Flyway fica desabilitado por padrão na inicialização da API. O profile `migration` usa credenciais `FLYWAY_*` separadas das credenciais de runtime `DB_*`.
 
-A cadeia versionada contém V1–V5: V1 cria o schema inicial; V2 adiciona garantias de integridade para planos, aulas e cobranças; V3 semeia as versões `1.0` dos Termos de Uso e da Política de Privacidade; V4 permite o formato alfanumérico de CNPJ; V5 garante a unicidade de cobranças mensais por plano e início do período. A V1 foi criada com base em uma versão anterior do modelo; a referência documental vigente é a A14 v3.4, e mudanças posteriores são registradas em novas migrations. A CI utiliza PostgreSQL 17.11 via Testcontainers. Auditoria direta do Supabase Dev em 16/11/2026 confirmou V1–V4 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. A V5 não foi aplicada no ambiente compartilhado; sua pré-validação encontrou zero duplicidades e a aplicação aguarda autorização explícita. Não deduza o estado do banco compartilhado apenas pela presença das migrations no Git.
+Para aplicar migration aprovada no banco compartilhado (somente pessoa autorizada):
 
-Por padrão, Flyway não executa migrations ao iniciar a API. Para uma alteração aprovada no banco compartilhado, somente a pessoa autorizada deve configurar `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` e iniciar uma vez com o perfil `migration`:
-
-Linux/macOS:
-```bash
-SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
-```
-
-Windows PowerShell:
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "migration"
 .\mvnw.cmd spring-boot:run
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
-O perfil `migration` usa credenciais separadas para Flyway. A API continua usando `DB_USERNAME` e `DB_PASSWORD` para runtime.
+Detalhes operacionais: [docs/database/DATABASE-SETUP.md](docs/database/DATABASE-SETUP.md), [INTEGRITY-RULES.md](docs/database/INTEGRITY-RULES.md), [LOCAL-DATABASE.md](docs/database/LOCAL-DATABASE.md).
 
 ## Segurança do ambiente
 
@@ -161,45 +149,44 @@ O perfil `migration` usa credenciais separadas para Flyway. A API continua usand
 - Não use credenciais administrativas do Supabase como credenciais permanentes da aplicação.
 - O Supabase de desenvolvimento deve permanecer separado de qualquer futuro ambiente de produção.
 
+## Segurança e contrato HTTP
+
+- **Autenticação/sessão:** Spring Security stateful com `JSESSIONID`, timeout de inatividade de 30 minutos, `SessionRegistry` em memória. Limite de reautenticação sensível e invalidação de sessões em fluxos críticos (recuperação/encerramento) conforme implementação 2.8.6.
+- **CSRF:** `CookieCsrfTokenRepository` com cookie `XSRF-TOKEN` e header `X-XSRF-TOKEN`.
+- **CORS:** origens explícitas/canônicas via `CORS_ALLOWED_ORIGINS`; credenciais habilitadas; wildcard rejeitado.
+- **Erros:** Problem Details (RFC 9457) com `X-Request-Id`.
+- **Contrato:** OpenAPI 3.1 em [`docs/api/openapi.yaml`](../docs/api/openapi.yaml), validado por lint na CI. A presença de rota no contrato deve ser conferida contra código/testes.
+- **Isolamento:** professor resolvido pela sessão autenticada; recursos de outro professor não devem ser expostos.
+
+Limitações atuais do MVP: sessão/limitadores em memória pressupõem instância única; política final de cookies `Secure`/`SameSite`/`Domain`, HTTPS/proxy e CORS de produção dependem da topologia de hospedagem.
+
 ## PostgreSQL local (opcional)
 
-Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcional](docs/database/LOCAL-DATABASE.md). Essa configuração é individual e não é requisito para contribuir com o Backend.
+Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcional](docs/database/LOCAL-DATABASE.md). Configuração individual, não obrigatória.
 
 ## Estado do Backend
 
-Estado técnico de referência em 22/11/2026, após o merge da PR #28 na `main` (commit `612478a4e3ef0db03dee305a680f8c39ce29727b`), conforme evidências registradas no plano da Fase 2 e no histórico do repositório.
+Estado técnico de referência: `main` em `add5e1211b92a09274e22445cbc6f17eeaab74ed` (25/11/2026), após integração da Fase 2.8.6 (PR #47). Detalhamento em [IMPLEMENTATION-STATUS.md](../docs/development/IMPLEMENTATION-STATUS.md).
 
-Implementado:
+**Implementado (evidência em código/testes/PRs integradas):**
 
-- **Fundação compartilhada:** configuração Spring Boot 4.1.2/Java 21, Problem Details, validação, correlação por `X-Request-Id`, UUIDv7, Actuator e contrato de e-mail com envio após commit.
-- **Usuário/autenticação:** cadastro, verificação, login/logout, sessão, `/auth/me`, recuperação de senha, reenvio e aceite legal.
-- **Professor:** criação coordenada no cadastro, `GET /professor` e `PATCH /professor` (JSON Merge Patch, apenas campos permitidos pelo contrato).
-- **Alunos:** cadastro, consulta, filtros, edição, reativação, exportação CSV, anonimização, inativação com prévia e efeitos transversais, além do histórico de aulas.
-- **Financeiro:** planos (listar/criar/consultar/atualizar/encerrar), cobranças (listar/consultar/baixar/cancelar), geração mensal, geração de cobranças por aula e exportação CSV.
-- **Agenda:** criação/recorrência, consulta, edição, remarcação, cancelamento, status, prévias e histórico de aulas.
-- **Integração transversal:** Agenda ↔ Financeiro e inativação de aluno coordenada entre Aluno, Agenda e Financeiro, com transação, bloqueios e regras de preservação de cobranças.
-- **Testes:** CI #142 aprovada no HEAD validado da PR #28 (`23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad`), com PostgreSQL 17.11/Testcontainers: 207 testes, 0 falhas, 0 erros e 0 ignorados; validação OpenAPI aprovada (8 warnings `tag-description` preexistentes, não bloqueantes), conforme registro do plano da Fase 2.
+- **Fundação:** Spring Boot 4.1.2/Java 21, validação, Problem Details, `X-Request-Id`, UUIDv7, Actuator, e-mail pós-commit (`noop`/`resend`).
+- **Usuário/Auth:** cadastro, verificação, login/logout, `/auth/me`, recuperação/reenvio, aceite legal, sessão/CSRF/CORS, reautenticação sensível e endurecimento 2.8.6.
+- **Professor:** `GET/PATCH /professor`.
+- **Aluno:** cadastro, consulta/filtros, edição, reativação, inativação com prévia e efeitos transversais, histórico de aulas, exportação CSV e anonimização.
+- **Agenda:** criação/recorrência, consulta, edição, remarcação, cancelamento, status e prévias; integração transacional com Financeiro.
+- **Financeiro:** planos, cobranças, geração mensal/por aula, baixa, cancelamento, encerramento e exportação CSV.
+- **Página pública:** perfil/modalidades/publicação, consulta pública por slug, indicadores privados e eventos públicos de analytics.
+- **Conta do titular (RF44):** exportação e encerramento com coordenação transacional e invalidação de sessões.
+- **Fechamento 2.8.x:** PRs #42–#47 (concorrência/atomicidade/revisão funcional/OpenAPI/migrations/segurança).
 
-Ainda não implementado ou incompleto:
+**Pendências reais / dependentes de ambiente:**
 
-- **E-mail:** adaptador Resend implementado via API REST (`EMAIL_PROVIDER=resend`), com seleção por configuração, testes automatizados sem dependência de internet (mock HTTP, seleção/configuração com propriedades reais e `EmailDispatcher` após commit/rollback/falha sem reversão) e suíte backend verde em 22/11/2026 (228 testes, 0 falhas, 0 erros, 0 ignorados, PostgreSQL 17.11/Testcontainers). Entrega real validada em configuração local com `onboarding@resend.dev` (cadastro/verificação, recuperação e reenvio aceitos pela API; recebimento confirmado pelo usuário na caixa autorizada; confirmação de verificação concluída com HTTP 204). Pendências: secrets/configuração do ambiente hospedado, validação da CI no SHA final, revisão/integração por PR e validação hospedada quando configurada; envio a destinatários arbitrários depende de domínio próprio verificado no Resend. `EMAIL_PROVIDER=noop` desativa o envio; a chave real não deve ser versionada.
-- **Página pública:** perfil, modalidades, publicação, consulta pública por slug e analytics. Há apenas estrutura inicial de persistência/consulta de propriedade; os handlers HTTP ainda não existem.
-- **Conta do titular:** exportação de dados e encerramento da conta. As rotas estão no OpenAPI, mas não há implementação correspondente no Backend.
-- **Segurança para hospedagem:** definir origens CORS reais, política final de cookies `SameSite`/`Secure`/domínio e HTTPS conforme a topologia.
-- **Docker/CD:** Dockerfiles, Compose e pipeline de entrega ainda não foram implementados.
-
-### Banco de dados
-
-A cadeia Flyway versionada contém V1–V5. A última auditoria direta registrada do Supabase Dev (16/11/2026) confirmou V1–V4 aplicadas e com checksums coincidentes. A V5 está no repositório, mas permanece pendente de autorização explícita para aplicação no banco compartilhado. Não deduza o estado do banco apenas pela presença de migrations no Git.
-
-### Validação recente
-
-A execução Backend CI #142, no HEAD validado da PR #28 (`23c7b9e4d6b9afaecb709164c3dc1f4aedda89ad`), foi registrada como aprovada no plano da Fase 2: 207 testes, 0 falhas, 0 erros e 0 ignorados, com PostgreSQL 17.11/Testcontainers e validação OpenAPI aprovada. A validação de CI no SHA final desta rodada corretiva de QA ainda está pendente.
-
-Os logs registraram um aviso do Spring Framework sobre a classe interna `ClockTestConfig` em `AbstractAgendaIntegrationTest` ser ignorada como configuração padrão em alguns testes da Agenda. Não bloqueou a CI, mas merece revisão futura.
-
-A existência de rotas no contrato OpenAPI não significa que estejam implementadas. Consulte `docs/development/IMPLEMENTATION-STATUS.md` para o inventário detalhado.
+- Validação operacional de e-mail em ambiente hospedado com domínio/remetente verificados e credenciais seguras.
+- Configuração final de hospedagem: HTTPS, proxy, domínios, cookies e CORS de produção.
+- Docker, CD e deploy com aprovação manual (planejados, não implementados).
+- Validação ponta a ponta integrada com o Frontend quando as jornadas forem implementadas.
 
 ## Docker, CD e deploy
 
-Docker e CD continuam planejados e pendentes de implementação. A primeira implantação hospedada do Backend poderá ocorrer assim que estiver implementado, testado e preparado, independentemente da conclusão do Frontend, para apoiar testes, integração e apresentação. Essa primeira hospedagem não define a infraestrutura permanente. Para a apresentação final, o Compasso deverá estar implantado e validado como sistema integrado. A publicação permanece protegida por aprovação/acionamento manual; provedor e topologia ainda estão em aberto.
+Docker e CD continuam planejados e pendentes de implementação. A primeira implantação hospedada do Backend pode ocorrer quando estiver implementado, testado e preparado, sem definir infraestrutura permanente. A apresentação final exige sistema integrado implantado e validado. Não execute deploy nem altere infraestrutura compartilhada sem autorização explícita. Consulte [DEPLOYMENT-DOCKER-CD.md](../docs/development/DEPLOYMENT-DOCKER-CD.md).
