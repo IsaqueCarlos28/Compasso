@@ -187,6 +187,37 @@ Estado técnico de referência: `main` em `add5e1211b92a09274e22445cbc6f17eeaab7
 - Docker, CD e deploy com aprovação manual (planejados, não implementados).
 - Validação ponta a ponta integrada com o Frontend quando as jornadas forem implementadas.
 
-## Docker, CD e deploy
+## Docker (imagem do Backend)
 
-Docker e CD continuam planejados e pendentes de implementação. A primeira implantação hospedada do Backend pode ocorrer quando estiver implementado, testado e preparado, sem definir infraestrutura permanente. A apresentação final exige sistema integrado implantado e validado. Não execute deploy nem altere infraestrutura compartilhada sem autorização explícita. Consulte [DEPLOYMENT-DOCKER-CD.md](../docs/development/DEPLOYMENT-DOCKER-CD.md).
+Escopo 3.2: somente imagem Docker do Backend. Nao ha docker-compose, migrate em container nem Docker do Frontend.
+
+### Build
+Na raiz do repositorio:
+```powershell
+docker build -t compasso-backend:local -f backend/Dockerfile backend
+```
+
+### Executar (exemplo)
+Variaveis obrigatorias: DB_URL, DB_USERNAME, DB_PASSWORD, EMAIL_PROVIDER (ex.: noop), APP_PUBLIC_URL, CORS_ALLOWED_ORIGINS (canonico). Nao use localhost como host do DB dentro do container sem ajuste.
+```powershell
+docker run --rm -p 8080:8080 -e PORT=8080 -e DB_URL="jdbc:postgresql://HOST:5432/DB?sslmode=require" -e DB_USERNAME="USUARIO" -e DB_PASSWORD="SENHA" -e EMAIL_PROVIDER="noop" -e APP_PUBLIC_URL="http://localhost:5173" -e CORS_ALLOWED_ORIGINS="http://localhost:5173" --name compasso-backend compasso-backend:local
+```
+
+### Health
+- GET /actuator/health
+- GET /actuator/health/liveness
+- GET /actuator/health/readiness
+Sem HEALTHCHECK no Dockerfile (3.2); use os endpoints acima no orquestrador.
+
+### Logs/parar
+- docker logs -f compasso-backend
+- docker stop compasso-backend
+
+### Limitacoes 3.2
+- Flyway desabilitado por padrao; migrations nao executam automaticamente.
+- Perfil migration hoje sobe a aplicacao completa (nao comprovado terminar sozinho); estrategia em etapa posterior.
+- Sessoes em memoria; restart encerra sessoes.
+- ENTRYPOINT exec para sinais SIGTERM; sem server.shutdown gracioso configurado.
+
+## Docker, CD e deploy
+Imagem do Backend (3.2) disponivel. Compose, migrate em container, CD e deploy continuam pendentes. Nao fazer deploy sem autorizacao. Ver docs/development/DEPLOYMENT-DOCKER-CD.md.
