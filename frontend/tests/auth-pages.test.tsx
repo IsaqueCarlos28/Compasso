@@ -110,3 +110,108 @@ describe('Auth pages', () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/auth/register'))).toBe(false)
   })
 })
+
+describe('Login redirect', () => {
+  const AUTH_USER = {
+    id: '019b9f2d-0000-7000-8000-000000000001',
+    email: 'professor@exemplo.test',
+    emailVerificado: true,
+    termosAceitos: true,
+  }
+
+  it('preserves the originally requested protected route and returns after login', async () => {
+    const user = userEvent.setup()
+    let authenticated = false
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) {
+        return authenticated
+          ? new Response(JSON.stringify(AUTH_USER), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          : new Response(null, { status: 401 })
+      }
+      if (url.endsWith('/auth/login')) {
+        authenticated = true
+        return new Response(null, { status: 200 })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/perfil')
+    expect(await screen.findByRole('heading', { name: /entrar/i, level: 2 })).toBeInTheDocument()
+    expect(screen.getByText(/faça login para continuar/i)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/e-mail/i), 'professor@exemplo.test')
+    await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
+    await user.click(screen.getByRole('button', { name: /^entrar$/i }))
+
+    expect(
+      await screen.findByRole('heading', { name: /perfil do professor/i, level: 1 }),
+    ).toBeInTheDocument()
+  })
+
+  it('falls back to /app when login succeeds without an original route', async () => {
+    const user = userEvent.setup()
+    let authenticated = false
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) {
+        return authenticated
+          ? new Response(JSON.stringify(AUTH_USER), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          : new Response(null, { status: 401 })
+      }
+      if (url.endsWith('/auth/login')) {
+        authenticated = true
+        return new Response(null, { status: 200 })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/login')
+    await screen.findByRole('heading', { name: /entrar/i, level: 2 })
+    await user.type(screen.getByLabelText(/e-mail/i), 'professor@exemplo.test')
+    await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
+    await user.click(screen.getByRole('button', { name: /^entrar$/i }))
+
+    expect(
+      await screen.findByRole('heading', { name: /visão geral/i, level: 1 }),
+    ).toBeInTheDocument()
+  })
+
+  it('uses /app fallback when preserved destination is invalid', async () => {
+    const user = userEvent.setup()
+    let authenticated = false
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) {
+        return authenticated
+          ? new Response(JSON.stringify(AUTH_USER), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          : new Response(null, { status: 401 })
+      }
+      if (url.endsWith('/auth/login')) {
+        authenticated = true
+        return new Response(null, { status: 200 })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    const router = createMemoryRouter(routes, {
+      initialEntries: [{ pathname: '/login', state: { from: { pathname: '//evil.test' }, reason: 'auth-required' } }],
+    })
+    render(<App router={router} />)
+
+    await screen.findByRole('heading', { name: /entrar/i, level: 2 })
+    await user.type(screen.getByLabelText(/e-mail/i), 'professor@exemplo.test')
+    await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
+    await user.click(screen.getByRole('button', { name: /^entrar$/i }))
+
+    expect(
+      await screen.findByRole('heading', { name: /visão geral/i, level: 1 }),
+    ).toBeInTheDocument()
+  })
+})

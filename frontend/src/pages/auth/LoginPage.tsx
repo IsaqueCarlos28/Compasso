@@ -6,7 +6,35 @@ import { login } from '../../services/api/auth'
 import type { ApiError } from '../../types/api'
 
 interface LoginLocationState {
+  from?: unknown
   reason?: 'auth-required' | 'session-error'
+}
+
+interface SafeRedirectLocation {
+  pathname: string
+  search: string
+  hash: string
+}
+
+function getSafeRedirectLocation(from: unknown): SafeRedirectLocation | null {
+  if (!from || typeof from !== 'object') return null
+  const candidate = from as { pathname?: unknown; search?: unknown; hash?: unknown }
+  if (typeof candidate.pathname !== 'string') return null
+
+  const pathname = candidate.pathname
+  if (!pathname.startsWith('/') || pathname.startsWith('//')) return null
+  if (pathname.includes('\\')) return null
+
+  const search = typeof candidate.search === 'string' ? candidate.search : ''
+  const hash = typeof candidate.hash === 'string' ? candidate.hash : ''
+  if (search && !search.startsWith('?')) return null
+  if (hash && !hash.startsWith('#')) return null
+
+  return { pathname, search, hash }
+}
+
+function toRedirectPath(location: SafeRedirectLocation) {
+  return `${location.pathname}${location.search}${location.hash}`
 }
 
 function getLoginErrorMessage(error: unknown) {
@@ -32,6 +60,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const { refresh } = useSession()
   const state = location.state as LoginLocationState | null
+  const safeRedirect = getSafeRedirectLocation(state?.from)
+  const redirectPath = safeRedirect ? toRedirectPath(safeRedirect) : '/app'
   const sessionMessage =
     state?.reason === 'session-error'
       ? 'Sua sessão expirou ou não pôde ser validada. Faça login novamente.'
@@ -55,10 +85,13 @@ export function LoginPage() {
       await login({ email: email.trim(), senha })
       const user = await refresh()
       if (user && !user.termosAceitos) {
-        navigate('/app/aceite-legal', { replace: true })
+        navigate('/app/aceite-legal', {
+          replace: true,
+          state: safeRedirect ? { from: safeRedirect } : undefined,
+        })
         return
       }
-      navigate('/app', { replace: true })
+      navigate(redirectPath, { replace: true })
     } catch (err) {
       const apiError = err as ApiError
       if (apiError?.status === 403) setUnverified(true)

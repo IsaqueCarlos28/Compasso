@@ -1,10 +1,31 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Button, Card, Notice } from '../../components/ui'
 import { CURRENT_PRIVACY_POLICY_VERSION, CURRENT_TERMS_VERSION } from '../../content/legal/versions'
 import { acceptLegalDocuments } from '../../services/api/legal'
 import type { ApiError } from '../../types/api'
 import { useSession } from '../../app/providers/sessionContext'
+
+interface LegalAcceptanceLocationState {
+  from?: unknown
+}
+
+function getSafeRedirectPath(from: unknown): string | null {
+  if (!from || typeof from !== 'object') return null
+  const candidate = from as { pathname?: unknown; search?: unknown; hash?: unknown }
+  if (typeof candidate.pathname !== 'string') return null
+
+  const pathname = candidate.pathname
+  if (!pathname.startsWith('/') || pathname.startsWith('//')) return null
+  if (pathname.includes('\\')) return null
+
+  const search = typeof candidate.search === 'string' ? candidate.search : ''
+  const hash = typeof candidate.hash === 'string' ? candidate.hash : ''
+  if (search && !search.startsWith('?')) return null
+  if (hash && !hash.startsWith('#')) return null
+
+  return `${pathname}${search}${hash}`
+}
 
 function getErrorMessage(error: unknown) {
   const apiError = error as ApiError
@@ -17,13 +38,16 @@ function getErrorMessage(error: unknown) {
 
 export function LegalAcceptancePage() {
   const { user, refresh } = useSession()
+  const location = useLocation()
   const navigate = useNavigate()
+  const state = location.state as LegalAcceptanceLocationState | null
+  const redirectPath = getSafeRedirectPath(state?.from) ?? '/app'
   const [accepted, setAccepted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   if (user?.termosAceitos) {
-    return <Navigate to="/app" replace />
+    return <Navigate to={redirectPath} replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -38,7 +62,7 @@ export function LegalAcceptancePage() {
         politicaVersao: CURRENT_PRIVACY_POLICY_VERSION,
       })
       await refresh()
-      navigate('/app', { replace: true })
+      navigate(redirectPath, { replace: true })
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
