@@ -331,6 +331,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Professor' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
   /alunos:
@@ -414,6 +415,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Aluno' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -709,6 +711,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Aula' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -813,6 +816,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Aula' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -884,6 +888,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Plano' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -1593,6 +1598,13 @@ components:
       headers:
         X-Request-Id: { schema: { type: string, format: uuid } }
         Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: Tipo de mídia da requisição não suportado.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

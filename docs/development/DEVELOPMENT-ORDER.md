@@ -40,7 +40,7 @@ A sequência de execução acordada para as próximas atividades é:
 1. **Docker Backend 3.2 — concluído:** PR #50 integrada à `main`; imagem e container local validados.
 2. **CD de publicação GHCR — concluída:** PR #52 integrada e primeira publicação/pull/execução local confirmados.
 3. **Compose incremental — concluído:** `compose.yaml` validado localmente pelo responsável do projeto com Backend + Supabase externo; não inclui Frontend, PostgreSQL local ou migrations automáticas.
-4. **Correções da auditoria — PR #55:** AUD-01 e AUD-03 corrigidos, documentados e validados por `verify` (465 testes); após integração, executar regressão E2E abrangente antes do deploy hospedado.
+4. **Correções da auditoria — PR #55 e follow-up 26/11/2026:** AUD-01/AUD-03 corrigidos na PR #55 (465 testes). Follow-up 26/11/2026 identificou AUD-E2E26-01 (415 em PATCH com `application/json`) e AUD-E2E26-02 (BOM CSV aluno; investigado, sem alteração por estar alinhado à SPEC). AUD-E2E26-01 tratado na PR dedicada `fix/audit-patch-media-type-csv`; após integração, executar regressão E2E abrangente antes do deploy hospedado.
 5. **Frontend no Compose — etapa futura:** adicionar o serviço quando sua imagem/Dockerfile e as variáveis de integração estiverem definidos.
 6. **Deploy hospedado — pendente:** definir provedor/topologia, secrets, smoke tests e rollback. O deploy depende da regressão funcional, revisão de segurança e autorização humana explícita; produção exige aprovação explícita.
 
@@ -55,7 +55,7 @@ Essa priorização não significa que os achados estejam aceitos, resolvidos ou 
 - `application` não precisa ser construído como uma camada completa antecipadamente. Criar os casos de uso quando houver operação transversal real.
 - Página pública pode avançar em paralelo com financeiro/agenda após professor e decisões do perfil estarem estáveis, respeitando as dependências.
 - Exportações e encerramento de conta exigem integração dos módulos e devem ser validados como fluxos ponta a ponta.
-- A sequência imediata acima é uma priorização pós-auditoria: Docker, publicação GHCR e validação local do Compose já estão concluídos; A regressão E2E abrangente e as demais pendências de segurança/cobertura devem ser concluídas antes do deploy hospedado; AUD-01/AUD-03 estão tratados na PR #55. O deploy de produção continua condicionado à regressão funcional, revisão de segurança e autorização humana explícita.
+- A sequência imediata acima é uma priorização pós-auditoria: Docker, publicação GHCR e validação local do Compose já estão concluídos; a regressão E2E abrangente e as demais pendências de segurança/cobertura devem ser concluídas antes do deploy hospedado. AUD-01/AUD-03 foram tratados na PR #55; AUD-E2E26-01/AUD-E2E26-02 foram tratados/investigados no follow-up 26/11/2026. O deploy de produção continua condicionado à regressão funcional, revisão de segurança e autorização humana explícita.
 
 ## Critério de conclusão de cada etapa
 

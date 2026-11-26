@@ -19,7 +19,7 @@
 | Financeiro | Implementada | Planos, cobranças, geração mensal, geração/ajuste/cancelamento por aula, baixa, cancelamento, encerramento e exportação CSV. |
 | Integração transversal | Implementada nos fluxos definidos | Coordenação em `application` com transações atômicas e ordem de locks para casos Aluno/Agenda/Financeiro/RF44. |
 | Página pública | Implementada | Perfil/modalidades/publicação, consulta pública por slug, indicadores privados e eventos públicos de analytics. |
-| Conta do titular (RF44) | Implementada | Exportação e encerramento implementados. AUD-01 (encerramento de plano com `inicioEm` futuro) e AUD-03 (classificação segura de violações de integridade) foram corrigidos na PR #55 e validados por testes automatizados. A regra de encerramento imediato de planos futuros está explicitada na SPEC do Financeiro. A regressão E2E abrangente permanece pendente. Ver [relatório e pendências](../testing/E2E-AUDIT-2026-11-25.md). |
+| Conta do titular (RF44) | Implementada | Exportação e encerramento implementados. AUD-01/AUD-03 corrigidos na PR #55. Follow-up E2E 26/11/2026 revalidou AUD-01 no escopo exercitado e identificou AUD-E2E26-01/AUD-E2E26-02; AUD-E2E26-01 tratado na PR dedicada (`fix/audit-patch-media-type-csv`) e AUD-E2E26-02 investigado sem alteração de comportamento. Regressão E2E abrangente permanece pendente. Ver [E2E 25/11](../testing/E2E-AUDIT-2026-11-25.md) e [E2E 26/11](../testing/E2E-AUDIT-2026-11-26.md). |
 | E-mail | Implementado por adaptador; operação depende de ambiente | Contrato `EmailSender`/dispatcher pós-commit; `noop` e `resend` por configuração. Entrega real depende de credenciais, domínio/remetente verificado e configuração do ambiente. |
 | Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, cliente HTTP, testes e CI. Jornadas funcionais do MVP ainda não implementadas. |
 | Docker | Implementado para o Backend | Dockerfile multi-stage, `.dockerignore`, build e execução local validados; imagem publicada no GHCR e execução local da imagem publicada confirmada pelo usuário. |
@@ -70,13 +70,14 @@
 - **Docker PR #50:** CI Backend concluída com sucesso no commit `63dc8d917e7a6a555e61c711c9ccda7c0fea471a`; PR integrada em `main` pelo commit `237093a210f3865729ff4917f7281899cb2a2d71`.
 - **GHCR PR #52:** publicação automática da imagem validada no run `45728149856`; pull e execução local da imagem `ghcr.io/isaquecarlos28/compasso-backend:main` confirmados pelo usuário. Digest registrado na documentação de Docker/CD.
 - **Compose:** `compose.yaml` validado localmente pelo responsável do projeto (Backend + Supabase externo, sem PostgreSQL local, sem Frontend, sem migrations automáticas).
-- **Auditoria E2E 25/11/2026:** 48/48 operações do OpenAPI chamadas; resultado global NÃO APROVADO integralmente. Ver relatório [E2E-AUDIT-2026-11-25.md](../testing/E2E-AUDIT-2026-11-25.md).
+- **Auditoria E2E 25/11/2026:** 48/48 operações do OpenAPI chamadas; resultado global NÃO APROVADO integralmente. Ver [E2E-AUDIT-2026-11-25.md](../testing/E2E-AUDIT-2026-11-25.md).
+- **Auditoria E2E 26/11/2026 (follow-up):** revalidação parcial em runtime com conta de teste controlada; recuperação de senha real, matriz temporal/financeira parcial e encerramento de conta E2E com plano futuro executados. Achados AUD-E2E26-01 (415 em PATCH com `application/json`, tratado na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno, alinhado à SPEC; sem alteração). IDOR cross-tenant e rate limiting volumétrico permanecem pendentes. Ver [E2E-AUDIT-2026-11-26.md](../testing/E2E-AUDIT-2026-11-26.md).
 
 ## 6. Pendências reais
 
 | Área | Pendência | Tipo |
 |---|---|---|
-| Auditoria E2E | AUD-01 (encerramento imediato de planos com `inicioEm` futuro) e AUD-03 (mapeamento restrito de violações de integridade conhecidas; violações desconhecidas retornam 500 seguro) foram corrigidos na PR #55 e validados por 465 testes automatizados, sem falhas, erros ou ignorados. A regressão E2E abrangente continua pendente. AUD-02, AUD-04 e AUD-05 já possuem resolução/conferência documentada. | Funcional |
+| Auditoria E2E | AUD-01/AUD-03 corrigidos na PR #55. Follow-up 26/11/2026: AUD-E2E26-01 (PATCH `application/json` retornava 500; corrigido para 415 Problem Details na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno investigado; comportamento alinhado às specs, sem alteração). Regressǜo E2E abrangente continua pendente. AUD-02, AUD-04 e AUD-05 permanecem com resolução/conferência documentada. | Funcional |
 | Segurança E2E | Executar IDOR cross-tenant com dois titulares de teste e avaliar rate limiting de forma controlada. Revalidar a obtenção de CSRF por cliente anônimo em um teste de integração cliente-servidor, se esse cliente for implementado. | Segurança |
 | Autenticação E2E | Concluir verificação de e-mail e recuperação de senha com tokens reais em ambiente de teste. | Testes/ambiente |
 | Regressão E2E | Completar matriz temporal de status de aula e inspeção segura do conteúdo CSV; repetir auditoria após correções. | Qualidade |

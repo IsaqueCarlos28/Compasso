@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -289,6 +290,39 @@ class AlunoOperacoesApiTest extends AbstractApiIntegrationTest {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
         return conta;
+    }
+
+    @Test
+    void patchComMergePatchFuncionaEApplicationJsonRetorna415() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode criado = criarAluno(conta, alunoAdulto("Ana Souza"));
+        String caminho = CAMINHO + "/" + criado.get("id").asText();
+
+        patchJson(caminho, Map.of("nome", "Ana Souza Editada"), conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Ana Souza Editada"));
+
+        MvcResult resultado = mockMvc.perform(patch(caminho)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("nome", "Nome Ignorado")))
+                .cookie(new Cookie("XSRF-TOKEN", conta.csrf().token()))
+                .header("X-XSRF-TOKEN", conta.csrf().token())
+                .session(conta.sessao()))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().exists("X-Request-Id"))
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andReturn();
+
+        JsonNode problema = json(resultado);
+        assertThat(problema.get("status").asInt()).isEqualTo(415);
+        assertThat(problema.get("code").asText()).isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+        assertThat(problema.get("title").asText()).isEqualTo("Tipo de mídia não suportado");
+        assertThat(problema.get("detail").asText()).isEqualTo("O tipo de mídia da requisição não é suportado.");
+        assertThat(problema.get("requestId").asText()).isNotBlank();
+        assertThat(resultado.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("HttpMediaTypeNotSupportedException")
+                .doesNotContain("stackTrace")
+                .doesNotContain("org.springframework");
     }
 
     private Map<String, Object> alunoAdulto(String nome) {

@@ -13,6 +13,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -101,6 +102,17 @@ public class GlobalExceptionHandler {
                 "O tipo de mídia solicitado não é suportado por este recurso.", List.of());
 
         return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).body(problema);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ProblemDetail> tratarMidiaNaoSuportada(HttpMediaTypeNotSupportedException ex,
+            HttpServletRequest request) {
+        ProblemDetail problema = ProblemDetailFactory.criar(request, HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                ErrorCodes.UNSUPPORTED_MEDIA_TYPE,
+                ProblemDetailFactory.tituloDe(HttpStatus.UNSUPPORTED_MEDIA_TYPE),
+                "O tipo de mídia da requisição não é suportado.", List.of());
+
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(problema);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
