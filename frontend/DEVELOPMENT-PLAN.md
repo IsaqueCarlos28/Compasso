@@ -2,10 +2,10 @@
 
 > **Status:** planejamento operacional inicial, sujeito à revisão após cada entrega integrada.  
 > **Data de referência:** 26/11/2026.  
-> **Atualização de escopo (26/11/2026):** Frente A integrada pela PR #56; Frente C concluiu C1–C4 pelas PRs #36–#40. A C5 foi delimitada exclusivamente a Analytics, sem integração financeira adicional. O histórico e o detalhamento vigente da Frente C estão nas seções 4, 5 e 12.  
+> **Atualização de escopo (26/11/2026):** Frente A integrada pela PR #56; Frente C concluiu C1–C5 pelas PRs #36–#40 e #59 (C5 Analytics integrada na `main` pelo merge `296c55b2f572ee8b6f66f5000d8ebcdc8011fde5`). C6 executada como auditoria QA integrada de Agenda/Analytics na branch `qa/frontend-agenda-c6`, com ressalvas por limitações de ambiente backend/E2E real. O histórico e o detalhamento vigente da Frente C estão nas seções 4, 5 e 12.  
 > **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.  
 > **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.  
-> **Equipe:** Isaque Carlos, Caue Rodrigues e Lise Hevellin Fliess Chaves.  
+> **Equipe:** Isaque Carlos, Caue Rodrigues e Lise Hevellin Fliess Chaves.
 >
 > Este documento organiza dependências e paralelismo. Não substitui requisitos, regras de negócio, decisões aprovadas, inventário de telas, sitemap, SPECs ou contrato OpenAPI. Não presume que rotas descritas no contrato estejam implementadas no Backend.
 
@@ -20,6 +20,7 @@ A implementação deve refletir o MVP vigente e os fluxos definidos pela equipe.
 3. **Estado real:** código integrado à `main`, PRs e CI no SHA exato. SPEC/OpenAPI descrevem o comportamento contratado, não provam que um endpoint está implementado.
 
 Links principais:
+
 - [Inventário de telas UX01](https://app.notion.com/p/405f51667c7c81acba73de2862e8eef6)
 - [Sitemap e fluxos UX02](https://app.notion.com/p/405f51667c7c818a9915f4ae49201453)
 - [Jornadas funcionais do Frontend](https://app.notion.com/p/41bf51667c7c81428c13debd13d19873)
@@ -35,6 +36,7 @@ Links principais:
 A PR #31 integra a fundação visual e o shell administrativo. Após a aprovação do CI informada pela equipe, a PR ainda precisa ser integrada à `main` antes de ser considerada base comum de desenvolvimento.
 
 Na branch da PR #31, a fundação inclui:
+
 - React 19.3.1, TypeScript 5.9 com `strict: true`, Vite 8.3.8.
 - Tailwind CSS 4.3.3, tokens visuais e temas claro/escuro.
 - Componentes compartilhados iniciais: Button, Input, Card, Badge, Notice, Table e ThemeToggle.
@@ -48,6 +50,7 @@ Na branch da PR #31, a fundação inclui:
 ### 2.2 Estrutura existente
 
 Na branch da PR #31, a estrutura observada inclui:
+
 - `src/App.tsx`
 - `src/main.tsx`
 - `src/components/layout/`
@@ -64,23 +67,24 @@ Ainda não há roteamento funcional, páginas de domínio, serviços específico
 
 Estado conferido nos registros de PRs e no plano operacional da Fase 2, atualizado em 23/11/2026:
 
-| Área | Estado para planejamento do Frontend | Consequência |
-|---|---|---|
-| Autenticação e sessão | Endpoints de cadastro, verificação, login/logout, sessão e recuperação estão no contrato e possuem implementação anterior. PR #29 integrou o adaptador Resend, mas configuração de secrets/hospedagem e validações externas ainda aparecem como pendências no plano Backend. | A UI pode ser desenvolvida; validar entrega real de e-mail no ambiente escolhido antes de considerar o fluxo operacional fechado. |
-| Professor | `GET /professor` e `PATCH /professor` implementados (PR #28). | Pode integrar leitura e edição cadastral. |
-| Alunos | CRUD, busca, histórico, inativação/reativação, exportação e anonimização implementados nas entregas anteriores. | Pode integrar o módulo de alunos; conferir SPEC e contrato para cada operação. |
-| Agenda | Criação, recorrência, consulta, edição, remarcação, cancelamento e status implementados (PR #22), com integração financeira; inativação transversal consolidada na PR #24. | Pode desenvolver e integrar a agenda. |
-| Financeiro | Planos, cobranças, baixa, cancelamento e exportação mensal implementados. | Pode desenvolver e integrar o financeiro. |
-| Página pública | Perfil administrativo, publicação e consulta pública implementados pela PR #30. | Pode desenvolver editor, prévia local, publicação e página pública. |
-| Analytics | Analytics anônimo implementado pela PR #33. | Pode desenvolver painel de indicadores e prévia na Agenda. |
-| Exportação da conta | `POST /account/exportacao` implementado pela PR #32. | Pode desenvolver o download/feedback de exportação. |
-| Encerramento da conta | Fase 2.7 do Backend permanece pendente de revisão das regras de retenção e implementação de `POST /account/encerramento`. | A interface pode ser especificada e construída com estados isolados, mas integração real depende do endpoint e das decisões normativas concluídas. |
+| Área                  | Estado para planejamento do Frontend                                                                                                                                                                                                                                         | Consequência                                                                                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Autenticação e sessão | Endpoints de cadastro, verificação, login/logout, sessão e recuperação estão no contrato e possuem implementação anterior. PR #29 integrou o adaptador Resend, mas configuração de secrets/hospedagem e validações externas ainda aparecem como pendências no plano Backend. | A UI pode ser desenvolvida; validar entrega real de e-mail no ambiente escolhido antes de considerar o fluxo operacional fechado.                  |
+| Professor             | `GET /professor` e `PATCH /professor` implementados (PR #28).                                                                                                                                                                                                                | Pode integrar leitura e edição cadastral.                                                                                                          |
+| Alunos                | CRUD, busca, histórico, inativação/reativação, exportação e anonimização implementados nas entregas anteriores.                                                                                                                                                              | Pode integrar o módulo de alunos; conferir SPEC e contrato para cada operação.                                                                     |
+| Agenda                | Criação, recorrência, consulta, edição, remarcação, cancelamento e status implementados (PR #22), com integração financeira; inativação transversal consolidada na PR #24.                                                                                                   | Pode desenvolver e integrar a agenda.                                                                                                              |
+| Financeiro            | Planos, cobranças, baixa, cancelamento e exportação mensal implementados.                                                                                                                                                                                                    | Pode desenvolver e integrar o financeiro.                                                                                                          |
+| Página pública        | Perfil administrativo, publicação e consulta pública implementados pela PR #30.                                                                                                                                                                                              | Pode desenvolver editor, prévia local, publicação e página pública.                                                                                |
+| Analytics             | Analytics anônimo implementado pela PR #33.                                                                                                                                                                                                                                  | Pode desenvolver painel de indicadores e prévia na Agenda.                                                                                         |
+| Exportação da conta   | `POST /account/exportacao` implementado pela PR #32.                                                                                                                                                                                                                         | Pode desenvolver o download/feedback de exportação.                                                                                                |
+| Encerramento da conta | Fase 2.7 do Backend permanece pendente de revisão das regras de retenção e implementação de `POST /account/encerramento`.                                                                                                                                                    | A interface pode ser especificada e construída com estados isolados, mas integração real depende do endpoint e das decisões normativas concluídas. |
 
 **Atenção à atualidade documental:** `docs/development/IMPLEMENTATION-STATUS.md` ainda registra uma fotografia de 21/11 e não incorpora integralmente as PRs #28–#34. Para o Backend, usar o plano da Fase 2 e verificar PRs/código atuais antes de declarar uma dependência pronta. Atualizar a fotografia técnica central em uma tarefa documental própria; este arquivo não a substitui.
 
 ### 2.4 Contrato e cliente HTTP
 
 O OpenAPI atual contém rotas para:
+
 - `/auth/*`, `/account/exportacao`, `/account/encerramento`, `/legal/acceptances`;
 - `/professor`;
 - `/alunos/*`, `/aulas/*`;
@@ -88,6 +92,7 @@ O OpenAPI atual contém rotas para:
 - `/publico/*`.
 
 O cliente HTTP existente:
+
 - usa `/api/v1` por padrão;
 - envia `credentials: 'include'`;
 - adiciona `X-XSRF-TOKEN` quando o cookie `XSRF-TOKEN` estiver disponível;
@@ -118,6 +123,7 @@ Os nomes abaixo identificam os três participantes e a frente principal sugerida
 **Responsabilidade principal:** fluxos de identidade e estrutura de navegação, perfil do professor e experiência pública.
 
 Escopo:
+
 - Roteamento e composição do App com AdminLayout.
 - Guardas de rotas privadas, sessão e tratamento de sessão expirada.
 - Cadastro, verificação de e-mail, login, logout e recuperação de senha.
@@ -128,18 +134,21 @@ Escopo:
 - Responsividade, estados vazios/erro/carregamento e testes desses fluxos.
 
 Telas UX01:
+
 - P01–P08, P10;
 - P33–P36, P40–P41;
 - V01–V04;
 - componentes globais de navegação e sessão que forem compartilhados.
 
 Dependências:
+
 - PR #31 integrada para usar o shell e componentes compartilhados.
 - Contrato de autenticação, professor e página pública conferido.
 - O endpoint de publicação e consulta pública depende do Backend PR #30; verificar o estado integrado na base.
 - Configuração real de e-mail/URL pública depende do ambiente Backend e não deve ser simulada como entrega operacional.
 
 Limites de propriedade:
+
 - A Frente A mantém a composição de rotas e o layout global.
 - Não deve implementar as telas de alunos, agenda ou financeiro.
 - Não deve criar Providers globais preventivamente; criar somente quando sessão/identidade realmente precisarem ser compartilhadas.
@@ -149,6 +158,7 @@ Limites de propriedade:
 **Responsabilidade principal:** gestão de alunos e ciclo financeiro administrativo.
 
 Escopo:
+
 - Lista, busca e estados vazios de alunos.
 - Cadastro, ficha e edição de aluno.
 - Histórico de aulas na ficha.
@@ -160,11 +170,13 @@ Escopo:
 - Lista de cobranças pendentes/em atraso, baixa, cancelamento e exportação mensal CSV.
 
 Telas UX01:
+
 - P11–P19, P49;
 - P28–P32, P50;
 - G10 (selo de situação da cobrança), em coordenação com a biblioteca UI.
 
 Dependências:
+
 - PR #31 integrada para componentes e padrões visuais.
 - Contrato/SPEC de aluno e financeiro.
 - Agenda backend já implementada; histórico de aulas e relações precisam ser conferidos no contrato.
@@ -172,6 +184,7 @@ Dependências:
 - Não tratar exportação mensal RF42 como equivalente à exportação da conta RF44.
 
 Limites de propriedade:
+
 - A Frente B é dona das páginas/serviços de aluno e financeiro.
 - Não deve alterar AdminLayout, roteamento global ou o cliente HTTP central sem coordenação.
 - Pode propor componentes reutilizáveis, mas a inclusão na biblioteca compartilhada deve ser revisada em conjunto.
@@ -181,6 +194,7 @@ Limites de propriedade:
 **Responsabilidade principal:** conteúdo e implementação interna da Agenda, operações de aula e indicadores de Analytics apresentados no contexto da Agenda.
 
 **Entregas já integradas:**
+
 - **C1 — Estrutura e visualização:** PR #36.
 - **C2 — Consulta e detalhes:** PR #37; correções de formatação pela PR #38.
 - **C3 — Criação e recorrência:** PR #39.
@@ -188,17 +202,20 @@ Limites de propriedade:
 - As entregas C1–C4 permanecem concluídas; não devem ser reabertas como escopo da C5.
 
 **Escopo remanescente:**
+
 - **C5 — Analytics:** consumir o endpoint real `GET /api/v1/publico/indicadores` e apresentar exclusivamente os três indicadores agregados da página pública: total de visitas, total de cliques no CTA de WhatsApp e taxa de conversão (cliques em relação às visitas, em percentual).
 - Tratar estados de carregamento, erro, falha de comunicação e ausência de dados/valores zero; apresentar os dados de forma compreensível e acessível.
 - Cobrir a C5 com testes da integração e da apresentação dos indicadores (sucesso, erro/falha de comunicação, indisponibilidade e ausência de dados/zero, conforme aplicável).
 - **C6 — QA integrado:** regressão abrangente da Agenda e Analytics, testes E2E dos fluxos e operações relevantes, responsividade, acessibilidade e verificação de integração com o shell/Backend.
 
 **Telas UX01:**
+
 - P21–P27 (Agenda);
 - P42 (Indicadores da página pública);
 - parte do G01 referente ao conteúdo inicial da Agenda. A prévia de G01 é composta por indicadores de domínios diferentes: visitas/cliques pertencem a Analytics; total recebido e cobranças em atraso pertencem ao Financeiro. Essa composição visual não transfere os indicadores financeiros para a C5.
 
 **Dependências e contrato de Analytics:**
+
 - Shell e rota canônica `/agenda` integrados pela PR #56; a Agenda é renderizada pelo contrato público `features/agenda/index.ts`.
 - C1–C4 integradas pelas PRs #36–#40.
 - Consultar `GET /api/v1/publico/indicadores` autenticado. O contrato retorna `totalVisitas`, `totalCliques` e `taxaConversao`.
@@ -208,10 +225,12 @@ Limites de propriedade:
 - Não duplicar cálculo ou regras do Backend; conferir OpenAPI e SPEC antes de integrar.
 
 **Exclusões explícitas da C5:**
+
 - Não implementar receita/total recebido, cobranças pendentes ou em atraso, indicadores financeiros, agregações financeiras ou novos endpoints/serviços de integração com Financeiro.
 - Esses dados continuam pertencendo ao domínio Financeiro (RF23–RF25). A eventual prévia financeira de G01 é uma necessidade separada do resumo de Analytics e não é critério de conclusão da C5.
 
 **Limites de propriedade:**
+
 - A Frente C é dona do conteúdo e dos serviços internos de Agenda/Analytics.
 - Não implementar telas de gestão financeira nem ficha de aluno; consumir somente contratos necessários à Agenda.
 - Não editar `App.tsx`, `main.tsx`, layouts globais, roteamento ou navegação da Frente A, salvo coordenação explícita.
@@ -226,6 +245,7 @@ As frentes de Frontend implementam interfaces, fluxos e integrações específic
 **Pré-condição para as três frentes:** integrar a PR #31 à `main`, atualizar as branches de trabalho a partir da nova base e confirmar CI verde no commit integrado.
 
 Atividades compartilhadas:
+
 - Conferir `frontend/AGENTS.md`, `README.md`, OpenAPI, SPECs e UX01/UX02.
 - Definir convenções de rotas, organização das páginas, serviços por domínio, nomes de tipos e estratégia de testes.
 - Criar uma estrutura mínima de roteamento somente quando o mapa de rotas for confirmado.
@@ -238,12 +258,13 @@ Atividades compartilhadas:
 
 ### Etapa 1 — Primeiras jornadas verticais (três frentes em paralelo)
 
-| Frente A — Acesso e perfil | Frente B — Alunos e financeiro | Frente C — Agenda e indicadores |
-|---|---|---|
+| Frente A — Acesso e perfil                                                                                                          | Frente B — Alunos e financeiro                                                               | Frente C — Agenda e indicadores                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Roteamento básico, sessão, cadastro, verificação, login/logout, recuperação e aceite legal; consulta/edição cadastral do professor. | Lista/busca, cadastro, ficha e edição de aluno; primeira fatia de planos/cobranças do aluno. | Agenda diária/semanal, consulta de aulas, detalhe e criação de aula; prévia de recorrência conforme contrato. |
-| Resultado: professor consegue autenticar e chegar ao shell privado; perfil cadastral é consultável/editável. | Resultado: professor consegue manter alunos e consultar seu contexto financeiro básico. | Resultado: professor consegue consultar a agenda e criar aulas conforme o contrato. |
+| Resultado: professor consegue autenticar e chegar ao shell privado; perfil cadastral é consultável/editável.                        | Resultado: professor consegue manter alunos e consultar seu contexto financeiro básico.      | Resultado: professor consegue consultar a agenda e criar aulas conforme o contrato.                           |
 
 **Dependências e ordem interna:**
+
 - A autenticação e a proteção das rotas são a base para as áreas privadas; as demais frentes podem adiantar telas com mocks contratuais, mas a integração real depende da sessão.
 - A ficha de aluno deve definir o ponto de entrada para histórico e cobranças sem duplicar telas.
 - Agenda pode desenvolver consulta/layout enquanto a ficha de aluno evolui; a integração de criação exige aluno selecionável e contrato financeiro disponível.
@@ -251,12 +272,13 @@ Atividades compartilhadas:
 
 ### Etapa 2 — Operações completas e fluxos transversais (três frentes em paralelo)
 
-| Frente A — Página pública | Frente B — Privacidade e financeiro completo | Frente C — Agenda completa e indicadores |
-|---|---|---|
+| Frente A — Página pública                                                                                                             | Frente B — Privacidade e financeiro completo                                                                                                          | Frente C — Agenda completa e indicadores                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Editor do perfil público, modalidades, contatos, valores opcionais, prévia local, publicação, página pública por slug e CTA WhatsApp. | Histórico de aulas na ficha, inativação/reativação, exportação/anonimização de aluno; visão financeira mensal, pendências, baixa, cancelamento e CSV. | C4: edição/remarcação/reposição, cancelamento e status dada/falta. C5: somente indicadores de Analytics (visitas, cliques WhatsApp e taxa de conversão), sem dados financeiros. |
-| Resultado: conteúdo publicado é refletido na página pública; rejeitar/sair da prévia não altera o conteúdo publicado. | Resultado: operações de aluno/financeiro respeitam os efeitos transversais do Backend e estados históricos. | Resultado: ciclo de aula e indicadores funcionam sem duplicar regras financeiras ou de analytics. |
+| Resultado: conteúdo publicado é refletido na página pública; rejeitar/sair da prévia não altera o conteúdo publicado.                 | Resultado: operações de aluno/financeiro respeitam os efeitos transversais do Backend e estados históricos.                                           | Resultado: ciclo de aula e indicadores funcionam sem duplicar regras financeiras ou de analytics.                                                                               |
 
 **Dependências:**
+
 - A página pública depende da consulta e publicação autenticadas, da consulta pública por slug e dos schemas atualizados da PR #30.
 - A exibição de valores segue D-012/RN32 e a D-015: a configuração controla a exposição pública; o editor autenticado deve preservar e recuperar os preços persistidos mesmo quando a exibição pública estiver desligada. Não apagar preços ao desativar a exibição.
 - Analytics depende de `GET /api/v1/publico/indicadores`. A C5 consome somente total de visitas, total de cliques no CTA de WhatsApp e taxa de conversão; não criar tracking individual, cookies ou coleta de IP. RF30 (filtro por período) é M3.
@@ -268,12 +290,14 @@ Atividades compartilhadas:
 ### Etapa 3 — Conta, configurações e fechamento de jornadas (paralelo condicionado)
 
 Atividades que podem avançar em paralelo:
+
 - **Frente A:** documentos públicos/legais, estados de sessão expirada, menu da conta e logout integrado.
 - **Frente B:** configurações da conta, tema, exportação da conta (RF44), apresentação do CSV e estados de erro/download.
 - **Frente C — C5:** consumir `GET /api/v1/publico/indicadores` e apresentar exclusivamente os três indicadores de Analytics (visitas, cliques no CTA de WhatsApp e taxa de conversão), com estados de carregamento, erro/falha de comunicação e ausência de dados/zero, além de testes da integração/apresentação. Não incluir receita, cobranças ou integração financeira adicional.
 - **Frente C — C6:** executar QA integrado e regressão abrangente da Agenda/Analytics, incluindo fluxos de aula, responsividade, acessibilidade e integração com o shell.
 
 **Encerramento da conta (P46/RF44):**
+
 - A interface pode ter wireframe, componentes de confirmação, resumo e estados preparados.
 - A integração HTTP final fica bloqueada até a Fase 2.7 do Backend concluir a revisão normativa de retenção/anonimização, implementar `POST /account/encerramento`, invalidar sessão e solicitar e-mail de confirmação.
 - Não inventar a lista de dados retidos/excluídos, não simular sucesso e não liberar um botão que execute um fluxo incompleto.
@@ -282,6 +306,7 @@ Atividades que podem avançar em paralelo:
 ### Etapa 4 — Integração ponta a ponta (sequencial, com correções paralelas)
 
 Após as três frentes entregarem suas jornadas principais:
+
 1. Integrar cadastro → confirmação → login → aceite → Agenda.
 2. Integrar aluno → plano → agenda/aulas → cobrança → baixa/cancelamento.
 3. Integrar inativação/reativação e anonimização com histórico, agenda e financeiro.
@@ -307,17 +332,17 @@ A integração E2E é uma etapa sequencial porque valida contratos e estados com
 
 ## 6. Dependências críticas e caminhos de integração
 
-| Dependência | Bloqueia | Pode avançar antes? | Condição de integração |
-|---|---|---|---|
-| PR #31 — shell e fundação visual | Base compartilhada das três frentes | Não para a implementação integrada; protótipos podem ser preparados | Merge na main, branches atualizadas e CI verde |
-| Sessão/cookies/CSRF | Chamadas autenticadas e rotas privadas | Layout e telas com fixtures podem avançar | Login real, cookie de sessão e CSRF validados contra Backend |
-| Contratos de Aluno/Financeiro | Ficha, planos, cobranças e exportações | Layout e estados com fixtures | DTOs, status HTTP, paginação e erros conferidos no OpenAPI/SPEC |
-| Contratos da Agenda | Calendário, aula e recorrência | Layout da agenda pode avançar | Payloads e prévias reais, sem cálculos duplicados |
-| Página pública PR #30 | Editor e página pública | Componentes visuais podem avançar | GET administrativo, publicação e GET público integrados |
-| Analytics (`GET /api/v1/publico/indicadores`) | C5 — total de visitas, cliques WhatsApp e taxa de conversão | Layout pode avançar com fixtures | Resposta autenticada integrada; sem filtro temporal, tracking individual ou dados financeiros |
-| Exportação da conta PR #32 | RF44 exportar dados | Botão/estados podem ser preparados | Download real, reautenticação e tratamento de erro validados |
-| Encerramento da conta — Fase 2.7 | Confirmação final P46 | Wireframe e estados não executáveis podem avançar | Política aprovada, endpoint implementado, sessão invalidada e e-mail solicitado |
-| Deploy e domínios | Validação hospedada final | Desenvolvimento local e integração podem avançar | Origem CORS, cookies, CSRF, HTTPS e URL pública configurados |
+| Dependência                                   | Bloqueia                                                    | Pode avançar antes?                                                 | Condição de integração                                                                        |
+| --------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| PR #31 — shell e fundação visual              | Base compartilhada das três frentes                         | Não para a implementação integrada; protótipos podem ser preparados | Merge na main, branches atualizadas e CI verde                                                |
+| Sessão/cookies/CSRF                           | Chamadas autenticadas e rotas privadas                      | Layout e telas com fixtures podem avançar                           | Login real, cookie de sessão e CSRF validados contra Backend                                  |
+| Contratos de Aluno/Financeiro                 | Ficha, planos, cobranças e exportações                      | Layout e estados com fixtures                                       | DTOs, status HTTP, paginação e erros conferidos no OpenAPI/SPEC                               |
+| Contratos da Agenda                           | Calendário, aula e recorrência                              | Layout da agenda pode avançar                                       | Payloads e prévias reais, sem cálculos duplicados                                             |
+| Página pública PR #30                         | Editor e página pública                                     | Componentes visuais podem avançar                                   | GET administrativo, publicação e GET público integrados                                       |
+| Analytics (`GET /api/v1/publico/indicadores`) | C5 — total de visitas, cliques WhatsApp e taxa de conversão | Layout pode avançar com fixtures                                    | Resposta autenticada integrada; sem filtro temporal, tracking individual ou dados financeiros |
+| Exportação da conta PR #32                    | RF44 exportar dados                                         | Botão/estados podem ser preparados                                  | Download real, reautenticação e tratamento de erro validados                                  |
+| Encerramento da conta — Fase 2.7              | Confirmação final P46                                       | Wireframe e estados não executáveis podem avançar                   | Política aprovada, endpoint implementado, sessão invalidada e e-mail solicitado               |
+| Deploy e domínios                             | Validação hospedada final                                   | Desenvolvimento local e integração podem avançar                    | Origem CORS, cookies, CSRF, HTTPS e URL pública configurados                                  |
 
 ## 7. Escopo do MVP: inclusões e exclusões
 
@@ -395,15 +420,15 @@ O Frontend só será considerado funcionalmente concluído quando:
 
 Executar na pasta `frontend/`:
 
-| Comando | Finalidade |
-|---|---|
-| `npm ci` | Instalação reproduzível |
-| `npm run typecheck` | Verificação TypeScript |
-| `npm run lint` | ESLint |
-| `npm run test:run` | Testes unitários/componentes |
-| `npm run build` | Typecheck e build de produção |
-| `npm run test:e2e` | Playwright E2E |
-| `npm run format:check` | Verificação Prettier |
+| Comando                | Finalidade                    |
+| ---------------------- | ----------------------------- |
+| `npm ci`               | Instalação reproduzível       |
+| `npm run typecheck`    | Verificação TypeScript        |
+| `npm run lint`         | ESLint                        |
+| `npm run test:run`     | Testes unitários/componentes  |
+| `npm run build`        | Typecheck e build de produção |
+| `npm run test:e2e`     | Playwright E2E                |
+| `npm run format:check` | Verificação Prettier          |
 
 Playwright MCP pode apoiar inspeção visual e interação real no Chromium; não substitui Playwright Test, leitores de tela ou revisão humana.
 
@@ -411,17 +436,17 @@ Playwright MCP pode apoiar inspeção visual e interação real no Chromium; nã
 
 Atualizar a tabela após cada entrega integrada ou mudança relevante de dependência. Estados permitidos: **Não iniciada**, **Em análise**, **Em implementação**, **Em QA**, **Aguardando dependência**, **Aguardando decisão**, **Concluída** e **Bloqueada**.
 
-| Etapa | Frente | Estado em 26/11/2026 | Evidência/PR/commit | Próxima condição |
-|---|---|---|---|---|
-| Base comum / shell | A | Concluída e integrada | PR #56; merge commit `79fc957146b2cae927702d1bffb24d9ac0505736`; CI run `45742873333` verde | Nenhuma para C5; manter contrato de integração |
-| C1 — Estrutura e visualização da Agenda | C | Concluída e integrada | PR #36 | Não reabrir no escopo C5 |
-| C2 — Consulta e detalhes | C | Concluída e integrada | PRs #37 e #38 | Não reabrir no escopo C5 |
-| C3 — Criação e recorrência | C | Concluída e integrada | PR #39 | Não reabrir no escopo C5 |
-| C4 — Operações sobre aulas | C | Concluída e integrada | PR #40 | Não reabrir no escopo C5 |
-| C5 — Analytics | C | Próxima entrega; escopo documental corrigido | `GET /api/v1/publico/indicadores`; RF26–RF29; RF30 M3 | Consumir endpoint real; apresentar visitas, cliques WhatsApp e taxa de conversão; tratar loading/erro/falha de comunicação/ausência de dados/zero; testes; sem Financeiro |
-| C6 — QA integrado | C | Aguardando C5 | Agenda + Analytics + shell PR #56 | Regressão E2E abrangente, acessibilidade e responsividade |
-| Integração E2E global | Todas | Aguardando jornadas das demais frentes | — | Jornadas funcionais integradas |
-| Estabilização e entrega | Todas | Aguardando integração E2E | — | E2E, acessibilidade, segurança e CI aprovados |
+| Etapa                                   | Frente | Estado em 26/11/2026                   | Evidência/PR/commit                                                                                                                                           | Próxima condição                                                                                                                              |
+| --------------------------------------- | ------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base comum / shell                      | A      | Concluída e integrada                  | PR #56; merge commit `79fc957146b2cae927702d1bffb24d9ac0505736`; CI run `45742873333` verde                                                                   | Nenhuma para C5; manter contrato de integração                                                                                                |
+| C1 — Estrutura e visualização da Agenda | C      | Concluída e integrada                  | PR #36                                                                                                                                                        | Não reabrir no escopo C5                                                                                                                      |
+| C2 — Consulta e detalhes                | C      | Concluída e integrada                  | PRs #37 e #38                                                                                                                                                 | Não reabrir no escopo C5                                                                                                                      |
+| C3 — Criação e recorrência              | C      | Concluída e integrada                  | PR #39                                                                                                                                                        | Não reabrir no escopo C5                                                                                                                      |
+| C4 — Operações sobre aulas              | C      | Concluída e integrada                  | PR #40                                                                                                                                                        | Não reabrir no escopo C5                                                                                                                      |
+| C5 — Analytics                          | C      | Concluída e integrada                  | PR #59; merge `296c55b2f572ee8b6f66f5000d8ebcdc8011fde5`; `GET /api/v1/publico/indicadores`; RF26–RF29; RF30 M3 fora do MVP                                   | Manter escopo Analytics-only (visitas, cliques CTA WhatsApp, taxa de conversão); sem indicadores financeiros                                  |
+| C6 — QA integrado                       | C      | Concluída com ressalvas (QA local)     | Branch `qa/frontend-agenda-c6` (base `296c55b`); validações locais: typecheck/lint/build/test:run/E2E shell; correções a11y foco/Escape + testes de regressão | Validar integração real autenticada com backend quando disponível; ampliar E2E funcional da Agenda; revisar/sincronizar Notion após aprovação |
+| Integração E2E global                   | Todas  | Aguardando jornadas das demais frentes | —                                                                                                                                                             | Jornadas funcionais integradas                                                                                                                |
+| Estabilização e entrega                 | Todas  | Aguardando integração E2E              | —                                                                                                                                                             | E2E, acessibilidade, segurança e CI aprovados                                                                                                 |
 
 ## 13. Como uma IA deve retomar este plano
 
@@ -437,4 +462,4 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 10. Não fazer merge, deploy ou alteração de infraestrutura sem autorização explícita.
 11. Atualizar o quadro de progresso com evidências concretas ao concluir cada etapa.
 
-**Próxima ação da Frente C:** executar C5 no escopo de Analytics corrigido e, após sua integração, avançar para C6 (QA integrado). C1–C4 e o shell da Frente A já estão integrados; não repetir essas etapas.
+**Próxima ação da Frente C:** C5 integrada (PR #59) e C6 executada em QA local com ressalvas na branch `qa/frontend-agenda-c6`. Próximo passo: revisão das evidências, validação integrada autenticada contra backend quando disponível, e abertura de PR da C6 somente com autorização expressa. C1–C4 permanecem integradas; não reabrir escopo.

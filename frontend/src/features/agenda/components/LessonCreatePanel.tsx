@@ -183,6 +183,17 @@ export function LessonCreatePanel({
     closeRef.current?.focus()
   }, [])
 
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
   async function loadAlunos(page: number, nome: string, append: boolean) {
     const requestId = ++alunosRequestRef.current
     setAlunosLoading(true)

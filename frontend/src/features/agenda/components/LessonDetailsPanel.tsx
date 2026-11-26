@@ -153,6 +153,17 @@ export function LessonDetailsPanel({
   }, [lessonId])
 
   useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
+  useEffect(() => {
     if (lesson?.status !== 'AGENDADA') {
       setEditOpen(false)
       setRescheduleOpen(false)
