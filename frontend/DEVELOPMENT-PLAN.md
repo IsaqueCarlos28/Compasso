@@ -1,8 +1,8 @@
 # Plano de desenvolvimento — Frontend Compasso
 
-> **Status:** planejamento operacional inicial, sujeito à revisão após cada entrega integrada.  
+> **Status:** planejamento operacional atualizado após a integração da Frente A; Frente B priorizada para implementação.  
 > **Data de referência:** 26/11/2026.  
-> **Atualização de escopo (26/11/2026):** Frente A integrada pela PR #56; Frente C concluiu C1–C5 pelas PRs #36–#40 e #59 (C5 Analytics integrada na `main` pelo merge `296c55b2f572ee8b6f66f5000d8ebcdc8011fde5`). C6 concluída e integrada pela PR #60 (HEAD `269ef2401fb5eebf04a254fb6c663063c96253c0`), com QA local aprovado com ressalvas de acessibilidade manual e integração real com Backend. O histórico e o detalhamento vigente da Frente C estão nas seções 4, 5 e 12.  
+> **Estado integrado em 26/11/2026:** Frente A concluída no escopo Frontend pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída no escopo Frontend pelas PRs #36–#40, #59 e #60. A Frente B (Alunos e Financeiro) ainda não foi implementada no Frontend e passa a ser a próxima frente priorizada. A integração real com Backend e a estabilização E2E global permanecem em etapa futura, conforme seção 10. O detalhamento da Frente B está em `frontend/FRONTEND-FRENTE-B-PLAN.md`.  
 > **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.  
 > **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.  
 > **Equipe:** Isaque Carlos, Caue Rodrigues e Lise Hevellin Fliess Chaves.
@@ -241,6 +241,8 @@ Limites de propriedade:
 
 As frentes de Frontend implementam interfaces, fluxos e integrações específicas previstas em seus escopos. A implementação dos endpoints e das regras de negócio permanece sob responsabilidade do Backend. Quando contratos e endpoints estiverem disponíveis, o consumo de endpoints reais pode ocorrer em paralelo ao desenvolvimento das frentes; integrações com API não devem ser tratadas como etapa posterior obrigatória ao encerramento de todas as frentes, nem C1–C5 devem ser descritas como meras etapas de preparação visual.
 
+> **Atualização de estado:** as etapas 0–5 abaixo registram a estratégia original de execução e não representam o estado atual das frentes. A Frente A e a Frente C já foram concluídas e integradas; a Frente B é a próxima implementação. Para seu escopo, ordem de entrega e QA, prevalece a seção 15 e o documento `FRONTEND-FRENTE-B-PLAN.md`. A integração contra Backend real foi separada da conclusão de cada frente e permanece como estabilização futura.
+
 ### Etapa 0 — Base comum e contrato de trabalho (sequencial)
 
 **Pré-condição para as três frentes:** integrar a PR #31 à `main`, atualizar as branches de trabalho a partir da nova base e confirmar CI verde no commit integrado.
@@ -404,18 +406,36 @@ A lista não substitui A08/UX01: se houver dúvida sobre um item, consultar a cl
 
 ## 10. Critérios de conclusão do Frontend
 
-O Frontend só será considerado funcionalmente concluído quando:
+A conclusão do trabalho será registrada em dois gates distintos, para não condicionar a entrega frontend à disponibilidade do ambiente Backend nem declarar uma integração que ainda não foi validada.
 
-- Todos os fluxos ativos do UX02 estiverem implementados e integrados ao Backend.
-- Todas as telas ativas do UX01 tiverem seus estados essenciais.
-- Os contratos HTTP estiverem alinhados ao OpenAPI e às SPECs vigentes.
-- Não houver mocks ou dados fictícios nos fluxos de produção.
-- Autenticação, sessão, CSRF, logout e aceite legal estiverem validados ponta a ponta.
-- Regras de negócio permanecerem no Backend; o Frontend não produzir estados contraditórios.
-- Acessibilidade por teclado, foco, contraste, leitor de tela e responsividade tiverem evidências.
-- Testes automatizados, CI e smoke tests estiverem verdes no SHA integrado.
-- Não houver defeitos P1/P2 abertos nos fluxos críticos.
-- A integração final com o Backend hospedado estiver validada, sem assumir provedor definitivo.
+### Gate 1 — conclusão de cada frente no escopo Frontend
+
+Uma frente pode ser considerada concluída e integrada quando:
+
+- Todos os requisitos ativos e telas do seu escopo em UX01/UX02 estiverem classificados e implementados, ou tiverem dependência/bloqueio justificado.
+- Navegação, estados de carregamento, vazio, sucesso, erro, confirmação e sessão simulada estiverem tratados conforme o escopo.
+- Serviços e adaptadores respeitarem OpenAPI/SPEC; mocks e fixtures reproduzirem os contratos sem serem confundidos com integração real.
+- Testes unitários/de componentes e E2E locais cobrirem os fluxos críticos, sem chamadas ao Backend real nesta fase quando essa restrição estiver vigente.
+- Responsividade, semântica, teclado, foco e mensagens acessíveis tiverem evidências proporcionais ao escopo; limitações de auditoria manual forem registradas sem declarar conformidade não verificada.
+- Typecheck, lint, testes, build e E2E local estiverem executados e documentados; CI estiver verde no SHA exato da PR.
+- Não houver defeitos P1/P2 conhecidos nos fluxos entregues sem classificação e plano de tratamento.
+- A PR estiver revisada e integrada mediante autorização explícita.
+
+A conclusão frontend não exige autenticação com contas reais, envio real de e-mail, persistência real ou execução contra Backend.
+
+### Gate 2 — estabilização integrada do produto
+
+Após a conclusão das frentes funcionais, a estabilização global deverá validar:
+
+- Sessão, cookies, CSRF e autorização contra Backend real.
+- Persistência, respostas HTTP reais, erros, conflitos e operações transacionais.
+- Jornadas E2E integradas entre aluno, plano, agenda/aula, cobrança, baixa/cancelamento, inativação e anonimização.
+- Integração da publicação pública, eventos e Analytics.
+- Fluxos de exportação e encerramento de conta conforme dependências normativas e operacionais.
+- Acessibilidade manual complementar (teclado completo, zoom, leitores de tela e contraste) e responsividade.
+- CORS, HTTPS, domínios, hospedagem, smoke tests e rollback do ambiente.
+
+Mocks nunca serão evidência de integração operacional. Deploy continua sujeito à autorização explícita.
 
 ## 11. Comandos e ferramentas
 
@@ -437,17 +457,19 @@ Playwright MCP pode apoiar inspeção visual e interação real no Chromium; nã
 
 Atualizar a tabela após cada entrega integrada ou mudança relevante de dependência. Estados permitidos: **Não iniciada**, **Em análise**, **Em implementação**, **Em QA**, **Aguardando dependência**, **Aguardando decisão**, **Concluída** e **Bloqueada**.
 
-| Etapa                                   | Frente | Estado em 26/11/2026                   | Evidência/PR/commit                                                                                                                                           | Próxima condição                                                                                                                              |
-| --------------------------------------- | ------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base comum / shell                      | A      | Concluída e integrada                  | PR #56; merge commit `79fc957146b2cae927702d1bffb24d9ac0505736`; CI run `45742873333` verde                                                                   | Nenhuma para C5; manter contrato de integração                                                                                                |
-| C1 — Estrutura e visualização da Agenda | C      | Concluída e integrada                  | PR #36                                                                                                                                                        | Não reabrir no escopo C5                                                                                                                      |
-| C2 — Consulta e detalhes                | C      | Concluída e integrada                  | PRs #37 e #38                                                                                                                                                 | Não reabrir no escopo C5                                                                                                                      |
-| C3 — Criação e recorrência              | C      | Concluída e integrada                  | PR #39                                                                                                                                                        | Não reabrir no escopo C5                                                                                                                      |
-| C4 — Operações sobre aulas              | C      | Concluída e integrada                  | PR #40                                                                                                                                                        | Não reabrir no escopo C5                                                                                                                      |
-| C5 — Analytics                          | C      | Concluída e integrada                  | PR #59; merge `296c55b2f572ee8b6f66f5000d8ebcdc8011fde5`; `GET /api/v1/publico/indicadores`; RF26–RF29; RF30 M3 fora do MVP                                   | Manter escopo Analytics-only (visitas, cliques CTA WhatsApp, taxa de conversão); sem indicadores financeiros                                  |
-| C6 — QA integrado | C | Concluída com ressalvas e integrada | PR #60; branch `qa/frontend-agenda-c6`; HEAD `269ef2401fb5eebf04a254fb6c663063c96253c0`; correções de foco/Escape; typecheck, lint (1 warning preexistente), 117 testes automatizados, build e 7 E2E existentes aprovados; inspeção assistida de semântica/trilha de foco com evidência parcial | Validações futuras: integração autenticada real, persistência e efeitos transacionais Agenda↔Financeiro, E2E funcional contra Backend, respostas HTTP reais/sessão expirada. A11y ainda parcial: zoom 200%/400%, NVDA/VoiceOver, contraste WCAG e teclado completo em navegador real pendentes; INPUT com outline:none/0px requer confirmação. Sem declaração de conformidade WCAG |
-| Integração E2E global                   | Todas  | Aguardando jornadas das demais frentes | —                                                                                                                                                             | Jornadas funcionais integradas                                                                                                                |
-| Estabilização e entrega                 | Todas  | Aguardando integração E2E              | —                                                                                                                                                             | E2E, acessibilidade, segurança e CI aprovados                                                                                                 |
+| Etapa | Frente | Estado em 26/11/2026 | Evidência/PR/commit | Próxima condição |
+| --- | --- | --- | --- | --- |
+| Base comum / shell | A | Concluída e integrada | PR #56; merge `79fc957146b2cae927702d1bffb24d9ac0505736`; CI aprovado | Nenhuma; preservar contrato de propriedade do shell |
+| Frente A — acesso, estrutura, professor e página pública | A | Concluída e integrada no escopo Frontend | PR #62; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`; CI verde no SHA `80861e2dcbd2231d803a14424d4aa1ed3e515edf` | Manter integração real e acessibilidade manual na estabilização; resolver alinhamento da página inicial com UX01 |
+| B1 — Núcleo de alunos | B | Planejada; documentação em elaboração/consolidação | Auditoria e plano em `frontend/FRONTEND-FRENTE-B-PLAN.md` | Aprovar plano e iniciar implementação em branch própria |
+| B2 — Contexto do aluno, histórico e plano | B | Planejada | UX01 P13–P15/P49; RF14/RF25/RF57; SPEC Aluno/Financeiro | Depende de B1 e contratos de Agenda/Financeiro |
+| B3 — Ciclo de vida e privacidade do aluno | B | Planejada | UX01 P17–P19; RF15/RF39/RF40; SPEC Aluno | Implementar prévias, confirmação por senha e efeitos transversais conforme contrato |
+| B4 — Operações financeiras | B | Planejada | UX01 P28–P30/P32/P50; RF22–RF24/RF42/RF58/RF59; SPEC Financeiro | Resolver lacunas de contrato/UX identificadas no plano antes de fechar integração |
+| C1–C4 — Agenda | C | Concluídas e integradas | PRs #36–#40 | Não reabrir sem evidência |
+| C5 — Analytics | C | Concluída e integrada | PR #59; merge `296c55b2f572ee8b6f66f5000d8ebcdc8011fde5`; RF26–RF29; RF30 M3 | Manter escopo Analytics-only |
+| C6 — QA da Agenda | C | Concluída com ressalvas e integrada | PR #60; merge `0ae7620e123fe40ed87eb166136c72642ff48f68`; correções de foco/Escape; CI integrado | Complementar a11y manual e integração real na estabilização |
+| Integração E2E global | Todas | Aguardando conclusão da Frente B e gate de estabilização | — | Executar jornada global com Backend real quando autorizado e ambiente disponível |
+| Estabilização e entrega | Todas | Pendente | — | E2E integrado, acessibilidade complementar, segurança de interface e validação de hospedagem |
 
 
 
@@ -455,7 +477,7 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 
 1. Ler este arquivo integralmente e conferir se a data/base ainda é atual.
 2. Conferir a `main`, PRs abertas/merged, CI e implementação real antes de escolher a próxima tarefa.
-3. Verificar o estado da Frente A, B e C e perguntar qual frente/etapa está autorizada caso não esteja explícito.
+3. Verificar o estado da Frente A, B e C; a próxima frente priorizada é B, mas iniciar implementação somente com autorização explícita.
 4. Trabalhar somente na frente e na etapa delimitadas; não assumir propriedade de arquivos de outra frente.
 5. Consultar UX01/UX02, A08, RN01, A09–A11, SPEC e OpenAPI aplicáveis.
 6. Não inventar endpoints ou comportamentos ausentes no contrato.
@@ -465,7 +487,7 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 10. Não fazer merge, deploy ou alteração de infraestrutura sem autorização explícita.
 11. Atualizar o quadro de progresso com evidências concretas ao concluir cada etapa.
 
-**Estado da Frente C:** C1–C6 concluídas e integradas (PRs #36–#40, #59 e #60). Não reabrir o escopo de implementação da Agenda. **Próxima frente priorizada: Frente A**, seguindo exclusivamente o escopo Frontend e os critérios da seção 14; a validação contra Backend real será tratada em estabilização integrada futura. Permanecem como atividades posteriores de estabilização: validação autenticada contra Backend real, efeitos transacionais Agenda↔Financeiro, E2E funcional integrado e complementação da auditoria manual de acessibilidade. Essas pendências não foram aprovadas nem executadas pela C6 e devem ser tratadas quando o ambiente estiver disponível.
+**Estado das Frentes A e C:** Frente A concluída no escopo Frontend e integrada pela PR #62 (`e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); C1–C6 concluídas e integradas pelas PRs #36–#40, #59 e #60. Não reabrir essas frentes sem evidência. **Próxima frente priorizada: Frente B — Alunos e Financeiro**, conforme a auditoria e o plano em `frontend/FRONTEND-FRENTE-B-PLAN.md`. A integração real com Backend, E2E global e complementação manual de acessibilidade pertencem ao Gate 2 da seção 10. Foi identificada uma divergência a resolver no shell: UX01 define a Agenda (P21) como tela inicial do professor, enquanto a rota autenticada `/app` atualmente apresenta `AppHomePage`; registrar/decidir esse alinhamento antes de alterar o roteamento, sem incluir mudança de shell automaticamente no escopo da Frente B.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
@@ -529,3 +551,49 @@ Os serviços e adaptadores do Frontend devem continuar respeitando OpenAPI/SPEC.
 - **A2 — testes/correções locais:** adicionados `frontend/tests/frente-a-flows.test.tsx` (logout e aceite legal) e `frontend/e2e/frente-a.spec.ts` (login/logout, cadastro, verificação/reenvio, recuperação/redefinição, aceite legal, sessão expirada simulada, perfil, editor/prévia/publicação simulada, página pública/CTA/visita, exportação, guarda de rota). Todos os testes usam mocks/fixtures/interceptação local; sem chamadas reais ao Backend.
 - **A3 — QA local:** `npm run typecheck` OK; `npm run lint` OK com 1 warning preexistente em `src/features/agenda/components/LessonCreatePanel.tsx:229` (`react-hooks/exhaustive-deps`, não introduzido pela Frente A); `npm run test:run` **117 passed, 2 failed** em `tests/AgendaPage.c4.test.tsx` (timeout/instabilidade em testes de Agenda/Frente C, não alterados por esta rodada); `npm run build` OK; `npm run test:e2e` **18 passed, 0 failed**. Revisão de responsividade/acessibilidade: smoke E2E cobriu breakpoints 320/390/768/1280/1440 sem overflow horizontal nas rotas amostradas; AdminLayout já possui skip link, foco visível, roving tabindex, trap/fechamento por Escape e restauração de foco; páginas da Frente A usam labels, `role="status"`, `aria-invalid`/`aria-describedby` nos campos e estrutura semântica básica. **Não declarar conformidade WCAG completa**: revisão manual de contraste/leitor de tela não foi executada nesta rodada.
 - **Ressalvas/dependências:** encerramento de conta permanece bloqueado por Fase 2.7/decisão normativa (sem fluxo artificial). Integração real com Backend, envio real de e-mail, persistência real e E2E integrado permanecem pendentes para estabilização futura. Acesso ao Notion MCP não estava disponível; UX01/UX02 foram tratados por evidência local do plano/código, com decisão conservadora para `AppHomePage` (página simples de atalhos).
+
+### 14.6 Conferência normativa posterior à integração
+
+A leitura direta do UX01/UX02 no Notion, realizada após o merge da PR #62, confirmou que o inventário define a Agenda (P21) como tela inicial do professor. Na implementação integrada, a rota autenticada `/app` apresenta `AppHomePage` e a Agenda fica em `/agenda`. Como a auditoria A1 não teve acesso ao Notion MCP, essa divergência não foi detectada na rodada da Frente A. Não alterar o shell dentro da Frente B por consequência: registrar como alinhamento transversal pendente, confirmar a decisão com a equipe e atribuir a alteração de roteamento/layout ao responsável pelo shell. A Frente A permanece registrada como entrega técnica integrada, com esta ressalva de conformidade UX a resolver.
+
+
+## 15. Frente B — Alunos e Financeiro (planejamento documental de 26/11/2026)
+
+> **Estado:** escopo auditado e plano de execução documentado; nenhuma implementação da Frente B foi realizada nesta branch. A Frente B é a próxima frente funcional priorizada. O detalhamento de requisitos, fatias, contratos, dependências e QA está em [FRONTEND-FRENTE-B-PLAN.md](FRONTEND-FRENTE-B-PLAN.md).
+
+### 15.1 Diagnóstico confirmado na main após PR #62
+
+- O shell e as páginas da Frente A estão integrados; a Agenda está isolada em `frontend/src/features/agenda/**`.
+- `frontend/src/features/**` contém somente o módulo `agenda`; não há módulos de domínio para Alunos ou Financeiro.
+- `frontend/src/services/api/**` contém serviços de conta, autenticação, legal, professor e página pública; não há serviços específicos de Alunos/Financeiro.
+- O roteador e o layout administrativo ainda não expõem rotas/itens de navegação para Alunos e Financeiro.
+- As SPECs de Backend e o OpenAPI descrevem operações para Alunos, Planos e Cobranças; a existência no contrato não substitui validação de integração real.
+- O Backend documenta os domínios de Aluno e Financeiro como implementados; a Frente B é uma lacuna de interface/consumo no Frontend, não uma autorização para reimplementar regras de negócio no cliente.
+
+### 15.2 Escopo de implementação
+
+A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o componente G10 e os dados financeiros necessários à composição de G01/P21. Não implementar itens classificados como evolução, M3, removidos ou fora do MVP. O plano detalhado deve ser seguido antes de iniciar código.
+
+### 15.3 Fatias previstas
+
+1. **B1 — Núcleo de alunos:** lista/busca, cadastro, ficha, edição e estados básicos (P11–P13/P16).
+2. **B2 — Contexto do aluno e planos:** histórico, cobranças do aluno e plano (P14/P15/P49).
+3. **B3 — Ciclo de vida e privacidade:** inativação/reativação, exportação CSV e anonimização manual com prévias e confirmação (P17–P19).
+4. **B4 — Financeiro:** visão mensal, cobranças pendentes/em atraso, baixa integral, cancelamento e exportação mensal (P28–P30/P32/P50).
+5. **Integração transversal:** rotas e navegação com o responsável pelo shell; composição dos indicadores financeiros da Agenda com a Frente C; QA global da Frente B.
+
+### 15.4 Pendências de contrato e alinhamento antes da implementação
+
+- A visão mensal P28 precisa total recebido pela data efetiva de recebimento e situação das cobranças pelo mês de vencimento. O OpenAPI atual oferece listagem paginada de cobranças com filtro `mes`, mas não explicita uma operação agregada nem filtros separados por data de recebimento e vencimento. Não calcular totais a partir de uma página parcial nem inventar endpoint: definir com Backend se será publicado resumo agregado ou filtros/consulta suficientes.
+- P32 é descrita no UX01 como confirmação N2, mas o OpenAPI atual exige `senha` no corpo de `POST /cobrancas/exportacao`. Resolver a divergência UX/contrato antes de fechar o desenho da confirmação.
+- G01/P21 inclui total recebido no mês e cobranças em atraso na prévia da Agenda. A Frente B fornece os dados do domínio Financeiro; a composição na Agenda pertence à coordenação entre B e C e não transforma esses indicadores em Analytics.
+- A rota `/app` atualmente usa `AppHomePage`, enquanto UX01 define P21/Agenda como tela inicial. Resolver como alinhamento do shell, sem alteração unilateral pela Frente B.
+
+### 15.5 Critério de conclusão da Frente B
+
+- Todas as telas e fluxos ativos de Alunos/Financeiro mapeados e implementados, com dependências justificadas.
+- Contratos respeitados, sem regra de negócio duplicada e sem endpoints inventados.
+- Testes unitários/componentes por fatia e uma regressão E2E local abrangente da Frente B com mocks/fixtures.
+- Responsividade a partir de 320 px, teclado, foco, semântica, mensagens acessíveis e evidências de contraste.
+- Typecheck, lint, testes, build e E2E local documentados; CI verde no SHA da PR.
+- Integração real com Backend explicitamente fora do Gate 1 e reservada ao Gate 2 de estabilização.
