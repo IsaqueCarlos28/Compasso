@@ -80,6 +80,9 @@ Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SET
 | `PORT` | Não | `8080` | Porta HTTP. |
 | `FLYWAY_ENABLED` | Não | `false` | Habilita Flyway na inicialização; use apenas com coordenação/autorização. |
 | `FLYWAY_USERNAME` / `FLYWAY_PASSWORD` | Profile `migration` | — | Credenciais separadas para DDL/Flyway. |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | Não | `framework` | Estratégia para headers `X-Forwarded-*`. Em Render/proxy HTTPS, manter `framework` (ou valor compatível) para detecção correta de esquema/HTTPS. |
+| `SESSION_COOKIE_SECURE` | Não | `false` | Define cookie de sessão/CSRF como `Secure`. Em hospedagem HTTPS, definir `true`. |
+| `SESSION_COOKIE_SAME_SITE` | Não | `lax` | Valor `SameSite` para cookies de sessão/CSRF (`lax`, `strict`, `none`). Em same-origin via proxy, `lax` normalmente é adequado. |
 
 **Limitações operacionais:** com `EMAIL_PROVIDER=noop`, o fluxo por e-mail não pode ser concluído manualmente. Com `resend` usando `onboarding@resend.dev` (sem domínio verificado), a entrega real fica restrita ao destinatário autorizado pela conta Resend; envio a destinatários arbitrários exige domínio próprio verificado.
 
@@ -197,7 +200,7 @@ Detalhes operacionais: [docs/database/DATABASE-SETUP.md](docs/database/DATABASE-
 - **Contrato:** OpenAPI 3.1 em [`docs/api/openapi.yaml`](../docs/api/openapi.yaml), validado por lint na CI. A presença de rota no contrato deve ser conferida contra código/testes.
 - **Isolamento:** professor resolvido pela sessão autenticada; recursos de outro professor não devem ser expostos.
 
-Limitações atuais do MVP: sessão/limitadores em memória pressupõem instância única; política final de cookies `Secure`/`SameSite`/`Domain`, HTTPS/proxy e CORS de produção dependem da topologia de hospedagem.
+Limitações atuais do MVP: sessão/limitadores em memória pressupõem instância única. Cookies `Secure`/`SameSite` e estratégia de forwarded headers são configuráveis por variáveis de ambiente (`SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAME_SITE`, `SERVER_FORWARD_HEADERS_STRATEGY`), mas a configuração final depende da topologia de hospedagem/HTTPS/proxy; `Domain` do cookie não deve ser fixado sem necessidade. CORS de produção depende das origens reais.
 
 ## PostgreSQL local (opcional)
 
@@ -328,7 +331,7 @@ Após alterações no código ou no `pom.xml`, reconstrua a imagem com o mesmo c
 - Flyway desabilitado por padrão; migrações não são executadas automaticamente nesta imagem.
 - O fluxo atual de migrações com perfil `migration` sobe a aplicação completa (não comprovado como processo que termina sozinho); a estratégia em contêineres será tratada em etapa posterior.
 - Sessões em memória; reiniciar o contêiner encerra sessões.
-- `ENTRYPOINT` em modo exec (`java -jar ...`) permite recebimento de sinais SIGTERM; não há `server.shutdown` gracioso configurado no projeto.
+- `ENTRYPOINT` em modo exec (`java -jar ...`) permite recebimento de sinais SIGTERM; o backend configura `server.shutdown=graceful` com timeout de 30s.
 
 ## Docker, CD e deploy
 
