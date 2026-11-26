@@ -77,7 +77,7 @@ A **apresentação final** exige Backend e Frontend integrados, implantados e va
 - Execução local da imagem do Backend documentada e validada (concluído na entrega 3.2).
 - Pipeline de publicação GHCR implementado e protegido por Backend CI verde (concluído pela PR #52).
 - Primeira publicação real no GHCR concluída com sucesso e registrada (concluído; run 45728149856).
-- Tags por commit e `:main` publicadas; pull da tag `:main` e execução local da imagem publicados validados.
+- Tags por commit e `:main` publicadas; pull da tag `:main` e execução local da imagem publicada validados.
 - Se Compose for adotado, execução por Compose documentada e testada.
 - Nenhum segredo embutido nas imagens.
 - A primeira implantação hospedada do Backend é feita com autorização explícita e não depende do Frontend.
