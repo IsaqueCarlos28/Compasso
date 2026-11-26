@@ -18,6 +18,6 @@ export interface AgendaIndicator {
   id: string
   label: string
   value: string
-  status: 'placeholder'
-  note: string
+  status: 'placeholder' | 'ready'
+  note?: string
 }

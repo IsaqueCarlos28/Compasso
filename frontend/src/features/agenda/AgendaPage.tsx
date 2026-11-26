@@ -6,8 +6,8 @@ import { DayView } from './components/DayView'
 import { LessonCreatePanel } from './components/LessonCreatePanel'
 import { LessonDetailsPanel } from './components/LessonDetailsPanel'
 import { WeekView } from './components/WeekView'
-import { agendaIndicatorsFixture } from './data/fixtures'
 import { useAgendaLessons } from './hooks/useAgendaLessons'
+import { usePublicIndicators } from './hooks/usePublicIndicators'
 import type { AgendaIndicator, AgendaLesson, AgendaViewMode } from './types'
 import type { AlunoResumoApi } from './types/api'
 import { getTodayISODate, getWeekDays, isSameISODate, movePeriod } from './utils/date'
@@ -52,7 +52,7 @@ function getLoadErrorMessage(error: unknown): { title: string; message: string }
 
 export function AgendaPage({
   lessons: staticLessons,
-  indicators = agendaIndicatorsFixture,
+  indicators: indicatorsOverride,
   initialDate,
   initialView,
   today,
@@ -72,6 +72,12 @@ export function AgendaPage({
     view,
     staticLessons,
   })
+  const {
+    data: indicatorsData,
+    isLoading: isIndicatorsLoading,
+    error: indicatorsError,
+    refetch: refetchIndicators,
+  } = usePublicIndicators({ enabled: indicatorsOverride === undefined })
 
   const isStaticMode = staticLessons !== undefined
 
@@ -107,7 +113,13 @@ export function AgendaPage({
 
   return (
     <div className="space-y-6" data-testid="agenda-page">
-      <AgendaIndicators indicators={indicators} />
+      <AgendaIndicators
+        indicators={indicatorsOverride}
+        data={indicatorsData}
+        isLoading={isIndicatorsLoading}
+        error={indicatorsError}
+        onRetry={refetchIndicators}
+      />
 
       <AgendaToolbar
         view={view}
