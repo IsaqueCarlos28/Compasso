@@ -41,10 +41,12 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
 
     const nav = page.locator(NAV)
     const visao = nav.getByRole('link', { name: 'Visão geral' })
+    const agenda = nav.getByRole('link', { name: 'Agenda' })
     const perfil = nav.getByRole('link', { name: 'Perfil' })
     const conta = nav.getByRole('link', { name: 'Conta' })
 
     await expect(visao).toHaveAttribute('tabindex', '0')
+    await expect(agenda).toHaveAttribute('tabindex', '-1')
     await expect(perfil).toHaveAttribute('tabindex', '-1')
 
     await visao.focus()
@@ -52,7 +54,7 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
 
     const scrollBefore = await page.evaluate(() => window.scrollY)
     await page.keyboard.press('ArrowDown')
-    await expect(perfil).toBeFocused()
+    await expect(agenda).toBeFocused()
     await page.keyboard.press('End')
     await expect(conta).toBeFocused()
     await page.keyboard.press('Home')
@@ -63,6 +65,8 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     expect(scrollAfter).toBe(scrollBefore)
 
     await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowDown')
+    await expect(agenda).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(perfil).toBeFocused()
     await page.keyboard.press('Enter')
@@ -112,11 +116,12 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
 
     // Arrow keys in mobile drawer
     await page.keyboard.press('ArrowDown')
-    await expect(nav.getByRole('link', { name: 'Perfil' })).toBeFocused()
+    await expect(nav.getByRole('link', { name: 'Agenda' })).toBeFocused()
     await page.keyboard.press('Home')
     await expect(nav.getByRole('link', { name: 'Visão geral' })).toBeFocused()
 
     // Enter activates in mobile drawer
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
     await expect(nav.getByRole('link', { name: 'Perfil' })).toBeFocused()
     await page.keyboard.press('Enter')
