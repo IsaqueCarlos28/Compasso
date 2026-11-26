@@ -521,5 +521,5 @@ Os serviços e adaptadores do Frontend devem continuar respeitando OpenAPI/SPEC.
 - Base atual: `main`, após integração da PR #60 (C6), commit `0ae7620e123fe40ed87eb166136c72642ff48f68`.
 - A fundação/shell da Frente A continua integrada pela PR #56, merge `79fc957146b2cae927702d1bffb24d9ac0505736`.
 - A implementação funcional restante da Frente A ainda precisa de auditoria A1; não declarar A1, A2 ou A3 concluídas antes das evidências.
-- Branch dedicada para o trabalho: `docs/frontend-frente-a-escopo-qa` (documentação/planejamento). A implementação deverá ocorrer em branch de implementação própria, derivada da base atual e coordenada com esta documentação.
+- Branch dedicada para a conclusão da Frente A: `feature/frontend-frente-a` (criada a partir do commit documental `b49fb087dad574c261de21dd00606e2fc79fed03`, que já contém este aditivo). A implementação e os testes devem continuar nesta branch, sem abrir outra branch ou worktree.
 - Worktree existente a preservar e reutilizar para o trabalho local: `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-frontend-integracao`. Antes de trocar de branch, conferir `git status`, `git worktree list` e commits locais; não sobrescrever alterações ou commits ainda não integrados.
