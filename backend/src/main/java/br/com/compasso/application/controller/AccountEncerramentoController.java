@@ -2,6 +2,7 @@ package br.com.compasso.application.controller;
 
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
@@ -26,9 +27,15 @@ public class AccountEncerramentoController {
     private static final String COOKIE_SESSAO = "JSESSIONID";
 
     private final EncerrarContaUseCase encerrarContaUseCase;
+    private final boolean cookieSeguro;
+    private final String cookieSameSite;
 
-    public AccountEncerramentoController(EncerrarContaUseCase encerrarContaUseCase) {
+    public AccountEncerramentoController(EncerrarContaUseCase encerrarContaUseCase,
+            @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSeguro,
+            @Value("${server.servlet.session.cookie.same-site:lax}") String cookieSameSite) {
         this.encerrarContaUseCase = encerrarContaUseCase;
+        this.cookieSeguro = cookieSeguro;
+        this.cookieSameSite = cookieSameSite;
     }
 
     @PostMapping(value = "/encerramento", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -49,6 +56,8 @@ public class AccountEncerramentoController {
                 .path(caminho)
                 .maxAge(Duration.ZERO)
                 .httpOnly(true)
+                .secure(cookieSeguro)
+                .sameSite(cookieSameSite)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookieRemovido.toString());
     }

@@ -2,6 +2,7 @@ package br.com.compasso.usuario.controller;
 
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -49,11 +50,15 @@ public class AuthController {
     private final SecurityContextRepository securityContextRepository;
     private final CookieCsrfTokenRepository csrfTokenRepository;
     private final SessionRegistry sessionRegistry;
+    private final boolean cookieSeguro;
+    private final String cookieSameSite;
 
     public AuthController(CadastroProfessorUseCase cadastroProfessorUseCase,
             AutenticacaoService autenticacaoService, ContaService contaService, UsuarioService usuarioService,
             LegalDocumentService legalDocumentService, SecurityContextRepository securityContextRepository,
-            CookieCsrfTokenRepository csrfTokenRepository, SessionRegistry sessionRegistry) {
+            CookieCsrfTokenRepository csrfTokenRepository, SessionRegistry sessionRegistry,
+            @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSeguro,
+            @Value("${server.servlet.session.cookie.same-site:lax}") String cookieSameSite) {
         this.cadastroProfessorUseCase = cadastroProfessorUseCase;
         this.autenticacaoService = autenticacaoService;
         this.contaService = contaService;
@@ -62,6 +67,8 @@ public class AuthController {
         this.securityContextRepository = securityContextRepository;
         this.csrfTokenRepository = csrfTokenRepository;
         this.sessionRegistry = sessionRegistry;
+        this.cookieSeguro = cookieSeguro;
+        this.cookieSameSite = cookieSameSite;
     }
 
     @PostMapping("/register")
@@ -104,6 +111,8 @@ public class AuthController {
                 .path(caminhoDoCookie(request))
                 .maxAge(Duration.ZERO)
                 .httpOnly(true)
+                .secure(cookieSeguro)
+                .sameSite(cookieSameSite)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookieRemovido.toString());
     }

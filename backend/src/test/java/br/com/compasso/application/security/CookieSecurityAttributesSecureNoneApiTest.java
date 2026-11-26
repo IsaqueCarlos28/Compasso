@@ -1,114 +1,75 @@
 package br.com.compasso.application.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.List;
+import java.net.http.HttpResponse;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.mock.web.MockHttpSession;
-import org.springframework.test.web.servlet.MvcResult;
 
-import br.com.compasso.support.AbstractApiIntegrationTest;
-import jakarta.servlet.http.Cookie;
+import br.com.compasso.support.AbstractHttpCookieApiIntegrationTest;
 
 @TestPropertySource(properties = {
         "SESSION_COOKIE_SECURE=true",
         "SESSION_COOKIE_SAME_SITE=None"
 })
-class CookieSecurityAttributesSecureNoneApiTest extends AbstractApiIntegrationTest {
+class CookieSecurityAttributesSecureNoneApiTest extends AbstractHttpCookieApiIntegrationTest {
 
     @Test
     void cookieCsrfRecebeSecureESameSiteNoneQuandoConfigurado() throws Exception {
-        MvcResult resultado = mockMvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized()).andReturn();
+        HttpResponse<String> resposta = get("/api/v1/auth/me");
 
-        Cookie csrf = ultimoCookie(resultado, "XSRF-TOKEN");
-        assertThat(csrf).as("cookie XSRF-TOKEN").isNotNull();
-        assertThat(csrf.isHttpOnly()).as("XSRF-TOKEN deve permanecer legível pelo frontend").isFalse();
-
-        String setCookie = ultimoSetCookie(resultado, "XSRF-TOKEN");
+        assertThat(resposta.statusCode()).isEqualTo(401);
+        String setCookie = ultimoSetCookie(resposta, "XSRF-TOKEN");
         assertThat(setCookie).as("Set-Cookie XSRF-TOKEN").contains("Path=/");
-        assertThat(setCookie).as("Set-Cookie XSRF-TOKEN").containsIgnoringCase("SameSite=None");
-        assertThat(setCookie).as("Set-Cookie XSRF-TOKEN").containsPattern("(?i)(^|;\\s*)Secure(;|$)");
+        assertThat(valorAtributo(setCookie, "SameSite")).as("SameSite XSRF-TOKEN").isEqualToIgnoringCase("None");
+        assertThat(temAtributo(setCookie, "Secure")).as("Secure presente no XSRF-TOKEN").isTrue();
+        assertThat(temAtributo(setCookie, "HttpOnly")).as("HttpOnly ausente no XSRF-TOKEN").isFalse();
     }
 
     @Test
     void cookieSessaoRecebeSecureHttpOnlyESameSiteNoneQuandoConfigurado() throws Exception {
-        MvcResult login = loginAutenticado();
+        SessaoHttp sessao = loginAutenticado();
+        HttpResponse<String> login = sessao.respostaLogin();
 
-        String setCookieCriacao = ultimoSetCookie(login, "JSESSIONID");
-        assertThat(setCookieCriacao).as("Set-Cookie JSESSIONID criação").containsIgnoringCase("HttpOnly");
-        assertThat(setCookieCriacao).as("Set-Cookie JSESSIONID criação").containsIgnoringCase("SameSite=None");
-        assertThat(setCookieCriacao).as("Set-Cookie JSESSIONID criação").containsPattern("(?i)(^|;\\s*)Secure(;|$)");
+        String criacao = ultimoSetCookie(login, "JSESSIONID");
+        assertThat(temAtributo(criacao, "HttpOnly")).as("HttpOnly JSESSIONID criação").isTrue();
+        assertThat(valorAtributo(criacao, "SameSite")).as("SameSite JSESSIONID criação").isEqualToIgnoringCase("None");
+        assertThat(temAtributo(criacao, "Secure")).as("Secure presente no JSESSIONID criação").isTrue();
 
-        Csrf csrf = csrfDaResposta(login);
-        MockHttpSession sessao = sessaoDo(login);
-        MvcResult logout = postJson("/api/v1/auth/logout", Map.of(), csrf, sessao)
-                .andExpect(status().isNoContent())
-                .andReturn();
+        HttpResponse<String> logout = postJson("/api/v1/auth/logout", Map.of(), sessao.csrfToken(),
+                "XSRF-TOKEN=" + sessao.csrfToken(), sessao.jsessionid());
+        assertThat(logout.statusCode()).isEqualTo(204);
 
-        String setCookieExclusao = ultimoSetCookie(logout, "JSESSIONID");
-        assertThat(setCookieExclusao).as("Set-Cookie JSESSIONID exclusão").containsIgnoringCase("HttpOnly");
-        assertThat(setCookieExclusao).as("Set-Cookie JSESSIONID exclusão").containsIgnoringCase("SameSite=None");
-        assertThat(setCookieExclusao).as("Set-Cookie JSESSIONID exclusão").containsPattern("(?i)(^|;\\s*)Secure(;|$)");
-        assertThat(setCookieExclusao).containsIgnoringCase("Max-Age=0");
+        String exclusao = ultimoSetCookie(logout, "JSESSIONID");
+        assertThat(temAtributo(exclusao, "HttpOnly")).as("HttpOnly JSESSIONID exclusão").isTrue();
+        assertThat(valorAtributo(exclusao, "SameSite")).as("SameSite JSESSIONID exclusão").isEqualToIgnoringCase("None");
+        assertThat(temAtributo(exclusao, "Secure")).as("Secure presente no JSESSIONID exclusão").isTrue();
+        assertThat(valorAtributo(exclusao, "Max-Age")).as("Max-Age JSESSIONID exclusão").isEqualTo("0");
     }
 
     @Test
     void autenticacaoECsrfContinuamFuncionandoComSecureENone() throws Exception {
-        ContaTeste conta = contaAutenticada();
-        aceitarDocumentosLegais(conta);
+        SessaoHttp sessao = loginAutenticado();
+        aceitarDocumentosLegais(sessao);
 
-        getJson("/api/v1/professor", conta.sessao()).andExpect(status().isOk());
+        HttpResponse<String> autenticado = get("/api/v1/professor",
+                "XSRF-TOKEN=" + sessao.csrfToken(), sessao.jsessionid());
+        assertThat(autenticado.statusCode()).isEqualTo(200);
 
-        postJsonSemCsrf("/api/v1/auth/logout", Map.of(), conta.sessao())
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        HttpResponse<String> semCsrf = postJsonSemCsrf("/api/v1/auth/logout", Map.of(),
+                "XSRF-TOKEN=" + sessao.csrfToken(), sessao.jsessionid());
+        assertThat(semCsrf.statusCode()).isEqualTo(403);
+        assertThat(json(semCsrf).get("code").asString()).isEqualTo("FORBIDDEN");
 
-        postJsonComTokensCsrf("/api/v1/auth/logout", Map.of(), conta.csrf().token(), "token-divergente", conta.sessao())
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        HttpResponse<String> csrfDivergente = postJsonComTokensCsrf("/api/v1/auth/logout", Map.of(),
+                sessao.csrfToken(), "token-divergente", sessao.jsessionid());
+        assertThat(csrfDivergente.statusCode()).isEqualTo(403);
+        assertThat(json(csrfDivergente).get("code").asString()).isEqualTo("FORBIDDEN");
 
-        postJson("/api/v1/auth/logout", Map.of(), conta.csrf(), conta.sessao())
-                .andExpect(status().isNoContent());
-    }
-
-    private MvcResult loginAutenticado() throws Exception {
-        Csrf csrf = csrf();
-        String email = emailUnico();
-        String cnpj = cnpjUnico();
-        registrar(email, SENHA_PADRAO, cnpj, csrf);
-        String token = tokenDeVerificacao(email);
-        postJson("/api/v1/auth/verify-email", Map.of("token", token), csrf, null)
-                .andExpect(status().isNoContent());
-        return postJson(CAMINHO_LOGIN, Map.of("email", email, "senha", SENHA_PADRAO), csrf, null)
-                .andExpect(status().isNoContent())
-                .andReturn();
-    }
-
-    private static Cookie ultimoCookie(MvcResult resultado, String nome) {
-        Cookie encontrado = null;
-        for (Cookie cookie : resultado.getResponse().getCookies()) {
-            if (nome.equals(cookie.getName())) {
-                encontrado = cookie;
-            }
-        }
-        return encontrado;
-    }
-
-    private static String ultimoSetCookie(MvcResult resultado, String nome) {
-        List<String> headers = resultado.getResponse().getHeaders("Set-Cookie");
-        String encontrado = null;
-        for (String header : headers) {
-            if (header.startsWith(nome + "=")) {
-                encontrado = header;
-            }
-        }
-        assertThat(encontrado).as("Set-Cookie %s", nome).isNotNull();
-        return encontrado;
+        HttpResponse<String> logout = postJson("/api/v1/auth/logout", Map.of(), sessao.csrfToken(),
+                "XSRF-TOKEN=" + sessao.csrfToken(), sessao.jsessionid());
+        assertThat(logout.statusCode()).isEqualTo(204);
     }
 }
