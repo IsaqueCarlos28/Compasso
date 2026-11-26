@@ -449,6 +449,65 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 | Integração E2E global                   | Todas  | Aguardando jornadas das demais frentes | —                                                                                                                                                             | Jornadas funcionais integradas                                                                                                                |
 | Estabilização e entrega                 | Todas  | Aguardando integração E2E              | —                                                                                                                                                             | E2E, acessibilidade, segurança e CI aprovados                                                                                                 |
 
+
+
+## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
+
+> **Diretriz vigente:** a Frente A deve atingir o mesmo nível de conclusão adotado para a Frente C: implementação do Frontend concluída, validada localmente e integrada. A execução contra o Backend real **não é critério de aceite desta frente** e fica separada para uma etapa futura de estabilização integrada. Esta seção prevalece sobre qualquer trecho anterior deste plano que condicione a conclusão da Frente A à integração real com Backend.
+
+### 14.1 Objetivo e limites
+
+Concluir a experiência de acesso, estrutura global, professor e página pública prevista no MVP, sem reimplementar o que já está integrado e sem ampliar o produto.
+
+Incluído nesta fase:
+
+- Revisar UX01, UX02, A08, A09, A10, A11, decisões D-012 e o contrato OpenAPI/SPEC aplicável.
+- Auditar o que já existe na `main` e classificar cada requisito como implementado, parcial, ausente, bloqueado por decisão ou dependente de Backend.
+- Completar as jornadas da Frente A, incluindo a definição correta da página inicial autenticada (`AppHomePage`) conforme UX01/UX02; não criar dashboard amplo sem requisito.
+- Revisar navegação global, menu da conta e logout; sessão e guards com estados simulados; cadastro, verificação, login, recuperação e redefinição; aceite legal; perfil do professor; editor, prévia, publicação simulada e página pública por slug; exportação de dados da conta.
+- Corrigir estados de carregamento, vazio, sucesso, erro, sessão inválida/expirada simulada e feedback de operações.
+- Cobrir fluxos com testes unitários/de componentes e E2E local usando mocks/fixtures fiéis aos contratos.
+- Validar responsividade, semântica, teclado, foco, mensagens acessíveis e requisitos aplicáveis de A11y.
+- Executar typecheck, lint, testes, build e E2E local; documentar warnings e limitações preexistentes.
+- Atualizar documentação, abrir PR e aguardar CI verde no SHA exato e revisão antes de qualquer merge.
+
+Fora desta fase (estabilização integrada futura):
+
+- Executar ou testar o Frontend contra o Backend real, local ou hospedado.
+- Autenticar com contas reais, validar cookies/CSRF reais ou testar sessão no ambiente Backend.
+- Envio real de e-mails de verificação/recuperação.
+- Persistência real de perfil e página pública, publicação efetiva e consulta pública real.
+- Validar respostas/erros reais da API e executar E2E integrado com Backend.
+- Validar deploy, domínios, CORS, HTTPS e configuração de hospedagem.
+
+Os serviços e adaptadores do Frontend devem continuar respeitando OpenAPI/SPEC. Mocks não podem inventar contratos nem fazer parecer que a integração real foi validada. A ausência de Backend real nesta fase não autoriza remover serviços, ignorar contratos ou declarar integração operacional.
+
+### 14.2 Entregas operacionais
+
+| Entrega | Escopo | Critério de saída |
+| --- | --- | --- |
+| A1 — Auditoria e conclusão das jornadas | Revisar requisitos e implementação atual; corrigir somente lacunas comprovadas; completar jornadas e estados locais | Matriz requisito→tela/fluxo→implementação→teste atualizada; nenhum requisito ativo da Frente A sem classificação; lacunas implementáveis resolvidas ou dependências justificadas |
+| A2 — Testes e correções locais | Testes unitários/componentes e E2E com mocks; regressão de rotas, guards, sessão simulada, perfil, editor/prévia/publicação simulada e página pública | Fluxos críticos cobertos; cenários de sucesso, loading, vazio e erro; testes sem chamadas ao Backend real |
+| A3 — QA e encerramento | Responsividade, acessibilidade, regressão global, typecheck, lint, testes, build, E2E e documentação | Evidências reproduzíveis; CI verde no SHA da PR; ressalvas explícitas; PR pronta para revisão |
+
+### 14.3 Regras específicas
+
+1. **Não reabrir o shell já integrado sem evidência:** a fundação e a integração da Frente A pela PR #56 permanecem concluídas. Corrigir apenas defeitos ou lacunas demonstráveis.
+2. **Página inicial:** `AppHomePage` é um ponto de auditoria prioritário por estar identificada como placeholder. Sua solução deve decorrer de UX01/UX02 e do MVP; não inventar indicadores ou funcionalidades.
+3. **Encerramento de conta:** não implementar fluxo artificial nem simular sucesso de uma operação que depende de regra/endpoint ainda não disponível. Manter a dependência claramente identificada para estabilização/entrega futura, conforme decisões normativas vigentes.
+4. **Mocks:** usar fixtures e interceptação de rede/test doubles locais. Garantir que os testes falhem se tentarem acessar hosts reais do Backend; não iniciar Docker/Backend nem executar chamadas reais nesta fase.
+5. **Escopo de propriedade:** Frente A controla shell, rotas, layouts globais, autenticação, perfil e página pública. Não editar `frontend/src/features/agenda/**`, conteúdo interno da Agenda ou domínios da Frente B, salvo correção transversal indispensável e previamente justificada.
+6. **Preservação:** não fazer reset destrutivo, não descartar alterações locais, não recriar a worktree existente e não incorporar branches/arquivos de protótipo sem revisão.
+7. **Conclusão:** registrar a Frente A como concluída no escopo Frontend somente após A1–A3 e CI. A integração real com Backend fica como pendência posterior, sem rebaixar a conclusão frontend.
+
+### 14.4 Estado e rastreabilidade
+
+- Base atual: `main`, após integração da PR #60 (C6), commit `0ae7620e123fe40ed87eb166136c72642ff48f68`.
+- A fundação/shell da Frente A continua integrada pela PR #56, merge `79fc957146b2cae927702d1bffb24d9ac0505736`.
+- A implementação funcional restante da Frente A ainda precisa de auditoria A1; não declarar A1, A2 ou A3 concluídas antes das evidências.
+- Branch dedicada para o trabalho: `docs/frontend-frente-a-escopo-qa` (documentação/planejamento). A implementação deverá ocorrer em branch de implementação própria, derivada da base atual e coordenada com esta documentação.
+- Worktree existente a preservar e reutilizar para o trabalho local: `C:\\Users\\jcmusic\\Desktop\\Isaque\\Projetos\\compasso-frontend-integracao`. Antes de trocar de branch, conferir `git status`, `git worktree list` e commits locais; não sobrescrever alterações ou commits ainda não integrados.
+
 ## 13. Como uma IA deve retomar este plano
 
 1. Ler este arquivo integralmente e conferir se a data/base ainda é atual.
@@ -463,4 +522,4 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 10. Não fazer merge, deploy ou alteração de infraestrutura sem autorização explícita.
 11. Atualizar o quadro de progresso com evidências concretas ao concluir cada etapa.
 
-**Estado da Frente C:** C1–C6 concluídas e integradas (PRs #36–#40, #59 e #60). Não reabrir o escopo de implementação da Agenda. Permanecem como atividades posteriores de estabilização: validação autenticada contra Backend real, efeitos transacionais Agenda↔Financeiro, E2E funcional integrado e complementação da auditoria manual de acessibilidade. Essas pendências não foram aprovadas nem executadas pela C6 e devem ser tratadas quando o ambiente estiver disponível.
+**Estado da Frente C:** C1–C6 concluídas e integradas (PRs #36–#40, #59 e #60). Não reabrir o escopo de implementação da Agenda. **Próxima frente priorizada: Frente A**, seguindo exclusivamente o escopo Frontend e os critérios da seção 14; a validação contra Backend real será tratada em estabilização integrada futura. Permanecem como atividades posteriores de estabilização: validação autenticada contra Backend real, efeitos transacionais Agenda↔Financeiro, E2E funcional integrado e complementação da auditoria manual de acessibilidade. Essas pendências não foram aprovadas nem executadas pela C6 e devem ser tratadas quando o ambiente estiver disponível.
