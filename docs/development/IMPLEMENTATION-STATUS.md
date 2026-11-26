@@ -19,7 +19,7 @@
 | Financeiro | Implementada | Planos, cobranças, geração mensal, geração/ajuste/cancelamento por aula, baixa, cancelamento, encerramento e exportação CSV. |
 | Integração transversal | Implementada nos fluxos definidos | Coordenação em `application` com transações atômicas e ordem de locks para casos Aluno/Agenda/Financeiro/RF44. |
 | Página pública | Implementada | Perfil/modalidades/publicação, consulta pública por slug, indicadores privados e eventos públicos de analytics. |
-| Conta do titular (RF44) | Implementada | Exportação e encerramento implementados. AUD-01 (encerramento de plano com `inicioEm` futuro) foi corrigido e validado por testes automatizados nesta entrega; permanece pendente de merge e regressão E2E para fechamento documental final. Ver [relatório e pendências](../testing/E2E-AUDIT-2026-11-25.md). |
+| Conta do titular (RF44) | Implementada | Exportação e encerramento implementados. AUD-01 (encerramento de plano com `inicioEm` futuro) e AUD-03 (classificação segura de violações de integridade) foram corrigidos na PR #55 e validados por testes automatizados. A regra de encerramento imediato de planos futuros está explicitada na SPEC do Financeiro. A regressão E2E abrangente permanece pendente. Ver [relatório e pendências](../testing/E2E-AUDIT-2026-11-25.md). |
 | E-mail | Implementado por adaptador; operação depende de ambiente | Contrato `EmailSender`/dispatcher pós-commit; `noop` e `resend` por configuração. Entrega real depende de credenciais, domínio/remetente verificado e configuração do ambiente. |
 | Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, cliente HTTP, testes e CI. Jornadas funcionais do MVP ainda não implementadas. |
 | Docker | Implementado para o Backend | Dockerfile multi-stage, `.dockerignore`, build e execução local validados; imagem publicada no GHCR e execução local da imagem publicada confirmada pelo usuário. |
@@ -76,7 +76,7 @@
 
 | Área | Pendência | Tipo |
 |---|---|---|
-| Auditoria E2E | AUD-01 (encerramento de planos com `inicioEm` futuro) e AUD-03 (tratamento de violações de integridade) foram corrigidos e validados por testes automatizados nesta entrega; permanecem pendentes de merge e regressão E2E antes de serem considerados encerrados. AUD-02, AUD-04 e AUD-05 já possuem resolução/conferência documentada. | Funcional |
+| Auditoria E2E | AUD-01 (encerramento imediato de planos com `inicioEm` futuro) e AUD-03 (mapeamento restrito de violações de integridade conhecidas; violações desconhecidas retornam 500 seguro) foram corrigidos na PR #55 e validados por 465 testes automatizados, sem falhas, erros ou ignorados. A regressão E2E abrangente continua pendente. AUD-02, AUD-04 e AUD-05 já possuem resolução/conferência documentada. | Funcional |
 | Segurança E2E | Executar IDOR cross-tenant com dois titulares de teste e avaliar rate limiting de forma controlada. Revalidar a obtenção de CSRF por cliente anônimo em um teste de integração cliente-servidor, se esse cliente for implementado. | Segurança |
 | Autenticação E2E | Concluir verificação de e-mail e recuperação de senha com tokens reais em ambiente de teste. | Testes/ambiente |
 | Regressão E2E | Completar matriz temporal de status de aula e inspeção segura do conteúdo CSV; repetir auditoria após correções. | Qualidade |
@@ -91,7 +91,7 @@
 
 Após a auditoria local de 25/11/2026, Docker 3.2, publicação da imagem no GHCR e validação local do Compose inicial foram concluídos. A sequência imediata passa a ser:
 
-1. **Correções da auditoria:** concluir e validar AUD-01 e AUD-03 nesta entrega; retomar as demais pendências de cobertura/regressão em seguida.
+1. **Correções da auditoria — PR #55:** AUD-01 e AUD-03 corrigidos e validados; a regressão E2E abrangente e as demais pendências de cobertura continuam em seguida.
 2. **Regressão E2E completa:** repetir os fluxos afetados e a auditoria transversal após as correções, com contas/dados de teste próprios.
 3. **Conteinerização do Frontend:** quando o Dockerfile/imagem do Frontend estiverem prontos, adicioná-lo ao Compose e validar a comunicação entre os serviços.
 4. **Deploy hospedado:** definir provedor/topologia, secrets, smoke tests e rollback. O deploy depende da regressão funcional, revisão de segurança e autorização humana explícita; não realizar publicação em produção sem essa autorização.
