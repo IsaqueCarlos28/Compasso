@@ -2,7 +2,9 @@ package br.com.compasso.usuario.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -12,9 +14,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import br.com.compasso.shared.error.ApiException;
 import br.com.compasso.shared.error.ErrorCodes;
@@ -30,10 +35,21 @@ class TokenContaServiceIntegrationTest extends AbstractApiIntegrationTest {
     @Autowired
     private TokenContaRepository tokenContaRepository;
 
+    @MockitoBean
+    private Clock clock;
+
+    private final AtomicReference<Instant> agora = new AtomicReference<>();
+
+    @BeforeEach
+    void configurarClock() {
+        agora.set(Instant.now());
+        lenient().when(clock.instant()).thenAnswer(inv -> agora.get());
+    }
+
     @Test
     void emitirGeraTokenAleatorioArmazenaApenasHashENaoTextoAberto() throws Exception {
         UUID usuarioId = usuarioId(contaAutenticada());
-        Instant antes = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant antes = agora.get().truncatedTo(ChronoUnit.SECONDS);
 
         String token1 = tokenContaService.emitir(usuarioId, TipoToken.VERIFICACAO_EMAIL);
         String token2 = tokenContaService.emitir(usuarioId, TipoToken.VERIFICACAO_EMAIL);
@@ -59,7 +75,7 @@ class TokenContaServiceIntegrationTest extends AbstractApiIntegrationTest {
                 "SELECT expira_em FROM token_conta WHERE usuario_id = ? AND token_hash = ?",
                 Instant.class, usuarioId, TokenContaService.hash(token2));
         assertThat(expiraEm).isAfter(antes.plusSeconds(3590));
-        assertThat(expiraEm).isBefore(Instant.now().plusSeconds(3700));
+        assertThat(expiraEm).isBefore(agora.get().plusSeconds(3700));
     }
 
     @Test
@@ -83,36 +99,52 @@ class TokenContaServiceIntegrationTest extends AbstractApiIntegrationTest {
     @Test
     void tokenExpiradoOuNoLimiteExatoEhRejeitado() throws Exception {
         UUID usuarioId = usuarioId(contaAutenticada());
-        String token = tokenContaService.emitir(usuarioId, TipoToken.RECUPERACAO_SENHA);
+        Instant base = Instant.parse("2026-11-26T12:00:00Z").truncatedTo(ChronoUnit.MICROS);
 
+        // Cenário 1: token já expirado no passado.
+        agora.set(base);
+        String tokenExpirado = tokenContaService.emitir(usuarioId, TipoToken.RECUPERACAO_SENHA);
         jdbcTemplate.update("UPDATE token_conta SET expira_em = ? WHERE token_hash = ?",
-                java.sql.Timestamp.from(Instant.now().minusSeconds(5)), TokenContaService.hash(token));
+                java.sql.Timestamp.from(base.minusSeconds(5)), TokenContaService.hash(tokenExpirado));
 
-        assertThatThrownBy(() -> tokenContaService.consumir(token, TipoToken.RECUPERACAO_SENHA))
+        assertThatThrownBy(() -> tokenContaService.consumir(tokenExpirado, TipoToken.RECUPERACAO_SENHA))
                 .isInstanceOf(ApiException.class)
                 .satisfies(ex -> assertThat(((ApiException) ex).code()).isEqualTo(ErrorCodes.TOKEN_INVALID_OR_EXPIRED));
 
-        String tokenLimite = tokenContaService.emitir(usuarioId, TipoToken.RECUPERACAO_SENHA);
+        // Cenário 2: fronteira exata - expiraEm == agora deve ser rejeitado (estaExpirado: !expiraEm.isAfter(agora)).
+        Instant instanteExato = base.plusSeconds(120);
+        agora.set(instanteExato);
+        String tokenNoLimiteExato = tokenContaService.emitir(usuarioId, TipoToken.RECUPERACAO_SENHA);
+        String hashLimiteExato = TokenContaService.hash(tokenNoLimiteExato);
         jdbcTemplate.update("UPDATE token_conta SET expira_em = ? WHERE token_hash = ?",
-                java.sql.Timestamp.from(Instant.now().minusMillis(1)), TokenContaService.hash(tokenLimite));
+                java.sql.Timestamp.from(instanteExato), hashLimiteExato);
+        Instant expiraEmPersistido = jdbcTemplate.queryForObject(
+                "SELECT expira_em FROM token_conta WHERE token_hash = ?",
+                Instant.class, hashLimiteExato);
+        assertThat(expiraEmPersistido).isEqualTo(instanteExato);
 
-        assertThatThrownBy(() -> tokenContaService.consumir(tokenLimite, TipoToken.RECUPERACAO_SENHA))
+        assertThatThrownBy(() -> tokenContaService.consumir(tokenNoLimiteExato, TipoToken.RECUPERACAO_SENHA))
                 .isInstanceOf(ApiException.class)
                 .satisfies(ex -> assertThat(((ApiException) ex).code()).isEqualTo(ErrorCodes.TOKEN_INVALID_OR_EXPIRED));
     }
 
     @Test
-    void tokenInvalidoOuDeOutraContaEhRejeitado() throws Exception {
-        UUID usuarioA = usuarioId(contaAutenticada());
-        UUID usuarioB = usuarioId(contaAutenticada());
-        String tokenA = tokenContaService.emitir(usuarioA, TipoToken.VERIFICACAO_EMAIL);
+    void tokenInexistenteEhRejeitado() throws Exception {
+        contaAutenticada();
 
         assertThatThrownBy(() -> tokenContaService.consumir("token-inexistente", TipoToken.VERIFICACAO_EMAIL))
                 .isInstanceOf(ApiException.class)
                 .satisfies(ex -> assertThat(((ApiException) ex).code()).isEqualTo(ErrorCodes.TOKEN_INVALID_OR_EXPIRED));
+    }
 
-        // Token de A não deve ser consumível no contexto de B por confusão de conta; a busca é por hash/tipo e retorna usuarioId do token.
-        // O serviço retorna o usuarioId dono do token; o chamador deve validar contexto. Aqui garantimos que não consome tipo errado e não vaza para outro tipo.
+    @Test
+    void consumirRetornaTitularProprietarioDoToken() throws Exception {
+        UUID usuarioA = usuarioId(contaAutenticada());
+        UUID usuarioB = usuarioId(contaAutenticada());
+        String tokenA = tokenContaService.emitir(usuarioA, TipoToken.VERIFICACAO_EMAIL);
+
+        // O consumo identifica o titular pelo hash/tipo do token; o chamador deve validar o contexto de uso.
+        // A rejeição por divergência de titular no fluxo com usuário esperado é coberta por consumirAposBloqueioUsuario.
         UUID consumido = tokenContaService.consumir(tokenA, TipoToken.VERIFICACAO_EMAIL);
         assertThat(consumido).isEqualTo(usuarioA).isNotEqualTo(usuarioB);
     }
