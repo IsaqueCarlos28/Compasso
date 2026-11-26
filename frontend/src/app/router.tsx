@@ -5,6 +5,7 @@ import { RequireLegalAcceptance } from './guards/RequireLegalAcceptance'
 import { AppLayout } from './layouts/AppLayout'
 import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
+import { AgendaPage } from '../features/agenda'
 import { AccountPage } from '../pages/account/AccountPage'
 import { AppHomePage } from '../pages/app/AppHomePage'
 import { LoginPage } from '../pages/auth/LoginPage'
@@ -60,6 +61,7 @@ export const routes: RouteObject[] = [
             element: <RequireLegalAcceptance />,
             children: [
               { index: true, element: <AppHomePage /> },
+              { path: 'agenda', element: <AgendaPage /> },
               { path: 'perfil', element: <ProfilePage /> },
               { path: 'pagina-publica', element: <PublicEditorPage /> },
             ],
