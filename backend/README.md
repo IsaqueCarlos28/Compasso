@@ -113,6 +113,45 @@ Linux/macOS: use `./mvnw` com os mesmos argumentos.
 
 Os testes de integração utilizam PostgreSQL 17.11 efêmero via Testcontainers. **Docker precisa estar em execução e acessível ao processo Maven.** Se Docker não estiver disponível, `.\mvnw.cmd -DskipTests package` compila/empacota, mas **não valida testes** e não substitui `verify`/CI.
 
+## Executar com Docker Compose
+
+A raiz do repositório contém um Compose inicial para executar a imagem publicada do Backend usando o Supabase de desenvolvimento como banco externo. O Frontend e um PostgreSQL local ainda não fazem parte desta configuração.
+
+### Pré-requisitos
+
+- Docker Desktop (ou Docker Engine) com Docker Compose v2.
+- Arquivo local `backend/.env` preenchido com as variáveis de runtime descritas acima. O Compose não lê `.env.enc`; não versione nem compartilhe o arquivo em texto puro.
+- Acesso de leitura ao pacote GHCR. Como o pacote exige autenticação no ambiente validado, faça login uma vez:
+
+```powershell
+docker login ghcr.io -u SEU_USUARIO_GITHUB
+```
+
+Quando solicitado, informe um Personal Access Token (classic) com escopo `read:packages`. Não coloque o token no repositório, no Compose ou no histórico do terminal.
+
+### Iniciar e acompanhar
+
+Execute na raiz do repositório:
+
+```powershell
+docker compose pull backend
+docker compose up -d
+docker compose ps
+docker compose logs -f backend
+```
+
+A API ficará disponível em `http://localhost:8080`. Verifique `http://localhost:8080/actuator/health` e os endpoints de liveness/readiness descritos abaixo.
+
+Para parar e remover o container criado pelo Compose:
+
+```powershell
+docker compose down
+```
+
+Esse Compose não cria nem remove banco de dados, não possui volumes e não executa migrations. O Backend conecta ao banco indicado por `DB_URL` no arquivo `backend/.env`. `FLYWAY_ENABLED=false` é imposto pela configuração para impedir migrations automáticas nessa execução. Não use credenciais de produção.
+
+A imagem usa a tag mutável `:main`; execute `docker compose pull backend` para buscar a publicação mais recente antes de recriar o container. O Frontend poderá ser adicionado posteriormente, quando sua imagem/Dockerfile e a configuração de comunicação estiverem prontas.
+
 ## Health check
 
 Com a aplicação em execução:
@@ -166,7 +205,7 @@ Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcio
 
 ## Estado do Backend
 
-Estado técnico de referência: `main` em `237093a210f3865729ff4917f7281899cb2a2d71` (25/11/2026), após integração da entrega Docker 3.2 (PR #50). Detalhamento em [IMPLEMENTATION-STATUS.md](../docs/development/IMPLEMENTATION-STATUS.md).
+Estado técnico de referência: `main` em `e77368205538ccdcc4cc566603c49849d03faccb` (25/11/2026), após integração da documentação de publicação GHCR (PR #53). O Compose incremental está em revisão nesta etapa. Detalhamento em [IMPLEMENTATION-STATUS.md](../docs/development/IMPLEMENTATION-STATUS.md).
 
 **Implementado (evidência em código/testes/PRs integradas):**
 
@@ -180,19 +219,21 @@ Estado técnico de referência: `main` em `237093a210f3865729ff4917f7281899cb2a2
 - **Conta do titular (RF44):** exportação e encerramento com coordenação transacional e invalidação de sessões.
 - **Fechamento 2.8.x:** PRs #42–#47 (concorrência/atomicidade/revisão funcional/OpenAPI/migrations/segurança).
 - **Docker 3.2:** PR #50 integrada; Dockerfile multi-stage e `.dockerignore`; build e execução local do container validados.
+- **Publicação GHCR:** PR #52 integrada; imagem publicada, baixada e executada localmente pelo usuário.
 
 **Pendências reais / dependentes de ambiente:**
 
 - Validação operacional de e-mail em ambiente hospedado com domínio/remetente verificados e credenciais seguras.
 - Configuração final de hospedagem: HTTPS, proxy, domínios, cookies e CORS de produção.
-- **CD e deploy:** ainda não implementados; dependem da etapa seguinte. Docker Compose e automação de migrations em contêiner também permanecem fora da entrega 3.2.
+- **CD:** publicação da imagem Backend no GHCR implementada e validada pela PR #52. Deploy hospedado, smoke tests no ambiente e rollback ainda dependem da definição da infraestrutura.
+- **Docker Compose:** configuração inicial Backend + Supabase externo adicionada em `compose.yaml`; validação local pendente. Frontend e PostgreSQL local não fazem parte desta primeira versão.
 - Validação ponta a ponta integrada com o Frontend quando as jornadas forem implementadas.
 
 ## Docker (imagem do Backend)
 
 **Entrega 3.2 integrada — PR #50.** A imagem foi validada localmente no container `compasso-backend-test` (`compasso-backend:3.2-test`), com inicialização Spring Boot, conexão PostgreSQL e endpoints Actuator health/liveness/readiness em estado UP. Essa validação local não representa deploy hospedado nem pipeline de CD.
 
-Escopo da atividade 3.2: somente a imagem Docker do Backend. Não há `docker-compose`, serviço de migrações em contêiner nem Docker do Frontend neste escopo.
+Escopo da atividade 3.2: somente a imagem Docker do Backend. O Compose foi adicionado posteriormente como configuração incremental separada; não há serviço de migrações em contêiner nem Docker do Frontend nesta etapa.
 
 ### Pré-requisitos
 
