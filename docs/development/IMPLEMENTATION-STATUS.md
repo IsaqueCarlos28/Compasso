@@ -2,7 +2,7 @@
 
 **Data de referência:** 25/11/2026  
 **Branch de referência:** `main`  
-**Commit de referência:** `9d983627b60921c93c9aa24af70d6ae6268ae61a` (merge da PR #51 — orquestração inicial do Backend no Compose).  
+**Commit de referência:** `9d983627b60921c93c9aa24af70d6ae6268ae61a` (merge da PR #54 — orquestração inicial do Backend no Compose).  
 **Escopo:** fotografia técnica do código integrado à `main` e das validações documentadas. Requisitos, MVP e decisões de produto continuam no Notion.
 
 > Este documento é um retrato datado. Atualize-o quando mudanças forem integradas à `main`. Não confunda decisão documentada ou rota descrita no OpenAPI com funcionalidade implementada.
@@ -38,7 +38,7 @@
 | 2.8.6 | Segurança, reautenticação sensível, recuperação de senha, invalidação de sessões e CORS | #47 | Integrada |
 | 2.8.7 | Documentação e CI final | — | Integrada antes da entrega Docker |
 | 3.2 | Dockerização do Backend (Dockerfile, `.dockerignore`, README) | #50 | Integrada; container local validado |
-| 3.3 | Compose inicial (Backend + Supabase externo) | #51 | Integrada na `main`; validação local concluída pelo responsável do projeto |
+| 3.3 | Compose inicial (Backend + Supabase externo) | #54 | Integrada na `main`; validação local concluída pelo responsável do projeto |
 
 ## 3. Estado funcional integrado (síntese)
 
