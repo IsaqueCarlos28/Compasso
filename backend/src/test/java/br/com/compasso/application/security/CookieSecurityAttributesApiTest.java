@@ -9,21 +9,13 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
 
 import br.com.compasso.support.AbstractApiIntegrationTest;
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.Cookie;
 
 class CookieSecurityAttributesApiTest extends AbstractApiIntegrationTest {
-
-    @Autowired
-    private ServletContext servletContext;
-
-    @Autowired
-    private Environment environment;
 
     @Test
     void cookieCsrfPadraoNaoEhSecureNemHttpOnlyEUsaSameSiteLax() throws Exception {
@@ -32,27 +24,35 @@ class CookieSecurityAttributesApiTest extends AbstractApiIntegrationTest {
         Cookie csrf = ultimoCookie(resultado, "XSRF-TOKEN");
         assertThat(csrf).as("cookie XSRF-TOKEN").isNotNull();
         assertThat(csrf.isHttpOnly()).as("XSRF-TOKEN deve ser legível pelo frontend").isFalse();
-        assertThat(csrf.getSecure()).as("padrão local deve manter Secure ausente").isFalse();
-        assertThat(csrf.getPath()).isEqualTo("/");
-        assertSameSite(resultado, csrf, "XSRF-TOKEN", "Lax");
-        assertSetCookieNaoContem(resultado, "XSRF-TOKEN", "Secure");
+
+        String setCookie = ultimoSetCookie(resultado, "XSRF-TOKEN");
+        assertThat(setCookie).as("Set-Cookie XSRF-TOKEN").contains("Path=/");
+        assertThat(setCookie).as("Set-Cookie XSRF-TOKEN").containsIgnoringCase("SameSite=Lax");
+        assertThat(setCookie).as("Set-Cookie XSRF-TOKEN padrão não deve ter Secure").doesNotContainIgnoringCase("Secure");
     }
 
     @Test
     void cookieSessaoPadraoEhHttpOnlySemSecureEUsaSameSiteLax() throws Exception {
-        ContaTeste conta = contaAutenticada();
+        MvcResult login = loginAutenticado();
 
-        MvcResult logout = postJson("/api/v1/auth/logout", Map.of(), conta.csrf(), conta.sessao())
+        String setCookieCriacao = ultimoSetCookie(login, "JSESSIONID");
+        assertThat(setCookieCriacao).as("Set-Cookie JSESSIONID criação").containsIgnoringCase("HttpOnly");
+        assertThat(setCookieCriacao).as("Set-Cookie JSESSIONID criação").containsIgnoringCase("SameSite=Lax");
+        assertThat(setCookieCriacao).as("Set-Cookie JSESSIONID criação padrão não deve ter Secure")
+                .doesNotContainIgnoringCase("Secure");
+
+        Csrf csrf = csrfDaResposta(login);
+        MockHttpSession sessao = sessaoDo(login);
+        MvcResult logout = postJson("/api/v1/auth/logout", Map.of(), csrf, sessao)
                 .andExpect(status().isNoContent())
                 .andReturn();
 
-        Cookie sessao = ultimoCookie(logout, "JSESSIONID");
-        assertThat(sessao).as("cookie JSESSIONID").isNotNull();
-        assertThat(sessao.isHttpOnly()).isTrue();
-        assertThat(sessao.getSecure()).isFalse();
-        assertThat(sessao.getMaxAge()).isZero();
-        assertSameSite(logout, sessao, "JSESSIONID", "Lax");
-        assertSetCookieNaoContem(logout, "JSESSIONID", "Secure");
+        String setCookieExclusao = ultimoSetCookie(logout, "JSESSIONID");
+        assertThat(setCookieExclusao).as("Set-Cookie JSESSIONID exclusão").containsIgnoringCase("HttpOnly");
+        assertThat(setCookieExclusao).as("Set-Cookie JSESSIONID exclusão").containsIgnoringCase("SameSite=Lax");
+        assertThat(setCookieExclusao).as("Set-Cookie JSESSIONID exclusão padrão não deve ter Secure")
+                .doesNotContainIgnoringCase("Secure");
+        assertThat(setCookieExclusao).containsIgnoringCase("Max-Age=0");
     }
 
     @Test
@@ -74,22 +74,17 @@ class CookieSecurityAttributesApiTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isNoContent());
     }
 
-    private void assertSameSite(MvcResult resultado, Cookie cookie, String nome, String esperado) {
-        String atributo = cookie.getAttribute("SameSite");
-        if (atributo != null) {
-            assertThat(atributo).as("SameSite do %s", nome).isEqualToIgnoringCase(esperado);
-            return;
-        }
-        String setCookie = ultimoSetCookie(resultado, nome);
-        if (setCookie.toLowerCase().contains("samesite=")) {
-            assertThat(setCookie).containsIgnoringCase("SameSite=" + esperado);
-            return;
-        }
-        String configurado = servletContext.getSessionCookieConfig().getAttribute("SameSite");
-        if (configurado == null) {
-            configurado = environment.getProperty("server.servlet.session.cookie.same-site");
-        }
-        assertThat(configurado).as("SameSite configurado para %s", nome).isEqualToIgnoringCase(esperado);
+    private MvcResult loginAutenticado() throws Exception {
+        Csrf csrf = csrf();
+        String email = emailUnico();
+        String cnpj = cnpjUnico();
+        registrar(email, SENHA_PADRAO, cnpj, csrf);
+        String token = tokenDeVerificacao(email);
+        postJson("/api/v1/auth/verify-email", Map.of("token", token), csrf, null)
+                .andExpect(status().isNoContent());
+        return postJson(CAMINHO_LOGIN, Map.of("email", email, "senha", SENHA_PADRAO), csrf, null)
+                .andExpect(status().isNoContent())
+                .andReturn();
     }
 
     private static Cookie ultimoCookie(MvcResult resultado, String nome) {
@@ -112,10 +107,5 @@ class CookieSecurityAttributesApiTest extends AbstractApiIntegrationTest {
         }
         assertThat(encontrado).as("Set-Cookie %s", nome).isNotNull();
         return encontrado;
-    }
-
-    private static void assertSetCookieNaoContem(MvcResult resultado, String nome, String atributo) {
-        String setCookie = ultimoSetCookie(resultado, nome);
-        assertThat(setCookie).doesNotContainIgnoringCase(atributo);
     }
 }
