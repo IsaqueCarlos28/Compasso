@@ -1,11 +1,26 @@
 import { expect, test } from '@playwright/test'
 
 const NAV = 'nav[aria-label="Seções administrativas"]'
+const CURRENT_USER = {
+  id: '019b9f2d-0000-7000-8000-000000000001',
+  email: 'professor@exemplo.test',
+  emailVerificado: true,
+  termosAceitos: true,
+}
 
 test.describe('AdminLayout responsive and keyboard navigation', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(CURRENT_USER),
+      })
+    })
+  })
   test('desktop hides mobile controls and keeps sidebar accessible on scroll', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
+    await page.goto('/app')
 
     const menuButton = page.getByRole('button', { name: 'Menu' })
     const closeButton = page.getByRole('button', { name: 'Fechar menu', exact: true })
@@ -20,44 +35,43 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     expect((box?.y ?? -1) >= 0).toBeTruthy()
   })
 
-  test('desktop nav uses single tab stop and supports arrows/home/end/enter/space', async ({ page }) => {
+  test('desktop nav uses single tab stop and supports arrows/home/end/enter', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto('/')
+    await page.goto('/app')
 
     const nav = page.locator(NAV)
-    const visao = nav.getByRole('button', { name: 'Visão geral' })
-    const alunos = nav.getByRole('button', { name: 'Alunos (demonstração)' })
-    const agenda = nav.getByRole('button', { name: 'Agenda (demonstração)' })
-    const config = nav.getByRole('button', { name: 'Configurações (demonstração)' })
+    const visao = nav.getByRole('link', { name: 'Visão geral' })
+    const agenda = nav.getByRole('link', { name: 'Agenda' })
+    const perfil = nav.getByRole('link', { name: 'Perfil' })
+    const conta = nav.getByRole('link', { name: 'Conta' })
 
     await expect(visao).toHaveAttribute('tabindex', '0')
-    await expect(alunos).toHaveAttribute('tabindex', '-1')
+    await expect(agenda).toHaveAttribute('tabindex', '-1')
+    await expect(perfil).toHaveAttribute('tabindex', '-1')
 
     await visao.focus()
     await expect(visao).toBeFocused()
 
     const scrollBefore = await page.evaluate(() => window.scrollY)
     await page.keyboard.press('ArrowDown')
-    await expect(alunos).toBeFocused()
+    await expect(agenda).toBeFocused()
     await page.keyboard.press('End')
-    await expect(config).toBeFocused()
+    await expect(conta).toBeFocused()
     await page.keyboard.press('Home')
     await expect(visao).toBeFocused()
     await page.keyboard.press('ArrowUp')
-    await expect(config).toBeFocused()
+    await expect(conta).toBeFocused()
     const scrollAfter = await page.evaluate(() => window.scrollY)
     expect(scrollAfter).toBe(scrollBefore)
 
     await page.keyboard.press('Home')
     await page.keyboard.press('ArrowDown')
-    await expect(alunos).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(alunos).toHaveAttribute('aria-current', 'page')
-
-    await page.keyboard.press('ArrowDown')
     await expect(agenda).toBeFocused()
-    await page.keyboard.press('Space')
-    await expect(agenda).toHaveAttribute('aria-current', 'page')
+    await page.keyboard.press('ArrowDown')
+    await expect(perfil).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(perfil).toHaveAttribute('aria-current', 'page')
+    await expect(page).toHaveURL(/\/app\/perfil$/)
 
     // Single tab stop: Tab leaves nav, Shift+Tab returns to roving item.
     await page.keyboard.press('Tab')
@@ -68,10 +82,9 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     expect(focusInNavAfterTab).toBe(false)
 
     await page.keyboard.press('Shift+Tab')
-    await expect(agenda).toBeFocused()
+    await expect(perfil).toBeFocused()
 
     // Shift+Tab from nav should exit backwards
-    // Move focus to visao for deterministic previous check
     await page.keyboard.press('Home')
     await expect(visao).toBeFocused()
     await page.keyboard.press('Shift+Tab')
@@ -84,7 +97,7 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
 
   test('mobile drawer preserves focus trap, escape/overlay close, and roving nav keys', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/')
+    await page.goto('/app')
 
     const menuButton = page.getByRole('button', { name: 'Menu' })
     const closeButton = page.getByRole('button', { name: 'Fechar menu', exact: true })
@@ -95,36 +108,30 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
 
     // Trap + single nav tab stop
     await page.keyboard.press('Tab')
-    await expect(nav.getByRole('button', { name: 'Visão geral' })).toBeFocused()
+    await expect(nav.getByRole('link', { name: 'Visão geral' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(closeButton).toBeFocused()
     await page.keyboard.press('Shift+Tab')
-    await expect(nav.getByRole('button', { name: 'Visão geral' })).toBeFocused()
+    await expect(nav.getByRole('link', { name: 'Visão geral' })).toBeFocused()
 
     // Arrow keys in mobile drawer
     await page.keyboard.press('ArrowDown')
-    await expect(nav.getByRole('button', { name: 'Alunos (demonstração)' })).toBeFocused()
+    await expect(nav.getByRole('link', { name: 'Agenda' })).toBeFocused()
     await page.keyboard.press('Home')
-    await expect(nav.getByRole('button', { name: 'Visão geral' })).toBeFocused()
+    await expect(nav.getByRole('link', { name: 'Visão geral' })).toBeFocused()
 
-    // Enter/Space activate in mobile drawer
+    // Enter activates in mobile drawer
     await page.keyboard.press('ArrowDown')
-    await expect(nav.getByRole('button', { name: 'Alunos (demonstração)' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(nav.getByRole('link', { name: 'Perfil' })).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
-    await expect(menuButton).toBeFocused()
-
-    await menuButton.click()
-    await expect(closeButton).toBeFocused()
-    await page.keyboard.press('Tab') // focus roving nav item (Alunos, active)
-    await expect(nav.getByRole('button', { name: 'Alunos (demonstração)' })).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(nav.getByRole('button', { name: 'Agenda (demonstração)' })).toBeFocused()
-    await page.keyboard.press('Space')
+    await expect(page).toHaveURL(/\/app\/perfil$/)
     await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
     await expect(menuButton).toBeFocused()
 
     // Escape closes and restores focus
+    await menuButton.click()
+    await expect(closeButton).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
     await expect(menuButton).toBeFocused()
@@ -132,45 +139,42 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     // Overlay closes and restores focus
     await menuButton.click()
     await expect(closeButton).toBeFocused()
-    await page.locator('button[aria-label="Fechar menu de navegação"]').click({ position: { x: 320, y: 400 } })
-    await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
-    await expect(menuButton).toBeFocused()
-
-    // Selecting nav item closes menu
-    await menuButton.click()
-    await expect(closeButton).toBeFocused()
-    await nav.getByRole('button', { name: 'Alunos (demonstração)' }).click()
+    await page
+      .locator('button[aria-label="Fechar menu de navegação"]')
+      .click({ position: { x: 320, y: 400 } })
     await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
     await expect(menuButton).toBeFocused()
   })
 
   test('mobile-to-desktop transition moves focus to visible nav item', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/')
+    await page.goto('/app')
 
     await page.getByRole('button', { name: 'Menu' }).click()
     await expect(page.getByRole('button', { name: 'Fechar menu', exact: true })).toBeFocused()
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    const activeItem = page.locator(NAV).getByRole('button', { name: 'Visão geral' })
+    const activeItem = page.locator(NAV).getByRole('link', { name: 'Visão geral' })
     await expect(activeItem).toBeFocused()
     await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden()
   })
 
   test('no horizontal overflow at required breakpoints', async ({ page }) => {
-    for (const viewport of [
-      { width: 1440, height: 900 },
-      { width: 1280, height: 800 },
-      { width: 768, height: 1024 },
-      { width: 390, height: 844 },
-      { width: 320, height: 700 },
-    ]) {
-      await page.setViewportSize(viewport)
-      await page.goto('/')
-      const hasOverflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth + 1,
-      )
-      expect(hasOverflow, `${viewport.width}x${viewport.height}`).toBe(false)
+    for (const route of ['/login', '/app', '/termos']) {
+      for (const viewport of [
+        { width: 1440, height: 900 },
+        { width: 1280, height: 800 },
+        { width: 768, height: 1024 },
+        { width: 390, height: 844 },
+        { width: 320, height: 700 },
+      ]) {
+        await page.setViewportSize(viewport)
+        await page.goto(route)
+        const hasOverflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth + 1,
+        )
+        expect(hasOverflow, `${route} ${viewport.width}x${viewport.height}`).toBe(false)
+      }
     }
   })
 })

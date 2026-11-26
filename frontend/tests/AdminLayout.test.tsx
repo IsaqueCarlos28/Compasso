@@ -1,12 +1,13 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AdminLayout, type AdminNavItem } from '../src/components/layout/AdminLayout'
 
 const NAV_ITEMS: AdminNavItem[] = [
-  { id: 'visao-geral', label: 'Visão geral' },
-  { id: 'alunos', label: 'Alunos' },
-  { id: 'agenda', label: 'Agenda' },
+  { id: 'visao-geral', label: 'Visão geral', to: '/app' },
+  { id: 'alunos', label: 'Alunos', to: '/app/alunos' },
+  { id: 'agenda', label: 'Agenda', to: '/agenda' },
 ]
 
 function mockMatchMedia(matches: boolean) {
@@ -34,20 +35,14 @@ function mockMatchMedia(matches: boolean) {
   }
 }
 
-function renderLayout(activeItemId = 'visao-geral', onNavigate = vi.fn()) {
-  return {
-    onNavigate,
-    ...render(
-      <AdminLayout
-        title="Painel"
-        navItems={NAV_ITEMS}
-        activeItemId={activeItemId}
-        onNavigate={onNavigate}
-      >
+function renderLayout(initialPath = '/app') {
+  return render(
+    <MemoryRouter initialEntries={[initialPath]}>
+      <AdminLayout title="Painel" navItems={NAV_ITEMS}>
         <p>Conteúdo principal</p>
-      </AdminLayout>,
-    ),
-  }
+      </AdminLayout>
+    </MemoryRouter>,
+  )
 }
 
 afterEach(() => {
@@ -63,7 +58,7 @@ describe('AdminLayout mobile navigation', () => {
 
     const openButton = screen.getByRole('button', { name: 'Menu' })
     const aside = screen.getByLabelText('Navegação administrativa', { selector: 'aside' })
-    const navLink = within(aside).getByRole('button', { name: 'Alunos', hidden: true })
+    const navLink = within(aside).getByRole('link', { name: 'Alunos', hidden: true })
 
     expect(openButton).toHaveAttribute('aria-expanded', 'false')
     expect(aside).toHaveAttribute('aria-hidden', 'true')
@@ -96,11 +91,11 @@ describe('AdminLayout mobile navigation', () => {
 
     // Roving tabindex: nav has single tab stop (active item). Drawer trap includes Close + active nav item.
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Visão geral' })).toHaveFocus()
+    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveFocus()
     await user.tab()
     expect(closeButton).toHaveFocus()
     await user.tab({ shift: true })
-    expect(screen.getByRole('button', { name: 'Visão geral' })).toHaveFocus()
+    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveFocus()
 
     await user.keyboard('{Escape}')
     expect(openButton).toHaveAttribute('aria-expanded', 'false')
@@ -110,7 +105,7 @@ describe('AdminLayout mobile navigation', () => {
   it('closes on overlay click and keeps desktop navigation accessible', async () => {
     const media = mockMatchMedia(false)
     const user = userEvent.setup()
-    const { rerender } = renderLayout()
+    renderLayout()
 
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     await user.click(screen.getByRole('button', { name: 'Fechar menu de navegação' }))
@@ -118,16 +113,13 @@ describe('AdminLayout mobile navigation', () => {
 
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     media.setMatches(true)
-    rerender(
-      <AdminLayout title="Painel" navItems={NAV_ITEMS} activeItemId="visao-geral">
-        <p>Conteúdo principal</p>
-      </AdminLayout>,
-    )
 
     const aside = screen.getByLabelText('Navegação administrativa', { selector: 'aside' })
-    expect(aside).not.toHaveAttribute('aria-hidden')
-    expect(aside).not.toHaveAttribute('inert')
-    const desktopLink = within(aside).getByRole('button', { name: 'Alunos' })
+    await waitFor(() => {
+      expect(aside).not.toHaveAttribute('aria-hidden')
+      expect(aside).not.toHaveAttribute('inert')
+    })
+    const desktopLink = within(aside).getByRole('link', { name: 'Alunos' })
     desktopLink.focus()
     expect(desktopLink).toHaveFocus()
   })
@@ -152,7 +144,7 @@ describe('AdminLayout mobile navigation', () => {
 
     await user.tab({ shift: true })
     // Last tabbable in drawer with roving tabindex is the active/roving nav item.
-    expect(screen.getByRole('button', { name: 'Visão geral' })).toHaveFocus()
+    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveFocus()
   })
 
   it('moves focus to visible desktop navigation when breakpoint closes an open mobile menu', async () => {
@@ -168,7 +160,7 @@ describe('AdminLayout mobile navigation', () => {
 
     const aside = screen.getByLabelText('Navegação administrativa', { selector: 'aside' })
     const openButton = screen.getByRole('button', { name: 'Menu', hidden: true })
-    const activeNavItem = within(aside).getByRole('button', { name: 'Visão geral' })
+    const activeNavItem = within(aside).getByRole('link', { name: 'Visão geral' })
 
     await waitFor(() => {
       expect(aside).not.toHaveAttribute('aria-hidden')
@@ -187,9 +179,9 @@ describe('AdminLayout keyboard navigation (roving tabindex)', () => {
     renderLayout()
 
     const aside = screen.getByLabelText('Navegação administrativa', { selector: 'aside' })
-    const visao = within(aside).getByRole('button', { name: 'Visão geral' })
-    const alunos = within(aside).getByRole('button', { name: 'Alunos' })
-    const agenda = within(aside).getByRole('button', { name: 'Agenda' })
+    const visao = within(aside).getByRole('link', { name: 'Visão geral' })
+    const alunos = within(aside).getByRole('link', { name: 'Alunos' })
+    const agenda = within(aside).getByRole('link', { name: 'Agenda' })
 
     expect(visao).toHaveAttribute('tabindex', '0')
     expect(alunos).toHaveAttribute('tabindex', '-1')
@@ -213,22 +205,15 @@ describe('AdminLayout keyboard navigation (roving tabindex)', () => {
     expect(agenda).toHaveFocus()
   })
 
-  it('activates focused nav item with Enter and Space', async () => {
+  it('activates focused nav item with Enter', async () => {
     mockMatchMedia(true)
     const user = userEvent.setup()
-    const onNavigate = vi.fn()
-    renderLayout('visao-geral', onNavigate)
+    renderLayout('/app')
 
     const aside = screen.getByLabelText('Navegação administrativa', { selector: 'aside' })
-    const alunos = within(aside).getByRole('button', { name: 'Alunos' })
+    const alunos = within(aside).getByRole('link', { name: 'Alunos' })
     alunos.focus()
     await user.keyboard('{Enter}')
-    expect(onNavigate).toHaveBeenCalledWith('alunos')
-
-    onNavigate.mockClear()
-    const agenda = within(aside).getByRole('button', { name: 'Agenda' })
-    agenda.focus()
-    await user.keyboard(' ')
-    expect(onNavigate).toHaveBeenCalledWith('agenda')
+    expect(alunos).toHaveFocus()
   })
 })

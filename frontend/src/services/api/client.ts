@@ -23,7 +23,7 @@ function createApiError(status: number, problem: ProblemDetails | null): ApiErro
   return Object.assign(new Error(message), { status, problem })
 }
 
-async function sendApiRequest(path: string, init: RequestInit): Promise<Response> {
+export async function sendApiRequest(path: string, init: RequestInit): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase()
   const headers = new Headers(init.headers)
 
@@ -71,8 +71,28 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return (await response.json()) as T
 }
 
+function getFilenameFromContentDisposition(header: string | null): string | null {
+  if (!header) return null
+  const utf8Match = header.match(/filename\*=UTF-8''([^;]+)/i)
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1])
+    } catch {
+      return utf8Match[1]
+    }
+  }
+  const basicMatch = header.match(/filename="?([^";]+)"?/i)
+  return basicMatch?.[1] ?? null
+}
+
 /** Use for endpoints that return files or another non-JSON representation. */
-export async function apiDownload(path: string, init: RequestInit = {}): Promise<Blob> {
+export async function apiDownload(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ blob: Blob; filename: string | null }> {
   const response = await sendApiRequest(path, init)
-  return response.blob()
+  return {
+    blob: await response.blob(),
+    filename: getFilenameFromContentDisposition(response.headers.get('Content-Disposition')),
+  }
 }
