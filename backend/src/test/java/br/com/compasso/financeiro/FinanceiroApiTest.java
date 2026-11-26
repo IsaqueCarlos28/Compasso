@@ -295,6 +295,18 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
         Boolean integridade = jdbcTemplate.queryForObject(
                 "SELECT encerrado_em >= inicio_em FROM plano_pagamento WHERE id_plano = ?", Boolean.class, planoId);
         org.assertj.core.api.Assertions.assertThat(integridade).isTrue();
+
+        // RN20: encerramento imediato libera o slot de plano ativo, mesmo para plano com início futuro.
+        Map<String, Object> novoPlano = planoMensal();
+        novoPlano.put("inicioEm", inicioFuturo.plusDays(30).toString());
+        novoPlano.put("diaVencimento", Math.min(inicioFuturo.plusDays(30).getDayOfMonth(), 28));
+        postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), novoPlano, conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ATIVO"));
+
+        Integer cobrancas = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM pagamento WHERE plano_id = ?", Integer.class, planoId);
+        org.assertj.core.api.Assertions.assertThat(cobrancas).isZero();
     }
 
     @Test

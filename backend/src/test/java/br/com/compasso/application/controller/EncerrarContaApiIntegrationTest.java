@@ -456,7 +456,16 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         assertThat(planoFuturoDb.get("encerrado_em")).isNotNull();
         java.sql.Date inicioEm = (java.sql.Date) planoFuturoDb.get("inicio_em");
         java.sql.Date encerradoEm = (java.sql.Date) planoFuturoDb.get("encerrado_em");
-        assertThat(encerradoEm.toLocalDate()).isAfterOrEqualTo(inicioEm.toLocalDate());
+        assertThat(encerradoEm.toLocalDate()).isEqualTo(inicioEm.toLocalDate());
+        assertThat(encerradoEm.toLocalDate()).isEqualTo(inicioFuturo);
+
+        // RF44/RF15: alunos ativos são inativados e depois anonimizados no encerramento da conta.
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT anonimizado_em IS NOT NULL FROM aluno WHERE id_aluno = ?", Boolean.class, alunoIniciado))
+                .isTrue();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT anonimizado_em IS NOT NULL FROM aluno WHERE id_aluno = ?", Boolean.class, alunoFuturo))
+                .isTrue();
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM plano_pagamento WHERE professor_id = ? AND encerrado_em IS NULL",
