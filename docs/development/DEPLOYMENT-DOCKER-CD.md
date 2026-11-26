@@ -1,6 +1,6 @@
 # Docker, entrega contínua e deploy — Compasso
 
-**Status:** Docker Backend 3.2 integrado pela PR #50; publicação automática da imagem Backend no GHCR integrada pela PR #52 e validada na primeira execução real. Build, publicação e execução local da imagem publicada foram confirmados. Docker Compose e deploy hospedado permanecem pendentes.
+**Status:** Docker Backend 3.2 e publicação GHCR integrados e validados; Compose inicial para Backend + Supabase externo adicionado nesta etapa, com validação operacional local pendente. Frontend no Compose e deploy hospedado permanecem pendentes.
 **Decisão vigente (SDA-010):** a primeira implantação hospedada do Backend pode ocorrer assim que estiver implementado, testado e preparado, independentemente da conclusão do Frontend. A apresentação final exige o sistema integrado implantado e validado.
 
 ## Objetivo
@@ -17,11 +17,24 @@ Preparar uma forma reproduzível de construir, testar, empacotar e entregar o Co
 - A imagem não inclui `.env`, credenciais, tokens, chaves nem arquivos de ambiente criptografados.
 - A imagem publicada no GHCR também foi baixada e executada localmente com sucesso, usando as variáveis do ambiente de desenvolvimento.
 
-### Fora da entrega 3.2 / ainda pendente
+### Compose inicial — Backend + Supabase externo
 
-- Avaliar e implementar Docker Compose para desenvolvimento/testes, incluindo somente os serviços necessários ao cenário escolhido.
-- Avaliar automação de migrations em contêiner; Flyway permanece desabilitado por padrão na imagem e não deve ser executado contra banco compartilhado sem autorização.
-- Considerar Docker para outros componentes somente quando houver implementação funcional e decisão de escopo.
+O arquivo `compose.yaml`, na raiz do repositório, inicia somente o Backend a partir da imagem publicada `ghcr.io/isaquecarlos28/compasso-backend:main`.
+
+- O arquivo `backend/.env` é carregado em tempo de execução pelo Compose; ele precisa existir localmente e não pode ser versionado.
+- O banco continua externo (Supabase de desenvolvimento), configurado por `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
+- A porta local `8080` é publicada para a porta `8080` do container.
+- `FLYWAY_ENABLED=false` é imposto pelo Compose. Não há serviço de migration, banco local, volume ou dependência de inicialização.
+- O pacote GHCR exige autenticação no ambiente validado; faça `docker login ghcr.io` com um token que tenha `read:packages` antes do pull.
+- A tag `:main` é mutável. Execute `docker compose pull backend` para atualizar a imagem antes de recriar o container.
+
+Esta configuração inicial ainda precisa ser executada e validada localmente com `docker compose`. O Frontend será adicionado em etapa posterior, quando sua imagem/Dockerfile e a integração entre os serviços estiverem prontas. PostgreSQL local permanece uma alternativa futura, não parte deste Compose.
+
+### Fora do escopo atual / ainda pendente
+
+- Avaliar automação de migrations em contêiner; Flyway permanece desabilitado por padrão e não deve ser executado contra banco compartilhado sem autorização.
+- Conteinerizar e adicionar o Frontend quando a implementação e a configuração de comunicação estiverem prontas.
+- Adicionar PostgreSQL local ao Compose somente se houver necessidade concreta, com volume persistente, healthcheck e configuração própria.
 - Manter alternativas documentadas para execução local sem Docker quando viáveis; Docker é necessário para Testcontainers e para executar a imagem.
 
 ## CD — publicação de imagem Backend (GHCR)
@@ -52,7 +65,7 @@ Essa etapa apenas constrói e publica a imagem. Não faz deploy, não altera inf
 
 ### Próximas etapas de CD ainda pendentes
 
-- Avaliar e implementar Docker Compose para desenvolvimento/testes.
+- Validar localmente a configuração inicial do Docker Compose.
 - Definir provedor e ambiente de hospedagem, variáveis/secrets, topologia e estratégia de deploy.
 - Implementar deploy em ambiente não produtivo, caso adotado, com health checks e smoke tests.
 - Projetar publicação em produção como etapa manual protegida por aprovação explícita.
@@ -78,7 +91,8 @@ A **apresentação final** exige Backend e Frontend integrados, implantados e va
 - Pipeline de publicação GHCR implementado e protegido por Backend CI verde (concluído pela PR #52).
 - Primeira publicação real no GHCR concluída com sucesso e registrada (concluído; run 45728149856).
 - Tags por commit e `:main` publicadas; pull da tag `:main` e execução local da imagem publicada validados.
-- Se Compose for adotado, execução por Compose documentada e testada.
+- Compose inicial para Backend + Supabase externo documentado; execução local ainda precisa ser validada.
+- Se necessário, adicionar Frontend e/ou PostgreSQL local em etapas posteriores, com testes próprios.
 - Nenhum segredo embutido nas imagens.
 - A primeira implantação hospedada do Backend é feita com autorização explícita e não depende do Frontend.
 - A apresentação final ocorre com o sistema integrado implantado e validado.
