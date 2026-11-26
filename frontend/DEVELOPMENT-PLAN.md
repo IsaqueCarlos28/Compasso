@@ -193,20 +193,21 @@ Limites de propriedade:
 
 **Responsabilidade principal:** conteúdo e implementação interna da Agenda, operações de aula e indicadores de Analytics apresentados no contexto da Agenda.
 
-**Entregas já integradas:**
+**Entregas concluídas e integradas:**
 
 - **C1 — Estrutura e visualização:** PR #36.
 - **C2 — Consulta e detalhes:** PR #37; correções de formatação pela PR #38.
 - **C3 — Criação e recorrência:** PR #39.
 - **C4 — Operações sobre aulas:** PR #40.
-- As entregas C1–C4 permanecem concluídas; não devem ser reabertas como escopo da C5.
+- **C5 — Analytics:** PR #59; integração de `GET /api/v1/publico/indicadores`, restrita a visitas, cliques no CTA de WhatsApp e taxa de conversão.
+- **C6 — QA integrado:** PR #60; regressão local, correções de foco/Escape e registro das ressalvas de acessibilidade e integração real com Backend.
 
-**Escopo remanescente:**
+**Pendências posteriores à Frente C (estabilização do produto):**
 
-- **C5 — Analytics:** consumir o endpoint real `GET /api/v1/publico/indicadores` e apresentar exclusivamente os três indicadores agregados da página pública: total de visitas, total de cliques no CTA de WhatsApp e taxa de conversão (cliques em relação às visitas, em percentual).
-- Tratar estados de carregamento, erro, falha de comunicação e ausência de dados/valores zero; apresentar os dados de forma compreensível e acessível.
-- Cobrir a C5 com testes da integração e da apresentação dos indicadores (sucesso, erro/falha de comunicação, indisponibilidade e ausência de dados/zero, conforme aplicável).
-- **C6 — QA integrado:** regressão abrangente da Agenda e Analytics, testes E2E dos fluxos e operações relevantes, responsividade, acessibilidade e verificação de integração com o shell/Backend.
+- Executar integração autenticada real da Agenda com Backend quando o ambiente estiver disponível, incluindo persistência e efeitos transacionais Agenda↔Financeiro.
+- Criar/executar E2E funcional da Agenda contra Backend real.
+- Completar a validação manual de acessibilidade (zoom 200%/400%, leitor de tela, contraste e percurso completo por teclado).
+- Não reabrir C1–C6 como escopo de implementação; tratar essas verificações como estabilização integrada.
 
 **Telas UX01:**
 
