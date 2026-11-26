@@ -67,4 +67,27 @@ class CookieSecurityAttributesApiTest extends AbstractHttpCookieApiIntegrationTe
                 "XSRF-TOKEN=" + sessao.csrfToken(), sessao.jsessionid());
         assertThat(logout.statusCode()).isEqualTo(204);
     }
+
+    @Test
+    void encerramentoDeContaExpiraCookieSessaoComAtributosPadrao() throws Exception {
+        SessaoHttp sessao = loginAutenticado();
+
+        HttpResponse<String> encerramento = postJson("/api/v1/account/encerramento",
+                Map.of("senha", SENHA_PADRAO, "confirmar", true), sessao.csrfToken(),
+                "XSRF-TOKEN=" + sessao.csrfToken(), sessao.jsessionid());
+        assertThat(encerramento.statusCode()).isEqualTo(204);
+
+        String exclusao = ultimoSetCookie(encerramento, "JSESSIONID");
+        assertThat(temAtributo(exclusao, "HttpOnly")).as("HttpOnly JSESSIONID exclusão encerramento").isTrue();
+        assertThat(valorAtributo(exclusao, "SameSite")).as("SameSite JSESSIONID exclusão encerramento")
+                .isEqualToIgnoringCase("Lax");
+        assertThat(temAtributo(exclusao, "Secure")).as("Secure ausente no JSESSIONID exclusão encerramento padrão")
+                .isFalse();
+        assertThat(valorAtributo(exclusao, "Max-Age")).as("Max-Age JSESSIONID exclusão encerramento")
+                .isEqualTo("0");
+        assertThat(exclusao).as("Path JSESSIONID exclusão encerramento").contains("Path=/");
+
+        HttpResponse<String> aposEncerramento = get("/api/v1/auth/me", sessao.jsessionid());
+        assertThat(aposEncerramento.statusCode()).isEqualTo(401);
+    }
 }
