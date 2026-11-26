@@ -1,7 +1,8 @@
 # Plano de desenvolvimento — Frontend Compasso
 
 > **Status:** planejamento operacional inicial, sujeito à revisão após cada entrega integrada.  
-> **Data de referência:** 23/11/2026.  
+> **Data de referência:** 26/11/2026.  
+> **Atualização de escopo (26/11/2026):** Frente A integrada pela PR #56; Frente C concluiu C1–C4 pelas PRs #36–#40. A C5 foi delimitada exclusivamente a Analytics, sem integração financeira adicional. O histórico e o detalhamento vigente da Frente C estão nas seções 4, 5 e 12.  
 > **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.  
 > **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.  
 > **Equipe:** Isaque Carlos, Caue Rodrigues e Lise Hevellin Fliess Chaves.  
@@ -175,37 +176,50 @@ Limites de propriedade:
 - Não deve alterar AdminLayout, roteamento global ou o cliente HTTP central sem coordenação.
 - Pode propor componentes reutilizáveis, mas a inclusão na biblioteca compartilhada deve ser revisada em conjunto.
 
-### Frente C — Isaque (após concluir sua trilha individual de Backend): agenda, indicadores e fluxos operacionais de aula
+### Frente C — Isaque: Agenda e indicadores
 
-**Responsabilidade principal:** agenda do professor e visualizações operacionais relacionadas.
+**Responsabilidade principal:** conteúdo e implementação interna da Agenda, operações de aula e indicadores de Analytics apresentados no contexto da Agenda.
 
-Escopo:
-- Agenda diária/semanal, com visão diária padrão no celular e semanal no computador/tablet.
-- Indicadores prioritários na tela inicial Agenda: visitas, cliques, total recebido no mês e cobranças em atraso.
-- Criar aula, prévia de recorrência, detalhe, edição, remarcação e reposição.
-- Cancelamento e atualização de status (dada/falta).
-- Consulta de indicadores agregados de página pública.
-- Estados de carregamento, erro, vazio, conflito e confirmação.
-- Testes de teclado, acessibilidade e responsividade da agenda e indicadores.
+**Entregas já integradas:**
+- **C1 — Estrutura e visualização:** PR #36.
+- **C2 — Consulta e detalhes:** PR #37; correções de formatação pela PR #38.
+- **C3 — Criação e recorrência:** PR #39.
+- **C4 — Operações sobre aulas:** PR #40.
+- As entregas C1–C4 permanecem concluídas; não devem ser reabertas como escopo da C5.
 
-Telas UX01:
-- P21–P27;
-- P42;
-- parte do G01 referente ao conteúdo inicial da Agenda e aos indicadores resumidos.
+**Escopo remanescente:**
+- **C5 — Analytics:** consumir o endpoint real `GET /api/v1/publico/indicadores` e apresentar exclusivamente os três indicadores agregados da página pública: total de visitas, total de cliques no CTA de WhatsApp e taxa de conversão (cliques em relação às visitas, em percentual).
+- Tratar estados de carregamento, erro, falha de comunicação e ausência de dados/valores zero; apresentar os dados de forma compreensível e acessível.
+- Cobrir a C5 com testes da integração e da apresentação dos indicadores (sucesso, erro/falha de comunicação, indisponibilidade e ausência de dados/zero, conforme aplicável).
+- **C6 — QA integrado:** regressão abrangente da Agenda e Analytics, testes E2E dos fluxos e operações relevantes, responsividade, acessibilidade e verificação de integração com o shell/Backend.
 
-Dependências:
-- PR #31 integrada para o shell e componentes compartilhados.
-- Contrato/SPEC da Agenda e Financeiro.
-- PR #22 e PR #24 integradas: conferir a disponibilidade atual de todos os endpoints de aula, histórico e efeitos transversais.
-- PR #33 integrada para os indicadores anônimos.
-- A criação de aula por aluno e a prévia de recorrência devem seguir exatamente os payloads e respostas do OpenAPI; não duplicar cálculo de cobrança no cliente.
+**Telas UX01:**
+- P21–P27 (Agenda);
+- P42 (Indicadores da página pública);
+- parte do G01 referente ao conteúdo inicial da Agenda. A prévia de G01 é composta por indicadores de domínios diferentes: visitas/cliques pertencem a Analytics; total recebido e cobranças em atraso pertencem ao Financeiro. Essa composição visual não transfere os indicadores financeiros para a C5.
 
-Limites de propriedade:
-- A Frente C é dona das páginas e serviços de agenda/indicadores.
-- Não deve implementar telas de gestão financeira ou ficha de aluno, embora consuma seus dados e contratos.
-- Não deve alterar o layout global ou a navegação principal sem coordenação.
+**Dependências e contrato de Analytics:**
+- Shell e rota canônica `/agenda` integrados pela PR #56; a Agenda é renderizada pelo contrato público `features/agenda/index.ts`.
+- C1–C4 integradas pelas PRs #36–#40.
+- Consultar `GET /api/v1/publico/indicadores` autenticado. O contrato retorna `totalVisitas`, `totalCliques` e `taxaConversao`.
+- Eventos de origem são somente visita à página pública e clique no CTA de WhatsApp, registrados anonimamente conforme RF26–RF27.
+- Sem filtro temporal no MVP (RF30 é M3); sem identificação de visitantes, cookies, IP ou rastreamento individual.
+- Taxa de conversão é derivada dos dois totais, não uma terceira categoria de evento. Se não houver visitas, exibir taxa zero conforme contrato.
+- Não duplicar cálculo ou regras do Backend; conferir OpenAPI e SPEC antes de integrar.
+
+**Exclusões explícitas da C5:**
+- Não implementar receita/total recebido, cobranças pendentes ou em atraso, indicadores financeiros, agregações financeiras ou novos endpoints/serviços de integração com Financeiro.
+- Esses dados continuam pertencendo ao domínio Financeiro (RF23–RF25). A eventual prévia financeira de G01 é uma necessidade separada do resumo de Analytics e não é critério de conclusão da C5.
+
+**Limites de propriedade:**
+- A Frente C é dona do conteúdo e dos serviços internos de Agenda/Analytics.
+- Não implementar telas de gestão financeira nem ficha de aluno; consumir somente contratos necessários à Agenda.
+- Não editar `App.tsx`, `main.tsx`, layouts globais, roteamento ou navegação da Frente A, salvo coordenação explícita.
+- Não alterar o layout global ou a navegação principal sem coordenação.
 
 ## 5. Sequência de desenvolvimento e paralelismo
+
+As frentes de Frontend implementam interfaces, fluxos e integrações específicas previstas em seus escopos. A implementação dos endpoints e das regras de negócio permanece sob responsabilidade do Backend. Quando contratos e endpoints estiverem disponíveis, o consumo de endpoints reais pode ocorrer em paralelo ao desenvolvimento das frentes; integrações com API não devem ser tratadas como etapa posterior obrigatória ao encerramento de todas as frentes, nem C1–C5 devem ser descritas como meras etapas de preparação visual.
 
 ### Etapa 0 — Base comum e contrato de trabalho (sequencial)
 
@@ -239,13 +253,14 @@ Atividades compartilhadas:
 
 | Frente A — Página pública | Frente B — Privacidade e financeiro completo | Frente C — Agenda completa e indicadores |
 |---|---|---|
-| Editor do perfil público, modalidades, contatos, valores opcionais, prévia local, publicação, página pública por slug e CTA WhatsApp. | Histórico de aulas na ficha, inativação/reativação, exportação/anonimização de aluno; visão financeira mensal, pendências, baixa, cancelamento e CSV. | Edição/remarcação/reposição, cancelamento, status dada/falta; indicadores agregados e resumo na Agenda. |
+| Editor do perfil público, modalidades, contatos, valores opcionais, prévia local, publicação, página pública por slug e CTA WhatsApp. | Histórico de aulas na ficha, inativação/reativação, exportação/anonimização de aluno; visão financeira mensal, pendências, baixa, cancelamento e CSV. | C4: edição/remarcação/reposição, cancelamento e status dada/falta. C5: somente indicadores de Analytics (visitas, cliques WhatsApp e taxa de conversão), sem dados financeiros. |
 | Resultado: conteúdo publicado é refletido na página pública; rejeitar/sair da prévia não altera o conteúdo publicado. | Resultado: operações de aluno/financeiro respeitam os efeitos transversais do Backend e estados históricos. | Resultado: ciclo de aula e indicadores funcionam sem duplicar regras financeiras ou de analytics. |
 
 **Dependências:**
 - A página pública depende da consulta e publicação autenticadas, da consulta pública por slug e dos schemas atualizados da PR #30.
 - A exibição de valores segue D-012/RN32 e a D-015: a configuração controla a exposição pública; o editor autenticado deve preservar e recuperar os preços persistidos mesmo quando a exibição pública estiver desligada. Não apagar preços ao desativar a exibição.
-- Analytics depende do endpoint agregado da PR #33. Não criar tracking individual, cookies ou coleta de IP.
+- Analytics depende de `GET /api/v1/publico/indicadores`. A C5 consome somente total de visitas, total de cliques no CTA de WhatsApp e taxa de conversão; não criar tracking individual, cookies ou coleta de IP. RF30 (filtro por período) é M3.
+- Total recebido e cobranças em atraso pertencem ao Financeiro (RF23–RF25), não ao escopo da C5 Analytics. A prévia composta prevista em G01 é uma preocupação de composição da Agenda e não transforma os indicadores financeiros em Analytics.
 - Financeiro deve distinguir RF42 (CSV mensal de recebimentos) de RF44 (exportação de dados da conta).
 - Inativação e anonimização não podem ser tratadas como exclusão simples no cliente; respeitar prévias, confirmações e efeitos coordenados do Backend.
 - Agenda não calcula nem persiste cobranças por conta própria; utiliza os resultados do Backend.
@@ -255,7 +270,8 @@ Atividades compartilhadas:
 Atividades que podem avançar em paralelo:
 - **Frente A:** documentos públicos/legais, estados de sessão expirada, menu da conta e logout integrado.
 - **Frente B:** configurações da conta, tema, exportação da conta (RF44), apresentação do CSV e estados de erro/download.
-- **Frente C:** integração da Agenda com os indicadores resumidos, regressão de fluxos de aula e apoio aos testes integrados.
+- **Frente C — C5:** consumir `GET /api/v1/publico/indicadores` e apresentar exclusivamente os três indicadores de Analytics (visitas, cliques no CTA de WhatsApp e taxa de conversão), com estados de carregamento, erro/falha de comunicação e ausência de dados/zero, além de testes da integração/apresentação. Não incluir receita, cobranças ou integração financeira adicional.
+- **Frente C — C6:** executar QA integrado e regressão abrangente da Agenda/Analytics, incluindo fluxos de aula, responsividade, acessibilidade e integração com o shell.
 
 **Encerramento da conta (P46/RF44):**
 - A interface pode ter wireframe, componentes de confirmação, resumo e estados preparados.
@@ -298,7 +314,7 @@ A integração E2E é uma etapa sequencial porque valida contratos e estados com
 | Contratos de Aluno/Financeiro | Ficha, planos, cobranças e exportações | Layout e estados com fixtures | DTOs, status HTTP, paginação e erros conferidos no OpenAPI/SPEC |
 | Contratos da Agenda | Calendário, aula e recorrência | Layout da agenda pode avançar | Payloads e prévias reais, sem cálculos duplicados |
 | Página pública PR #30 | Editor e página pública | Componentes visuais podem avançar | GET administrativo, publicação e GET público integrados |
-| Analytics PR #33 | Indicadores e resumo da Agenda | Layout pode avançar com fixtures | GET agregado autenticado e eventos públicos sem identificação |
+| Analytics (`GET /api/v1/publico/indicadores`) | C5 — total de visitas, cliques WhatsApp e taxa de conversão | Layout pode avançar com fixtures | Resposta autenticada integrada; sem filtro temporal, tracking individual ou dados financeiros |
 | Exportação da conta PR #32 | RF44 exportar dados | Botão/estados podem ser preparados | Download real, reautenticação e tratamento de erro validados |
 | Encerramento da conta — Fase 2.7 | Confirmação final P46 | Wireframe e estados não executáveis podem avançar | Política aprovada, endpoint implementado, sessão invalidada e e-mail solicitado |
 | Deploy e domínios | Validação hospedada final | Desenvolvimento local e integração podem avançar | Origem CORS, cookies, CSRF, HTTPS e URL pública configurados |
@@ -395,18 +411,17 @@ Playwright MCP pode apoiar inspeção visual e interação real no Chromium; nã
 
 Atualizar a tabela após cada entrega integrada ou mudança relevante de dependência. Estados permitidos: **Não iniciada**, **Em análise**, **Em implementação**, **Em QA**, **Aguardando dependência**, **Aguardando decisão**, **Concluída** e **Bloqueada**.
 
-| Etapa | Frente | Estado inicial | Evidência/PR/commit | Próxima condição |
+| Etapa | Frente | Estado em 26/11/2026 | Evidência/PR/commit | Próxima condição |
 |---|---|---|---|---|
-| 0 — Base comum | Todas | Em QA / aguardando merge da PR #31 | PR #31; CI aprovado conforme confirmação do responsável; HEAD `7e68171d` | Merge autorizado e base atualizada |
-| 1A — Acesso e perfil | A | Não iniciada | — | Etapa 0 concluída |
-| 1B — Alunos e financeiro básico | B | Não iniciada | — | Etapa 0 concluída |
-| 1C — Agenda básica | C | Não iniciada | — | Etapa 0 concluída |
-| 2A — Página pública | A | Não iniciada | Backend PR #30 integrada | Perfil/contrato conferidos |
-| 2B — Aluno e financeiro completo | B | Não iniciada | Backend existente; RF44 PR #32 | Etapa 1B e contratos conferidos |
-| 2C — Agenda completa e indicadores | C | Não iniciada | Agenda PR #22/#24; Analytics PR #33 | Etapa 1C e contratos conferidos |
-| 3 — Conta e fechamento | A/B/C | Parcialmente bloqueada | Exportação da conta PR #32; encerramento Backend Fase 2.7 pendente | Regras e endpoint de encerramento aprovados |
-| 4 — Integração E2E | Todas | Não iniciada | — | Etapas funcionais integradas |
-| 5 — Estabilização e entrega | Todas | Não iniciada | — | E2E, acessibilidade, segurança e CI aprovados |
+| Base comum / shell | A | Concluída e integrada | PR #56; merge commit `79fc957146b2cae927702d1bffb24d9ac0505736`; CI run `45742873333` verde | Nenhuma para C5; manter contrato de integração |
+| C1 — Estrutura e visualização da Agenda | C | Concluída e integrada | PR #36 | Não reabrir no escopo C5 |
+| C2 — Consulta e detalhes | C | Concluída e integrada | PRs #37 e #38 | Não reabrir no escopo C5 |
+| C3 — Criação e recorrência | C | Concluída e integrada | PR #39 | Não reabrir no escopo C5 |
+| C4 — Operações sobre aulas | C | Concluída e integrada | PR #40 | Não reabrir no escopo C5 |
+| C5 — Analytics | C | Próxima entrega; escopo documental corrigido | `GET /api/v1/publico/indicadores`; RF26–RF29; RF30 M3 | Consumir endpoint real; apresentar visitas, cliques WhatsApp e taxa de conversão; tratar loading/erro/falha de comunicação/ausência de dados/zero; testes; sem Financeiro |
+| C6 — QA integrado | C | Aguardando C5 | Agenda + Analytics + shell PR #56 | Regressão E2E abrangente, acessibilidade e responsividade |
+| Integração E2E global | Todas | Aguardando jornadas das demais frentes | — | Jornadas funcionais integradas |
+| Estabilização e entrega | Todas | Aguardando integração E2E | — | E2E, acessibilidade, segurança e CI aprovados |
 
 ## 13. Como uma IA deve retomar este plano
 
@@ -422,4 +437,4 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 10. Não fazer merge, deploy ou alteração de infraestrutura sem autorização explícita.
 11. Atualizar o quadro de progresso com evidências concretas ao concluir cada etapa.
 
-**Próxima ação coletiva:** após a integração da PR #31, executar a Etapa 0 e iniciar as três primeiras jornadas verticais em paralelo, respeitando a propriedade das frentes e as dependências descritas neste plano.
+**Próxima ação da Frente C:** executar C5 no escopo de Analytics corrigido e, após sua integração, avançar para C6 (QA integrado). C1–C4 e o shell da Frente A já estão integrados; não repetir essas etapas.
