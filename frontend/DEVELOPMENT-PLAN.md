@@ -451,6 +451,22 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 
 
 
+## 13. Como uma IA deve retomar este plano
+
+1. Ler este arquivo integralmente e conferir se a data/base ainda é atual.
+2. Conferir a `main`, PRs abertas/merged, CI e implementação real antes de escolher a próxima tarefa.
+3. Verificar o estado da Frente A, B e C e perguntar qual frente/etapa está autorizada caso não esteja explícito.
+4. Trabalhar somente na frente e na etapa delimitadas; não assumir propriedade de arquivos de outra frente.
+5. Consultar UX01/UX02, A08, RN01, A09–A11, SPEC e OpenAPI aplicáveis.
+6. Não inventar endpoints ou comportamentos ausentes no contrato.
+7. Não declarar integração real com base em mocks ou apenas na existência de uma rota OpenAPI.
+8. Não iniciar a integração do encerramento de conta enquanto a Fase 2.7 do Backend não estiver aprovada e implementada.
+9. Não introduzir dependências ou abstrações sem necessidade demonstrável.
+10. Não fazer merge, deploy ou alteração de infraestrutura sem autorização explícita.
+11. Atualizar o quadro de progresso com evidências concretas ao concluir cada etapa.
+
+**Estado da Frente C:** C1–C6 concluídas e integradas (PRs #36–#40, #59 e #60). Não reabrir o escopo de implementação da Agenda. **Próxima frente priorizada: Frente A**, seguindo exclusivamente o escopo Frontend e os critérios da seção 14; a validação contra Backend real será tratada em estabilização integrada futura. Permanecem como atividades posteriores de estabilização: validação autenticada contra Backend real, efeitos transacionais Agenda↔Financeiro, E2E funcional integrado e complementação da auditoria manual de acessibilidade. Essas pendências não foram aprovadas nem executadas pela C6 e devem ser tratadas quando o ambiente estiver disponível.
+
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
 > **Diretriz vigente:** a Frente A deve atingir o mesmo nível de conclusão adotado para a Frente C: implementação do Frontend concluída, validada localmente e integrada. A execução contra o Backend real **não é critério de aceite desta frente** e fica separada para uma etapa futura de estabilização integrada. Esta seção prevalece sobre qualquer trecho anterior deste plano que condicione a conclusão da Frente A à integração real com Backend.
@@ -506,20 +522,4 @@ Os serviços e adaptadores do Frontend devem continuar respeitando OpenAPI/SPEC.
 - A fundação/shell da Frente A continua integrada pela PR #56, merge `79fc957146b2cae927702d1bffb24d9ac0505736`.
 - A implementação funcional restante da Frente A ainda precisa de auditoria A1; não declarar A1, A2 ou A3 concluídas antes das evidências.
 - Branch dedicada para o trabalho: `docs/frontend-frente-a-escopo-qa` (documentação/planejamento). A implementação deverá ocorrer em branch de implementação própria, derivada da base atual e coordenada com esta documentação.
-- Worktree existente a preservar e reutilizar para o trabalho local: `C:\\Users\\jcmusic\\Desktop\\Isaque\\Projetos\\compasso-frontend-integracao`. Antes de trocar de branch, conferir `git status`, `git worktree list` e commits locais; não sobrescrever alterações ou commits ainda não integrados.
-
-## 13. Como uma IA deve retomar este plano
-
-1. Ler este arquivo integralmente e conferir se a data/base ainda é atual.
-2. Conferir a `main`, PRs abertas/merged, CI e implementação real antes de escolher a próxima tarefa.
-3. Verificar o estado da Frente A, B e C e perguntar qual frente/etapa está autorizada caso não esteja explícito.
-4. Trabalhar somente na frente e na etapa delimitadas; não assumir propriedade de arquivos de outra frente.
-5. Consultar UX01/UX02, A08, RN01, A09–A11, SPEC e OpenAPI aplicáveis.
-6. Não inventar endpoints ou comportamentos ausentes no contrato.
-7. Não declarar integração real com base em mocks ou apenas na existência de uma rota OpenAPI.
-8. Não iniciar a integração do encerramento de conta enquanto a Fase 2.7 do Backend não estiver aprovada e implementada.
-9. Não introduzir dependências ou abstrações sem necessidade demonstrável.
-10. Não fazer merge, deploy ou alteração de infraestrutura sem autorização explícita.
-11. Atualizar o quadro de progresso com evidências concretas ao concluir cada etapa.
-
-**Estado da Frente C:** C1–C6 concluídas e integradas (PRs #36–#40, #59 e #60). Não reabrir o escopo de implementação da Agenda. **Próxima frente priorizada: Frente A**, seguindo exclusivamente o escopo Frontend e os critérios da seção 14; a validação contra Backend real será tratada em estabilização integrada futura. Permanecem como atividades posteriores de estabilização: validação autenticada contra Backend real, efeitos transacionais Agenda↔Financeiro, E2E funcional integrado e complementação da auditoria manual de acessibilidade. Essas pendências não foram aprovadas nem executadas pela C6 e devem ser tratadas quando o ambiente estiver disponível.
+- Worktree existente a preservar e reutilizar para o trabalho local: `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-frontend-integracao`. Antes de trocar de branch, conferir `git status`, `git worktree list` e commits locais; não sobrescrever alterações ou commits ainda não integrados.
