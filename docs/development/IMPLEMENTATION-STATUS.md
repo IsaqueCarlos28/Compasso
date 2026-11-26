@@ -1,9 +1,9 @@
 # Estado da implementação — Compasso
 
-**Data de referência:** 21/11/2026  
+**Data de referência:** 25/11/2026  
 **Branch de referência:** `main`  
-**Commit de referência:** `73f7e26504787b5d857ab5b78bdc3fb242980cd9` (merge da PR #24).  
-**Escopo:** fotografia técnica do código integrado à `main` e das validações disponíveis. Requisitos, MVP e decisões de produto continuam no Notion.
+**Commit de referência:** `e77368205538ccdcc4cc566603c49849d03faccb` (merge da PR #53 — documentação da publicação GHCR).  
+**Escopo:** fotografia técnica do código integrado à `main` e das validações documentadas. Requisitos, MVP e decisões de produto continuam no Notion.
 
 > Este documento é um retrato datado. Atualize-o quando mudanças forem integradas à `main`. Não confunda decisão documentada ou rota descrita no OpenAPI com funcionalidade implementada.
 
@@ -11,135 +11,102 @@
 
 | Área | Estado | Evidência e limite |
 |---|---|---|
-| Fundação backend | Implementada | Spring Boot 4.1.2, Java 21, configuração compartilhada, validação, Problem Details, correlação por `X-Request-Id`, UUIDv7, Actuator e infraestrutura de persistência. |
-| Usuário/autenticação | Parcialmente implementada | Cadastro, verificação, login/logout, sessão, `/auth/me`, recuperação de senha, reenvio e aceite legal. O adaptador de e-mail permanece `noop`; exportação e encerramento da conta do titular não estão implementados. |
-| Professor | Parcial | Cadastro coordenado e `GET /professor`; `PATCH /professor` ainda não implementado. |
-| Aluno | Implementado nos fluxos cadastrados | Cadastro, consulta, filtro, edição, reativação, exportação CSV, anonimização, inativação com prévia e efeitos transversais, além de histórico de aulas. Reativar altera o estado cadastral, sem recriar aulas ou reabrir plano/cobranças encerrados/cancelados. |
-| Financeiro | Núcleo implementado | Planos, cobranças, geração mensal e por aula, baixa, cancelamento, encerramento de plano e exportação CSV. Integração com Agenda e inativação transversal de aluno presentes na `main`. |
-| Agenda | Implementada | Criação/recorrência, consulta, edição, remarcação, cancelamento, status, prévias e histórico de aulas. Integração transacional com Financeiro. |
-| Integração Aluno/Agenda/Financeiro | Implementada nos fluxos definidos | Inativação atômica, prévia recalculada na confirmação, cancelamento de aulas futuras e cobranças pendentes vinculadas, preservação de cobranças pagas e cobranças mensais não vinculadas; plano ativo encerrado. Criação de novas aulas/planos para aluno inativo bloqueada. |
-| Página pública | Não implementada | Há entidade/repositório de modalidade e serviço de consulta de propriedade; não há controllers/fluxos de perfil, publicação, consulta pública ou analytics. SPEC e rotas contratuais existem. |
-| Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, cliente HTTP, testes e CI. As jornadas funcionais do MVP ainda não estão concluídas. |
-| Docker / CD / deploy | Planejados, não implementados | Ainda não há Dockerfile/Compose nem pipeline de CD. A CI existente valida Backend e contrato OpenAPI. |
+| Fundação backend | Implementada | Spring Boot 4.1.2, Java 21, Maven Wrapper, validação, Problem Details (RFC 9457), `X-Request-Id`, UUIDv7, Actuator health/info, persistência JPA/Flyway/PostgreSQL. |
+| Usuário/autenticação | Implementada no MVP | Cadastro, verificação, login/logout, `/auth/me`, recuperação/reenvio, aceite legal. Sessão stateful `JSESSIONID`, 30 min inatividade, `SessionRegistry` em memória, CSRF `CookieCsrfTokenRepository`, CORS restrito, reautenticação sensível limitada e invalidação de sessões em fluxos críticos. |
+| Professor | Implementada | Cadastro coordenado, `GET /professor`, `PATCH /professor` (JSON Merge Patch conforme contrato). |
+| Aluno | Implementada | Cadastro, consulta/filtros, edição, reativação, inativação com prévia e efeitos transversais, histórico de aulas, exportação CSV e anonimização. |
+| Agenda | Implementada | Criação/recorrência, consulta, edição, remarcação, cancelamento, status e prévias; integração transacional com Financeiro. |
+| Financeiro | Implementada | Planos, cobranças, geração mensal, geração/ajuste/cancelamento por aula, baixa, cancelamento, encerramento e exportação CSV. |
+| Integração transversal | Implementada nos fluxos definidos | Coordenação em `application` com transações atômicas e ordem de locks para casos Aluno/Agenda/Financeiro/RF44. |
+| Página pública | Implementada | Perfil/modalidades/publicação, consulta pública por slug, indicadores privados e eventos públicos de analytics. |
+| Conta do titular (RF44) | Implementada, com achado E2E aberto | Exportação e encerramento implementados. A auditoria E2E de 25/11 identificou falha ao encerrar planos com início futuro; ver [relatório e pendências](../testing/E2E-AUDIT-2026-11-25.md). |
+| E-mail | Implementado por adaptador; operação depende de ambiente | Contrato `EmailSender`/dispatcher pós-commit; `noop` e `resend` por configuração. Entrega real depende de credenciais, domínio/remetente verificado e configuração do ambiente. |
+| Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, cliente HTTP, testes e CI. Jornadas funcionais do MVP ainda não implementadas. |
+| Docker | Implementado para o Backend | Dockerfile multi-stage, `.dockerignore`, build e execução local validados; imagem publicada no GHCR e execução local da imagem publicada confirmada pelo usuário. |
+| Docker Compose | Configuração inicial adicionada; validação local pendente | `compose.yaml` executa somente o Backend pela imagem GHCR e usa Supabase externo via `backend/.env`. Não inclui Frontend, PostgreSQL local, volumes ou migrations automáticas. |
+| CD / deploy | Publicação GHCR implementada; deploy hospedado pendente | Workflow Backend CD publica tags `sha-<commit>` e `:main` após Backend CI. Deploy hospedado, smoke tests de ambiente e rollback ainda precisam ser definidos/implementados. |
 
-## 2. Histórico de integração relevante
+## 2. Fechamento técnico Backend 2.8.x e entrega Docker
 
-| PR | Conteúdo | Situação |
+| Fase | Escopo | PR | Estado na `main` |
+|---|---|---:|---|
+| 2.8.1 | Concorrência Agenda/Financeiro/encerramento RF44 | #42 | Integrada |
+| 2.8.2 | Atomicidade e cobertura de rollback | #43 | Integrada |
+| 2.8.3 | Revisão funcional transversal | #44 | Integrada |
+| 2.8.4 | Consolidação do contrato OpenAPI | #45 | Integrada |
+| 2.8.5 | Testes estruturais das migrations | #46 | Integrada |
+| 2.8.6 | Segurança, reautenticação sensível, recuperação de senha, invalidação de sessões e CORS | #47 | Integrada |
+| 2.8.7 | Documentação e CI final | — | Integrada antes da entrega Docker |
+| 3.2 | Dockerização do Backend (Dockerfile, `.dockerignore`, README) | #50 | Integrada; container local validado |
+| 3.3 | Compose inicial (Backend + Supabase externo) | Em andamento | Configuração adicionada; validação local pendente |
+
+## 3. Estado funcional integrado (síntese)
+
+- **Autenticação/sessão:** fluxo próprio com Spring Security stateful; CSRF habilitado; CORS restrito a origens explícitas; cookies/sessão em memória com timeout de inatividade; reautenticação sensível limitada.
+- **Domínios de negócio:** Aluno, Agenda e Financeiro integrados nos fluxos transversais definidos; RF44 implementado com exportação/encerramento e efeitos coordenados.
+- **Página pública/analytics:** endpoints/controllers presentes para perfil público, publicação, consulta pública e eventos; validar comportamento final contra OpenAPI e testes.
+- **Contrato HTTP:** `docs/api/openapi.yaml` é a referência de contrato; lint OpenAPI na CI. Rotas documentadas exigem evidência de implementação/teste.
+
+## 4. Banco de dados e migrations
+
+- **Versão de referência:** PostgreSQL 17. CI/Testcontainers: PostgreSQL 17.11.
+- **Migrations versionadas no Git:** V1–V7 em `backend/src/main/resources/db/migration`.
+- **Auditoria Supabase Dev (evidência histórica):** auditoria direta registrada em 24/11/2026 confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. Não é evidência de nova verificação nesta rodada.
+- **Banco compartilhado:** não executar migrations, alterações manuais ou testes destrutivos sem autorização explícita. Não deduzir estado por presença de arquivos no Git.
+- **Testes estruturais:** Fase 2.8.5 adicionou cobertura estrutural de migrations em PostgreSQL descartável via Testcontainers.
+
+## 5. CI e validações
+
+### CI integrada (`.github/workflows/backend-ci.yml`)
+
+- **Validate OpenAPI contract:** `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml`.
+- **Build and test backend (PostgreSQL 17.11):** `./mvnw --batch-mode --no-transfer-progress verify` em `backend`, Java 21 Temurin, `POSTGRES_TEST_IMAGE=postgres:17.11-alpine`.
+- **Política:** permissões mínimas, concorrência por ref, sem Supabase compartilhado, sem deploy, sem migrations em banco compartilhado.
+
+### Validações documentadas
+
+- **OpenAPI lint:** aprovado na rodada 2.8.7 (exit 0), com 8 warnings preexistentes não bloqueantes.
+- **Backend verify:** aprovado na rodada 2.8.7 — 453 testes, 0 falhas, 0 erros, 0 ignorados.
+- **Docker PR #50:** CI Backend concluída com sucesso no commit `63dc8d917e7a6a555e61c711c9ccda7c0fea471a`; PR integrada em `main` pelo commit `237093a210f3865729ff4917f7281899cb2a2d71`.
+- **GHCR PR #52:** publicação automática da imagem validada no run `45728149856`; pull e execução local da imagem `ghcr.io/isaquecarlos28/compasso-backend:main` confirmados pelo usuário. Digest registrado na documentação de Docker/CD.
+- **Compose:** arquivo `compose.yaml` criado para o Backend + Supabase externo; ainda não executado/validado localmente nesta etapa.
+- **Auditoria E2E 25/11/2026:** 48/48 operações do OpenAPI chamadas; resultado global NÃO APROVADO integralmente. Ver relatório [E2E-AUDIT-2026-11-25.md](../testing/E2E-AUDIT-2026-11-25.md).
+
+## 6. Pendências reais
+
+| Área | Pendência | Tipo |
 |---|---|---|
-| #8 | Fundação, autenticação e professor inicial | Merged |
-| #9 | Fundação React + TypeScript | Merged |
-| #11 | Núcleo cadastral de alunos | Merged |
-| #12 | Reativação, exportação e anonimização de alunos | Merged |
-| #15 | Primeira integração do núcleo financeiro | Revertido posteriormente pelo PR #16 |
-| #16 | Reversão intermediária do PR #15 | Merged |
-| #17 | Restauração do Financeiro com sexta rodada de correções | Merged |
-| #18 | Sincronização documental com o estado do projeto | Merged |
-| #22 | Implementação da Agenda e integração com Financeiro | Merged em 21/11/2026 |
-| #23 | Sincronização da documentação e planejamento Docker/CD/deploy | Merged em 21/11/2026 |
-| #24 | Inativação transversal de aluno com Agenda e Financeiro | Merged em 21/11/2026; commit de referência deste documento |
+| Auditoria E2E | Corrigir encerramento de planos com `inicioEm` futuro (AUD-01) e tratar violações de integridade (AUD-03). O fluxo CSRF para operações públicas foi documentado no OpenAPI e no guia da API (AUD-02); propriedades desconhecidas e enum de cobrança foram conferidos com o contrato (AUD-04/AUD-05). | Funcional |
+| Segurança E2E | Executar IDOR cross-tenant com dois titulares de teste e avaliar rate limiting de forma controlada. Revalidar a obtenção de CSRF por cliente anônimo em um teste de integração cliente-servidor, se esse cliente for implementado. | Segurança |
+| Autenticação E2E | Concluir verificação de e-mail e recuperação de senha com tokens reais em ambiente de teste. | Testes/ambiente |
+| Regressão E2E | Completar matriz temporal de status de aula e inspeção segura do conteúdo CSV; repetir auditoria após correções. | Qualidade |
+| E-mail | Configurar/validar entrega real em ambiente hospedado (domínio verificado, remetente, secrets, observabilidade operacional). | Ambiente/operação |
+| Hospedagem | HTTPS/proxy, domínios reais, política final de cookies `Secure`/`SameSite`/`Domain`, CORS por ambiente. | Infra |
+| Escalabilidade MVP | Sessões e limitadores em memória assumem instância única; revisar antes de múltiplas instâncias. | Arquitetura/infra |
+| CD/deploy | Publicação de imagem no GHCR concluída; definir hospedagem, deploy, smoke tests e rollback. | Infra/entrega |
+| Docker Compose | Validar localmente o Compose inicial; adicionar Frontend e/ou PostgreSQL local somente quando necessário. | Infra/validação |
+| Frontend | Implementar jornadas funcionais e validar integração ponta a ponta. | Produto/desenvolvimento |
 
-As PRs #22, #23 e #24 estão integradas à `main`. Na consulta de 21/11/2026, as PRs abertas #19, #20 e #21 eram atualizações do Dependabot para GitHub Actions, não entregas funcionais do Backend.
+## 7. Próxima sequência de execução
 
-## 3. Estado funcional integrado
+Após a auditoria local de 25/11/2026, Docker 3.2 e publicação da imagem no GHCR foram concluídos. A sequência imediata passa a ser:
 
-### Aluno, Agenda e Financeiro
+1. **Compose inicial:** executar e validar localmente `compose.yaml` com a imagem GHCR e o arquivo `backend/.env`, mantendo o Supabase externo e Flyway desabilitado.
+2. **Conteinerização do Frontend:** quando o Dockerfile/imagem do Frontend estiverem prontos, adicioná-lo ao Compose e validar a comunicação entre os serviços.
+3. **Correções da auditoria:** retomar os achados funcionais e as lacunas de cobertura, começando por AUD-01, conforme priorização do projeto.
+4. **Regressão E2E completa:** repetir os fluxos depois das correções.
+5. **Deploy hospedado:** definir provedor/topologia, secrets, smoke tests e rollback; não realizar publicação em produção sem autorização explícita.
 
-A PR #24 concluiu o caso de uso transversal de inativação:
+Essa ordem é uma priorização de execução após a auditoria, não uma declaração de que os defeitos foram aceitos ou resolvidos. A implementação do CD não autoriza deploy automático em produção. As pendências da auditoria permanecem abertas até correção e evidência de regressão.
 
-- A operação é coordenada em `application` e executada em uma transação.
-- A ordem de bloqueios implementada é Aluno → Plano → Aula → Cobrança.
-- A confirmação recalcula o impacto dentro da transação; a prévia é informativa e pode ficar obsoleta.
-- Aulas futuras agendadas são canceladas.
-- Somente cobranças pendentes vinculadas às aulas canceladas são canceladas; cobranças pagas e cobranças mensais pendentes sem vínculo com aula são preservadas.
-- O plano ativo é encerrado e o aluno é inativado.
-- Novas aulas e novos planos são bloqueados para aluno inativo.
-- A reativação cadastral não recria aulas, não reabre planos encerrados e não reativa cobranças canceladas.
-- O histórico de aulas está disponível mesmo para aluno inativo.
-
-A integração Agenda ↔ Financeiro também cobre criação/recorrência, remarcação e cancelamento nos fluxos definidos, usando Services públicos e coordenação transacional.
-
-### Financeiro
-
-O módulo oferece operações de planos por aluno, consulta/atualização/encerramento de plano, listagem/consulta/baixa/cancelamento de cobranças, exportação CSV, geração mensal agendada e serviço público para geração/ajuste/cancelamento de cobrança por aula.
-
-As regras aprovadas para planos permanecem: criação já inicia o plano como ativo; plano encerrado não pode ser reativado manualmente; para retomar condições anteriores deve ser criado novo plano. O PATCH não altera status.
-
-## 4. Pendências funcionais do Backend
-
-| Área | Pendência |
-|---|---|
-| Professor | Implementar `PATCH /professor`, respeitando a regra de que canais públicos de contato são alterados pelo fluxo de publicação da página pública, não por esse PATCH. |
-| E-mail | Integrar o provedor real (Resend, ainda candidato/planejado) e validar os fluxos de verificação, reenvio e recuperação com entrega real. O adaptador atual é `noop` e não envia mensagens. |
-| Página pública | Implementar perfil, modalidades, prévia local no frontend, publicação transacional, página pública por slug e analytics, conforme SPEC e OpenAPI. |
-| Conta do titular | Implementar exportação de dados e encerramento de conta. As rotas constam no OpenAPI, mas não há implementação correspondente nos controllers/serviços atuais. |
-| Segurança e HTTP para hospedagem | Definir origens reais, política de cookies `SameSite`/`Secure`/domínio e HTTPS conforme topologia escolhida; validar sessão stateful e CSRF entre os domínios finais. |
-| Fechamento | Executar regressão integrada dos fluxos completos, revisar contrato OpenAPI e documentação após as funcionalidades pendentes. |
-
-A presença de rotas no `docs/api/openapi.yaml` não comprova implementação. Em particular, os caminhos de página pública e conta do titular continuam descritos no contrato, mas ainda não possuem todos os handlers correspondentes.
-
-## 5. Banco de dados e migrations
-
-- PostgreSQL 17 é a versão de referência; a CI utiliza PostgreSQL 17.11 via Testcontainers.
-- O repositório contém V1–V5:
-  - V1: schema inicial;
-  - V2: integridade de planos, aulas e cobranças;
-  - V3: versões legais iniciais;
-  - V4: CNPJ alfanumérico;
-  - V5: unicidade de cobrança mensal por plano e início de período.
-- A última auditoria direta registrada do Supabase Dev, em 16/11/2026, confirmou V1–V4 aplicadas e checksums coincidentes com os arquivos SQL da `main`.
-- V5 está versionada no repositório, mas não consta como aplicada no Supabase Dev na última auditoria. Sua aplicação continua condicionada à autorização explícita.
-- A presença da migration no Git não deve ser usada como evidência de que ela foi executada no banco compartilhado.
-- Hibernate usa `ddl-auto=validate`; Flyway fica desabilitado por padrão e só é habilitado pelo perfil de migração.
-
-Não editar migrations já aplicadas nem executar migrations no banco compartilhado sem autorização explícita. Antes da V5, conferir novamente o histórico do Flyway, os checksums e os dados existentes.
-
-## 6. Testes e CI
-
-A execução **Backend CI #135**, disparada após o merge da PR #24 no commit `73f7e26504787b5d857ab5b78bdc3fb242980cd9`, concluiu com sucesso em 21/11/2026:
-
-- `Build and test backend (PostgreSQL 17.11)`: success.
-- `Validate OpenAPI contract`: success.
-- Maven `verify`: **201 testes, 0 falhas, 0 erros e 0 ignorados**.
-- Banco de integração: PostgreSQL 17.11 via Testcontainers.
-
-A suíte inclui testes de API, integração transacional, concorrência e rollback para os módulos implementados. O resultado verde não valida funcionalidades ainda ausentes.
-
-**Observação de manutenção:** os logs da execução #135 registraram aviso do Spring Framework sobre a classe interna `ClockTestConfig` em `AbstractAgendaIntegrationTest` ser ignorada como configuração padrão em alguns testes da Agenda. A suíte passou, mas vale revisar essa configuração antes de uma futura atualização do Spring Framework.
-
-A validação OpenAPI passou; isso confirma a consistência sintática/estrutural do contrato no lint, não a existência de todos os endpoints descritos.
-
-## 7. Infraestrutura, Docker, CD e deploy
-
-- A aplicação usa Java 21, Spring Boot 4.1.2, Maven Wrapper e PostgreSQL.
-- `application.properties` exige `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`; não há fallback de banco.
-- Health, liveness e readiness estão disponíveis pelo Actuator; somente health/info são expostos.
-- CORS já é configurável por `CORS_ALLOWED_ORIGINS`, com origens explícitas e credenciais. O padrão atual é localhost; as origens hospedadas ainda precisam ser definidas.
-- A sessão é stateful em memória, com timeout de 30 minutos. CSRF está habilitado com cookie `XSRF-TOKEN` e header `X-XSRF-TOKEN`. A política final de cookies/HTTPS depende da topologia.
-- Dockerfiles, Compose e CD ainda precisam ser desenvolvidos.
-
-**Decisão de implantação vigente (SDA-010):** a primeira implantação hospedada do Backend pode ocorrer assim que ele estiver implementado, testado e preparado, independentemente da conclusão do Frontend. Essa implantação serve a testes, integração, validação e apresentação e não fixa a infraestrutura definitiva. O Frontend pode continuar em desenvolvimento e ser hospedado separadamente. Para a apresentação final, o Compasso deverá estar implantado e validado como sistema integrado. A publicação permanece protegida por acionamento/aprovação manual; provedor e topologia continuam em aberto.
-
-## 8. Próximo acompanhamento
-
-A trilha individual de conclusão do Backend está detalhada no Notion em **Plano de Preparação e Desenvolvimento do Backend**. Ela expressa a prioridade individual de trabalho e não impõe uma sequência à equipe: Backend e Frontend podem continuar sendo desenvolvidos em paralelo pelos integrantes.
-
-Ao atualizar esta fotografia, conferir sempre:
-- HEAD da `main` e PRs integradas;
-- execução CI associada ao HEAD atual;
-- funcionalidades comprovadas por controllers/services/testes;
-- diferença entre rotas do OpenAPI e handlers implementados;
-- estado real do banco compartilhado, sem inferir aplicação de migrations pelo Git.
-
-## 9. Fontes
+## 8. Fontes
 
 - [README do backend](../../backend/README.md)
 - [Contrato OpenAPI](../api/openapi.yaml)
-- [Ordem de desenvolvimento](DEVELOPMENT-ORDER.md)
-- [Plano Docker/CD/deploy](DEPLOYMENT-DOCKER-CD.md)
 - [Arquitetura do backend](../architecture/BACKEND-ARCHITECTURE.md)
-- [SPEC Aluno](../specs/aluno.md)
-- [SPEC Agenda](../specs/agenda.md)
-- [SPEC Financeiro](../specs/financeiro.md)
-- [PR #22](https://github.com/IsaqueCarlos28/Compasso/pull/22)
-- [PR #23](https://github.com/IsaqueCarlos28/Compasso/pull/23)
-- [PR #24](https://github.com/IsaqueCarlos28/Compasso/pull/24)
+- [Stack tecnológica](TECH-STACK.md)
+- [CI](CI-SETUP.md) e [Workflows](../../.github/workflows/README.md)
+- [Database setup](../../backend/docs/database/DATABASE-SETUP.md)
+- [Ordem de desenvolvimento](DEVELOPMENT-ORDER.md)
+- [Docker/CD/deploy](DEPLOYMENT-DOCKER-CD.md)
+- [Auditoria E2E de 25/11/2026](../testing/E2E-AUDIT-2026-11-25.md)

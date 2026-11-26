@@ -43,4 +43,9 @@ public interface AlunoRepository extends JpaRepository<Aluno, AlunoId> {
             order by a.id asc
             """)
     List<br.com.compasso.aluno.dto.AlunoExportacaoDados> listarDadosExportacaoPorProfessorId(@Param("professorId") UUID professorId);
+
+    /** Encerramento RF44: bloqueia todos os alunos do professor em ordem determinística. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Aluno a where a.professorId = :professorId order by a.id asc")
+    List<Aluno> findAllByProfessorIdForUpdate(@Param("professorId") UUID professorId);
 }

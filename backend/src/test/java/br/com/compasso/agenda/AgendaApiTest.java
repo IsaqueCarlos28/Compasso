@@ -535,6 +535,26 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
     }
 
     @Test
+    void serieAcimaDoLimiteTecnicoRetorna400SemPersistir() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, "Ana Souza");
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID modalidadeId = criarModalidade(professorId, "Pilates");
+        LocalDate inicio = LocalDate.of(2026, 2, 10);
+
+        postJson(CAMINHO_AULAS, aulaRequest(alunoId, modalidadeId,
+                "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00",
+                inicio.plusWeeks(520)), conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("repetirSemanalmente.ate"))
+                .andExpect(jsonPath("$.errors[0].code").value("INVALID_VALUE"));
+
+        assertThat(contarAulas(professorId)).isZero();
+    }
+
+    @Test
     void intervaloInvalidoNaListagemRetorna400() throws Exception {
         ContaTeste conta = contaComAceite();
 

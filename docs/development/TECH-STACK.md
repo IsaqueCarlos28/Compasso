@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal definida; bootstrap e preparação técnica do Backend integrados à `main`. A fundação do Frontend está sendo preparada na branch `feature/frontend-fundacao-typescript`; a implementação funcional dos módulos continua pendente.
+**Status:** stack principal definida; Backend do MVP implementado, fechamento técnico 2.8.x integrado e imagem Docker 3.2 integrada na `main` (PR #50). CD/deploy permanecem pendentes. Frontend com fundação técnica no repositório; jornadas funcionais ainda pendentes. Atualize este documento quando versões/tecnologias mudarem por PR.
 
 ## 1. Front-end
 
@@ -71,7 +71,7 @@ Dependências do bootstrap:
 - Spring Boot Test para testes.
 - Testcontainers PostgreSQL e integração Spring Boot para testes de integração com PostgreSQL real.
 
-A estratégia de autenticação stateful com Spring Security e sessão HTTP está aprovada (D-014/SDA-006), mas a dependência e os fluxos ainda precisam ser implementados no backend. O contrato OpenAPI 3.1 está definido em `docs/api/openapi.yaml` e validado por lint na CI; isso não significa que os endpoints estejam implementados. As convenções de erro também estão especificadas no contrato.
+A autenticação stateful com Spring Security e sessão HTTP está implementada (D-014/SDA-006), com CSRF por cookie/header, CORS restrito a origens explícitas, sessão em memória e controles de reautenticação sensível conforme 2.8.6. O contrato OpenAPI 3.1 está definido em `docs/api/openapi.yaml` e validado por lint na CI; a presença de rota no contrato deve ser conferida contra implementação e testes. Erros seguem Problem Details (RFC 9457).
 
 ## 3. Banco de dados
 

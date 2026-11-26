@@ -50,4 +50,9 @@ public class AnalyticsService {
 
         return new IndicadoresAnalyticsResponse(totalVisitas, totalCliques, taxaConversao);
     }
+
+    @Transactional
+    public void removerPorProfessorId(java.util.UUID professorId) {
+        eventoAnalyticsRepository.deleteByProfessorId(professorId);
+    }
 }

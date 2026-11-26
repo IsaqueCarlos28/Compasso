@@ -9,20 +9,26 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.usuario.entity.Usuario;
 import br.com.compasso.usuario.repository.UsuarioRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 @Service
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EntityManager entityManager;
     private final String hashFicticio;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
+            EntityManager entityManager) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.entityManager = entityManager;
         // Hash descartável usado para manter tempo de resposta semelhante quando
         // o e-mail informado não existe.
         this.hashFicticio = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -65,9 +71,13 @@ public class UsuarioService {
 
     @Transactional
     public void definirNovaSenha(UUID usuarioId, String novaSenha) {
-        Usuario usuario = obterPorId(usuarioId);
+        Usuario usuario = obterPorIdParaAtualizacao(usuarioId);
         usuario.alterarSenha(passwordEncoder.encode(novaSenha));
         usuario.desbloquear();
+    }
+
+    public String codificarSenha(String senha) {
+        return passwordEncoder.encode(senha);
     }
 
     public boolean senhaConfere(String senha, String senhaHash) {
@@ -78,4 +88,33 @@ public class UsuarioService {
     public void executarComparacaoFicticia(String senha) {
         passwordEncoder.matches(senha, hashFicticio);
     }
+
+    @Transactional
+    public Usuario obterPorIdParaAtualizacao(UUID id) {
+        Usuario usuario = usuarioRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Conta não encontrada."));
+        // Garante estado atualizado quando a entidade já estava no persistence context
+        // (ex.: busca por e-mail seguida de lock concorrente com encerramento RF44).
+        entityManager.refresh(usuario, LockModeType.PESSIMISTIC_WRITE);
+        return usuario;
+    }
+
+    /**
+     * Serializa escritas do professor com o encerramento de conta (RF44/RF45):
+     * adquire lock pessimista no usuário e rejeita conta encerrada.
+     */
+    @Transactional
+    public Usuario garantirContaAtivaParaEscrita(UUID usuarioId) {
+        Usuario usuario = obterPorIdParaAtualizacao(usuarioId);
+        if (usuario.isContaEncerrada()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A conta está encerrada.");
+        }
+        return usuario;
+    }
+
+    public String gerarSenhaInutilizavel() {
+        return passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+
 }

@@ -115,6 +115,26 @@ public class Usuario {
         return ativo && !isContaEncerrada() && encerramentoSolicitadoEm == null;
     }
 
+    /**
+     * Encerramento definitivo (RF44): bloqueia autenticação e remove credenciais.
+     * O e-mail é preservado até a tentativa de envio da confirmação pós-commit.
+     */
+    public void encerrarConta(Instant agora, String senhaHashInutilizavel) {
+        this.ativo = false;
+        this.encerramentoSolicitadoEm = agora;
+        this.encerradaEm = agora;
+        this.senhaHash = senhaHashInutilizavel;
+        this.tentativasLogin = 0;
+        this.bloqueadoAte = null;
+        this.ultimoAcessoEm = null;
+        this.emailVerificadoEm = null;
+    }
+
+    /** Remove o e-mail após tentativa de confirmação pós-commit (RF44). */
+    public void anonimizarEmailAposConfirmacao(String emailAnonimo) {
+        this.email = emailAnonimo;
+    }
+
     @PrePersist
     void aoPersistir() {
         Instant agora = Instant.now();

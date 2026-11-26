@@ -1,0 +1,42 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Ambientes e segredos (nunca no contexto de build)
+.env
+.env.*
+!.env.example
+.env.enc
+
+# Build Maven local
+target/
+
+# IDE / editores
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+.factorypath
+.netbeans/
+nbproject/
+
+# Logs e temporários
+*.log
+logs/
+tmp/
+temp/
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Documentação/artefatos locais (não necessários ao build do JAR)
+*.md
+!README.md
+docs/
+scripts/

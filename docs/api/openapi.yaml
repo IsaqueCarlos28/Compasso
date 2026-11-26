@@ -3,8 +3,13 @@ info:
   title: Compasso API
   version: 1.0.0
   description: >
-    Contrato inicial do MVP. Requisitos e regras de negócio permanecem no Notion;
+    Contrato do MVP. Requisitos e regras de negócio permanecem no Notion;
     este arquivo é a fonte oficial das rotas, schemas e respostas HTTP.
+    Proteção CSRF: toda operação mutável (POST, PATCH, PUT ou DELETE) exige
+    o cookie XSRF-TOKEN e o cabeçalho X-XSRF-TOKEN correspondente, inclusive
+    operações públicas que declaram security: [] (sem autenticação de usuário).
+    Clientes devem obter o cookie em uma requisição GET antes da mutação.
+    Falha de CSRF retorna 403. security: [] não desativa a proteção CSRF.
 servers:
   - url: /api/v1
     description: API versionada
@@ -239,6 +244,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /account/encerramento:
     post:
       tags: [Usuário]
@@ -275,6 +281,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /legal/acceptances:
     post:
       tags: [Usuário]
@@ -416,16 +423,26 @@ paths:
     get:
       tags: [Alunos]
       summary: Consultar histórico de aulas do aluno
+      description: "Paginação D-API: page/size padrão 0/20 (size máx. 100). sort no formato campo,direcao; campos permitidos: id, inicioEm, fimEm, status; padrão inicioEm,desc; desempate estável por id quando ausente."
       operationId: getAlunoAulas
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
       responses:
         '200':
           description: Histórico paginado.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Page' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      content:
+                        type: array
+                        items: { $ref: '#/components/schemas/Aula' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /alunos/{alunoId}/inativacao:
@@ -516,6 +533,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /alunos/{alunoId}/anonimizacao/previa:
     parameters:
       - $ref: '#/components/parameters/AlunoId'
@@ -579,6 +597,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /aulas/previa:
     post:
       tags: [Agenda]
@@ -624,6 +643,7 @@ paths:
           schema: { $ref: '#/components/schemas/StatusAula' }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
       responses:
         '200':
           description: Aulas no intervalo.
@@ -886,6 +906,7 @@ paths:
     get:
       tags: [Financeiro]
       summary: Listar cobranças e filtrar por mês, status e aluno
+      description: "Paginação D-API: page/size padrão 0/20 (size máx. 100). sort no formato campo,direcao; campos permitidos: id, vencimentoEm, periodoInicio, periodoFim, valor, status; padrão id,asc; desempate estável por id quando ausente."
       operationId: listCobrancas
       parameters:
         - name: mes
@@ -900,6 +921,7 @@ paths:
           schema: { type: string, format: uuid }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
       responses:
         '200':
           description: Cobranças paginadas.
@@ -913,7 +935,9 @@ paths:
                       content:
                         type: array
                         items: { $ref: '#/components/schemas/Cobranca' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /cobrancas/{cobrancaId}:
     parameters:
       - name: cobrancaId
@@ -1003,6 +1027,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /publico/{slug}:
     get:
       tags: [Página pública]
@@ -1066,6 +1091,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /publico/perfil/publicacao:
     post:
@@ -1093,6 +1119,7 @@ paths:
               schema: { $ref: '#/components/schemas/PublicProfile' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /publico/indicadores:
@@ -1143,8 +1170,8 @@ components:
     Sort:
       name: sort
       in: query
-      description: Campo permitido pelo endpoint e direção asc ou desc. Padrão id,asc; UUID é desempate secundário quando o campo principal difere.
-      schema: { type: string, default: 'id,asc', example: 'nome,asc' }
+      description: Campo permitido pelo endpoint e direção asc ou desc no formato campo,direcao. Campos ordenáveis e ordenação padrão são definidos por operação; UUID é desempate secundário estável quando o campo principal difere.
+      schema: { type: string, example: 'id,asc' }
     AlunoId:
       name: alunoId
       in: path
@@ -1465,7 +1492,7 @@ components:
       additionalProperties: false
       required: [slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
-        slug: { type: string, minLength: 1, maxLength: 120, not: { enum: [perfil] }, description: "Slug público único. O valor 'perfil' é reservado por conflitar com rota administrativa fixa; a comparação considera o valor após remoção de espaços nas extremidades e diferencia maiúsculas e minúsculas." }
+        slug: { type: string, minLength: 1, maxLength: 120, not: { enum: [perfil, indicadores] }, description: "Slug público único. Os valores 'perfil' e 'indicadores' são reservados por conflitarem com rotas fixas sob /api/v1/publico; a comparação considera o valor após remoção de espaços nas extremidades e diferencia maiúsculas e minúsculas." }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
@@ -1535,27 +1562,36 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
       description: Sessão válida, mas operação não permitida.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     NotFound:
       description: Recurso inexistente ou pertencente a outro professor.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
       description: Conflito com o estado atual ou regra de negócio.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     InternalServerError:
       description: Erro interno inesperado.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     TooManyRequests:
       description: Limite específico do fluxo excedido.
       headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
         Retry-After: { schema: { type: integer } }
       content:
         application/problem+json:

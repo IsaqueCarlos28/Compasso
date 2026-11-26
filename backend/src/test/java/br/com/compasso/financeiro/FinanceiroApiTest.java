@@ -277,6 +277,103 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void listarCobrancasSuportaOrdenacaoPermitidaERejeitaCampoInvalido() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = UUID.fromString(plano.get("id").asText());
+
+        UUID c1 = inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PENDENTE, null, null);
+        UUID c2 = inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 10), LocalDate.of(2026, 3, 9),
+                CobrancaStatus.PAGO, LocalDate.of(2026, 2, 12), "PIX");
+        UUID c3 = inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 10), LocalDate.of(2026, 4, 9),
+                CobrancaStatus.CANCELADO, null, null);
+
+        getJson("/api/v1/cobrancas?sort=vencimentoEm,asc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(c1.toString()))
+                .andExpect(jsonPath("$.content[1].id").value(c2.toString()))
+                .andExpect(jsonPath("$.content[2].id").value(c3.toString()));
+
+        getJson("/api/v1/cobrancas?sort=periodoInicio,desc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(c3.toString()))
+                .andExpect(jsonPath("$.content[2].id").value(c1.toString()));
+
+        getJson("/api/v1/cobrancas?sort=periodoFim,asc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(c1.toString()));
+
+        getJson("/api/v1/cobrancas?sort=valor,desc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3));
+
+        getJson("/api/v1/cobrancas?sort=status,asc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3));
+
+        getJson("/api/v1/cobrancas?sort=id,desc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3));
+
+        getJson("/api/v1/cobrancas?sort=valor,asc&mes=2026-02&status=PAGO", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(c2.toString()));
+
+        getJson("/api/v1/cobrancas?sort=situacao,asc", conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
+
+        getJson("/api/v1/cobrancas?sort=vencimentoEm,direcao-invalida", conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.type").isNotEmpty())
+                .andExpect(jsonPath("$.title").isNotEmpty())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.requestId").isNotEmpty());
+    }
+
+    @Test
+    void listarCobrancasUsaOrdenacaoPadraoIdAscEDesempateEstavel() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = UUID.fromString(plano.get("id").asText());
+
+        UUID c1 = inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.PENDENTE, null, null);
+        UUID c2 = inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 10), LocalDate.of(2026, 3, 9),
+                CobrancaStatus.PENDENTE, null, null);
+
+        String menorId = c1.toString().compareTo(c2.toString()) < 0 ? c1.toString() : c2.toString();
+        String maiorId = c1.toString().compareTo(c2.toString()) < 0 ? c2.toString() : c1.toString();
+
+        getJson("/api/v1/cobrancas", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(menorId))
+                .andExpect(jsonPath("$.content[1].id").value(maiorId));
+
+        getJson("/api/v1/cobrancas?sort=valor,asc", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(menorId))
+                .andExpect(jsonPath("$.content[1].id").value(maiorId));
+    }
+
+    @Test
     void cobrancaInexistenteRetorna404() throws Exception {
         ContaTeste conta = contaComAceite();
 

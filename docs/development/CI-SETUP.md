@@ -4,20 +4,24 @@
 
 - **Backend:** workflow implementado em `.github/workflows/backend-ci.yml`.
 - **Frontend:** workflow implementado em `.github/workflows/frontend-ci.yml`; execução validada com sucesso no PR #9 (run #6).
+- **Docker Backend 3.2:** imagem integrada pela PR #50 e validada em execução local; o workflow de Backend CI ainda não constrói nem publica imagem.
+- **CD:** não implementada; permanece como próxima entrega. Esta documentação não declara publicação de artefato nem deploy.
 
 ## Backend — `backend-ci.yml`
 
-O workflow do Backend:
-- Executa em Pull Requests para `main` e em pushes para `main`, quando há alterações em `backend/**`, `docs/api/**` ou no próprio workflow.
-- Configura Java 21 (Temurin).
-- Usa o Maven Wrapper versionado no repositório.
-- Executa `./mvnw --batch-mode --no-transfer-progress verify`.
-- Executa testes de integração com PostgreSQL 17.11 efêmero via Testcontainers. PostgreSQL 16 não faz parte da matriz atual e não deve ser descrito como compatibilidade verificada.
-- Não acessa o Supabase compartilhado e não depende de credenciais externas.
-- Declara permissões mínimas de leitura do conteúdo do repositório.
-- Usa concorrência por referência para cancelar execuções antigas da mesma branch.
+O workflow do Backend possui duas verificações independentes:
 
-A CI deve falhar se compilação, migrations ou testes falharem. Não adicionar passos que apenas simulem sucesso.
+1. **Validate OpenAPI contract:** `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml`.
+2. **Build and test backend (PostgreSQL 17.11):** Java 21 (Temurin), Maven Wrapper, `./mvnw --batch-mode --no-transfer-progress verify` em `backend`, com `POSTGRES_TEST_IMAGE=postgres:17.11-alpine` e testes de integração em PostgreSQL efêmero via Testcontainers.
+
+Características:
+
+- Dispara em Pull Requests para `main` e pushes para `main`, quando há alterações em `backend/**`, `docs/api/**` ou no próprio workflow. Alterações somente em documentação geral (`docs/development/**`, `docs/testing/**` ou READMEs) não acionam este workflow pelos filtros atuais; por isso, uma PR apenas documental não recebe automaticamente os dois jobs de validação do Backend.
+- Não acessa Supabase compartilhado, não executa migrations em banco compartilhado e não depende de credenciais externas para as verificações padrão.
+- Permissões mínimas de leitura (`contents: read`) e concorrência por referência com cancelamento de execuções antigas.
+- PostgreSQL 16 não faz parte da matriz atual e não deve ser descrito como compatibilidade verificada.
+
+A CI deve falhar se lint OpenAPI, compilação, migrations ou testes falharem. Não adicionar passos que apenas simulem sucesso.
 
 ## Frontend — `frontend-ci.yml`
 
@@ -48,7 +52,7 @@ O workflow executa em Pull Requests para `main` e pushes para `main`, com filtro
 
 - Confirmar a versão de Node.js instalada nos computadores da faculdade. Ambientes abaixo de 22.22.2 devem atualizar para uma versão compatível da linha 22 LTS.
 
-Antes de cada merge, revisar os checks aplicáveis e exigir CI verde, além da revisão humana.
+Antes de cada merge, revisar os checks aplicáveis e exigir CI verde, além da revisão humana. Se nenhum workflow de CI for acionado por causa dos filtros de caminho, registrar isso no PR e executar as validações documentais pertinentes (links, caminhos, comandos, consistência e sintaxe).
 
 ## GitHub Free / repositório privado
 

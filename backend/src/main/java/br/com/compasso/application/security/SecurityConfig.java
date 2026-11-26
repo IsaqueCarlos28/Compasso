@@ -9,10 +9,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -22,10 +25,13 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import br.com.compasso.shared.error.ErrorCodes;
+import br.com.compasso.shared.error.ProblemResponseWriter;
 import br.com.compasso.usuario.security.LegalAcceptanceFilter;
 import br.com.compasso.usuario.service.LegalDocumentService;
 import tools.jackson.databind.ObjectMapper;
@@ -55,7 +61,8 @@ public class SecurityConfig {
             ObjectMapper objectMapper,
             RestAuthenticationEntryPoint authenticationEntryPoint,
             RestAccessDeniedHandler accessDeniedHandler,
-            CorsConfigurationSource corsConfigurationSource) throws Exception {
+            CorsConfigurationSource corsConfigurationSource,
+            SessionRegistry sessionRegistry) throws Exception {
 
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
         LegalAcceptanceFilter legalAcceptanceFilter = new LegalAcceptanceFilter(legalDocumentService, objectMapper);
@@ -70,7 +77,12 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(sessao -> sessao
-                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                        .maximumSessions(-1)
+                        .sessionRegistry(sessionRegistry)
+                        .expiredSessionStrategy(event -> ProblemResponseWriter.escrever(objectMapper, event.getRequest(),
+                                event.getResponse(), HttpStatus.UNAUTHORIZED,
+                                ErrorCodes.UNAUTHORIZED, "A sessão expirou ou foi encerrada.", null)))
                 .securityContext(contexto -> contexto
                         .securityContextRepository(securityContextRepository))
                 .exceptionHandling(excecoes -> excecoes
@@ -96,6 +108,16 @@ public class SecurityConfig {
     }
 
     @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
+    @Bean
     public CookieCsrfTokenRepository csrfTokenRepository() {
         CookieCsrfTokenRepository repositorio = CookieCsrfTokenRepository.withHttpOnlyFalse();
         repositorio.setCookieName("XSRF-TOKEN");
@@ -113,10 +135,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${compasso.security.cors.allowed-origins}") String origensPermitidas) {
 
-        List<String> origens = Arrays.stream(origensPermitidas.split(","))
-                .map(String::trim)
-                .filter(origem -> !origem.isEmpty())
-                .toList();
+        List<String> origens = validarOrigensCors(origensPermitidas);
 
         CorsConfiguration configuracao = new CorsConfiguration();
         configuracao.setAllowedOrigins(origens);
@@ -132,5 +151,65 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();
         fonte.registerCorsConfiguration("/api/**", configuracao);
         return fonte;
+    }
+
+    static List<String> validarOrigensCors(String origensPermitidas) {
+        if (origensPermitidas == null || origensPermitidas.isBlank()) {
+            throw new IllegalStateException(
+                    "compasso.security.cors.allowed-origins deve conter ao menos uma origem explícita.");
+        }
+
+        String[] tokens = origensPermitidas.split(",", -1);
+        List<String> origens = Arrays.stream(tokens)
+                .map(String::trim)
+                .toList();
+
+        if (origens.isEmpty() || origens.stream().anyMatch(String::isEmpty)) {
+            throw new IllegalStateException(
+                    "compasso.security.cors.allowed-origins deve conter apenas origens explícitas, sem entradas vazias.");
+        }
+
+        for (String origem : origens) {
+            if ("*".equals(origem)) {
+                throw new IllegalStateException(
+                        "compasso.security.cors.allowed-origins não pode usar '*' quando credenciais são permitidas.");
+            }
+            validarOrigemCors(origem);
+        }
+        return origens;
+    }
+
+    private static void validarOrigemCors(String origem) {
+        try {
+            java.net.URI uri = java.net.URI.create(origem);
+            String scheme = uri.getScheme();
+            boolean schemeValido = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+            if (!schemeValido || uri.getHost() == null || uri.getHost().isBlank()) {
+                throw new IllegalArgumentException("origem inválida");
+            }
+            if (uri.getUserInfo() != null
+                    || (uri.getPath() != null && !uri.getPath().isEmpty())
+                    || uri.getQuery() != null
+                    || uri.getFragment() != null) {
+                throw new IllegalArgumentException("origem deve conter apenas scheme, host e porta opcionais");
+            }
+            int porta = uri.getPort();
+            if (porta != -1 && (porta < 1 || porta > 65535)) {
+                throw new IllegalArgumentException("porta inválida");
+            }
+            boolean portaPadraoExplicita = (porta == 443 && "https".equalsIgnoreCase(scheme))
+                    || (porta == 80 && "http".equalsIgnoreCase(scheme));
+            if (portaPadraoExplicita) {
+                throw new IllegalArgumentException("porta padrão não deve ser explícita na origem canônica");
+            }
+            String canonica = scheme.toLowerCase() + "://" + uri.getHost().toLowerCase()
+                    + (porta == -1 ? "" : ":" + porta);
+            if (!origem.equals(canonica)) {
+                throw new IllegalArgumentException("origem deve estar na forma canônica enviada pelo navegador");
+            }
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException(
+                    "compasso.security.cors.allowed-origins contém origem malformada: " + origem, ex);
+        }
     }
 }

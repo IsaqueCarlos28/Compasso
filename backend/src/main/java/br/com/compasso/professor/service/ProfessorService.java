@@ -12,14 +12,17 @@ import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.repository.ProfessorRepository;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import br.com.compasso.usuario.service.UsuarioService;
 
 @Service
 public class ProfessorService {
 
     private final ProfessorRepository professorRepository;
+    private final UsuarioService usuarioService;
 
-    public ProfessorService(ProfessorRepository professorRepository) {
+    public ProfessorService(ProfessorRepository professorRepository, UsuarioService usuarioService) {
         this.professorRepository = professorRepository;
+        this.usuarioService = usuarioService;
     }
 
     @Transactional(readOnly = true)
@@ -43,6 +46,7 @@ public class ProfessorService {
 
     @Transactional
     public Professor atualizar(UUID idUsuario, ProfessorPatchRequest patch) {
+        usuarioService.garantirContaAtivaParaEscrita(idUsuario);
         Professor professor = obterPorUsuarioId(idUsuario);
 
         String nome = patch.possui("nome")
@@ -84,8 +88,19 @@ public class ProfessorService {
     @Transactional
     public Professor atualizarCanaisPublicos(UUID idUsuario, String emailContato, String telefoneContato,
             String instagramUrl) {
+        usuarioService.garantirContaAtivaParaEscrita(idUsuario);
         Professor professor = obterPorUsuarioId(idUsuario);
         professor.atualizarCanaisPublicos(emailContato, telefoneContato, instagramUrl);
+        return professorRepository.save(professor);
+    }
+
+    /** Anonimiza dados cadastrais do professor no encerramento da conta (RF44). */
+    @Transactional
+    public Professor anonimizarParaEncerramento(UUID usuarioId) {
+        Professor professor = obterPorUsuarioId(usuarioId);
+        String base = professor.getId().toString().replace("-", "").toUpperCase();
+        String cnpjAnonimo = base.substring(0, 12) + "00";
+        professor.anonimizarDadosPessoais("Professor encerrado", "Conta encerrada", cnpjAnonimo);
         return professorRepository.save(professor);
     }
 }

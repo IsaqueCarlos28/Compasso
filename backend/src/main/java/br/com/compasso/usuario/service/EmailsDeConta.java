@@ -52,4 +52,17 @@ public final class EmailsDeConta {
 
         return new EmailMessage(destinatario, "Aviso de segurança do Compasso", corpo);
     }
+
+    public static EmailMessage confirmacaoEncerramentoConta(String destinatario, String urlPublica) {
+        String corpo = """
+                Olá!
+
+                Confirmamos o encerramento definitivo da sua conta no Compasso.
+                Seus dados foram tratados conforme a política de encerramento da plataforma.
+
+                Se precisar de mais informações, acesse %s.
+                """.formatted(urlPublica);
+
+        return new EmailMessage(destinatario, "Conta encerrada no Compasso", corpo);
+    }
 }

@@ -1,14 +1,16 @@
 import type { AgendaLesson } from '../types'
 import { formatDateLong } from '../utils/date'
-import { getAgendaHours, getLessonsForDate } from '../utils/lessons'
+import { getAgendaHours, getLessonTime, getLessonsForDate } from '../utils/lessons'
 import { LessonCard } from './LessonCard'
 
 interface DayViewProps {
   selectedDate: string
   lessons: AgendaLesson[]
+  onSelectLesson?: (lesson: AgendaLesson) => void
+  selectedLessonId?: string | null
 }
 
-export function DayView({ selectedDate, lessons }: DayViewProps) {
+export function DayView({ selectedDate, lessons, onSelectLesson, selectedLessonId }: DayViewProps) {
   const dayLessons = getLessonsForDate(lessons, selectedDate)
   const hours = getAgendaHours(dayLessons.length > 0 ? dayLessons : lessons)
   const hasAnyLesson = dayLessons.length > 0
@@ -30,7 +32,9 @@ export function DayView({ selectedDate, lessons }: DayViewProps) {
 
       <div className="space-y-3" aria-label={`Agenda diária de ${formatDateLong(selectedDate)}`}>
         {hours.map((hour) => {
-          const lessonsAtHour = dayLessons.filter((lesson) => lesson.inicioEm.slice(11, 13) === hour.slice(0, 2))
+          const lessonsAtHour = dayLessons.filter(
+            (lesson) => getLessonTime(lesson.inicioEm).slice(0, 2) === hour.slice(0, 2),
+          )
           return (
             <div
               key={hour}
@@ -40,7 +44,12 @@ export function DayView({ selectedDate, lessons }: DayViewProps) {
               {lessonsAtHour.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   {lessonsAtHour.map((lesson) => (
-                    <LessonCard key={lesson.id} lesson={lesson} />
+                    <LessonCard
+                      key={lesson.id}
+                      lesson={lesson}
+                      onSelect={onSelectLesson}
+                      isSelected={selectedLessonId === lesson.id}
+                    />
                   ))}
                 </div>
               ) : (

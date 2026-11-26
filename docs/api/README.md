@@ -30,7 +30,7 @@ Decisões arquiteturais aprovadas não significam que as funcionalidades estejam
 - Ordenação padrão: `id,asc`, quando o endpoint aceitar ordenação; cada endpoint restringe os campos permitidos.
 - UUID é usado como critério secundário para manter a ordenação estável quando necessário.
 - Filtros são query params específicos por endpoint.
-- Propriedades JSON desconhecidas são rejeitadas com `400 Bad Request`.
+- Corpos JSON de requisição rejeitam propriedades desconhecidas com `400 Bad Request`, inclusive em objetos aninhados. A política aplica-se aos corpos JSON de entrada; estruturas intencionalmente dinâmicas só são aceitas quando explicitamente identificadas e documentadas. Não há exceções implícitas.
 - Enums são strings `UPPER_SNAKE_CASE`, independentes dos nomes Java.
 - DTOs de entrada e saída são distintos; Entities JPA nunca são expostas.
 
@@ -106,6 +106,18 @@ Em erros de validação, o campo `errors[].code` usa códigos de campo: `REQUIRE
 
 ## Paginação
 
+Convenção global aprovada (D-API) para endpoints paginados:
+
+| Propriedade | Regra |
+|---|---|
+| `page` | Índice iniciado em zero; padrão `0` |
+| `size` | Padrão `20`; máximo `100` |
+| `sort` | Formato `campo,direcao` |
+| Campos ordenáveis | Somente os permitidos por endpoint |
+| Ordenação padrão | Definida por operação |
+
+Quando a operação for paginada, o contrato deve documentar a estrutura de resposta com:
+
 ```json
 {
   "content": [],
@@ -118,7 +130,7 @@ Em erros de validação, o campo `errors[].code` usa códigos de campo: `REQUIRE
 }
 ```
 
-Quando a operação for paginada, os metadados acima são obrigatórios. O critério UUID secundário garante ordenação estável entre páginas.
+Os metadados acima são obrigatórios nas respostas paginadas. O critério UUID secundário garante ordenação estável entre páginas. A paginação não é obrigatória para todos os endpoints; aplica-se somente às operações que efetivamente a utilizam.
 
 ## Autenticação e sessão
 
@@ -130,7 +142,8 @@ Quando a operação for paginada, os metadados acima são obrigatórios. O crit�
 - JWT, Redis e sessões distribuídas estão fora do MVP.
 - Endpoints administrativos exigem sessão, salvo exceção explicitamente pública.
 - CSRF permanece habilitado: cookie `XSRF-TOKEN`, header `X-XSRF-TOKEN`.
-- O cliente obtém o cookie `XSRF-TOKEN` em uma requisição `GET` (por exemplo `GET /auth/me`) e reenvia o valor no header `X-XSRF-TOKEN` em toda operação mutável. Sem o par cookie/header válido, a resposta é `403`.
+- O cliente autenticado obtém o cookie `XSRF-TOKEN` em uma requisição `GET` (por exemplo `GET /auth/me`); um cliente anônimo deve usar uma rota pública `GET` (por exemplo `GET /publico/{slug}` para um slug publicado) para receber o cookie. Em seguida, ambos reenviam o cookie e seu valor no header `X-XSRF-TOKEN` em toda operação mutável. Sem o par cookie/header válido, a resposta é `403`.
+- A exigência de CSRF também vale para operações mutáveis públicas que declaram `security: []` no OpenAPI: essa declaração dispensa autenticação de usuário, mas não desativa o filtro CSRF global. Um cliente anônimo deve primeiro fazer uma requisição `GET` para obter o cookie `XSRF-TOKEN` e então enviar o cookie e o header correspondentes no `POST` público. Sem esse par, a resposta é `403`.
 - O login troca o identificador da sessão antes de autenticar, mitigando fixação de sessão, e renova o token CSRF. O cliente deve usar o par cookie/header devolvido na própria resposta de login nas operações seguintes.
 - Como o CSRF usa o padrão double-submit stateless, um par cookie/header antigo ainda é aceito enquanto o cookie existir. Revogação server-side exigiria vincular o token à sessão, decisão fora do MVP.
 - CORS permite origens explícitas e credenciais; nunca wildcard com credenciais.
