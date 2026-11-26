@@ -43,7 +43,7 @@ Na main auditada:
 - Os serviços de API existentes cobrem conta, autenticação, legal, professor e página pública; não existem serviços dedicados de Alunos/Financeiro.
 - O roteador ainda não define páginas para lista/ficha de alunos ou Financeiro.
 - O layout administrativo ainda não inclui os itens Alunos e Financeiro na navegação.
-- A página inicial autenticada contém atalhos para Agenda, Perfil, Página pública e Conta; não há atalho para Alunos/Financeiro.
+- A `AppHomePage` contém atalhos para Agenda, Perfil, Página pública e Conta; é a estrutura preparatória da experiência inicial G01/P21, não um dashboard independente. Ainda não há atalho para Alunos/Financeiro.
 - O shell, cliente HTTP e biblioteca UI existentes devem ser reutilizados; não criar outro layout, cliente HTTP ou Provider sem necessidade demonstrada.
 
 Conclusão: a Frente B é uma lacuna funcional real do Frontend. O Backend já documenta os domínios Aluno e Financeiro como implementados, mas isso não prova que a integração HTTP esteja validada no ambiente real.
@@ -64,11 +64,11 @@ Conclusão: a Frente B é uma lacuna funcional real do Frontend. O Backend já d
 | P28 — Visão geral financeira mensal | RF24 | Mês selecionado, total recebido e distribuição por situação conforme datas diferentes |
 | P29 — Pendentes e em atraso | RF23, RF58 | Listagem/filtros e status derivado de atraso |
 | P30 — Dar baixa | RF22 | Conferência e baixa integral com data e forma opcional |
-| P32 — Exportar recebimentos do mês | RF42 | Seleção de mês, confirmação e CSV somente de cobranças pagas |
+| P32 — Exportar recebimentos do mês | RF42 | Seleção de mês, confirmação N3 com senha e CSV somente de cobranças pagas |
 | P49 — Plano de pagamento | RF57, RF58 | Plano mensal/por aula, criação, consulta, edição quando permitida e encerramento |
 | P50 — Cancelar cobrança | RF59 | Confirmação N1, aviso de irreversibilidade e regra de cobrança mensal |
 | G10 — Selo de situação | RF23–RF25, RF58–RF59 | Estados: paga, pendente, em atraso e cancelada |
-| G01/P21 — Prévia na Agenda | RF23–RF25 | Fornecer total recebido no mês e cobranças em atraso para composição com a Agenda; responsabilidade visual compartilhada com C |
+| G01/P21 — Prévia na Agenda | RF23–RF25 | Fornecer total recebido no mês e cobranças em atraso; B fornece dados financeiros, C mantém Agenda/Analytics e a composição é coordenada com o shell |
 
 ### Fora do escopo
 
@@ -158,7 +158,7 @@ Prefixo global: `/api/v1`. Usar cliente HTTP central, sessão por cookies, CSRF 
 - GET /cobrancas/{cobrancaId} — detalhe.
 - POST /cobrancas/{cobrancaId}/baixa — corpo recebidoEm e formaPagamento opcional; retorna cobrança.
 - POST /cobrancas/{cobrancaId}/cancelamento — cancelar; resposta 204.
-- POST /cobrancas/exportacao — corpo mes e senha; download CSV.
+- POST /cobrancas/exportacao — corpo mes e senha; download CSV. A interface deve usar confirmação N3 com senha; o contrato está correto e o escopo de UX do Frontend deve acompanhar essa decisão.
 
 **Não existe POST /cobrancas para criação manual.** A criação decorre do plano mensal ou do agendamento de aula no plano por aula.
 
@@ -221,7 +221,7 @@ A ordem abaixo reduz dependências e permite validar o módulo sem misturar arqu
 - Lista de pendentes/em atraso e filtros.
 - Baixa integral com conferência de aluno, período, valor, data e forma de pagamento opcional.
 - Cancelamento com aviso de irreversibilidade e nuance do plano mensal ativo.
-- Exportação CSV de cobranças pagas por mês.
+- Exportação CSV de cobranças pagas por mês, com confirmação N3 e senha conforme OpenAPI.
 - Estados vazios, erro, loading e sucesso.
 
 **Saída:** professor acompanha cobranças e registra recebimentos/cancelamentos, sem processar pagamentos.
@@ -231,38 +231,32 @@ A ordem abaixo reduz dependências e permite validar o módulo sem misturar arqu
 - Coordenar com responsável pelo shell a inclusão das rotas e itens de navegação Alunos/Financeiro.
 - Proposta de rotas autenticadas: `/app/alunos`, `/app/alunos/:alunoId` e `/app/financeiro`; confirmar convenção antes de codificar.
 - Não editar diretamente AppLayout, router, AdminLayout ou AppHomePage sem coordenação com o proprietário do shell.
-- Coordenar com a Frente C a disponibilização dos dados financeiros para a prévia G01/P21.
-- Resolver os gaps de contrato/UX da seção 8 antes da integração final.
+- A `AppHomePage` da Frente A é estrutura preparatória, não um dashboard independente. A Frente B completa a parte financeira da prévia G01/P21 (total recebido no mês e cobranças em atraso); a Frente C mantém a propriedade da Agenda e dos indicadores de Analytics. Coordenar a composição com C e com o responsável pelo shell.
+- P21 permanece a experiência inicial prevista no UX01: Agenda completa + prévia de indicadores de domínios distintos. Não criar home paralela nem duplicar a Agenda.
+- P28 e a prévia financeira de G01/P21 dependem da rota agregada futura do Backend descrita em B-DEC-01; B1–B3 podem avançar sem essa dependência.
+- Não tratar indicadores financeiros como parte do Analytics/C5.
 
 ## 8. Gaps e decisões pendentes
 
-### B-DEC-01 — Agregação da visão financeira mensal (bloqueia P28 e G01)
+### B-DEC-01 — Agregação da visão financeira mensal (dependência futura do Backend)
 
-**Achado:** RF24/UX01 P28 exige total recebido por data de recebimento e distribuição por mês de vencimento. O OpenAPI atual expõe GET /cobrancas paginado, filtrável por mes/status/alunoId, sem operação agregada explícita nem filtros distintos de recebidoEm/vencimentoEm.
+**Decisão confirmada em 26/11/2026:** P28 exige total recebido por data efetiva de recebimento e distribuição das cobranças por mês de vencimento. O Backend deverá implementar posteriormente uma rota de consulta agregada e o índice composto necessário no banco.
 
-**Risco:** não é correto calcular total a partir de uma página paginada; buscar todas as páginas pode ser custoso e o contrato não deixa claro se mes representa mês de vencimento, recebimento ou outro critério.
+**Regra para o Frontend:** não calcular totais a partir de listagem paginada, não buscar todas as páginas como substituto da agregação e não inventar o contrato antes da alteração do Backend. P28 e os indicadores financeiros resumidos em G01/P21 ficam condicionados à disponibilização da rota. B1–B3 podem avançar independentemente; B4 pode avançar nas telas/operações que não dependem da agregação.
 
-**Decisão necessária:** Backend deve definir uma consulta agregada ou filtros/consulta formal que permitam calcular os dois conjuntos de forma completa e consistente. Não inventar rota nem consolidar sobre resposta parcial no Frontend.
+### B-DEC-02 — Confirmação da exportação mensal (resolvido: N3)
 
-**Impacto:** P28 e os indicadores financeiros resumidos em G01/P21.
+**Decisão confirmada em 26/11/2026:** P32 deve usar confirmação N3, com senha, conforme o contrato atual do OpenAPI (`POST /cobrancas/exportacao`). O OpenAPI está correto; a documentação/escopo de UX do Frontend deve ser alinhada para N3. Não remover a senha nem alterar o contrato para N2.
 
-### B-DEC-02 — Confirmação da exportação mensal (bloqueia P32)
+### B-DEC-03 — Composição da experiência inicial G01/P21 (coordenação B5)
 
-**Achado:** UX01 classifica P32 como modal N2 (confirmação com resumo); OpenAPI POST /cobrancas/exportacao exige mes e senha.
+**Contexto:** UX01 define P21 (Agenda) como experiência inicial do professor, composta pelo calendário e uma prévia de indicadores. Conforme esclarecimento da equipe em 26/11/2026, a `AppHomePage` entregue pela Frente A é estrutura preparatória para essa composição, não um dashboard independente nem uma substituição de P21.
 
-**Risco:** a tela desenhada como N2 pode não coletar a senha exigida pelo contrato.
-
-**Decisão necessária:** confirmar se P32 deve ser N3 com senha ou se o OpenAPI precisa ser ajustado conforme a intenção aprovada. Até resolver, não remover a senha do contrato nem presumir a mudança de UX.
-
-### B-DEC-03 — Tela inicial do professor (alinhamento transversal)
-
-**Achado:** UX01 P21 define Agenda como tela inicial; a main atual abre AppHomePage em /app e expõe Agenda em /agenda.
-
-**Decisão necessária:** confirmar se a tela inicial deve redirecionar para /agenda ou se a decisão posterior mudou o UX. O shell é propriedade compartilhada/Frente A; não alterar dentro da implementação B sem coordenação.
+**Encaminhamento:** a Frente B completa os dados financeiros da prévia (total recebido no mês e cobranças em atraso), coordenando com a Frente C, responsável pela Agenda e Analytics, e com o responsável pelo shell. Não reabrir a Frente A, não duplicar a Agenda e não criar home paralela. A integração final deve refletir P21 como experiência inicial, mantendo a propriedade dos dados financeiros no domínio Financeiro.
 
 ### B-DEC-04 — Navegação e rotas
 
-**Proposta:** /app/alunos, /app/alunos/:alunoId e /app/financeiro, mantendo /agenda como rota canônica atual. Confirmar com responsável pelo shell antes de implementação. A Frente B fornece as páginas e o contrato de integração; shell controla rotas/nav.
+**Proposta:** `/app/alunos`, `/app/alunos/:alunoId` e `/app/financeiro`, mantendo `/agenda` como rota canônica atual. Confirmar convenção com o responsável pelo shell antes da implementação. A Frente B fornece páginas e contrato de integração; o shell controla rotas e navegação.
 
 ## 9. Arquitetura e propriedade de arquivos
 
@@ -319,7 +313,7 @@ Não iniciar Docker/Backend, não autenticar contas reais, não executar mutaç�
 
 ## 11. Critérios de aceite da Frente B
 
-- Todas as telas P11–P19, P28–P30, P32, P49 e P50, além de G10 e da integração G01 acordada, classificadas e entregues ou bloqueadas com justificativa.
+- Todas as telas P11–P19, P28–P30, P32, P49 e P50, além de G10 e da integração G01/P21, classificadas e entregues ou bloqueadas com justificativa. P28/G01 dependem da rota agregada futura do Backend; N3 em P32 é obrigatório.
 - Nenhum item M3/evolução/removido implementado.
 - Nenhum endpoint, regra de negócio ou cálculo inventado.
 - Dados de outro professor não são exibidos; a UI não envia professorId como mecanismo de autorização.
@@ -329,8 +323,9 @@ Não iniciar Docker/Backend, não autenticar contas reais, não executar mutaç�
 
 ## 12. Próxima ação após aprovação deste plano
 
-1. Resolver B-DEC-01 e B-DEC-02 com responsáveis pelo contrato/UX.
-2. Confirmar rotas e navegação com responsável pelo shell (B-DEC-03/B-DEC-04).
+1. Iniciar B1–B3; B4 pode avançar nas operações que não dependem da agregação.
+2. Acompanhar a evolução futura do Backend para P28/G01 e alinhar N3 de P32 no escopo de UX do Frontend.
+3. Coordenar a composição inicial G01/P21 com a Frente C e o responsável pelo shell; confirmar rotas de Alunos/Financeiro antes de codificar.
 3. Abrir branch de implementação dedicada à Frente B, a partir da main atualizada.
 4. Implementar B1 primeiro; avançar B2, B3 e B4 conforme dependências.
 5. Após B1–B4, executar a regressão E2E abrangente e abrir PR(s) com evidências.
