@@ -57,18 +57,36 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void violacaoDeDominioNaoMapeadaRetornaConflitoGenericoSeguro() {
+    void violacao23505NaoMapeadaRetornaErroInternoSeguro() {
         SQLException sql = new SQLException("duplicate key value violates unique constraint \"uq_desconhecida\"", "23505");
         ConstraintViolationException hibernate = new ConstraintViolationException("unique", sql, "uq_desconhecida");
         DataIntegrityViolationException ex = new DataIntegrityViolationException("db", hibernate);
 
         ResponseEntity<ProblemDetail> resposta = handler.tratarViolacaoDeIntegridade(ex, request);
 
-        assertThat(resposta.getStatusCode().value()).isEqualTo(409);
-        assertThat(resposta.getBody()).isNotNull();
-        assertThat(resposta.getBody().getProperties()).containsEntry("code", ErrorCodes.CONFLICT);
-        assertThat(resposta.getBody().getDetail()).isEqualTo("A operação conflita com o estado atual dos dados.");
-        assertNaoExpoeDetalhesInternos(resposta.getBody());
+        assertErroInternoSeguro(resposta);
+    }
+
+    @Test
+    void violacao23514NaoMapeadaRetornaErroInternoSeguro() {
+        SQLException sql = new SQLException("violates check constraint \"ck_desconhecida\"", "23514");
+        ConstraintViolationException hibernate = new ConstraintViolationException("check", sql, "ck_desconhecida");
+        DataIntegrityViolationException ex = new DataIntegrityViolationException("db", hibernate);
+
+        ResponseEntity<ProblemDetail> resposta = handler.tratarViolacaoDeIntegridade(ex, request);
+
+        assertErroInternoSeguro(resposta);
+    }
+
+    @Test
+    void violacao23503NaoMapeadaRetornaErroInternoSeguro() {
+        SQLException sql = new SQLException("violates foreign key constraint \"fk_desconhecida\"", "23503");
+        ConstraintViolationException hibernate = new ConstraintViolationException("fk", sql, "fk_desconhecida");
+        DataIntegrityViolationException ex = new DataIntegrityViolationException("db", hibernate);
+
+        ResponseEntity<ProblemDetail> resposta = handler.tratarViolacaoDeIntegridade(ex, request);
+
+        assertErroInternoSeguro(resposta);
     }
 
     @Test
@@ -78,11 +96,19 @@ class GlobalExceptionHandlerTest {
 
         ResponseEntity<ProblemDetail> resposta = handler.tratarViolacaoDeIntegridade(ex, request);
 
+        assertErroInternoSeguro(resposta);
+    }
+
+    private void assertErroInternoSeguro(ResponseEntity<ProblemDetail> resposta) {
         assertThat(resposta.getStatusCode().value()).isEqualTo(500);
         assertThat(resposta.getBody()).isNotNull();
-        assertThat(resposta.getBody().getProperties()).containsEntry("code", ErrorCodes.INTERNAL_ERROR);
-        assertThat(resposta.getBody().getDetail()).isEqualTo("Não foi possível concluir a operação.");
-        assertNaoExpoeDetalhesInternos(resposta.getBody());
+        ProblemDetail problema = resposta.getBody();
+        assertThat(problema.getProperties()).containsEntry("code", ErrorCodes.INTERNAL_ERROR);
+        assertThat(problema.getDetail()).isEqualTo("Não foi possível concluir a operação.");
+        assertThat(problema.getProperties()).containsEntry("requestId", "req-123");
+        assertThat(problema.getType()).isNotNull();
+        assertThat(problema.getTitle()).isNotBlank();
+        assertNaoExpoeDetalhesInternos(problema);
     }
 
     private void assertNaoExpoeDetalhesInternos(ProblemDetail problema) {
@@ -90,6 +116,8 @@ class GlobalExceptionHandlerTest {
         assertThat(detalhe).doesNotContain("SQL");
         assertThat(detalhe).doesNotContain("constraint");
         assertThat(detalhe).doesNotContain("uq_desconhecida");
+        assertThat(detalhe).doesNotContain("ck_desconhecida");
+        assertThat(detalhe).doesNotContain("fk_desconhecida");
         assertThat(detalhe).doesNotContain("not-null");
         assertThat(detalhe).doesNotContain("Exception");
         assertThat(problema.getProperties()).doesNotContainKey("trace");

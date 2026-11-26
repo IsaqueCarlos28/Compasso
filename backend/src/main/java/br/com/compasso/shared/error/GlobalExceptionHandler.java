@@ -124,17 +124,9 @@ public class GlobalExceptionHandler {
         }
 
         String sqlState = sqlState(ex);
-        if (ehViolacaoDeIntegridadeDeDominio(sqlState)) {
-            log.warn("Violação de integridade de domínio não mapeada (sqlState={}) ao processar {} {}", sqlState,
-                    request.getMethod(), request.getRequestURI(), ex);
-            ProblemDetail problema = ProblemDetailFactory.criar(request, HttpStatus.CONFLICT, ErrorCodes.CONFLICT,
-                    ProblemDetailFactory.tituloDe(HttpStatus.CONFLICT),
-                    "A operação conflita com o estado atual dos dados.", List.of());
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(problema);
-        }
-
-        log.error("Violação de integridade inesperada ao processar {} {}", request.getMethod(), request.getRequestURI(),
-                ex);
+        String nomeConstraint = nomeConstraint(ex);
+        log.error("Violação de integridade não mapeada ao processar {} {} [sqlState={}, constraint={}].",
+                request.getMethod(), request.getRequestURI(), sqlState, nomeConstraint, ex);
         ProblemDetail problema = ProblemDetailFactory.criar(request, HttpStatus.INTERNAL_SERVER_ERROR,
                 ErrorCodes.INTERNAL_ERROR, ProblemDetailFactory.tituloDe(HttpStatus.INTERNAL_SERVER_ERROR),
                 "Não foi possível concluir a operação.", List.of());
@@ -229,10 +221,6 @@ public class GlobalExceptionHandler {
             atual = atual.getCause();
         }
         return null;
-    }
-
-    private boolean ehViolacaoDeIntegridadeDeDominio(String sqlState) {
-        return "23505".equals(sqlState) || "23514".equals(sqlState) || "23503".equals(sqlState);
     }
 
     private boolean contemMensagem(String mensagem, String trecho) {
