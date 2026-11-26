@@ -2,7 +2,7 @@
 
 > **Status:** planejamento operacional atualizado após a integração da Frente A; Frente B priorizada para implementação.  
 > **Data de referência:** 26/11/2026.  
-> **Estado integrado em 26/11/2026:** Frente A concluída no escopo Frontend pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída no escopo Frontend pelas PRs #36–#40, #59 e #60. A Frente B (Alunos e Financeiro) ainda não foi implementada no Frontend e passa a ser a próxima frente priorizada. A integração real com Backend e a estabilização E2E global permanecem em etapa futura, conforme seção 10. O detalhamento da Frente B está em `frontend/FRONTEND-FRENTE-B-PLAN.md`.  
+> **Estado integrado em 26/11/2026:** Frente A concluída no escopo Frontend pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída no escopo Frontend pelas PRs #36–#40, #59 e #60. A Frente B (Alunos e Financeiro) ainda não foi implementada no Frontend e passa a ser a próxima frente priorizada. A integração real com Backend e a estabilização E2E global permanecem em etapa futura, conforme seção 10. O detalhamento da Frente B está em `FRONTEND-FRENTE-B-PLAN.md`.  
 > **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.  
 > **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.  
 > **Equipe:** Isaque Carlos, Caue Rodrigues e Lise Hevellin Fliess Chaves.
@@ -461,7 +461,7 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 | --- | --- | --- | --- | --- |
 | Base comum / shell | A | Concluída e integrada | PR #56; merge `79fc957146b2cae927702d1bffb24d9ac0505736`; CI aprovado | Nenhuma; preservar contrato de propriedade do shell |
 | Frente A — acesso, estrutura, professor e página pública | A | Concluída e integrada no escopo Frontend | PR #62; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`; CI verde no SHA `80861e2dcbd2231d803a14424d4aa1ed3e515edf` | Manter integração real e acessibilidade manual na estabilização; resolver alinhamento da página inicial com UX01 |
-| B1 — Núcleo de alunos | B | Planejada; documentação em elaboração/consolidação | Auditoria e plano em `frontend/FRONTEND-FRENTE-B-PLAN.md` | Aprovar plano e iniciar implementação em branch própria |
+| B1 — Núcleo de alunos | B | Planejada; planejamento documental concluído | Auditoria e plano em `FRONTEND-FRENTE-B-PLAN.md` | Aprovar plano e iniciar implementação em branch própria |
 | B2 — Contexto do aluno, histórico e plano | B | Planejada | UX01 P13–P15/P49; RF14/RF25/RF57; SPEC Aluno/Financeiro | Depende de B1 e contratos de Agenda/Financeiro |
 | B3 — Ciclo de vida e privacidade do aluno | B | Planejada | UX01 P17–P19; RF15/RF39/RF40; SPEC Aluno | Implementar prévias, confirmação por senha e efeitos transversais conforme contrato |
 | B4 — Operações financeiras | B | Planejada | UX01 P28–P30/P32/P50; RF22–RF24/RF42/RF58/RF59; SPEC Financeiro | Resolver lacunas de contrato/UX identificadas no plano antes de fechar integração |
@@ -501,7 +501,7 @@ Incluído nesta fase:
 
 - Revisar UX01, UX02, A08, A09, A10, A11, decisões D-012 e o contrato OpenAPI/SPEC aplicável.
 - Auditar o que já existe na `main` e classificar cada requisito como implementado, parcial, ausente, bloqueado por decisão ou dependente de Backend.
-- Completar as jornadas da Frente A, incluindo a definição correta da página inicial autenticada (`AppHomePage`) conforme UX01/UX02; não criar dashboard amplo sem requisito.
+- Completar as jornadas da Frente A, incluindo a definição correta da página inicial autenticada conforme UX01/UX02; não criar dashboard amplo sem requisito.
 - Revisar navegação global, menu da conta e logout; sessão e guards com estados simulados; cadastro, verificação, login, recuperação e redefinição; aceite legal; perfil do professor; editor, prévia, publicação simulada e página pública por slug; exportação de dados da conta.
 - Corrigir estados de carregamento, vazio, sucesso, erro, sessão inválida/expirada simulada e feedback de operações.
 - Cobrir fluxos com testes unitários/de componentes e E2E local usando mocks/fixtures fiéis aos contratos.
@@ -531,7 +531,7 @@ Os serviços e adaptadores do Frontend devem continuar respeitando OpenAPI/SPEC.
 ### 14.3 Regras específicas
 
 1. **Não reabrir o shell já integrado sem evidência:** a fundação e a integração da Frente A pela PR #56 permanecem concluídas. Corrigir apenas defeitos ou lacunas demonstráveis.
-2. **Página inicial:** `AppHomePage` é um ponto de auditoria prioritário por estar identificada como placeholder. Sua solução deve decorrer de UX01/UX02 e do MVP; não inventar indicadores ou funcionalidades.
+2. **Página inicial:** `AppHomePage` era um placeholder na base inicial. A PR #62 entregou uma página simples de atalhos; a conferência posterior do UX01 identificou que P21/Agenda é definida como tela inicial. A divergência está registrada na seção 14.6 e deve ser resolvida com o responsável pelo shell, sem presumir que a solução atual atende ao UX.
 3. **Encerramento de conta:** não implementar fluxo artificial nem simular sucesso de uma operação que depende de regra/endpoint ainda não disponível. Manter a dependência claramente identificada para estabilização/entrega futura, conforme decisões normativas vigentes.
 4. **Mocks:** usar fixtures e interceptação de rede/test doubles locais. Garantir que os testes falhem se tentarem acessar hosts reais do Backend; não iniciar Docker/Backend nem executar chamadas reais nesta fase.
 5. **Escopo de propriedade:** Frente A controla shell, rotas, layouts globais, autenticação, perfil e página pública. Não editar `frontend/src/features/agenda/**`, conteúdo interno da Agenda ou domínios da Frente B, salvo correção transversal indispensável e previamente justificada.
@@ -540,7 +540,7 @@ Os serviços e adaptadores do Frontend devem continuar respeitando OpenAPI/SPEC.
 
 ### 14.4 Estado e rastreabilidade
 
-- Base atual: `main`, após integração da PR #60 (C6), commit `0ae7620e123fe40ed87eb166136c72642ff48f68`.
+- Base auditada para a conclusão da Frente A: `main`, após integração da PR #62, merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7` (PR #60/C6 já estava integrada na ancestralidade).
 - A fundação/shell da Frente A continua integrada pela PR #56, merge `79fc957146b2cae927702d1bffb24d9ac0505736`.
 - A auditoria A1, a correção de lacunas comprovadas (A2) e a validação local (A3) foram executadas nesta rodada na worktree autorizada `C:\Users\jcmusic\AppData\Local\Temp\opencode\compasso-frente-a-qa`, branch `feature/frontend-frente-a`. A conclusão frontend registrada aqui **não inclui integração real com Backend**.
 - A worktree originalmente solicitada (`C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-frontend-integracao`) estava ausente; o usuário autorizou explicitamente o uso de `compasso-frente-a-qa`.
