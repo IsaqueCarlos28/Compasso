@@ -61,7 +61,7 @@ export const routes: RouteObject[] = [
             element: <RequireLegalAcceptance />,
             children: [
               { index: true, element: <AppHomePage /> },
-              { path: 'agenda', element: <AgendaPage /> },
+              { path: 'agenda', element: <Navigate to="/agenda" replace /> },
               { path: 'perfil', element: <ProfilePage /> },
               { path: 'pagina-publica', element: <PublicEditorPage /> },
             ],
@@ -69,6 +69,16 @@ export const routes: RouteObject[] = [
           { path: 'aceite-legal', element: <LegalAcceptancePage /> },
           { path: 'conta', element: <AccountPage /> },
           { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+      {
+        path: '/agenda',
+        element: <AppLayout />,
+        children: [
+          {
+            element: <RequireLegalAcceptance />,
+            children: [{ index: true, element: <AgendaPage /> }],
+          },
         ],
       },
     ],

@@ -7,7 +7,7 @@ import { AdminLayout, type AdminNavItem } from '../src/components/layout/AdminLa
 const NAV_ITEMS: AdminNavItem[] = [
   { id: 'visao-geral', label: 'Visão geral', to: '/app' },
   { id: 'alunos', label: 'Alunos', to: '/app/alunos' },
-  { id: 'agenda', label: 'Agenda', to: '/app/agenda' },
+  { id: 'agenda', label: 'Agenda', to: '/agenda' },
 ]
 
 function mockMatchMedia(matches: boolean) {

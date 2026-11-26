@@ -5,7 +5,7 @@ import { useSession } from '../providers/sessionContext'
 
 const NAV_ITEMS: AdminNavItem[] = [
   { id: 'visao-geral', label: 'Visão geral', to: '/app' },
-  { id: 'agenda', label: 'Agenda', to: '/app/agenda' },
+  { id: 'agenda', label: 'Agenda', to: '/agenda' },
   { id: 'perfil', label: 'Perfil', to: '/app/perfil' },
   { id: 'pagina-publica', label: 'Página pública', to: '/app/pagina-publica' },
   { id: 'conta', label: 'Conta', to: '/app/conta' },
@@ -16,7 +16,7 @@ const TITLES: Record<string, { title: string; subtitle?: string }> = {
     title: 'Visão geral',
     subtitle: 'Acompanhe sua conta e acesse as áreas do Compasso.',
   },
-  '/app/agenda': {
+  '/agenda': {
     title: 'Agenda',
     subtitle: 'Consulte e organize suas aulas e indicadores.',
   },
