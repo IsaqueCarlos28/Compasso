@@ -8,9 +8,11 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 
 import br.com.compasso.shared.web.RequestIdFilter;
 
@@ -97,6 +99,45 @@ class GlobalExceptionHandlerTest {
         ResponseEntity<ProblemDetail> resposta = handler.tratarViolacaoDeIntegridade(ex, request);
 
         assertErroInternoSeguro(resposta);
+    }
+
+    @Test
+    void midiaNaoSuportadaRetorna415ProblemDetailSeguro() {
+        HttpMediaTypeNotSupportedException ex = new HttpMediaTypeNotSupportedException(
+                MediaType.APPLICATION_JSON_VALUE,
+                java.util.List.of(MediaType.valueOf("application/merge-patch+json")));
+
+        ResponseEntity<ProblemDetail> resposta = handler.tratarMidiaNaoSuportada(ex, request);
+
+        assertThat(resposta.getStatusCode().value()).isEqualTo(415);
+        assertThat(resposta.getHeaders().getFirst("Content-Type")).isNull();
+        assertThat(resposta.getBody()).isNotNull();
+        ProblemDetail problema = resposta.getBody();
+        assertThat(problema.getStatus()).isEqualTo(415);
+        assertThat(problema.getTitle()).isEqualTo("Tipo de mídia não suportado");
+        assertThat(problema.getDetail()).isEqualTo("O tipo de mídia da requisição não é suportado.");
+        assertThat(problema.getProperties()).containsEntry("code", ErrorCodes.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(problema.getProperties()).containsEntry("requestId", "req-123");
+        assertThat(problema.getType()).isNotNull();
+        assertThat(problema.getInstance()).isNotNull();
+        assertNaoExpoeDetalhesInternos(problema);
+        assertThat(problema.getDetail()).doesNotContain("application/json");
+        assertThat(problema.getDetail()).doesNotContain("HttpMediaTypeNotSupportedException");
+    }
+
+    @Test
+    void excecaoInesperadaContinuaRetornando500() {
+        RuntimeException ex = new RuntimeException("detalhe interno sensível");
+
+        ResponseEntity<ProblemDetail> resposta = handler.tratarErroInesperado(ex, request);
+
+        assertThat(resposta.getStatusCode().value()).isEqualTo(500);
+        assertThat(resposta.getBody()).isNotNull();
+        assertThat(resposta.getBody().getProperties()).containsEntry("code", ErrorCodes.INTERNAL_ERROR);
+        assertThat(resposta.getBody().getDetail()).isEqualTo("Não foi possível concluir a operação.");
+        assertThat(resposta.getBody().getProperties()).containsEntry("requestId", "req-123");
+        assertThat(resposta.getBody().getDetail()).doesNotContain("sensível");
+        assertThat(resposta.getBody().getDetail()).doesNotContain("RuntimeException");
     }
 
     private void assertErroInternoSeguro(ResponseEntity<ProblemDetail> resposta) {

@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import br.com.compasso.support.AbstractApiIntegrationTest;
@@ -195,6 +196,38 @@ class ProfessorApiTest extends AbstractApiIntegrationTest {
                 .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", csrf.token()))
                 .header("X-XSRF-TOKEN", csrf.token()))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void patchComMergePatchFuncionaEApplicationJsonRetorna415() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        patchJson("{\"nome\":\"Professor Atualizado\"}", conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Professor Atualizado"));
+
+        MvcResult resultado = mockMvc.perform(patch("/api/v1/professor")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Nome Ignorado\"}")
+                .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", conta.csrf().token()))
+                .header("X-XSRF-TOKEN", conta.csrf().token())
+                .session(conta.sessao()))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().exists("X-Request-Id"))
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andReturn();
+
+        JsonNode problema = json(resultado);
+        assertThat(problema.get("status").asInt()).isEqualTo(415);
+        assertThat(problema.get("code").asText()).isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+        assertThat(problema.get("title").asText()).isEqualTo("Tipo de mídia não suportado");
+        assertThat(problema.get("detail").asText()).isEqualTo("O tipo de mídia da requisição não é suportado.");
+        assertThat(problema.get("requestId").asText()).isNotBlank();
+        assertThat(resultado.getResponse().getContentAsString())
+                .doesNotContain("HttpMediaTypeNotSupportedException")
+                .doesNotContain("stackTrace")
+                .doesNotContain("org.springframework");
     }
 
     private org.springframework.test.web.servlet.ResultActions patchJson(String corpo, ContaTeste conta)
