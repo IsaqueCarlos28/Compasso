@@ -236,7 +236,7 @@ A ordem abaixo reduz dependências e permite validar o módulo sem misturar arqu
 - P28 e a prévia financeira de G01/P21 dependem da rota agregada futura do Backend descrita em B-DEC-01; B1–B3 podem avançar sem essa dependência.
 - Não tratar indicadores financeiros como parte do Analytics/C5.
 
-## 8. Gaps e decisões pendentes
+## 8. Decisões confirmadas e alinhamentos de implementação
 
 ### B-DEC-01 — Agregação da visão financeira mensal (dependência futura do Backend)
 
