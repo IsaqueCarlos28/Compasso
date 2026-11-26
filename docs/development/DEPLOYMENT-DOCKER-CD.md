@@ -1,6 +1,6 @@
 # Docker, entrega contínua e deploy — Compasso
 
-**Status:** Docker Backend 3.2 implementado e integrado pela PR #50; Docker Compose, CD e deploy permanecem pendentes.
+**Status:** Docker Backend 3.2 integrado pela PR #50; pipeline inicial de publicação da imagem Backend no GHCR implementado nesta branch. Docker Compose e deploy hospedado permanecem pendentes.
 **Decisão vigente (SDA-010):** a primeira implantação hospedada do Backend pode ocorrer assim que estiver implementado, testado e preparado, independentemente da conclusão do Frontend. A apresentação final exige o sistema integrado implantado e validado.
 
 ## Objetivo
@@ -23,14 +23,30 @@ Preparar uma forma reproduzível de construir, testar, empacotar e entregar o Co
 - Considerar Docker para outros componentes somente quando houver implementação funcional e decisão de escopo.
 - Manter alternativas documentadas para execução local sem Docker quando viáveis; Docker é necessário para Testcontainers e para executar a imagem.
 
-## CD — Continuous Delivery
+## CD — publicação de imagem Backend (GHCR)
 
-- Reutilizar os gates de CI existentes: compilação, testes, análise de qualidade/segurança e validação OpenAPI.
-- Construir artefatos/imagens identificados por commit ou tag imutável.
-- Disponibilizar os artefatos em registry/local de distribuição a definir, sem escolher fornecedor nesta etapa.
-- Separar configuração de desenvolvimento, homologação (se adotada) e produção.
-- Manter o deploy de produção como etapa manual, protegida por aprovação explícita.
-- Documentar versionamento, rastreabilidade, smoke tests e rollback.
+O workflow `.github/workflows/backend-cd.yml` implementa a primeira etapa da CD:
+
+- **Registry escolhido:** GitHub Container Registry (GHCR).
+- **Imagem:** `ghcr.io/isaquecarlos28/compasso-backend`.
+- **Gatilho automático:** conclusão bem-sucedida do Backend CI em um push na `main`. A CD usa o SHA exato do push validado.
+- **Gatilho manual:** `workflow_dispatch` na branch `main`, para publicar novamente uma versão validada ou executar a primeira publicação.
+- **Tags:** `sha-<commit>` identifica imutavelmente o código publicado; `:main` é um alias mutável para a publicação mais recente.
+- **Autenticação:** `GITHUB_TOKEN` com `packages: write`, sem PAT adicional.
+- **Build:** Dockerfile existente em `backend/Dockerfile`, Buildx e cache do GitHub Actions.
+- **Segurança:** actions externas fixadas em SHAs; nenhuma credencial de aplicação é inserida na imagem.
+
+Essa etapa apenas constrói e publica a imagem. Não faz deploy, não altera infraestrutura, não executa migrations e não acessa o Supabase de desenvolvimento. A visibilidade inicial do pacote no GHCR deve ser conferida após a primeira publicação; não presumir que o pacote será público.
+
+### Próximas etapas de CD ainda pendentes
+
+- Executar e validar a primeira publicação real no GHCR após integrar o workflow.
+- Decidir visibilidade do pacote (privado inicialmente é a expectativa segura; tornar público somente se necessário).
+- Avaliar e implementar Docker Compose para desenvolvimento/testes.
+- Definir provedor e ambiente de hospedagem, variáveis/secrets, topologia e estratégia de deploy.
+- Implementar deploy em ambiente não produtivo, caso adotado, com health checks e smoke tests.
+- Projetar publicação em produção como etapa manual protegida por aprovação explícita.
+- Documentar rollback e política de retenção/limpeza de imagens.
 
 ## Política de deploy
 
@@ -40,19 +56,20 @@ A **apresentação final** exige Backend e Frontend integrados, implantados e va
 
 ## Decisões ainda abertas
 
-- Provedor de hospedagem e registry de imagens.
+- Provedor de hospedagem e topologia final de frontend, backend e banco.
 - Se será necessário ambiente de homologação separado.
-- Topologia final de frontend, backend e banco.
+- Visibilidade do pacote GHCR, a confirmar na primeira publicação.
 - Estratégia de backup/rollback adequada ao ambiente selecionado.
 
 ## Critérios de conclusão
 
 - Build da imagem Docker do Backend reproduzível e validado (concluído na entrega 3.2).
 - Execução local da imagem do Backend documentada e validada (concluído na entrega 3.2).
+- Pipeline de publicação GHCR implementado e protegido por Backend CI verde (implementado nesta branch; primeira publicação ainda pendente).
+- Tags imutáveis por commit disponíveis e rastreáveis após primeira publicação.
 - Se Compose for adotado, execução por Compose documentada e testada.
 - Nenhum segredo embutido nas imagens.
-- CD produz artefatos versionados e rastreáveis.
 - A primeira implantação hospedada do Backend é feita com autorização explícita e não depende do Frontend.
 - A apresentação final ocorre com o sistema integrado implantado e validado.
-- Publicações permanecem protegidas por aprovação/acionamento manual.
+- Publicações de produção permanecem protegidas por aprovação/acionamento manual.
 - Procedimento de publicação, health checks, smoke tests e rollback documentado.
