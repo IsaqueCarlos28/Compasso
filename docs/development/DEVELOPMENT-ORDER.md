@@ -27,8 +27,8 @@
 | 7 | Casos transversais / application | Consolidação de cadastro, inativação, recorrência e operações atômicas entre módulos | Conforme fluxos necessários nas etapas anteriores |
 | 8 | Página pública | Perfil, modalidades, prévia/publicação, página pública e analytics | Professor |
 | 9 | Integração e fechamento funcional | Exportações, encerramento de conta, revisão de critérios legais, testes integrados e regressão | Todos os módulos |
-| 10 | Docker / conteinerização | Imagem Docker do Backend 3.2 (Dockerfile multi-stage e `.dockerignore`) — concluída; Compose e automação de migrations em contêiner ficam como complementos pendentes, se necessários | Serviços e configuração estáveis |
-| 11 | CD / entrega contínua | Pipeline para empacotar, versionar e disponibilizar artefatos; produção protegida por aprovação manual | Docker, CI e configuração de ambientes |
+| 10 | Docker / conteinerização | Imagem Docker do Backend 3.2 concluída; Compose incremental iniciado com Backend + Supabase externo. Adicionar Frontend quando houver Dockerfile/imagem; PostgreSQL local é opcional. | Serviços e configuração estáveis |
+| 11 | CD / entrega contínua | Publicação da imagem Backend no GHCR concluída; preparar deploy hospedado com aprovação manual, smoke tests e rollback | Docker, CI e configuração de ambientes |
 | 12 | Apresentação e entrega | Configurar ambiente final, executar deploy de produção, validar health checks, smoke tests e rollback | MVP validado, CD preparada e autorização para publicar |
 
 ## Priorização imediata após auditoria E2E (25/11/2026)
@@ -38,10 +38,11 @@ A auditoria E2E foi executada em container local após o build/teste do Docker B
 A sequência de execução acordada para as próximas atividades é:
 
 1. **Docker Backend 3.2 — concluído:** PR #50 integrada à `main`; imagem e container local validados.
-2. **Documentar auditoria e pendências — em conclusão nesta PR:** preservar cobertura, achados e lacunas sem iniciar correções funcionais nesta etapa.
-3. **CD — próxima implementação:** automatizar build/empacotamento/versionamento e disponibilização de artefatos, com publicação de produção protegida por aprovação explícita.
-4. **Retomar correções da auditoria:** iniciar pelo defeito de encerramento de planos com `inicioEm` futuro; seguir com CSRF público, tratamento de integridade, segurança e lacunas de cobertura.
-5. **Regressão E2E abrangente:** repetir os fluxos após as correções, incluindo os cenários antes pendentes.
+2. **CD de publicação GHCR — concluída:** PR #52 integrada e primeira publicação/pull/execução local confirmados.
+3. **Compose incremental — em andamento:** configurar e validar Backend + Supabase externo; não aguardar o Dockerfile do Frontend.
+4. **Frontend no Compose — etapa futura:** adicionar o serviço quando sua imagem/Dockerfile e as variáveis de integração estiverem definidos.
+5. **Retomar correções da auditoria e regressão E2E:** iniciar pelo defeito de encerramento de planos com `inicioEm` futuro e seguir com os demais achados.
+6. **Deploy hospedado:** definir provedor/topologia, secrets, smoke tests e rollback; produção exige aprovação explícita.
 
 Essa priorização posterga deliberadamente a correção dos achados até depois da implementação/validação do CD. Ela não significa que os achados estejam aceitos, resolvidos ou dispensados. A conta usada na auditoria foi encerrada; preparar nova conta de teste antes da próxima execução autenticada. Não usar dados de outros titulares.
 
@@ -70,8 +71,9 @@ Essa priorização posterga deliberadamente a correção dos achados até depois
 
 O deploy de produção fica deliberadamente adiado para a preparação da apresentação e entrega do PI. Isso não impede desenvolver Docker, testar a aplicação conteinerizada, preparar ambientes e implementar CD durante o desenvolvimento.
 
-- **Docker:** imagem do Backend 3.2 já concluída e integrada pela PR #50. Compose e orquestração adicional permanecem complementos a decidir/implementar; não incluir `.env`, tokens, senhas ou credenciais nas imagens.
-- **CD:** automatizar build/empacotamento, versionamento e disponibilização dos artefatos. O estágio de produção deve exigir aprovação/acionamento manual e ficar desabilitado até a janela de publicação autorizada.
+- **Docker:** imagem do Backend 3.2 concluída e publicada no GHCR pela PR #52. O Compose inicial executa o Backend com Supabase externo; não incluir `.env`, tokens, senhas ou credenciais nas imagens.
+- **Compose:** configuração incremental. Validar primeiro Backend + banco externo; adicionar Frontend quando estiver conteinerizado. PostgreSQL local é opcional e deve ser incluído apenas se necessário, com volume persistente e healthcheck.
+- **CD:** build e publicação GHCR estão automatizados. O deploy hospedado permanece separado; produção deve exigir aprovação/acionamento manual e ficar desabilitada até a janela de publicação autorizada.
 - **Deploy final:** executar somente após validação funcional, testes, revisão de segurança, configuração de secrets/variáveis e confirmação do ambiente. Incluir health checks, smoke tests e procedimento de rollback.
 - O provedor de hospedagem e a topologia final ainda não estão definidos; não presumir fornecedor nem acoplar a pipeline a um serviço antes dessa decisão.
 
