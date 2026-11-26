@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useSession } from '../../app/providers/sessionContext'
 import { Button, Card, Input, Notice } from '../../components/ui'
 import { getProfessorProfile, patchProfessorProfile } from '../../services/api/professor'
 import type { ApiError } from '../../types/api'
@@ -11,6 +12,7 @@ function getErrorMessage(error: unknown) {
 }
 
 export function ProfilePage() {
+  const { clearSession } = useSession()
   const [profile, setProfile] = useState<ProfessorProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -36,10 +38,10 @@ export function ProfilePage() {
         if (!active) return
         const apiError = err as ApiError
         if (apiError?.status === 401) {
-          setLoadError('Sua sessão expirou. Faça login novamente para continuar.')
-        } else {
-          setLoadError(getErrorMessage(err))
+          clearSession()
+          return
         }
+        setLoadError(getErrorMessage(err))
       } finally {
         if (active) setLoading(false)
       }
@@ -82,8 +84,10 @@ export function ProfilePage() {
     } catch (err) {
       const apiError = err as ApiError
       if (apiError?.status === 401) {
-        setSaveError('Sua sessão expirou. Faça login novamente para continuar.')
-      } else if (apiError?.status === 400 || apiError?.status === 409) {
+        clearSession()
+        return
+      }
+      if (apiError?.status === 400 || apiError?.status === 409) {
         const issues = apiError.problem?.errors ?? []
         const mapped: { nome?: string; razaoSocial?: string } = {}
         for (const issue of issues) {
