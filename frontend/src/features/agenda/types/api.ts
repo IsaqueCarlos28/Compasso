@@ -97,3 +97,9 @@ export interface AulaCancelamentoPreviewApi {
   status: AgendaLessonStatus
   cobranca: CobrancaCancelamentoApi | null
 }
+
+export interface IndicadoresPublicosApi {
+  totalVisitas: number
+  totalCliques: number
+  taxaConversao: number
+}

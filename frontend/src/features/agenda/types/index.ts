@@ -11,6 +11,7 @@ export type {
   AulaStatusPatchApi,
   CobrancaCancelamentoApi,
   CobrancaPrevistaApi,
+  IndicadoresPublicosApi,
   ListAulasParams,
   ModalidadeResumoApi,
   PageResponse,

@@ -10,6 +10,7 @@ import type {
   AulaPatchApi,
   AulaRemarcacaoApi,
   AulaStatusPatchApi,
+  IndicadoresPublicosApi,
   ListAulasParams,
   ModalidadeResumoApi,
   PageResponse,
@@ -137,6 +138,10 @@ export async function updateAulaStatus(
     headers: { 'Content-Type': 'application/merge-patch+json' },
     body: JSON.stringify(payload),
   })
+}
+
+export async function getIndicadoresPublicos(): Promise<IndicadoresPublicosApi> {
+  return apiRequest<IndicadoresPublicosApi>('/publico/indicadores')
 }
 
 export type { AgendaLessonStatus }
