@@ -1,8 +1,8 @@
 # Estado da implementação — Compasso
 
-**Data de referência:** 25/11/2026  
+**Data de referência:** 26/11/2026  
 **Branch de referência:** `main`  
-**Commit de referência:** `9d983627b60921c93c9aa24af70d6ae6268ae61a` (merge da PR #54 — orquestração inicial do Backend no Compose).  
+**Commit de referência:** `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7` (merge da PR #62 — conclusão frontend da Frente A). As informações de Backend abaixo mantêm as evidências e datas específicas de cada entrega; esta atualização não representa nova auditoria integral do Backend.  
 **Escopo:** fotografia técnica do código integrado à `main` e das validações documentadas. Requisitos, MVP e decisões de produto continuam no Notion.
 
 > Este documento é um retrato datado. Atualize-o quando mudanças forem integradas à `main`. Não confunda decisão documentada ou rota descrita no OpenAPI com funcionalidade implementada.
@@ -21,7 +21,7 @@
 | Página pública | Implementada | Perfil/modalidades/publicação, consulta pública por slug, indicadores privados e eventos públicos de analytics. |
 | Conta do titular (RF44) | Implementada | Exportação e encerramento implementados. AUD-01/AUD-03 corrigidos na PR #55. Follow-up E2E 26/11/2026 revalidou AUD-01 no escopo exercitado e identificou AUD-E2E26-01/AUD-E2E26-02; AUD-E2E26-01 tratado na PR dedicada (`fix/audit-patch-media-type-csv`) e AUD-E2E26-02 investigado sem alteração de comportamento. Regressão E2E abrangente permanece pendente. Ver [E2E 25/11](../testing/E2E-AUDIT-2026-11-25.md) e [E2E 26/11](../testing/E2E-AUDIT-2026-11-26.md). |
 | E-mail | Implementado por adaptador; operação depende de ambiente | Contrato `EmailSender`/dispatcher pós-commit; `noop` e `resend` por configuração. Entrega real depende de credenciais, domínio/remetente verificado e configuração do ambiente. |
-| Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, cliente HTTP, testes e CI. Jornadas funcionais do MVP ainda não implementadas. |
+| Frontend | Frentes A e C concluídas no escopo Frontend e integradas; Frente B pendente | PR #56 (shell), PRs #36–#40 e #59–#60 (Agenda/Analytics), PR #62 (Frente A; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`). A main contém autenticação, perfil, página pública, Agenda e Analytics; ainda não contém páginas/serviços frontend de Alunos e Financeiro. Integração real com Backend, E2E global e a11y manual complementar permanecem na estabilização futura. Plano B: `frontend/FRONTEND-FRENTE-B-PLAN.md`. |
 | Docker | Implementado para o Backend | Dockerfile multi-stage, `.dockerignore`, build e execução local validados; imagem publicada no GHCR e execução local da imagem publicada confirmada pelo usuário. |
 | Docker Compose | Validado localmente | `compose.yaml` executa somente o Backend pela imagem GHCR e usa Supabase externo via `backend/.env`. Validação local concluída pelo responsável do projeto. Não inclui Frontend, PostgreSQL local, volumes ou migrations automáticas. |
 | CD / deploy | Publicação GHCR implementada; deploy hospedado pendente | Workflow Backend CD publica tags `sha-<commit>` e `:main` após Backend CI. Deploy hospedado, smoke tests de ambiente e rollback ainda precisam ser definidos/implementados. |
