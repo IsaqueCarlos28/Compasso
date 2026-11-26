@@ -118,11 +118,14 @@ public class SecurityConfig {
     }
 
     @Bean
-    public CookieCsrfTokenRepository csrfTokenRepository() {
+    public CookieCsrfTokenRepository csrfTokenRepository(
+            @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSeguro,
+            @Value("${server.servlet.session.cookie.same-site:lax}") String sameSite) {
         CookieCsrfTokenRepository repositorio = CookieCsrfTokenRepository.withHttpOnlyFalse();
         repositorio.setCookieName("XSRF-TOKEN");
         repositorio.setHeaderName("X-XSRF-TOKEN");
         repositorio.setCookiePath("/");
+        repositorio.setCookieCustomizer(cookie -> cookie.secure(cookieSeguro).sameSite(sameSite));
         return repositorio;
     }
 
