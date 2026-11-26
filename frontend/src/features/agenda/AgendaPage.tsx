@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Notice } from '../../components/ui'
 import { AgendaIndicators } from './components/AgendaIndicators'
 import { AgendaToolbar } from './components/AgendaToolbar'
@@ -66,6 +66,8 @@ export function AgendaPage({
     aluno: AlunoResumoApi
     modalidadeId: string
   } | null>(null)
+  const createTriggerRef = useRef<HTMLElement | null>(null)
+  const detailsTriggerRef = useRef<HTMLElement | null>(null)
 
   const { lessons, isLoading, isRefreshing, error, refetch } = useAgendaLessons({
     date: selectedDate,
@@ -132,6 +134,7 @@ export function AgendaPage({
         onCreateLesson={
           !isStaticMode
             ? () => {
+                createTriggerRef.current = document.activeElement as HTMLElement | null
                 setCreatePrefill(null)
                 setIsCreateOpen(true)
                 setSelectedLessonId(null)
@@ -160,6 +163,7 @@ export function AgendaPage({
           onClose={() => {
             setIsCreateOpen(false)
             setCreatePrefill(null)
+            createTriggerRef.current?.focus()
           }}
           onCreated={() => {
             setCreatePrefill(null)
@@ -200,6 +204,7 @@ export function AgendaPage({
               selectedDate={selectedDate}
               lessons={visibleLessons}
               onSelectLesson={(lesson) => {
+                detailsTriggerRef.current = document.activeElement as HTMLElement | null
                 setSelectedLessonId(lesson.id)
                 setIsCreateOpen(false)
               }}
@@ -210,6 +215,7 @@ export function AgendaPage({
               selectedDate={selectedDate}
               lessons={visibleLessons}
               onSelectLesson={(lesson) => {
+                detailsTriggerRef.current = document.activeElement as HTMLElement | null
                 setSelectedLessonId(lesson.id)
                 setIsCreateOpen(false)
               }}
@@ -222,7 +228,10 @@ export function AgendaPage({
       {selectedLessonId ? (
         <LessonDetailsPanel
           lessonId={selectedLessonId}
-          onClose={() => setSelectedLessonId(null)}
+          onClose={() => {
+            setSelectedLessonId(null)
+            detailsTriggerRef.current?.focus()
+          }}
           staticLesson={
             isStaticMode ? lessons.find((lesson) => lesson.id === selectedLessonId) : undefined
           }
@@ -231,6 +240,7 @@ export function AgendaPage({
             !isStaticMode
               ? (lesson) => {
                   if (!lesson.alunoId || !lesson.modalidadeId) return
+                  createTriggerRef.current = detailsTriggerRef.current
                   setCreatePrefill({
                     aluno: { id: lesson.alunoId, nome: lesson.alunoNome },
                     modalidadeId: lesson.modalidadeId,
