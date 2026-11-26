@@ -55,6 +55,7 @@ class EncerrarContaAtomicidadeIntegrationTest extends AbstractApiIntegrationTest
         doCallRealMethod().when(professorService).anonimizarParaEncerramento(any());
         doCallRealMethod().when(anonimizarAlunoUseCase).anonimizar(any(), any(), any());
         doCallRealMethod().when(financeiroService).cancelarCobrancasPendentesPorAulasParaInativacao(any(), any(), any());
+        doCallRealMethod().when(financeiroService).encerrarPlanoAtivoParaInativacao(any(), any(), any());
         doCallRealMethod().when(tokenContaService).removerTodosPorUsuario(any());
         doCallRealMethod().when(perfilPublicoService).removerPorProfessorId(any());
         doCallRealMethod().when(usuarioService).gerarSenhaInutilizavel();
@@ -81,6 +82,22 @@ class EncerrarContaAtomicidadeIntegrationTest extends AbstractApiIntegrationTest
                 .andExpect(status().is5xxServerError());
 
         assertSemEncerramentoParcial(c);
+    }
+
+    @Test
+    void falhaDuranteEncerramentoDePlano_reverteTudo() throws Exception {
+        Cenario c = prepararCenario();
+        doThrow(new RuntimeException("falha encerramento plano")).when(financeiroService)
+                .encerrarPlanoAtivoParaInativacao(any(), any(), any());
+
+        postJson(CAMINHO, Map.of("senha", SENHA_PADRAO, "confirmar", true), c.conta().csrf(), c.conta().sessao())
+                .andExpect(status().is5xxServerError());
+
+        assertSemEncerramentoParcial(c);
+        Integer planosEncerrados = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM plano_pagamento WHERE professor_id = ? AND encerrado_em IS NOT NULL",
+                Integer.class, c.professorId());
+        assertThat(planosEncerrados).isZero();
     }
 
     @Test

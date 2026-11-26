@@ -3,6 +3,7 @@ package br.com.compasso.pagina_publica;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,8 @@ class PerfilPublicoCadastroRollbackIntegrationTest extends AbstractApiIntegratio
         String cnpj = cnpjUnico();
 
         postJson("/api/v1/auth/register", registro(email, SENHA_PADRAO, cnpj), csrf, null)
-                .andExpect(status().isConflict());
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
 
         Integer usuarios = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM usuario WHERE email = ?", Integer.class, email);

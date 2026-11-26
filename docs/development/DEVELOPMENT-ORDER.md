@@ -27,9 +27,9 @@
 | 7 | Casos transversais / application | Consolidação de cadastro, inativação, recorrência e operações atômicas entre módulos | Conforme fluxos necessários nas etapas anteriores |
 | 8 | Página pública | Perfil, modalidades, prévia/publicação, página pública e analytics | Professor |
 | 9 | Integração e fechamento funcional | Exportações, encerramento de conta, revisão de critérios legais, testes integrados e regressão | Todos os módulos |
-| 10 | Docker / conteinerização | Imagem Docker do Backend 3.2 concluída; Compose incremental iniciado com Backend + Supabase externo. Adicionar Frontend quando houver Dockerfile/imagem; PostgreSQL local é opcional. | Serviços e configuração estáveis |
-| 11 | CD / entrega contínua | Publicação da imagem Backend no GHCR concluída; preparar deploy hospedado com aprovação manual, smoke tests e rollback | Docker, CI e configuração de ambientes |
-| 12 | Apresentação e entrega | Configurar ambiente final, executar deploy de produção, validar health checks, smoke tests e rollback | MVP validado, CD preparada e autorização para publicar |
+| 10 | Docker / conteinerização | Imagem Docker do Backend 3.2 concluída; Compose incremental do Backend + Supabase externo validado localmente. Adicionar Frontend ao Compose quando houver Dockerfile/imagem; PostgreSQL local é opcional. | Serviços e configuração estáveis |
+| 11 | CD / entrega contínua | Publicação da imagem Backend no GHCR concluída; deploy hospedado permanece pendente, condicionado à regressão funcional, revisão de segurança e autorização humana explícita | Docker, CI e configuração de ambientes |
+| 12 | Apresentação e entrega | Configurar ambiente final, executar deploy de produção, validar health checks, smoke tests e rollback | MVP validado, correções/regressão aprovadas, CD preparada e autorização explícita para publicar |
 
 ## Priorização imediata após auditoria E2E (25/11/2026)
 
@@ -39,12 +39,12 @@ A sequência de execução acordada para as próximas atividades é:
 
 1. **Docker Backend 3.2 — concluído:** PR #50 integrada à `main`; imagem e container local validados.
 2. **CD de publicação GHCR — concluída:** PR #52 integrada e primeira publicação/pull/execução local confirmados.
-3. **Compose incremental — em andamento:** configurar e validar Backend + Supabase externo; não aguardar o Dockerfile do Frontend.
-4. **Frontend no Compose — etapa futura:** adicionar o serviço quando sua imagem/Dockerfile e as variáveis de integração estiverem definidos.
-5. **Retomar correções da auditoria e regressão E2E:** iniciar pelo defeito de encerramento de planos com `inicioEm` futuro e seguir com os demais achados.
-6. **Deploy hospedado:** definir provedor/topologia, secrets, smoke tests e rollback; produção exige aprovação explícita.
+3. **Compose incremental — concluído:** `compose.yaml` validado localmente pelo responsável do projeto com Backend + Supabase externo; não inclui Frontend, PostgreSQL local ou migrations automáticas.
+4. **Correções da auditoria — PR #55:** AUD-01 e AUD-03 corrigidos, documentados e validados por `verify` (465 testes); após integração, executar regressão E2E abrangente antes do deploy hospedado.
+5. **Frontend no Compose — etapa futura:** adicionar o serviço quando sua imagem/Dockerfile e as variáveis de integração estiverem definidos.
+6. **Deploy hospedado — pendente:** definir provedor/topologia, secrets, smoke tests e rollback. O deploy depende da regressão funcional, revisão de segurança e autorização humana explícita; produção exige aprovação explícita.
 
-Essa priorização posterga deliberadamente a correção dos achados até depois da implementação/validação do CD. Ela não significa que os achados estejam aceitos, resolvidos ou dispensados. A conta usada na auditoria foi encerrada; preparar nova conta de teste antes da próxima execução autenticada. Não usar dados de outros titulares.
+Essa priorização não significa que os achados estejam aceitos, resolvidos ou dispensados. A conta usada na auditoria foi encerrada; preparar nova conta de teste antes da próxima execução autenticada. Não usar dados de outros titulares.
 
 ## Observações de dependência e paralelismo
 
@@ -55,7 +55,7 @@ Essa priorização posterga deliberadamente a correção dos achados até depois
 - `application` não precisa ser construído como uma camada completa antecipadamente. Criar os casos de uso quando houver operação transversal real.
 - Página pública pode avançar em paralelo com financeiro/agenda após professor e decisões do perfil estarem estáveis, respeitando as dependências.
 - Exportações e encerramento de conta exigem integração dos módulos e devem ser validados como fluxos ponta a ponta.
-- A sequência imediata acima é uma priorização pós-auditoria: Docker 3.2 já está concluído; CD será preparado antes de retomar as correções E2E. O deploy de produção continua condicionado à validação funcional e autorização explícita.
+- A sequência imediata acima é uma priorização pós-auditoria: Docker, publicação GHCR e validação local do Compose já estão concluídos; A regressão E2E abrangente e as demais pendências de segurança/cobertura devem ser concluídas antes do deploy hospedado; AUD-01/AUD-03 estão tratados na PR #55. O deploy de produção continua condicionado à regressão funcional, revisão de segurança e autorização humana explícita.
 
 ## Critério de conclusão de cada etapa
 
@@ -71,7 +71,7 @@ Essa priorização posterga deliberadamente a correção dos achados até depois
 
 O deploy de produção fica deliberadamente adiado para a preparação da apresentação e entrega do PI. Isso não impede desenvolver Docker, testar a aplicação conteinerizada, preparar ambientes e implementar CD durante o desenvolvimento.
 
-- **Docker:** imagem do Backend 3.2 concluída e publicada no GHCR pela PR #52. O Compose inicial executa o Backend com Supabase externo; não incluir `.env`, tokens, senhas ou credenciais nas imagens.
+- **Docker:** imagem do Backend 3.2 concluída e publicada no GHCR pela PR #52. O Compose inicial executa o Backend com Supabase externo e foi validado localmente pelo responsável do projeto; não incluir `.env`, tokens, senhas ou credenciais nas imagens.
 - **Compose:** configuração incremental. Validar primeiro Backend + banco externo; adicionar Frontend quando estiver conteinerizado. PostgreSQL local é opcional e deve ser incluído apenas se necessário, com volume persistente e healthcheck.
 - **CD:** build e publicação GHCR estão automatizados. O deploy hospedado permanece separado; produção deve exigir aprovação/acionamento manual e ficar desabilitada até a janela de publicação autorizada.
 - **Deploy final:** executar somente após validação funcional, testes, revisão de segurança, configuração de secrets/variáveis e confirmação do ambiente. Incluir health checks, smoke tests e procedimento de rollback.

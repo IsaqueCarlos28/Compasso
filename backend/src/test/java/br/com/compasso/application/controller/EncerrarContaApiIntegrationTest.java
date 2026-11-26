@@ -421,6 +421,57 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         getJson("/api/v1/auth/me", segunda.sessao()).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void encerraContaComPlanoIniciadoEPlanoFuturoPreservandoIntegridade() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        UUID usuarioId = jdbcTemplate.queryForObject("SELECT id_usuario FROM usuario WHERE email = ?",
+                UUID.class, conta.email());
+        UUID professorId = jdbcTemplate.queryForObject("SELECT id_professor FROM professor WHERE id_usuario = ?",
+                UUID.class, usuarioId);
+
+        UUID alunoIniciado = criarAluno(conta, "Aluno Iniciado", true);
+        UUID planoIniciado = criarPlanoMensal(conta, alunoIniciado);
+
+        UUID alunoFuturo = criarAluno(conta, "Aluno Futuro", true);
+        java.time.LocalDate inicioFuturo = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(15);
+        String respostaPlanoFuturo = postJson("/api/v1/alunos/" + alunoFuturo + "/planos", Map.of(
+                "periodicidade", "MENSAL",
+                "valor", "120.00",
+                "diaVencimento", Math.min(inicioFuturo.getDayOfMonth(), 28),
+                "inicioEm", inicioFuturo.toString()), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID planoFuturo = UUID.fromString(objectMapper.readTree(respostaPlanoFuturo).get("id").asText());
+
+        postJson(CAMINHO, Map.of("senha", SENHA_PADRAO, "confirmar", true), conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT encerrado_em IS NOT NULL FROM plano_pagamento WHERE id_plano = ?", Boolean.class, planoIniciado))
+                .isTrue();
+        Map<String, Object> planoFuturoDb = jdbcTemplate.queryForMap(
+                "SELECT inicio_em, encerrado_em FROM plano_pagamento WHERE id_plano = ?", planoFuturo);
+        assertThat(planoFuturoDb.get("encerrado_em")).isNotNull();
+        java.sql.Date inicioEm = (java.sql.Date) planoFuturoDb.get("inicio_em");
+        java.sql.Date encerradoEm = (java.sql.Date) planoFuturoDb.get("encerrado_em");
+        assertThat(encerradoEm.toLocalDate()).isEqualTo(inicioEm.toLocalDate());
+        assertThat(encerradoEm.toLocalDate()).isEqualTo(inicioFuturo);
+
+        // RF44/RF15: alunos ativos são inativados e depois anonimizados no encerramento da conta.
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT anonimizado_em IS NOT NULL FROM aluno WHERE id_aluno = ?", Boolean.class, alunoIniciado))
+                .isTrue();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT anonimizado_em IS NOT NULL FROM aluno WHERE id_aluno = ?", Boolean.class, alunoFuturo))
+                .isTrue();
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM plano_pagamento WHERE professor_id = ? AND encerrado_em IS NULL",
+                Integer.class, professorId)).isZero();
+    }
+
     private UUID criarAluno(ContaTeste conta, String nome, boolean comNascimento) throws Exception {
         Map<String, Object> corpo = new java.util.HashMap<>();
         corpo.put("nome", nome);

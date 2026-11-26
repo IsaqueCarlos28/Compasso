@@ -2,7 +2,7 @@
 
 **Data de referência:** 25/11/2026  
 **Branch de referência:** `main`  
-**Commit de referência:** `e77368205538ccdcc4cc566603c49849d03faccb` (merge da PR #53 — documentação da publicação GHCR).  
+**Commit de referência:** `9d983627b60921c93c9aa24af70d6ae6268ae61a` (merge da PR #54 — orquestração inicial do Backend no Compose).  
 **Escopo:** fotografia técnica do código integrado à `main` e das validações documentadas. Requisitos, MVP e decisões de produto continuam no Notion.
 
 > Este documento é um retrato datado. Atualize-o quando mudanças forem integradas à `main`. Não confunda decisão documentada ou rota descrita no OpenAPI com funcionalidade implementada.
@@ -19,11 +19,11 @@
 | Financeiro | Implementada | Planos, cobranças, geração mensal, geração/ajuste/cancelamento por aula, baixa, cancelamento, encerramento e exportação CSV. |
 | Integração transversal | Implementada nos fluxos definidos | Coordenação em `application` com transações atômicas e ordem de locks para casos Aluno/Agenda/Financeiro/RF44. |
 | Página pública | Implementada | Perfil/modalidades/publicação, consulta pública por slug, indicadores privados e eventos públicos de analytics. |
-| Conta do titular (RF44) | Implementada, com achado E2E aberto | Exportação e encerramento implementados. A auditoria E2E de 25/11 identificou falha ao encerrar planos com início futuro; ver [relatório e pendências](../testing/E2E-AUDIT-2026-11-25.md). |
+| Conta do titular (RF44) | Implementada | Exportação e encerramento implementados. AUD-01 (encerramento de plano com `inicioEm` futuro) e AUD-03 (classificação segura de violações de integridade) foram corrigidos na PR #55 e validados por testes automatizados. A regra de encerramento imediato de planos futuros está explicitada na SPEC do Financeiro. A regressão E2E abrangente permanece pendente. Ver [relatório e pendências](../testing/E2E-AUDIT-2026-11-25.md). |
 | E-mail | Implementado por adaptador; operação depende de ambiente | Contrato `EmailSender`/dispatcher pós-commit; `noop` e `resend` por configuração. Entrega real depende de credenciais, domínio/remetente verificado e configuração do ambiente. |
 | Frontend | Fundação técnica | React 19, TypeScript, Vite, Tailwind, cliente HTTP, testes e CI. Jornadas funcionais do MVP ainda não implementadas. |
 | Docker | Implementado para o Backend | Dockerfile multi-stage, `.dockerignore`, build e execução local validados; imagem publicada no GHCR e execução local da imagem publicada confirmada pelo usuário. |
-| Docker Compose | Configuração inicial adicionada; validação local pendente | `compose.yaml` executa somente o Backend pela imagem GHCR e usa Supabase externo via `backend/.env`. Não inclui Frontend, PostgreSQL local, volumes ou migrations automáticas. |
+| Docker Compose | Validado localmente | `compose.yaml` executa somente o Backend pela imagem GHCR e usa Supabase externo via `backend/.env`. Validação local concluída pelo responsável do projeto. Não inclui Frontend, PostgreSQL local, volumes ou migrations automáticas. |
 | CD / deploy | Publicação GHCR implementada; deploy hospedado pendente | Workflow Backend CD publica tags `sha-<commit>` e `:main` após Backend CI. Deploy hospedado, smoke tests de ambiente e rollback ainda precisam ser definidos/implementados. |
 
 ## 2. Fechamento técnico Backend 2.8.x e entrega Docker
@@ -38,7 +38,7 @@
 | 2.8.6 | Segurança, reautenticação sensível, recuperação de senha, invalidação de sessões e CORS | #47 | Integrada |
 | 2.8.7 | Documentação e CI final | — | Integrada antes da entrega Docker |
 | 3.2 | Dockerização do Backend (Dockerfile, `.dockerignore`, README) | #50 | Integrada; container local validado |
-| 3.3 | Compose inicial (Backend + Supabase externo) | Em andamento | Configuração adicionada; validação local pendente |
+| 3.3 | Compose inicial (Backend + Supabase externo) | #54 | Integrada na `main`; validação local concluída pelo responsável do projeto |
 
 ## 3. Estado funcional integrado (síntese)
 
@@ -69,14 +69,14 @@
 - **Backend verify:** aprovado na rodada 2.8.7 — 453 testes, 0 falhas, 0 erros, 0 ignorados.
 - **Docker PR #50:** CI Backend concluída com sucesso no commit `63dc8d917e7a6a555e61c711c9ccda7c0fea471a`; PR integrada em `main` pelo commit `237093a210f3865729ff4917f7281899cb2a2d71`.
 - **GHCR PR #52:** publicação automática da imagem validada no run `45728149856`; pull e execução local da imagem `ghcr.io/isaquecarlos28/compasso-backend:main` confirmados pelo usuário. Digest registrado na documentação de Docker/CD.
-- **Compose:** arquivo `compose.yaml` criado para o Backend + Supabase externo; ainda não executado/validado localmente nesta etapa.
+- **Compose:** `compose.yaml` validado localmente pelo responsável do projeto (Backend + Supabase externo, sem PostgreSQL local, sem Frontend, sem migrations automáticas).
 - **Auditoria E2E 25/11/2026:** 48/48 operações do OpenAPI chamadas; resultado global NÃO APROVADO integralmente. Ver relatório [E2E-AUDIT-2026-11-25.md](../testing/E2E-AUDIT-2026-11-25.md).
 
 ## 6. Pendências reais
 
 | Área | Pendência | Tipo |
 |---|---|---|
-| Auditoria E2E | Corrigir encerramento de planos com `inicioEm` futuro (AUD-01) e tratar violações de integridade (AUD-03). O fluxo CSRF para operações públicas foi documentado no OpenAPI e no guia da API (AUD-02); propriedades desconhecidas e enum de cobrança foram conferidos com o contrato (AUD-04/AUD-05). | Funcional |
+| Auditoria E2E | AUD-01 (encerramento imediato de planos com `inicioEm` futuro) e AUD-03 (mapeamento restrito de violações de integridade conhecidas; violações desconhecidas retornam 500 seguro) foram corrigidos na PR #55 e validados por 465 testes automatizados, sem falhas, erros ou ignorados. A regressão E2E abrangente continua pendente. AUD-02, AUD-04 e AUD-05 já possuem resolução/conferência documentada. | Funcional |
 | Segurança E2E | Executar IDOR cross-tenant com dois titulares de teste e avaliar rate limiting de forma controlada. Revalidar a obtenção de CSRF por cliente anônimo em um teste de integração cliente-servidor, se esse cliente for implementado. | Segurança |
 | Autenticação E2E | Concluir verificação de e-mail e recuperação de senha com tokens reais em ambiente de teste. | Testes/ambiente |
 | Regressão E2E | Completar matriz temporal de status de aula e inspeção segura do conteúdo CSV; repetir auditoria após correções. | Qualidade |
@@ -89,15 +89,14 @@
 
 ## 7. Próxima sequência de execução
 
-Após a auditoria local de 25/11/2026, Docker 3.2 e publicação da imagem no GHCR foram concluídos. A sequência imediata passa a ser:
+Após a auditoria local de 25/11/2026, Docker 3.2, publicação da imagem no GHCR e validação local do Compose inicial foram concluídos. A sequência imediata passa a ser:
 
-1. **Compose inicial:** executar e validar localmente `compose.yaml` com a imagem GHCR e o arquivo `backend/.env`, mantendo o Supabase externo e Flyway desabilitado.
-2. **Conteinerização do Frontend:** quando o Dockerfile/imagem do Frontend estiverem prontos, adicioná-lo ao Compose e validar a comunicação entre os serviços.
-3. **Correções da auditoria:** retomar os achados funcionais e as lacunas de cobertura, começando por AUD-01, conforme priorização do projeto.
-4. **Regressão E2E completa:** repetir os fluxos depois das correções.
-5. **Deploy hospedado:** definir provedor/topologia, secrets, smoke tests e rollback; não realizar publicação em produção sem autorização explícita.
+1. **Correções da auditoria — PR #55:** AUD-01 e AUD-03 corrigidos e validados; a regressão E2E abrangente e as demais pendências de cobertura continuam em seguida.
+2. **Regressão E2E completa:** repetir os fluxos afetados e a auditoria transversal após as correções, com contas/dados de teste próprios.
+3. **Conteinerização do Frontend:** quando o Dockerfile/imagem do Frontend estiverem prontos, adicioná-lo ao Compose e validar a comunicação entre os serviços.
+4. **Deploy hospedado:** definir provedor/topologia, secrets, smoke tests e rollback. O deploy depende da regressão funcional, revisão de segurança e autorização humana explícita; não realizar publicação em produção sem essa autorização.
 
-Essa ordem é uma priorização de execução após a auditoria, não uma declaração de que os defeitos foram aceitos ou resolvidos. A implementação do CD não autoriza deploy automático em produção. As pendências da auditoria permanecem abertas até correção e evidência de regressão.
+Essa ordem é uma priorização de execução após a auditoria, não uma declaração de que os defeitos foram aceitos ou resolvidos. AUD-01 e AUD-03 só devem ser considerados encerrados após validação completa, merge e evidência de regressão.
 
 ## 8. Fontes
 

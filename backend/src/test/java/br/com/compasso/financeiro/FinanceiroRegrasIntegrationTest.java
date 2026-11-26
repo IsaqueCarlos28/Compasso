@@ -283,6 +283,29 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void encerramentoDePlanoMensalComInicioFuturoNaoGeraCobrancasAposInicio() {
+        try {
+            mutableClock.fixar(LocalDate.of(2026, 5, 1));
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 5, 20), 20, new BigDecimal("100.00"));
+            UUID usuarioId = jdbcTemplate.queryForObject(
+                    "SELECT id_usuario FROM professor WHERE id_professor = ?", UUID.class, dados.professorId());
+
+            financeiroService.encerrar(usuarioId, dados.planoId());
+
+            PlanoPagamento plano = planoRepository.findById(dados.planoId()).orElseThrow();
+            assertThat(plano.getEncerradoEm()).isEqualTo(LocalDate.of(2026, 5, 20));
+            assertThat(plano.isAtivo()).isFalse();
+
+            mutableClock.fixar(LocalDate.of(2026, 6, 20));
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).isEmpty();
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
     void geracaoPorAulaPermiteAulasDiferentesNoMesmoDiaEImpedeDuplicidade() {
         ContaTesteDados dados = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
         UUID aula1 = inserirAula(dados.professorId, dados.alunoId, LocalDate.of(2026, 2, 10));
