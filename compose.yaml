@@ -1,0 +1,11 @@
+services:
+  backend:
+    image: ghcr.io/isaquecarlos28/compasso-backend:main
+    env_file:
+      - ./backend/.env
+    environment:
+      PORT: "8080"
+      # Migrations nunca são executadas automaticamente pelo Compose.
+      FLYWAY_ENABLED: "false"
+    ports:
+      - "8080:8080"
