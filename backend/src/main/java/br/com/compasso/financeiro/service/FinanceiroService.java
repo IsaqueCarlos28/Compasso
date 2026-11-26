@@ -251,7 +251,9 @@ public class FinanceiroService implements GeracaoCobrancaService {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "O plano já está encerrado.");
         }
 
-        plano.encerrar(LocalDate.now(clock.withZone(ZONA_CALENDARIO)));
+        LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
+        LocalDate dataEncerramento = hoje.isBefore(plano.getInicioEm()) ? plano.getInicioEm() : hoje;
+        plano.encerrar(dataEncerramento);
         planoRepository.save(plano);
     }
 
@@ -663,7 +665,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
         PlanoPagamento plano = planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId)
                 .orElse(null);
         if (plano != null && plano.getEncerradoEm() == null) {
-            plano.encerrar(dataEncerramento);
+            LocalDate dataEfetiva = dataEncerramento.isBefore(plano.getInicioEm()) ? plano.getInicioEm() : dataEncerramento;
+            plano.encerrar(dataEfetiva);
             planoRepository.save(plano);
         }
     }

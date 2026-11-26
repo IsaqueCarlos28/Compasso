@@ -222,6 +222,82 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void encerramentoDePlanoComInicioPassadoRetorna204() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        Map<String, Object> plano = planoMensal();
+        plano.put("inicioEm", LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusDays(10).toString());
+
+        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), plano,
+                conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated())
+                .andReturn();
+        String caminho = "/api/v1/planos/" + json(criado).get("id").asText();
+
+        postJson(caminho + "/encerramento", Map.of(), conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        getJson(caminho, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ENCERRADO"))
+                .andExpect(jsonPath("$.encerradoEm").isNotEmpty());
+    }
+
+    @Test
+    void encerramentoDePlanoComInicioNaDataAtualRetorna204() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        LocalDate hoje = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        Map<String, Object> plano = planoMensal();
+        plano.put("inicioEm", hoje.toString());
+        plano.put("diaVencimento", Math.min(hoje.getDayOfMonth(), 28));
+
+        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), plano,
+                conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated())
+                .andReturn();
+        String caminho = "/api/v1/planos/" + json(criado).get("id").asText();
+
+        postJson(caminho + "/encerramento", Map.of(), conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        getJson(caminho, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ENCERRADO"))
+                .andExpect(jsonPath("$.encerradoEm").value(hoje.toString()));
+    }
+
+    @Test
+    void encerramentoDePlanoComInicioFuturoRetorna204EPreservaIntegridadeTemporal() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        LocalDate inicioFuturo = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(10);
+        Map<String, Object> plano = planoMensal();
+        plano.put("inicioEm", inicioFuturo.toString());
+        plano.put("diaVencimento", Math.min(inicioFuturo.getDayOfMonth(), 28));
+
+        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), plano,
+                conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode planoCriado = json(criado);
+        String caminho = "/api/v1/planos/" + planoCriado.get("id").asText();
+
+        postJson(caminho + "/encerramento", Map.of(), conta.csrf(), conta.sessao())
+                .andExpect(status().isNoContent());
+
+        getJson(caminho, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ENCERRADO"))
+                .andExpect(jsonPath("$.encerradoEm").value(inicioFuturo.toString()));
+
+        UUID planoId = UUID.fromString(planoCriado.get("id").asText());
+        Boolean integridade = jdbcTemplate.queryForObject(
+                "SELECT encerrado_em >= inicio_em FROM plano_pagamento WHERE id_plano = ?", Boolean.class, planoId);
+        org.assertj.core.api.Assertions.assertThat(integridade).isTrue();
+    }
+
+    @Test
     void planoDeOutroProfessorRetorna404() throws Exception {
         ContaTeste dono = contaComAceite();
         ContaTeste outro = contaComAceite();
