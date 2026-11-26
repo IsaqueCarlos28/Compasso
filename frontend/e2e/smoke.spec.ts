@@ -1,32 +1,16 @@
 import { expect, test } from '@playwright/test'
 
-const CURRENT_USER = {
-  id: '019b9f2d-0000-7000-8000-000000000001',
-  email: 'professor@exemplo.test',
-  emailVerificado: true,
-  termosAceitos: true,
-}
-
-test('redirects root to login', async ({ page }) => {
-  await page.route('**/api/v1/auth/me', async (route) => {
-    await route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{}' })
-  })
-
+test('abre o login, alterna o tema e navega pela área administrativa', async ({ page }) => {
   await page.goto('/')
-  await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByRole('heading', { name: /entrar/i })).toBeVisible()
-})
 
-test('renders app shell and toggles theme', async ({ page }) => {
-  await page.route('**/api/v1/auth/me', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CURRENT_USER) })
-  })
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toHaveCount(0)
 
-  await page.goto('/app')
+  await page.getByRole('button', { name: 'Ativar tema escuro' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'escuro')
 
-  await expect(page.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: /ativar tema escuro/i })).toBeVisible()
-
-  await page.getByRole('button', { name: /ativar tema escuro/i }).click()
+  await page.goto('/#/P21-agenda')
+  await expect(page.getByRole('heading', { name: 'Agenda' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'escuro')
 })

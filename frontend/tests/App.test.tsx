@@ -1,43 +1,32 @@
 import { render, screen } from '@testing-library/react'
-import { createMemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import App from '../src/App'
-import { routes } from '../src/app/router'
-
-function renderApp(initialPath = '/') {
-  const router = createMemoryRouter(routes, { initialEntries: [initialPath] })
-  return render(<App router={router} />)
-}
 
 describe('App', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
+  it('abre o login como ponto de entrada, sem anotações de protótipo', () => {
+    window.location.hash = ''
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('navigation', { name: 'Navegação principal' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/Figma|protótipo|dados fictícios/i)).not.toBeInTheDocument()
   })
 
-  it('redirects root to login and renders the auth shell', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
-    )
+  it('mostra a navegação administrativa nas telas internas', () => {
+    window.location.hash = '#/P21-agenda'
+    render(<App />)
 
-    renderApp('/')
-
-    expect(
-      await screen.findByRole('heading', { name: /entrar/i }),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/área do professor/i)).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Alunos' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument()
   })
 
-  it('renders public legal page route', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
-    )
+  it('leva a uma página 404 para rotas desconhecidas', () => {
+    window.location.hash = '#/rota-inexistente'
+    render(<App />)
 
-    renderApp('/termos')
-
-    expect(
-      await screen.findByRole('heading', { name: /termos de uso/i }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Página não encontrada' })).toBeInTheDocument()
   })
 })

@@ -27,4 +27,9 @@ export default tseslint.config(
     extends: [js.configs.recommended],
     languageOptions: { ecmaVersion: 'latest', globals: globals.node },
   },
+  {
+    // Scripts de auditoria rodam trechos dentro do navegador via Playwright.
+    files: ['.audit/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
 )
