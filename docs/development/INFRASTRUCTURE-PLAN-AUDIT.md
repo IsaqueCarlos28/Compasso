@@ -12,7 +12,7 @@
 **Resultado original (27/11/2026): APROVAÇÃO CONDICIONAL.**  
 **Estado atual (atualização pós-merge PR #65, 27/11/2026):** AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows. A Infra CI e os demais checks da PR #65 executaram com sucesso no SHA `82f2bb2501dd7366ffa89ab8a772281b2a88be7f` (seção 6). Após merge por squash em `main` (`0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), o Backend CD executou com sucesso e publicou a imagem Backend no GHCR por digest imutável (`sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`, tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Uma validação operacional manual complementar (seção 8) confirmou pull por digest, Compose fullstack com Supabase de desenvolvimento, readiness `UP` e frontend `/healthz` `ok`. Permanecem pendentes: proteções externas GitHub/GHCR, runtime hospedado Vercel/Render, integração funcional Frontend–Backend/proxy `/api/`, e operações reais de negócio no Supabase.
 
-A direção geral é válida: aproveitar Docker Backend, GHCR, Compose inicial e preparação Render já integrados; desenvolver Docker Frontend e Compose full-stack local; consolidar CI/CD e preparar variáveis/topologia sem executar deploy.
+A direção planejada foi implementada nas Fases 1–5 e integrada pela PR #65: Docker Backend/Frontend, Compose backend-only/full-stack, CI/CD e documentação de preparação Render/Vercel/Supabase. A implementação não inclui provisionamento nem deploy hospedado; a validação operacional manual posterior está limitada aos itens explicitados na seção 8.
 
 ## 2. Achados
 
@@ -314,6 +314,6 @@ ok
 
 ## 9. Conclusão
 
-A implementação das Fases 1–4 avançou substancialmente. Os achados originais de alta severidade AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows; a Infra CI, Backend CI e Frontend CI passaram no SHA registrado na seção 6. Isso valida os checks de PR e a construção das imagens sem publicação. A seção 8 registra validação operacional manual complementar (Backend GHCR por digest + Frontend Docker local + Supabase de desenvolvimento) com readiness/healthz positivos.
+As Fases 1–5 foram integradas à `main` pela PR #65. Os achados originais de alta severidade AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows; a Infra CI, Backend CI e Frontend CI passaram no SHA registrado na seção 6. Isso valida os checks de PR e a construção das imagens sem publicação nesse fluxo. A seção 8 registra validação operacional manual complementar (Backend GHCR por digest + Frontend Docker local + Supabase de desenvolvimento) com readiness/healthz positivos.
 
 **Não declarar as Fases 1–5 integralmente validadas ainda.** Permanecem pendentes a verificação de branch protection/required checks, as políticas e permissões do GHCR, os testes integrados de proxy/sessão/CSRF/CORS e hospedagem Vercel/Render, a integração funcional Frontend–Backend e operações reais de negócio no Supabase. A execução pós-merge do Backend CD e a validação manual pull/digest + Compose fullstack com Supabase de desenvolvimento (seção 8) já foram registradas.
