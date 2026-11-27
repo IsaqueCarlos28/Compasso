@@ -87,7 +87,7 @@
 | Hospedagem | Criar/configurar ambiente Render/Vercel, HTTPS/proxy efetivo, origens permitidas, secrets, política final de cookies `Secure`/`SameSite`/`Domain` e smoke tests integrados. A PR #64 preparou parte do Backend, mas não configura os provedores. | Infra |
 | Escalabilidade MVP | Sessões e limitadores em memória assumem instância única; revisar antes de múltiplas instâncias. | Arquitetura/infra |
 | CD/deploy | Publicação de imagem no GHCR concluída; preparação de código do Backend para Render integrada pela PR #64; definir/configurar hospedagem, deploy, smoke tests e rollback em etapa autorizada. | Infra/entrega |
-| Docker Compose | Validar localmente o Compose inicial; adicionar Frontend e/ou PostgreSQL local somente quando necessário. | Infra/validação |
+| Docker Compose | Implementar e validar o Compose full-stack (Frontend + proxy + Backend), preservando o fluxo Backend-only já validado. PostgreSQL local não é requisito; Supabase permanece externo. | Infra/validação |
 | Frontend | Implementar jornadas funcionais e validar integração ponta a ponta. | Produto/desenvolvimento |
 
 ## 7. Próxima sequência de execução
