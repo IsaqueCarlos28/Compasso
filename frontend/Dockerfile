@@ -21,11 +21,11 @@ RUN npm run build
 ###########
 # Runtime #
 ###########
-FROM nginxinc/nginx-unprivileged:1.27.5-alpine AS runtime
+FROM nginx/nginx-unprivileged:1.30.8-alpine AS runtime
 
 # Static SPA served by nginx unprivileged (non-root, listens on 8080).
 USER root
-RUN rm -rf /usr/share/nginx/html/*
+RUN rm -rf /usr/share/nginx/html/* && apk upgrade --no-cache libxml2 libexpat zlib
 COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build --chown=nginx:nginx /app/dist /usr/share/nginx/html
 USER 101

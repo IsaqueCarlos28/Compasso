@@ -1,6 +1,6 @@
 # Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
 
-**Status:** Fases 1 e 2 concluídas no escopo desta branch (Fase 1 documental; Fase 2 Docker Frontend implementado e validado localmente). Execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
+**Status:** Fases 1 e 2 validadas tecnicamente no escopo desta branch (Fase 1 documental; Fase 2 Docker Frontend implementado, corrigido pós-auditoria QA e revalidado localmente). Nenhuma fase integrada à `main`; sem PR/merge. Execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
 **Data de referência:** 27/11/2026.  
 **Branch de planejamento:** `docs/infrastructure-preparation-phases-1-5`.  
 **Base auditada:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).  
@@ -49,7 +49,7 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 | Frontend CI | Implementada | `.github/workflows/frontend-ci.yml` executa npm ci, typecheck, lint, Vitest, build e Playwright E2E. |
 | Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
 | Integração Vercel → Render | Decisão ainda não consolidada em artefato verificável | O caminho `docs/development/VERCEL-RENDER-INTEGRATION.md` citado inicialmente não foi localizado na branch auditada; não há `vercel.json`, projeto Vercel ou rewrite implementado. A estratégia de proxy precisa ser especificada e testada antes de ser tratada como documentada. |
-| Docker Frontend | Implementado e validado localmente nesta branch | `frontend/Dockerfile` multi-stage (Node 22.23.5 Alpine + nginxinc/nginx-unprivileged 1.27.5-alpine), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e endpoint `/healthz`. Build, execução do container, rotas profundas, headers, usuário não-root e ausência de segredos/deps desnecessárias validados localmente. Não publicado no GHCR. |
+| Docker Frontend | Implementado e validado tecnicamente nesta branch (não integrado à `main`) | `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e `/healthz`. Build, container, rotas/assets/headers/usuário não-root validados; Trivy 0.69.3: 0 HIGH/CRITICAL/MEDIUM/LOW após upgrade de `libxml2`, `libexpat`, `zlib`. Sem publicação GHCR, sem PR/merge. |
 | Compose full-stack | Pendente | O Compose atual não inclui o Frontend nem proxy local. |
 | CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
 | Deploy hospedado | Fora do escopo desta iniciativa | Não realizar nesta branch/plano. |
@@ -92,54 +92,68 @@ Critérios de aceite:
 
 **Objetivo:** construir e executar localmente uma imagem de produção do Frontend, sem alterar a forma hospedada de distribuição.
 
-**Estado:** implementada e validada localmente nesta branch em 27/11/2026. Não houve publicação de imagem, deploy, alteração de backend, OpenAPI, CI/CD, Vercel/Render ou Compose.
+**Estado:** implementada e validada tecnicamente nesta branch em 27/11/2026 (correções pós-auditoria QA aplicadas). Não houve publicação de imagem, deploy, alteração de backend, OpenAPI, CI/CD, Vercel/Render ou Compose. **A Fase 2 não está integrada à `main` e não possui PR/merge.**
 
 #### Artefatos
 
 - `frontend/Dockerfile`: multi-stage.
   - **Build:** `node:22.23.5-alpine` (alinhado a `.nvmrc`), `npm ci`, cópia apenas de arquivos necessários ao build (`package*.json`, tsconfigs, `vite.config.ts`, `vite-env.d.ts`, `playwright.config.ts`, `index.html`, `src/`, `tests/`) e `npm run build`. `tsc -b` no build inclui `tests` e `playwright.config.ts` conforme tsconfigs existentes.
-  - **Runtime:** `nginxinc/nginx-unprivileged:1.27.5-alpine`, porta **8080**, usuário efetivo **uid 101 (nginx)**. Artefatos default do nginx removidos; apenas `dist/` e `nginx.conf` são copiados.
+  - **Runtime:** `nginx/nginx-unprivileged:1.30.8-alpine` (namespace oficial `nginx`, imagem estável), porta **8080**, usuário efetivo **uid 101 (nginx)**. Digest verificado no pull: `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`. Artefatos default do nginx removidos; apenas `dist/` e `nginx.conf` são copiados. Correção pós-auditoria: `apk upgrade --no-cache libxml2 libexpat zlib` aplicado no runtime para reduzir vulnerabilidades corrigíveis da base Alpine.
   - **Healthcheck Docker:** `wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1` (busybox wget disponível na imagem Alpine).
 - `frontend/.dockerignore`: exclui `node_modules`, `dist`, cobertura, metadados Git/IDE, `.env`/`.env.*` (exceto `.env.example` não copiado pelo Dockerfile), artefatos Playwright, logs, temporários e arquivos de SO. `tests/` e `playwright.config.ts` permanecem no contexto porque o build TypeScript os referencia.
 - `frontend/nginx.conf`: servidor estático em 8080, `server_tokens off`, fallback SPA via `try_files $uri $uri/ /index.html`, endpoint `/healthz` (200, `no-store`), `index.html` com `Cache-Control: no-cache`, `/assets/` com `public, max-age=31536000, immutable`, e headers `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`. CSP não foi adicionada por causa do script inline de tema em `index.html` e fontes externas do Google Fonts; HSTS não habilitado em HTTP local.
 
 #### Decisões
 
-- **Nginx unprivileged** escolhido como primeira opção: imagem leve, não-root por padrão, porta não privilegiada 8080 e suporte direto a fallback SPA/headers.
+- **Nginx unprivileged (correção pós-auditoria):** substituída a base `nginxinc/nginx-unprivileged:1.27.5-alpine` (série 1.27 fora de suporte; namespace `nginxinc` arquivado no Docker Hub) por `nginx/nginx-unprivileged:1.30.8-alpine` (namespace oficial `nginx`, stable, atualizado em 3 dias no Docker Hub no momento da verificação). Disponibilidade confirmada por `docker manifest inspect` e `docker pull`. Características verificadas: não-root (uid 101), porta 8080, PID em `/tmp/nginx.pid`, diretórios temporários/cache compatíveis.
 - **Base de API preservada:** nenhuma `VITE_API_BASE_URL` foi passada no build; o bundle mantém o padrão relativo `/api/v1`. Variáveis `VITE_*` são públicas e embutidas no build; nenhum segredo foi usado.
-- **Sem proxy backend:** o container serve apenas o Frontend estático. A comunicação com backend/proxy same-origin fica para a Fase 3.
+- **Sem proxy backend:** o container serve apenas o Frontend estático. Ausência de proxy `/api/` é intencional na Fase 2; chamadas `/api/*` atualmente caem no fallback SPA e retornam `index.html` (200). O tratamento explícito de `/api/*` pertence à Fase 3, para evitar que chamadas de API sejam respondidas indevidamente pelo fallback SPA no Compose full-stack.
 
 #### Comandos executados (evidência)
 
-Validação frontend (workdir `frontend`):
-- `npm ci` — concluído (exit 0). A primeira tentativa excedeu o timeout da ferramenta, mas o processo concluiu e as dependências ficaram instaladas; execução repetida para garantir consistência, concluída com 0 vulnerabilidades.
+Validação frontend (workdir `frontend`, 27/11/2026, antes da correção pós-auditoria):
+- `npm ci` — exit 0. A primeira tentativa excedeu o timeout da ferramenta, mas o processo concluiu e as dependências ficaram instaladas; execução repetida para garantir consistência, concluída com 0 vulnerabilidades.
 - `npm run typecheck` — exit 0.
 - `npm run lint` — exit 0, 2 warnings preexistentes em `src/features/agenda/components/LessonCreatePanel.tsx` e `src/pages/professor/ProfilePage.tsx` (`react-hooks/exhaustive-deps`).
-- `npm run test:run` — 1 falha por timeout em `tests/AgendaPage.c4.test.tsx` (“remarca aula via POST /remarcacao preservando identidade”, 5000ms) na primeira execução; o arquivo passou isolado na reexecução (15/15). Demais testes passaram (118/119 na execução completa). Flakiness pré-existente, não relacionado à Fase 2.
+- `npm run test:run` — na execução completa da suíte, foi observado um timeout em `tests/AgendaPage.c4.test.tsx` (“remarca aula via POST /remarcacao preservando identidade”, 5000ms). A execução isolada do arquivo passou (15/15). Demais testes passaram (118/119 na execução completa). Não foi realizada comparação com o SHA inicial, portanto a causa do timeout não foi determinada.
 - `npm run build` — exit 0.
 - `npm run test:e2e` — 18 passed (Playwright, preview Vite; compatível com o artefato de build).
 
-Docker (raiz do repositório):
+Docker pós-auditoria (raiz do repositório, código validado no working tree desta branch, base de commit `9964513`):
+- `docker manifest inspect nginx/nginx-unprivileged:1.30.8-alpine` — manifesto disponível.
+- `docker pull nginx/nginx-unprivileged:1.30.8-alpine` — digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`.
 - `docker build -f frontend/Dockerfile -t compasso-frontend:phase2 ./frontend` — exit 0.
-- `docker run -d --name compasso-frontend-phase2 -p 8081:8080 compasso-frontend:phase2` — container iniciado, status `healthy`.
+- `docker run -d --name compasso-frontend-phase2 -p 8082:8080 compasso-frontend:phase2` — container iniciado, status `healthy`.
 - `docker rm -f compasso-frontend-phase2` — limpeza após validação.
 
-#### Validação do container
+#### Validação do container (pós-auditoria)
 
 - **Disponibilidade:** `GET /healthz` => 200; `GET /` => 200.
 - **Rotas SPA:** `/login`, `/cadastro`, `/agenda`, `/app`, `/p/algum-slug` => 200. Rota inexistente `/rota-inexistente` retornou `index.html` (200), permitindo tratamento pelo React Router.
-- **Assets:** CSS/JS gerados pelo Vite retornaram 200.
-- **Headers:** `index.html` com `Cache-Control: no-cache`; assets com `public, max-age=31536000, immutable`; security headers presentes; `Server: nginx` sem versão; sem HSTS.
+- **API sem proxy (esperado na Fase 2):** `GET /api/v1/health` retornou 200 com `index.html` (fallback SPA); comportamento registrado como limitação/pendência de Fase 3.
+- **Assets:** CSS/JS reais gerados pelo build (`/assets/index-D1_3y4x7.js`, `/assets/index-CJ5rvF79.css`) retornaram 200.
+- **Headers/cache:** `index.html` com `Cache-Control: no-cache`; assets com `public, max-age=31536000, immutable`; `/healthz` com `Cache-Control: no-store`; security headers presentes (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`); `Server: nginx` sem versão; sem HSTS.
 - **Usuário efetivo:** `uid=101(nginx) gid=101(nginx)`.
-- **Imagem:** `compasso-frontend:phase2` — **74.3MB**.
+- **Imagem:** `compasso-frontend:phase2` — **93,004,617 bytes (~88.7 MiB)**; Id `sha256:cb2ec36ed4b01af9a0c81fe14637dbf93befc0b54f1893d7c680ae302968a08e`.
 - **Inspeção:** sem arquivos `.env*` no filesystem do container; sem `node`, `npm`, `/app` ou `/workspace` no runtime; `Config.Env` sem `VITE_API_BASE_URL`/segredos; bundle contém `/api/v1` e não contém `localhost:8080`.
-- **Logs:** startup nginx normal, sem erros de aplicação; mensagens de notice do entrypoint esperadas.
+- **Logs:** startup nginx normal, sem erros/warn/crit/alert relevantes.
+
+#### Verificação de vulnerabilidades (pós-auditoria)
+
+- **Ferramenta:** Trivy 0.69.3 (container `aquasec/trivy:0.69.3`, cache em volume `trivy-cache`).
+- **Comando principal:** `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy aquasec/trivy:0.69.3 image --no-progress compasso-frontend:phase2`
+- **Escopo:** varredura da imagem final (OS Alpine 3.24.4 e artefatos presentes na imagem). Trivy reportou `Number of language-specific files: 0`; secrets não reportados como achados no resumo.
+- **Resultado inicial (antes do upgrade de pacotes):** 6 HIGH, 0 CRITICAL em `libxml2` (2.13.9-r3; correções 2.13.9-r4/r5). Varredura completa adicional mostrou 4 MEDIUM (3 `libexpat`, 1 `zlib`), 0 HIGH, 0 CRITICAL.
+- **Correção aplicada:** `apk upgrade --no-cache libxml2 libexpat zlib` no runtime stage.
+- **Resultado final:** `Total: 0 (UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0)`. Scan HIGH/CRITICAL também retornou 0.
+- **Limitações:** análise depende do banco de vulnerabilidades do Trivy no momento da execução; não substitui SBOM/scan contínuo em CI; Trivy 0.69.3 avisou disponibilidade de 0.76.2. Docker Scout não pôde ser usado por exigir login Docker.
 
 #### Limitações
 
 - Validação executada localmente com Docker Desktop/WSL2; não representa validação em Vercel/Render.
-- O teste Vitest `AgendaPage.c4.test.tsx` apresentou flakiness de timeout pré-existente; não foi alterado.
+- O timeout observado em `AgendaPage.c4.test.tsx` na execução completa do Vitest não teve causa determinada (sem comparação com SHA inicial); não foi alterado teste/timeout.
 - CSP não adicionada para evitar bloqueio do script inline de tema e fontes externas já presentes no frontend.
+- `/api/*` cai no fallback SPA na Fase 2 por ausência de proxy; tratamento explícito fica para Fase 3.
 - O Compose full-stack, proxy `/api/*`, publicação GHCR e deploy permanecem pendentes.
 
 **Não faz parte desta fase:** publicar imagem Frontend no GHCR ou fazer deploy Vercel.
