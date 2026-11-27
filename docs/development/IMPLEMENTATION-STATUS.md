@@ -79,7 +79,7 @@
 
 | Área | Pendência | Tipo |
 |---|---|---|
-| Auditoria E2E | AUD-01/AUD-03 corrigidos na PR #55. Follow-up 26/11/2026: AUD-E2E26-01 (PATCH `application/json` retornava 500; corrigido para 415 Problem Details na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno investigado; comportamento alinhado às specs, sem alteração). Regressǜo E2E abrangente continua pendente. AUD-02, AUD-04 e AUD-05 permanecem com resolução/conferência documentada. | Funcional |
+| Auditoria E2E | AUD-01/AUD-03 corrigidos na PR #55. Follow-up 26/11/2026: AUD-E2E26-01 (PATCH `application/json` retornava 500; corrigido para 415 Problem Details na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno investigado; comportamento alinhado às specs, sem alteração). Regressão E2E abrangente continua pendente. AUD-02, AUD-04 e AUD-05 permanecem com resolução/conferência documentada. | Funcional |
 | Segurança E2E | Executar IDOR cross-tenant com dois titulares de teste e avaliar rate limiting de forma controlada. Revalidar a obtenção de CSRF por cliente anônimo em um teste de integração cliente-servidor, se esse cliente for implementado. | Segurança |
 | Autenticação E2E | Concluir verificação de e-mail e recuperação de senha com tokens reais em ambiente de teste. | Testes/ambiente |
 | Regressão E2E | Completar matriz temporal de status de aula e inspeção segura do conteúdo CSV; repetir auditoria após correções. | Qualidade |
@@ -92,14 +92,25 @@
 
 ## 7. Próxima sequência de execução
 
-Após Docker 3.2, publicação da imagem no GHCR, validação local do Compose inicial e preparação do Backend para hospedagem pela PR #64, a sequência de trabalho inclui a Frente B do Frontend e a preparação de infraestrutura em paralelo. A sequência de infraestrutura permanece limitada às Fases 1–5 do plano; não implica deploy:
+As pendências gerais de qualidade e a preparação de infraestrutura são trilhas relacionadas, mas independentes. A execução de uma não deve ser apresentada como prova de conclusão da outra.
 
-1. **Correções da auditoria — PR #55:** AUD-01 e AUD-03 corrigidos e validados; a regressão E2E abrangente e as demais pendências de cobertura continuam em seguida.
-2. **Regressão E2E completa:** repetir os fluxos afetados e a auditoria transversal após as correções, com contas/dados de teste próprios.
-3. **Preparação de infraestrutura — Fases 1–5:** concluir Docker Frontend, Compose full-stack, cobertura de CI/CD e configuração/documentação de variáveis e topologia, sem publicar aplicação nem criar/ativar serviços hospedados.
-4. **Deploy hospedado (fora do escopo desta sequência):** somente em etapa posterior, após validação integrada, revisão de segurança, definição de smoke tests/rollback e autorização humana explícita.
+### Pendências gerais do projeto
 
-Essa ordem é uma priorização de execução após a auditoria, não uma declaração de que os defeitos foram aceitos ou resolvidos. AUD-01 e AUD-03 só devem ser considerados encerrados após validação completa, merge e evidência de regressão.
+1. **Regressão E2E abrangente:** repetir os fluxos afetados e a auditoria transversal após as correções, com contas e dados de teste próprios.
+2. **Segurança E2E:** concluir as verificações pendentes de IDOR cross-tenant, rate limiting e obtenção de CSRF conforme a matriz de auditoria.
+3. **Autenticação e operação de e-mail:** concluir validações com tokens reais e ambiente de teste autorizado.
+
+Os achados corrigidos nas PRs #55 e na PR dedicada de PATCH devem continuar vinculados às respectivas evidências; a existência de correção integrada não substitui a regressão global pendente.
+
+### Preparação de infraestrutura — Fases 1–5
+
+1. **Fase 1 — Auditoria e consolidação:** concluída documentalmente nesta branch, com as correções de consistência registradas e a arquitetura/proxy mantidos como decisão sujeita a validação integrada.
+2. **Fase 2 — Docker Frontend:** próxima etapa; construir e validar localmente a imagem de produção, sem publicação.
+3. **Fase 3 — Compose full-stack:** integrar Frontend, proxy e Backend localmente, mantendo Supabase externo e migrations desabilitadas.
+4. **Fase 4 — CI/CD:** validar builds de infraestrutura em PR e corrigir gates/filtros, sem deploy hospedado.
+5. **Fase 5 — Preparação de hospedagem:** documentar variáveis, secrets e topologia Render/Vercel/Supabase, sem provisionar ou publicar serviços.
+
+**Deploy hospedado permanece fora do escopo** e dependerá de iniciativa e autorização humana explícitas posteriores.
 
 ## 8. Fontes
 
