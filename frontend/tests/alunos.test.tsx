@@ -361,4 +361,289 @@ describe('B1 Alunos', () => {
     expect(result.current.error).toBeNull()
     expect(mockApiRequest).toHaveBeenCalledTimes(2)
   })
+
+  it('isolamento A→B: edição não reaproveita valores do aluno anterior', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...alunoAtivo, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A', telefone: '11911110000', email: 'a@example.invalid', observacoes: 'Obs A' }
+    const alunoB = { ...alunoAtivo, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B', telefone: '11922220000', email: 'b@example.invalid', observacoes: 'Obs B' }
+    let resolveBGet!: (value: unknown) => void
+
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoA.id}` && !init) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}` && !init) return new Promise((resolve) => { resolveBGet = resolve })
+      if (path === `/alunos/${alunoB.id}` && init?.method === 'PATCH') {
+        return Promise.resolve({ ...alunoB, ...JSON.parse(String(init.body)) })
+      }
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+        <Routes>
+          <Route
+            path="/app/alunos/:alunoId"
+            element={
+              <>
+                <AlunoDetailPage />
+                <Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link>
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    const nomeInput = screen.getByLabelText('Nome')
+    await user.clear(nomeInput)
+    await user.type(nomeInput, 'Aluno A alterado')
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    await waitFor(() => {
+      expect(screen.queryByDisplayValue('Aluno A alterado')).not.toBeInTheDocument()
+      expect(screen.queryByText('Obs A')).not.toBeInTheDocument()
+    })
+
+    resolveBGet(alunoB)
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    expect(screen.getByText('b@example.invalid')).toBeInTheDocument()
+    expect(screen.queryByText('a@example.invalid')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(screen.getByLabelText('Nome')).toHaveValue('Aluno B')
+    expect(screen.getByLabelText('Telefone/WhatsApp')).toHaveValue('11922220000')
+    expect(screen.getByLabelText('E-mail (opcional)')).toHaveValue('b@example.invalid')
+    expect(screen.getByLabelText('Observações (opcional)')).toHaveValue('Obs B')
+
+    await user.clear(screen.getByLabelText('Observações (opcional)'))
+    await user.type(screen.getByLabelText('Observações (opcional)'), 'Obs B nova')
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenCalledWith(
+        `/alunos/${alunoB.id}`,
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ observacoes: 'Obs B nova' }),
+        }),
+      )
+    })
+    const patchCalls = mockApiRequest.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')
+    expect(patchCalls).toHaveLength(1)
+    expect(String((patchCalls[0]?.[1] as RequestInit).body)).not.toContain('Aluno A')
+    expect(String((patchCalls[0]?.[1] as RequestInit).body)).not.toContain('a@example.invalid')
+  })
+
+  it('isolamento A→B: prévia de ciclo de vida de A não contamina B', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...alunoAtivo, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...alunoAtivo, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    let resolvePreviewA!: (value: unknown) => void
+
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoA.id}` && !init) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}` && !init) return Promise.resolve(alunoB)
+      if (path === `/alunos/${alunoA.id}/inativacao/previa`) return new Promise((resolve) => { resolvePreviewA = resolve })
+      if (path.includes('/inativacao/previa')) return Promise.resolve({ aulasFuturas: 0, cobrancasPendentesCancelaveis: 0, cobrancasPagasRelacionadas: 0 })
+      if (path.includes('/inativacao') && init?.method === 'POST') return Promise.reject(new Error('não deveria inativar'))
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+        <Routes>
+          <Route
+            path="/app/alunos/:alunoId"
+            element={
+              <>
+                <AlunoDetailPage />
+                <Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link>
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Inativar aluno' }))
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    expect(screen.queryByText('Prévia de inativação')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmar inativação' })).not.toBeInTheDocument()
+
+    resolvePreviewA({ aulasFuturas: 9, cobrancasPendentesCancelaveis: 9, cobrancasPagasRelacionadas: 0 })
+    await waitFor(() => {
+      expect(screen.queryByText('Prévia de inativação')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Confirmar inativação' })).not.toBeInTheDocument()
+    })
+    const inativarCalls = mockApiRequest.mock.calls.filter(([p, init]) => String(p).includes('/inativacao') && (init as RequestInit | undefined)?.method === 'POST')
+    expect(inativarCalls).toHaveLength(0)
+  })
+
+  it('isolamento A→B: histórico não exibe registros de A em B', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...alunoAtivo, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...alunoAtivo, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    const historicoA = { content: [{ id: 'ha1', alunoId: alunoA.id, modalidadeId: 'm1', inicioEm: '2026-05-01T10:00:00Z', fimEm: '2026-05-01T11:00:00Z', status: 'DADA', observacoes: 'AULA-ALUNO-A' }], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true }
+    const historicoB = { content: [{ id: 'hb1', alunoId: alunoB.id, modalidadeId: 'm1', inicioEm: '2026-05-02T10:00:00Z', fimEm: '2026-05-02T11:00:00Z', status: 'DADA', observacoes: 'AULA-ALUNO-B' }], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true }
+    let resolveHistoricoB!: (value: unknown) => void
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoA.id}`) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}`) return Promise.resolve(alunoB)
+      if (path.startsWith(`/alunos/${alunoA.id}/historico-aulas`)) return Promise.resolve(historicoA)
+      if (path.startsWith(`/alunos/${alunoB.id}/historico-aulas`)) return new Promise((resolve) => { resolveHistoricoB = resolve })
+      return Promise.reject(new Error(`unexpected GET ${path}`))
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+        <Routes>
+          <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Histórico de aulas' }))
+    expect(await screen.findByText('AULA-ALUNO-A')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Histórico de aulas' }))
+
+    expect(screen.getByText('Carregando histórico...')).toBeInTheDocument()
+    expect(screen.queryByText('AULA-ALUNO-A')).not.toBeInTheDocument()
+
+    resolveHistoricoB(historicoB)
+    expect(await screen.findByText('AULA-ALUNO-B')).toBeInTheDocument()
+    expect(screen.queryByText('AULA-ALUNO-A')).not.toBeInTheDocument()
+  })
+
+  it('isolamento A→B: cobranças não exibem dados de A em B', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...alunoAtivo, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...alunoAtivo, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    const cobrancasA = { content: [{ id: 'ca1', alunoId: alunoA.id, planoId: 'p1', aulaId: null, valor: 111.11, periodoInicio: null, periodoFim: null, vencimentoEm: '2026-01-10', status: 'PENDENTE', situacao: 'PENDENTE', recebidoEm: null, formaPagamento: null }], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true }
+    const cobrancasB = { content: [{ id: 'cb1', alunoId: alunoB.id, planoId: 'p2', aulaId: null, valor: 222.22, periodoInicio: null, periodoFim: null, vencimentoEm: '2026-02-10', status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-02-11', formaPagamento: 'PIX' }], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true }
+    let resolveCobrancasB!: (value: unknown) => void
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoA.id}`) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}`) return Promise.resolve(alunoB)
+      if (path.startsWith('/cobrancas') && String(path).includes(`alunoId=${alunoA.id}`)) return Promise.resolve(cobrancasA)
+      if (path.startsWith('/cobrancas') && String(path).includes(`alunoId=${alunoB.id}`)) return new Promise((resolve) => { resolveCobrancasB = resolve })
+      return Promise.reject(new Error(`unexpected GET ${path}`))
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+        <Routes>
+          <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Cobranças' }))
+    expect(await screen.findByText('R$ 111,11')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Cobranças' }))
+
+    expect(screen.getByText('Carregando cobranças...')).toBeInTheDocument()
+    expect(screen.queryByText('R$ 111,11')).not.toBeInTheDocument()
+
+    resolveCobrancasB(cobrancasB)
+    expect(await screen.findByText('R$ 222,22')).toBeInTheDocument()
+    expect(screen.queryByText('R$ 111,11')).not.toBeInTheDocument()
+  })
+
+  it('isolamento A→B: planos não exibem dados de A em B', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...alunoAtivo, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...alunoAtivo, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    const planosA = [{ id: 'pa1', periodicidade: 'MENSAL', valor: 111, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
+    const planosB = [{ id: 'pb1', periodicidade: 'POR_AULA', valor: 222, inicioEm: '2026-02-01', diaVencimento: null, prazoVencimentoDias: 7, status: 'ATIVO', encerradoEm: null }]
+    let resolvePlanosB!: (value: unknown) => void
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoA.id}`) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}`) return Promise.resolve(alunoB)
+      if (path === `/alunos/${alunoA.id}/planos`) return Promise.resolve(planosA)
+      if (path === `/alunos/${alunoB.id}/planos`) return new Promise((resolve) => { resolvePlanosB = resolve })
+      return Promise.reject(new Error(`unexpected GET ${path}`))
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+        <Routes>
+          <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    expect(await screen.findByText(/R\$\s*111,00/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+
+    expect(screen.getByText('Carregando planos...')).toBeInTheDocument()
+    expect(screen.queryByText(/R\$\s*111,00/)).not.toBeInTheDocument()
+
+    resolvePlanosB(planosB)
+    expect(await screen.findByText(/R\$\s*222,00/)).toBeInTheDocument()
+    expect(screen.queryByText(/R\$\s*111,00/)).not.toBeInTheDocument()
+  })
+
+  it('isolamento A→B: erro/requisição tardia de A não contamina B', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...alunoAtivo, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...alunoAtivo, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    let rejectHistoricoA!: (reason?: unknown) => void
+    let resolveHistoricoB!: (value: unknown) => void
+    const historicoB = { content: [{ id: 'hb1', alunoId: alunoB.id, modalidadeId: 'm1', inicioEm: '2026-05-02T10:00:00Z', fimEm: '2026-05-02T11:00:00Z', status: 'DADA', observacoes: 'B-OK' }], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true }
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoA.id}`) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}`) return Promise.resolve(alunoB)
+      if (path.startsWith(`/alunos/${alunoA.id}/historico-aulas`)) return new Promise((_resolve, reject) => { rejectHistoricoA = reject })
+      if (path.startsWith(`/alunos/${alunoB.id}/historico-aulas`)) return new Promise((resolve) => { resolveHistoricoB = resolve })
+      return Promise.reject(new Error(`unexpected GET ${path}`))
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+        <Routes>
+          <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Histórico de aulas' }))
+    expect(screen.getByText('Carregando histórico...')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Histórico de aulas' }))
+    expect(screen.getByText('Carregando histórico...')).toBeInTheDocument()
+
+    rejectHistoricoA(new Error('falha antiga A'))
+    await waitFor(() => {
+      expect(screen.queryByText('Erro ao carregar histórico')).not.toBeInTheDocument()
+    })
+    expect(screen.queryByText('Não foi possível carregar o histórico de aulas.')).not.toBeInTheDocument()
+
+    resolveHistoricoB(historicoB)
+    expect(await screen.findByText('B-OK')).toBeInTheDocument()
+    expect(screen.queryByText('Erro ao carregar histórico')).not.toBeInTheDocument()
+  })
 })
