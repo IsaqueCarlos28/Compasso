@@ -2,7 +2,7 @@
 
 > **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1–B5) implementada na branch `feature/frontend-frente-b` e em revisão final de QA. **A Frente B ainda não foi integrada à `main`; Gate 1 não está aprovado.**  
 > **Data de atualização:** 27/11/2026.  
-> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; correções A→B, StrictMode/mountedRef e reforço de testes (unmount observável, PATCH StrictMode exato, restauração segura de spies) validadas localmente sobre baseline `5b818a2f9f6bea8a0e19c931e3e5e46063ed4970` (commit/push desta rodada pendentes). Gate 1 segue não aprovado; Gate 2 permanece futuro. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
+> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; baseline da rodada corretiva: `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`). Rodada corretiva aplicou correção documental, endurecimento de `guards.test.tsx`/`App.test.tsx` (cleanup + mock `/auth/me` fresco) e timeout direcionado no teste pesado de `AgendaPage.test.tsx`. Validação local: typecheck/lint/build/E2E PASS; `test:run` completa 181/182 com 1 flake residual em `guards` (rerun isolado 5/5). Gate 1 segue não aprovado; CI remota pendente de confirmação; Gate 2 permanece futuro. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
@@ -115,9 +115,9 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 15.6 Estado da implementação e revisão de QA (27/11/2026)
 
-- **Branch/commit baseline desta rodada:** `feature/frontend-frente-b` em `5b818a2f9f6bea8a0e19c931e3e5e46063ed4970` (`origin/feature/frontend-frente-b`).
+- **Branch/SHA publicado (rodada anterior):** `feature/frontend-frente-b` em `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`), contendo reforço de unmount observável, PATCH StrictMode exato e restauração segura de spies de exportação CSV.
 - **Implementação:** B1–B5 presentes na branch. P28 permanece bloqueado por contrato/backend.
-- **Correções anteriores:** A→B (`46fe73a`, `b748c52`, `e69181b`) e StrictMode/mountedRef (`5b818a2`).
-- **Reforço de testes (rodada atual):** unmount real com asserção observável (`onRefresh` não chamado após inativação tardia em componente desmontado); PATCH StrictMode com contagem explícita de 1 chamada PATCH; restauração segura de spies/mocks de exportação CSV via `try/finally`.
-- **Validação local executada:** typecheck PASS; lint PASS (2 warnings preexistentes `LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `test:run` 1ª execução 181/182 com timeout em `AgendaPage.test.tsx` (rerun isolado 11/11 PASS); `test:run` 2ª execução completa 181/182 com falha em `guards.test.tsx` pending-acceptance (rerun 1: 4/5 mesmo sintoma; rerun 2: erro infra Vitest worker timeout; rerun 3: 5/5 PASS); build PASS; E2E 22 PASS.
-- **CI remota:** não verificada nesta rodada. **Gate 1:** não aprovado (aguarda revisão independente de QA/CI). **Gate 2:** pendente.
+- **Correções anteriores:** A→B (`46fe73a`, `b748c52`, `e69181b`), StrictMode/mountedRef (`5b818a2`), reforço de testes (`0b89056`).
+- **Rodada corretiva (`0b89056`, concluída localmente):** correção documental; `guards.test.tsx`/`App.test.tsx` com `cleanup()` e mock `/auth/me` fresco por chamada; `AgendaPage.test.tsx` primeiro teste com timeout direcionado 15000ms (sem alterar asserções).
+- **Validação local (rodada corretiva):** typecheck PASS; lint PASS (2 warnings preexistentes `LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `tests/AgendaPage.test.tsx` 11 PASS; `tests/guards.test.tsx` 5 PASS; ambos juntos 16 PASS; repetições isoladas guards 3x5/5 e AgendaPage 3x11/11; `test:run` completa 25 arquivos/181 passed/1 failed (`guards.test.tsx` pending-acceptance renderizou `/app` Visão geral; rerun isolado 5/5 PASS); build PASS; E2E 22 PASS.
+- **CI remota:** não confirmada nesta rodada. **Gate 1:** não aprovado (aguarda revisão independente de QA/CI). **Gate 2:** pendente.

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
@@ -11,6 +11,7 @@ function renderApp(initialPath = '/') {
 
 describe('App', () => {
   afterEach(() => {
+    cleanup()
     vi.unstubAllGlobals()
   })
 

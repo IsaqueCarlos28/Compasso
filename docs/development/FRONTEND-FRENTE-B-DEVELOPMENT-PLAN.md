@@ -1,12 +1,12 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; correções de isolamento A→B e de compatibilidade `mountedRef` com `React.StrictMode` aplicadas e validadas localmente. **Gate 1 NÃO aprovado** (aguarda revisão independente de QA/CI).  
+> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; reforços de StrictMode/unmount publicados em `0b89056fead86b1f1d22a1d6926baab1890ada81`. Rodada corretiva final em andamento sobre baseline `0b89056` para consistência documental e investigação de flakiness. **Gate 1 NÃO aprovado** (aguarda revisão independente de QA/CI).  
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHA remoto/base validado antes desta rodada:** `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04` (`origin/feature/frontend-frente-b`, sincronizado no início da correção).  
-> **Correção desta rodada:** reforço de testes StrictMode/unmount na Frente B sobre baseline `5b818a2f9f6bea8a0e19c931e3e5e46063ed4970`: teste de unmount com asserção observável (`onRefresh` não chamado), PATCH StrictMode com contagem explícita de 1 chamada PATCH, restauração segura de spies/mocks de exportação via `try/finally`. Validação local executada; commit/push pendentes nesta rodada.  
-> **Escopo:** implementação frontend B1–B5, revisão estática de QA, correções e atualização documental. Sem integração real, PR ou merge.
+> **SHA publicado (rodada anterior):** `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`).  
+> **Rodada atual:** correção documental, investigação/correção de flakiness (`guards.test.tsx`, `AgendaPage.test.tsx`) e validações completas. Commit/push desta rodada pendentes até conclusão das validações.  
+> **Escopo:** testes/documentação da Frente B; sem alteração de Backend/OpenAPI, sem P28, sem Gate 2, sem integração real, sem PR/merge.
 
 ## 1. Objetivo e princípios
 
@@ -601,6 +601,54 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ### Limitações
 
-- Flakiness/instabilidade observada em `AgendaPage.test.tsx` e `guards.test.tsx` em execuções completas/isoladas não é atribuída às alterações desta rodada, mas impede afirmar suite unitária verde em execução única limpa; reruns direcionados passaram. Não foram removidos testes nem ajustados timeouts.
+- Flakiness/instabilidade observada em `guards.test.tsx` em execução completa da suíte permaneceu intermitente; reruns direcionados passaram. Não foram removidos testes nem ajustados timeouts indiscriminadamente.
 - CI remota não verificada nesta rodada.
 - Gate 1 permanece **NÃO aprovado**. P28 bloqueado. Gate 2 não iniciado.
+
+## 2.10 Rodada corretiva final — documentação, flakiness e CI — 27/11/2026
+
+**Baseline:** `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`).
+
+### Correções documentais
+
+- `frontend/DEVELOPMENT-PLAN.md`: cabeçalho e seção 15.6 atualizados para refletir SHA publicado `0b89056`, branch remota atualizada, reforços publicados, resultado real da validação anterior, ausência de execução única totalmente verde e Gate 1 não aprovado.
+- `docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`: cabeçalho e seção 2.10 sincronizados.
+
+### Investigação AgendaPage
+
+- **Arquivo:** `frontend/tests/AgendaPage.test.tsx`.
+- **Sintoma anterior:** timeout 5000ms em `AgendaPage - C1 > renderiza a página...` na 1ª execução completa.
+- **Investigação:** teste sync com render pesado e muitas asserções; falha não reproduzida em 5 execuções isoladas pré-fix e 3 pós-fix; reproduzibilidade ligada a carga da suíte completa (jsdom contendido). Não identificado bug funcional.
+- **Correção:** timeout direcionado de 15000ms aplicado somente ao primeiro teste (`it(..., 15000)`), sem alterar asserções. Justificativa registrada; sem aumento indiscriminado.
+- **Resultado:** isolado pós-fix 11/11 PASS; repetido pós-fix 3x 11/11 PASS; junto com `guards.test.tsx` 16/16 PASS; full suite não apresentou falha deste teste.
+
+### Investigação guards
+
+- **Arquivo:** `frontend/tests/guards.test.tsx`.
+- **Sintoma anterior:** `redirects authenticated pending-acceptance user from /app to aceite legal` renderizou login em vez de aceite legal; reruns mistos.
+- **Evidência:** DOM da falha anterior mostrou dois renders coexistindo (login + shell admin), consistente com ausência de `cleanup()` no `afterEach`. O mock também reutilizava a mesma `Response` e respondia a qualquer URL.
+- **Correção:** adicionado `cleanup()` no `afterEach`; `mockMe` passou a retornar `Response` fresca por chamada e somente para URLs contendo `/auth/me` (demais: 404). `App.test.tsx` recebeu `cleanup()` pelo mesmo risco de vazamento de DOM.
+- **Experimentos pós-fix:** isolado 5/5 PASS (3 repetições); junto com `AgendaPage.test.tsx` 16/16 PASS; full suite 1ª execução 181/182 com falha no mesmo teste (renderizou `/app` Visão geral em vez de `/app/aceite-legal`), rerun isolado 5/5 PASS.
+- **Limitação:** causa residual não reproduzida deterministicamente em isolamento; suspeita remanescente de sensibilidade a carga/ordem no ambiente jsdom completo. Não foi enfraquecida asserção nem alterada regra funcional.
+
+### Validação (rodada corretiva, pós-fix)
+
+| Comando | Resultado | Observações |
+|---|---|---|
+| `npm run typecheck` | PASS | Sem erros. |
+| `npm run lint` | PASS | 0 erros; 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`). |
+| `npx vitest run tests/alunos.test.tsx` | PASS | 22 passed. |
+| `npx vitest run tests/AgendaPage.test.tsx --reporter=verbose` | PASS | 11 passed. |
+| `npx vitest run tests/guards.test.tsx --reporter=verbose` | PASS | 5 passed. |
+| `npx vitest run tests/AgendaPage.test.tsx tests/guards.test.tsx --reporter=verbose` | PASS | 16 passed. |
+| Repetições isoladas pós-fix | PASS | `guards`: 3x 5/5; `AgendaPage`: 3x 11/11. |
+| `npm run test:run` (completa, pós-fix) | FAIL | 25 arquivos, 181 passed, 1 failed: `guards.test.tsx > redirects authenticated pending-acceptance user from /app to aceite legal` (renderizou `/app` Visão geral). Rerun isolado: 5/5 PASS. |
+| `npm run build` | PASS | Build concluído; warning de chunk > 500kB preexistente. |
+| `npm run test:e2e -- --reporter=list` | PASS | 22 passed. |
+
+### Status
+
+- **Gate 1:** NÃO aprovado.
+- **P28:** bloqueado.
+- **Gate 2:** não iniciado.
+- **CI remota:** não confirmada nesta rodada (ver seção G do relatório).

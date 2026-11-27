@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
@@ -7,12 +7,18 @@ import { routes } from '../src/app/router'
 function mockMe(status: number, body?: unknown) {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(
-      new Response(body ? JSON.stringify(body) : null, {
-        status,
-        headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      }),
-    ),
+    vi.fn().mockImplementation((url: string | URL | Request) => {
+      const urlStr = String(url)
+      if (urlStr.includes('/auth/me')) {
+        return Promise.resolve(
+          new Response(body ? JSON.stringify(body) : null, {
+            status,
+            headers: body ? { 'Content-Type': 'application/json' } : undefined,
+          }),
+        )
+      }
+      return Promise.resolve(new Response(null, { status: 404 }))
+    }),
   )
 }
 
@@ -32,6 +38,7 @@ const PENDING_USER = { ...AUTH_USER, termosAceitos: false }
 
 describe('Route guards', () => {
   afterEach(() => {
+    cleanup()
     vi.unstubAllGlobals()
   })
 
