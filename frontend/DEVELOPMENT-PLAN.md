@@ -1,8 +1,8 @@
 # Plano de desenvolvimento — Frontend Compasso
 
-> **Status:** planejamento operacional atualizado após a integração da Frente A; Frente B priorizada para implementação.  
-> **Data de referência:** 26/11/2026.  
-> **Estado integrado em 26/11/2026:** Frente A concluída no escopo Frontend pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída no escopo Frontend pelas PRs #36–#40, #59 e #60. A Frente B (Alunos e Financeiro) ainda não foi implementada no Frontend e passa a ser a próxima frente priorizada. A integração real com Backend e a estabilização E2E global permanecem em etapa futura, conforme seção 10. O detalhamento da Frente B está em `FRONTEND-FRENTE-B-PLAN.md`.  
+> **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1–B5) implementada na branch `feature/frontend-frente-b` e em revisão final de QA. **A Frente B ainda não foi integrada à `main`; Gate 1 não está aprovado.**  
+> **Data de atualização:** 27/11/2026.  
+> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36–#40, #59 e #60. A Frente B está no SHA remoto `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4`, 14 commits à frente da `main`, sem PR/merge nesta revisão. A revisão estática identificou pendência de alta prioridade na troca de aluno com estados locais abertos; ver seção 15.6. A integração real com Backend e a estabilização E2E global permanecem no Gate 2. O plano detalhado está em `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.  
 > **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.  
 > **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.  
 > **Equipe:** Isaque Carlos, Caue Rodrigues e Lise Hevellin Fliess Chaves.
@@ -461,10 +461,11 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 | --- | --- | --- | --- | --- |
 | Base comum / shell | A | Concluída e integrada | PR #56; merge `79fc957146b2cae927702d1bffb24d9ac0505736`; CI aprovado | Nenhuma; preservar contrato de propriedade do shell |
 | Frente A — acesso, estrutura, professor e página pública | A | Concluída e integrada no escopo Frontend | PR #62; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`; CI verde no SHA `80861e2dcbd2231d803a14424d4aa1ed3e515edf` | `AppHomePage` é estrutura preparatória; Frente B conclui a prévia financeira em coordenação com C, sem reabrir A |
-| B1 — Núcleo de alunos | B | Planejada; planejamento documental concluído | Auditoria e plano em `FRONTEND-FRENTE-B-PLAN.md` | Aprovar plano e iniciar implementação em branch própria |
-| B2 — Contexto do aluno, histórico e plano | B | Planejada | UX01 P13–P15/P49; RF14/RF25/RF57; SPEC Aluno/Financeiro | Depende de B1 e contratos de Agenda/Financeiro |
-| B3 — Ciclo de vida e privacidade do aluno | B | Planejada | UX01 P17–P19; RF15/RF39/RF40; SPEC Aluno | Implementar prévias, confirmação por senha e efeitos transversais conforme contrato |
-| B4 — Operações financeiras | B | Planejada | UX01 P28–P30/P32/P50; RF22–RF24/RF42/RF58/RF59; SPEC Financeiro | Implementar conforme contrato atual; P28/G01 dependem de agregação futura do Backend |
+| B1 — Núcleo de alunos | B | Implementada na branch; QA pendente | `feature/frontend-frente-b` — SHA `85cf257`; testes locais reportados: 168 unitários | Resolver achado de alta prioridade da troca de `alunoId`; concluir QA e CI |
+| B2 — Contexto do aluno, histórico e plano | B | Implementada na branch; QA pendente | `feature/frontend-frente-b` — SHA `85cf257`; cobertura B2 reportada na suíte local | Corrigir isolamento de estado/dados ao trocar `alunoId`; concluir QA e CI |
+| B3 — Ciclo de vida e privacidade do aluno | B | Implementada na branch; QA pendente | `feature/frontend-frente-b` — SHA `85cf257`; cobertura B3 reportada na suíte local | Impedir que prévias/confirmações de A persistam ao navegar para B; concluir QA e CI |
+| B4 — Operações financeiras | B | Implementada parcialmente na branch; QA pendente | `feature/frontend-frente-b` — SHA `85cf257`; P29/P30/P32/P50 implementados conforme plano | P28 segue bloqueado por rota agregada e índice composto futuros no Backend; concluir QA e CI |
+| B5 — Integração transversal e regressão | B | Implementada na branch; QA pendente | Rotas, navegação, Home preparatória e E2E local reportados no SHA `85cf257` | Corrigir achados transversais, revisar responsividade/a11y e concluir QA/CI |
 | C1–C4 — Agenda | C | Concluídas e integradas | PRs #36–#40 | Não reabrir sem evidência |
 | C5 — Analytics | C | Concluída e integrada | PR #59; merge `296c55b2f572ee8b6f66f5000d8ebcdc8011fde5`; RF26–RF29; RF30 M3 | Manter escopo Analytics-only |
 | C6 — QA da Agenda | C | Concluída com ressalvas e integrada | PR #60; merge `0ae7620e123fe40ed87eb166136c72642ff48f68`; correções de foco/Escape; CI integrado | Complementar a11y manual e integração real na estabilização |
@@ -477,7 +478,7 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 
 1. Ler este arquivo integralmente e conferir se a data/base ainda é atual.
 2. Conferir a `main`, PRs abertas/merged, CI e implementação real antes de escolher a próxima tarefa.
-3. Verificar o estado da Frente A, B e C; a próxima frente priorizada é B, mas iniciar implementação somente com autorização explícita.
+3. Verificar o estado da Frente A, B e C. A Frente B já está implementada na branch `feature/frontend-frente-b`; retomar a revisão/correção a partir do SHA remoto registrado na seção 15.6, sem presumir aprovação de Gate 1.
 4. Trabalhar somente na frente e na etapa delimitadas; não assumir propriedade de arquivos de outra frente.
 5. Consultar UX01/UX02, A08, RN01, A09–A11, SPEC e OpenAPI aplicáveis.
 6. Não inventar endpoints ou comportamentos ausentes no contrato.
@@ -487,7 +488,7 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 10. Não fazer merge, deploy ou alteração de infraestrutura sem autorização explícita.
 11. Atualizar o quadro de progresso com evidências concretas ao concluir cada etapa.
 
-**Estado das Frentes A e C:** Frente A concluída no escopo Frontend e integrada pela PR #62 (`e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); C1–C6 concluídas e integradas pelas PRs #36–#40, #59 e #60. Não reabrir essas frentes sem evidência. **Próxima frente priorizada: Frente B — Alunos e Financeiro**, conforme a auditoria e o plano em `frontend/FRONTEND-FRENTE-B-PLAN.md`. A integração real com Backend, E2E global e complementação manual de acessibilidade pertencem ao Gate 2 da seção 10. A `AppHomePage` entregue pela Frente A é a estrutura preparatória da experiência inicial, a ser completada transversalmente pela Frente B (dados financeiros) e Frente C (Agenda/Analytics); não é um dashboard independente nem uma divergência que exija reabrir a Frente A.
+**Estado das Frentes A, B e C em 27/11/2026:** Frente A concluída no escopo Frontend e integrada pela PR #62 (`e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); C1–C6 concluídas e integradas pelas PRs #36–#40, #59 e #60. A Frente B (B1–B5) está implementada na branch `feature/frontend-frente-b`, SHA remoto `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4`, mas ainda não foi integrada nem aprovada no Gate 1. O QA final identificou um risco de estado local entre fichas ao trocar `:alunoId`; a correção e os testes adicionais estão pendentes, conforme seção 15.6 e `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`. A integração real com Backend, E2E global e complementação manual de acessibilidade pertencem ao Gate 2. A `AppHomePage` continua sendo estrutura preparatória, não dashboard independente.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
@@ -559,7 +560,7 @@ UX01/UX02 definem P21 (Agenda) como a experiência inicial do professor, compost
 
 ## 15. Frente B — Alunos e Financeiro (planejamento documental de 26/11/2026)
 
-> **Estado:** escopo auditado e plano de execução documentado; nenhuma implementação da Frente B foi realizada nesta branch. A Frente B é a próxima frente funcional priorizada. O detalhamento de requisitos, fatias, contratos, dependências e QA está em [FRONTEND-FRENTE-B-PLAN.md](FRONTEND-FRENTE-B-PLAN.md).
+> **Estado atualizado em 27/11/2026:** escopo e implementação B1–B5 presentes na branch `feature/frontend-frente-b` (SHA `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4`); revisão final de QA identificou pendência bloqueante de alta prioridade. A implementação ainda não está integrada à `main`, Gate 1 não foi aprovado e Gate 2 permanece futuro. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
 
 ### 15.1 Diagnóstico confirmado na main após PR #62
 
@@ -597,3 +598,14 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 - Responsividade a partir de 320 px, teclado, foco, semântica, mensagens acessíveis e evidências de contraste.
 - Typecheck, lint, testes, build e E2E local documentados; CI verde no SHA da PR.
 - Integração real com Backend explicitamente fora do Gate 1 e reservada ao Gate 2 de estabilização.
+
+### 15.6 Estado da implementação e revisão de QA (27/11/2026)
+
+- **Branch/commit:** `feature/frontend-frente-b`, SHA `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4`. Comparação remota: 14 commits à frente da `main` (`bb7f7281fbf67534a05233b0bb4b782adf64f3ac`), zero atrás. Sem PR/merge nesta revisão.
+- **Implementação:** B1–B5 estão presentes na branch. A suíte local informada pelo responsável registra 168 testes unitários, 22 E2E, typecheck e build aprovados, lint sem erros e dois warnings preexistentes. Esses resultados são reportados, não reexecutados independentemente nesta revisão.
+- **Achado encerrado:** cobertura determinística de concorrência em `useAluno` para duas requisições do mesmo ID; resposta antiga resolvida por último não substitui a resposta mais recente. O teste A→B continua cobrindo a ausência dos dados cadastrais anteriores durante o carregamento do novo aluno.
+- **Achado bloqueante:** a troca de `:alunoId` não reinicializa todos os estados locais da ficha. `AlunoForm` pode manter valores editáveis de A quando recebe props de B; `AlunoLifecycleSection` pode manter prévia/confirmação de A e aplicar a ação usando o ID atual B; hooks de histórico, cobranças e planos mantêm dados do ID anterior no estado até o efeito de carregamento. Faltam testes de navegação A→B com edição, prévias sensíveis e abas secundárias abertas. Classificação alta; corrigir antes da aprovação do Gate 1.
+- **P28:** bloqueado até evolução do Backend com contrato de agregação mensal e índice composto; o Frontend não deve calcular total agregado paginando cobranças nem inventar endpoint/fixture como contrato.
+- **CI:** status/checks remotos não foram retornados para o SHA consultado; CI verde não comprovada.
+- **Gate 1:** não aprovado. **Gate 2:** não executado; integração real com Backend, sessão/CSRF/CORS/HTTPS, persistência e E2E integrado permanecem fora do escopo atual.
+- **Documento de execução:** `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`, seção 2.7, contém a análise detalhada e os critérios para encerrar o achado.
