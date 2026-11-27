@@ -71,3 +71,32 @@ A inicialização efetiva do cookie CSRF depende do comportamento do backend e d
 - Stack e versões: `../docs/development/TECH-STACK.md`.
 - Contrato HTTP: `../docs/api/openapi.yaml` e `../docs/api/README.md`.
 - Instruções para agentes: `AGENTS.md` e `../AGENTS.md`.
+
+## Docker de produção (Fase 2)
+
+Artefatos: `Dockerfile`, `.dockerignore` e `nginx.conf`. A imagem serve o build Vite com Nginx unprivileged na porta 8080, com fallback SPA, endpoint `/healthz`, cache longo para `/assets/` e `index.html` sem cache longo.
+
+Build (a partir da raiz do repositório):
+
+```bash
+docker build -f frontend/Dockerfile -t compasso-frontend:phase2 ./frontend
+```
+
+Execução local:
+
+```bash
+docker run --rm -p 8081:8080 --name compasso-frontend-phase2 compasso-frontend:phase2
+```
+
+Verificações rápidas:
+
+```bash
+curl -i http://localhost:8081/healthz
+curl -i http://localhost:8081/login
+```
+
+Observações:
+
+- O build usa `npm ci` e Node 22.23.5 (Alpine). Variáveis `VITE_*` são embutidas no build e são públicas; não passar segredos.
+- `VITE_API_BASE_URL` não é definida na imagem de produção; o cliente mantém a base relativa padrão `/api/v1`.
+- Esta fase não publica imagem no GHCR, não configura proxy backend e não altera deploy/Compose full-stack.

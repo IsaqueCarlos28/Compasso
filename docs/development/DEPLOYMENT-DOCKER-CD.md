@@ -1,6 +1,6 @@
 # Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
 
-**Status:** Fase 1 concluída documentalmente; execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
+**Status:** Fases 1 e 2 concluídas no escopo desta branch (Fase 1 documental; Fase 2 Docker Frontend implementado e validado localmente). Execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
 **Data de referência:** 27/11/2026.  
 **Branch de planejamento:** `docs/infrastructure-preparation-phases-1-5`.  
 **Base auditada:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).  
@@ -49,7 +49,7 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 | Frontend CI | Implementada | `.github/workflows/frontend-ci.yml` executa npm ci, typecheck, lint, Vitest, build e Playwright E2E. |
 | Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
 | Integração Vercel → Render | Decisão ainda não consolidada em artefato verificável | O caminho `docs/development/VERCEL-RENDER-INTEGRATION.md` citado inicialmente não foi localizado na branch auditada; não há `vercel.json`, projeto Vercel ou rewrite implementado. A estratégia de proxy precisa ser especificada e testada antes de ser tratada como documentada. |
-| Docker Frontend | Pendente | Não foi identificado Dockerfile de produção para o Frontend. |
+| Docker Frontend | Implementado e validado localmente nesta branch | `frontend/Dockerfile` multi-stage (Node 22.23.5 Alpine + nginxinc/nginx-unprivileged 1.27.5-alpine), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e endpoint `/healthz`. Build, execução do container, rotas profundas, headers, usuário não-root e ausência de segredos/deps desnecessárias validados localmente. Não publicado no GHCR. |
 | Compose full-stack | Pendente | O Compose atual não inclui o Frontend nem proxy local. |
 | CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
 | Deploy hospedado | Fora do escopo desta iniciativa | Não realizar nesta branch/plano. |
@@ -92,22 +92,55 @@ Critérios de aceite:
 
 **Objetivo:** construir e executar localmente uma imagem de produção do Frontend, sem alterar a forma hospedada de distribuição.
 
-Atividades previstas:
-- Inspecionar rotas, fallback SPA, assets, build Vite e comportamento do cliente HTTP antes de escolher servidor estático.
-- Criar Dockerfile multi-stage compatível com Node.js 22.23.5 / npm 10.x, instalando dependências com `npm ci` e gerando build de produção.
-- Escolher e configurar servidor HTTP estático leve, com fallback de rotas SPA, headers de segurança coerentes e execução não-root quando suportado.
-- Criar `.dockerignore` do Frontend; excluir `node_modules`, artefatos, arquivos locais e ambientes/segredos.
-- Definir claramente que variáveis `VITE_*` são incorporadas ao bundle no build e são públicas. Nenhum segredo pode ser exposto nelas.
-- Preservar a base relativa `/api/v1` para permitir proxy same-origin; não fixar URL de produção antes da decisão final de hospedagem.
-- Validar build, inicialização, rotas profundas, refresh, assets, comportamento HTTP e ausência de arquivos/segredos indevidos na imagem.
+**Estado:** implementada e validada localmente nesta branch em 27/11/2026. Não houve publicação de imagem, deploy, alteração de backend, OpenAPI, CI/CD, Vercel/Render ou Compose.
 
-Critérios de aceite:
-- Build Docker reproduzível a partir da raiz com contexto documentado.
-- Container inicia e serve corretamente as rotas do Frontend.
-- Refresh em rotas SPA não retorna 404 indevido.
-- Imagem executa com usuário não-root, quando tecnicamente suportado pelo servidor escolhido.
-- Nenhum segredo é copiado para imagem ou bundle.
-- Evidência de tamanho, logs, healthcheck/endpoint de disponibilidade e comandos de limpeza documentada.
+#### Artefatos
+
+- `frontend/Dockerfile`: multi-stage.
+  - **Build:** `node:22.23.5-alpine` (alinhado a `.nvmrc`), `npm ci`, cópia apenas de arquivos necessários ao build (`package*.json`, tsconfigs, `vite.config.ts`, `vite-env.d.ts`, `playwright.config.ts`, `index.html`, `src/`, `tests/`) e `npm run build`. `tsc -b` no build inclui `tests` e `playwright.config.ts` conforme tsconfigs existentes.
+  - **Runtime:** `nginxinc/nginx-unprivileged:1.27.5-alpine`, porta **8080**, usuário efetivo **uid 101 (nginx)**. Artefatos default do nginx removidos; apenas `dist/` e `nginx.conf` são copiados.
+  - **Healthcheck Docker:** `wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1` (busybox wget disponível na imagem Alpine).
+- `frontend/.dockerignore`: exclui `node_modules`, `dist`, cobertura, metadados Git/IDE, `.env`/`.env.*` (exceto `.env.example` não copiado pelo Dockerfile), artefatos Playwright, logs, temporários e arquivos de SO. `tests/` e `playwright.config.ts` permanecem no contexto porque o build TypeScript os referencia.
+- `frontend/nginx.conf`: servidor estático em 8080, `server_tokens off`, fallback SPA via `try_files $uri $uri/ /index.html`, endpoint `/healthz` (200, `no-store`), `index.html` com `Cache-Control: no-cache`, `/assets/` com `public, max-age=31536000, immutable`, e headers `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`. CSP não foi adicionada por causa do script inline de tema em `index.html` e fontes externas do Google Fonts; HSTS não habilitado em HTTP local.
+
+#### Decisões
+
+- **Nginx unprivileged** escolhido como primeira opção: imagem leve, não-root por padrão, porta não privilegiada 8080 e suporte direto a fallback SPA/headers.
+- **Base de API preservada:** nenhuma `VITE_API_BASE_URL` foi passada no build; o bundle mantém o padrão relativo `/api/v1`. Variáveis `VITE_*` são públicas e embutidas no build; nenhum segredo foi usado.
+- **Sem proxy backend:** o container serve apenas o Frontend estático. A comunicação com backend/proxy same-origin fica para a Fase 3.
+
+#### Comandos executados (evidência)
+
+Validação frontend (workdir `frontend`):
+- `npm ci` — concluído (exit 0). A primeira tentativa excedeu o timeout da ferramenta, mas o processo concluiu e as dependências ficaram instaladas; execução repetida para garantir consistência, concluída com 0 vulnerabilidades.
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0, 2 warnings preexistentes em `src/features/agenda/components/LessonCreatePanel.tsx` e `src/pages/professor/ProfilePage.tsx` (`react-hooks/exhaustive-deps`).
+- `npm run test:run` — 1 falha por timeout em `tests/AgendaPage.c4.test.tsx` (“remarca aula via POST /remarcacao preservando identidade”, 5000ms) na primeira execução; o arquivo passou isolado na reexecução (15/15). Demais testes passaram (118/119 na execução completa). Flakiness pré-existente, não relacionado à Fase 2.
+- `npm run build` — exit 0.
+- `npm run test:e2e` — 18 passed (Playwright, preview Vite; compatível com o artefato de build).
+
+Docker (raiz do repositório):
+- `docker build -f frontend/Dockerfile -t compasso-frontend:phase2 ./frontend` — exit 0.
+- `docker run -d --name compasso-frontend-phase2 -p 8081:8080 compasso-frontend:phase2` — container iniciado, status `healthy`.
+- `docker rm -f compasso-frontend-phase2` — limpeza após validação.
+
+#### Validação do container
+
+- **Disponibilidade:** `GET /healthz` => 200; `GET /` => 200.
+- **Rotas SPA:** `/login`, `/cadastro`, `/agenda`, `/app`, `/p/algum-slug` => 200. Rota inexistente `/rota-inexistente` retornou `index.html` (200), permitindo tratamento pelo React Router.
+- **Assets:** CSS/JS gerados pelo Vite retornaram 200.
+- **Headers:** `index.html` com `Cache-Control: no-cache`; assets com `public, max-age=31536000, immutable`; security headers presentes; `Server: nginx` sem versão; sem HSTS.
+- **Usuário efetivo:** `uid=101(nginx) gid=101(nginx)`.
+- **Imagem:** `compasso-frontend:phase2` — **74.3MB**.
+- **Inspeção:** sem arquivos `.env*` no filesystem do container; sem `node`, `npm`, `/app` ou `/workspace` no runtime; `Config.Env` sem `VITE_API_BASE_URL`/segredos; bundle contém `/api/v1` e não contém `localhost:8080`.
+- **Logs:** startup nginx normal, sem erros de aplicação; mensagens de notice do entrypoint esperadas.
+
+#### Limitações
+
+- Validação executada localmente com Docker Desktop/WSL2; não representa validação em Vercel/Render.
+- O teste Vitest `AgendaPage.c4.test.tsx` apresentou flakiness de timeout pré-existente; não foi alterado.
+- CSP não adicionada para evitar bloqueio do script inline de tema e fontes externas já presentes no frontend.
+- O Compose full-stack, proxy `/api/*`, publicação GHCR e deploy permanecem pendentes.
 
 **Não faz parte desta fase:** publicar imagem Frontend no GHCR ou fazer deploy Vercel.
 
