@@ -61,10 +61,22 @@ Contrato em `docs/api/openapi.yaml`:
 - `GET/PATCH /planos/{planoId}` — o PATCH aceita periodicidade, valor, início, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobranças.
 - `POST /planos/{planoId}/encerramento`
 - `GET /cobrancas`
+- `GET /cobrancas/resumo?mes=YYYY-MM`
 - `GET /cobrancas/{cobrancaId}`
 - `POST /cobrancas/{cobrancaId}/baixa`
 - `POST /cobrancas/{cobrancaId}/cancelamento`
 - `POST /cobrancas/exportacao` com corpo `{ "mes": "YYYY-MM", "senha": "..." }`
+
+### 5.1 Agregação financeira mensal
+
+A visão P28 usa duas referências temporais independentes:
+
+- **Total recebido:** somar o valor das cobranças com status `PAGO` cuja `data_pagamento` esteja dentro do mês solicitado.
+- **Distribuição por vencimento:** selecionar cobranças cujo `vencimento_em` esteja dentro do mês solicitado e retornar, para cada situação atual (`PAGO`, `PENDENTE` e `EM_ATRASO`), quantidade e valor total. `EM_ATRASO` é situação derivada pelo Backend conforme `America/Sao_Paulo`.
+- **Canceladas:** excluir cobranças `CANCELADO` tanto do total recebido quanto da distribuição por vencimento.
+- **Indicador G01/P21:** retornar a quantidade de todas as cobranças atualmente em atraso do professor, sem restringir pelo mês solicitado. Esse indicador é independente da distribuição mensal de P28.
+
+A consulta é agregada no Backend e escopada pelo professor autenticado. O Frontend não pode calcular os valores a partir de `/cobrancas` paginado nem buscar todas as páginas. O contrato definitivo está em `docs/api/openapi.yaml` (`GET /cobrancas/resumo`, schema `CobrancaResumoMensal`). Índice composto só deve ser adicionado com evidência de consulta/plano de execução; não criar índice especulativo.
 
 ## 6. Validações e erros
 

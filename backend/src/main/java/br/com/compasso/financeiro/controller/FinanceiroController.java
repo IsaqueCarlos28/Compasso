@@ -29,6 +29,7 @@ import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
 import br.com.compasso.financeiro.dto.CobrancaCsv;
 import br.com.compasso.financeiro.dto.CobrancaExportacaoRequest;
 import br.com.compasso.financeiro.dto.CobrancaResponse;
+import br.com.compasso.financeiro.dto.CobrancaResumoMensalResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
 import br.com.compasso.financeiro.dto.PlanoPatchRequest;
 import br.com.compasso.financeiro.dto.PlanoResponse;
@@ -125,6 +126,14 @@ public class FinanceiroController {
         }
 
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ordenacao);
+    }
+
+    @GetMapping("/cobrancas/resumo")
+    public CobrancaResumoMensalResponse resumirCobrancas(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @RequestParam String mes) {
+
+        return financeiroService.resumirMes(usuario.id(), mes);
     }
 
     @GetMapping("/cobrancas/{cobrancaId}")
