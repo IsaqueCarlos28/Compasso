@@ -36,6 +36,7 @@ Outras referências:
 - [Preparação de CI/CD](docs/development/CI-SETUP.md)
 - [Ordem de desenvolvimento do backend](docs/development/DEVELOPMENT-ORDER.md)
 - [Plano de infraestrutura — Fases 1–5](docs/development/DEPLOYMENT-DOCKER-CD.md)
+- [Auditoria crítica do plano de infraestrutura](docs/development/INFRASTRUCTURE-PLAN-AUDIT.md)
 - [Contrato HTTP OpenAPI 3.1](docs/api/openapi.yaml)
 - [SPECs dos módulos](docs/specs/)
 
