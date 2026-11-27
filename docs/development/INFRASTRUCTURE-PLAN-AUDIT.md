@@ -119,7 +119,7 @@ Evidência original (antes da correção documental):
 
 Risco: documentos de status contraditórios podem levar a repetir trabalho ou tratar preparação Render como inexistente.
 
-Recomendação para Fase 1:
+Recomendação original (executada na Fase 1):
 - Atualizar o SHA de referência e registrar a PR #64 como preparação de código, sem sugerir que Render foi provisionado ou que houve deploy.
 - Atualizar a sequência de próximas entregas para refletir a iniciativa de infraestrutura Fases 1–5 e a Frente B em paralelo.
 - Manter a distinção entre GHCR (publicação de artefato), preparação de hospedagem e deploy efetivo.
