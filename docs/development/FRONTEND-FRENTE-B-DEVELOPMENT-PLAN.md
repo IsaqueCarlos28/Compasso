@@ -1,13 +1,12 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; correção bloqueante de isolamento de identidade aplicada localmente e validada. **Gate 1 NÃO aprovado** (aguarda revisão independente de QA).  
+> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; correções de isolamento A→B e de compatibilidade `mountedRef` com `React.StrictMode` aplicadas e validadas localmente. **Gate 1 NÃO aprovado** (aguarda revisão independente de QA/CI).  
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHA local validado nesta correção:** `b748c52eb70fbce48e1589319e3cbbc149076531` (HEAD local após correção).  
-> **Base remota antes desta correção:** `origin/feature/frontend-frente-b` em `672cb26e43d6832bf65c752ea2e2f33830bc027a` (fast-forward aplicado na worktree antes das alterações).  
-> **Commits desta correção:** `46fe73a` (isolamento por identidade) e `b748c52` (regressões A→B).  
-> **Escopo:** implementação frontend B1–B5, revisão estática de QA, atualização documental e correções pendentes identificadas. Sem integração real, PR ou merge.
+> **SHA remoto/base validado antes desta rodada:** `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04` (`origin/feature/frontend-frente-b`, sincronizado no início da correção).  
+> **Correção desta rodada:** `mountedRef` reativado no setup dos efeitos em `AlunoDetailPage`, `AlunoLifecycleSection` e `AlunoPlanosSection`; testes explícitos sob `React.StrictMode` e regressões A→B/lifecycle adicionados. Alterações locais validadas; commit/push pendentes nesta rodada.  
+> **Escopo:** implementação frontend B1–B5, revisão estática de QA, correções e atualização documental. Sem integração real, PR ou merge.
 
 ## 1. Objetivo e princípios
 
@@ -41,14 +40,15 @@ Princípios obrigatórios:
 | B4 | P29/P30/P32/P50 — financeiro (P28 bloqueado) | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 permanece bloqueado.** |
 | B5 | Integração transversal | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Rotas/nav/sidebar/Home integrados; sem preview financeiro P28. |
 
-### 2.2 Correções pós-QA aplicadas nesta atividade
+### 2.2 Correções pós-QA aplicadas
 
-1. **Troca de aluno na ficha (privacidade/consistência)** — `frontend/src/features/alunos/hooks/useAluno.ts`: o hook filtra o registro exposto pelo `alunoId` atual, mantém loading enquanto `settledId !== alunoId`, e invalida handlers de sucesso/erro/finally da execução anterior pelo cleanup (`active = false`). `refetch` provoca novo ciclo do efeito. A proteção do hook foi revisada estaticamente no SHA `85cf257`; nenhuma alteração de implementação foi necessária nessa correção.
-2. **Teste A→B** — `frontend/tests/alunos.test.tsx`: cobre A carregado, navegação para B na mesma rota dinâmica, ausência dos dados de A durante o carregamento de B e apresentação de B após a resposta. O antigo ramo condicional de resposta atrasada de A foi removido porque não disparava uma segunda requisição e não exercitava concorrência real.
-3. **Teste de concorrência no mesmo ID** — o teste `ignora resposta obsoleta quando refetch cria requisição concorrente para o mesmo aluno` cria duas Promises pendentes para A, resolve a segunda primeiro e a primeira depois, verificando o estado observável do hook (`aluno`, `isLoading` e `error`).
-3. **Alinhamento de tipos ao OpenAPI** — `frontend/src/features/alunos/types/api.ts`: `AlunoApi` passou a ter `telefone`, `email`, `dataNascimento`, `observacoes`, `responsavelLegal` opcionais, alinhando ao schema `Aluno` (`required: [id, nome, ativo]`); `PlanoApi.encerradoEm/diaVencimento/prazoVencimentoDias` opcionais conforme schema `Plano/PlanoCreate` (campos não exigidos). `frontend/src/features/financeiro/types/api.ts`: `CobrancaBaixaRequest.formaPagamento` opcional, alinhando ao request body de `POST /cobrancas/{cobrancaId}/baixa` (`required: [recebidoEm]`). Ajustes de compatibilidade: `formatDate` aceita `undefined` onde campos opcionais podem ser exibidos.
-4. **Observações menores de QA anterior** — `AlunosPage` usa `getApiErrorMessage`; e2e financeiro renomeado e com caso dedicado de cancelamento.
-5. **Isolamento de identidade A→B na ficha (correção bloqueante QA 27/11/2026)** — `AlunoDetailPage` passou a remontar subárvore por `key={alunoId}` (`AlunoDetailContent`), isolando tab, edição, erros, notices, formulário, lifecycle e seções. `useAlunoHistorico`, `useAlunoCobrancas` e `usePlanosAluno` agora expõem apenas dados/erro do `settled` correspondente ao ID/página/reload atual. `AlunoLifecycleSection`, `AlunoPlanosSection` e `AlunoDetailContent` receberam guards de montagem/identidade para ignorar respostas tardias de mutações. `AlunoForm` recebe `key={aluno.id}` como defesa adicional.
+1. **Troca de aluno na ficha (privacidade/consistência)** — `frontend/src/features/alunos/hooks/useAluno.ts`: o hook filtra o registro exposto pelo `alunoId` atual, mantém loading enquanto `settledId !== alunoId`, e invalida handlers de sucesso/erro/finally da execução anterior pelo cleanup (`active = false`). `refetch` provoca novo ciclo do efeito.
+2. **Teste A→B** — `frontend/tests/alunos.test.tsx`: cobre A carregado, navegação para B na mesma rota dinâmica, ausência dos dados de A durante o carregamento de B e apresentação de B após a resposta.
+3. **Teste de concorrência no mesmo ID** — `ignora resposta obsoleta quando refetch cria requisição concorrente para o mesmo aluno` cria duas Promises pendentes para A, resolve a segunda primeiro e a primeira depois, verificando `aluno`, `isLoading` e `error`.
+4. **Alinhamento de tipos ao OpenAPI** — `AlunoApi` com campos opcionais conforme schema `Aluno` (`required: [id, nome, ativo]`); `PlanoApi.encerradoEm/diaVencimento/prazoVencimentoDias` opcionais; `CobrancaBaixaRequest.formaPagamento` opcional. `formatDate` aceita `undefined`.
+5. **Observações menores de QA anterior** — `AlunosPage` usa `getApiErrorMessage`; e2e financeiro com caso dedicado de cancelamento.
+6. **Isolamento de identidade A→B na ficha (correção bloqueante QA 27/11/2026)** — `AlunoDetailPage` remonta subárvore por `key={alunoId}`; hooks de histórico/cobranças/planos expõem apenas dados/erro do settled correspondente ao ID/página/reload atual; guards `mountedRef + alunoIdRef + actionAlunoId` em mutações; `AlunoForm` com `key={aluno.id}`.
+7. **Compatibilidade `mountedRef` com `React.StrictMode` (correção QA 27/11/2026, SHA base `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04`)** — `AlunoDetailPage`, `AlunoLifecycleSection` e `AlunoPlanosSection` reativam `mountedRef.current = true` no setup do efeito de montagem/cleanup, evitando que o ciclo setup/cleanup/setup do Strict Mode deixe a ref permanentemente `false`. Nenhuma proteção de identidade, unmount ou resposta tardia foi removida. Testes explícitos sob `<React.StrictMode>` cobrem PATCH aluno, inativação lifecycle, criação de plano e proteção A→B; regressões adicionais cobrem unmount real, prévia tardia de anonimização A→B, mutação tardia de plano A→B e exportação CSV A→B sem download indevido.
 
 ### 2.3 Divergência de contrato registrada (não alterada)
 
@@ -58,21 +58,27 @@ Princípios obrigatórios:
 
 ### 2.4 Validação executada
 
-| Comando | Resultado | Observações |
-|---|---|---|
-| `git status`, `git branch --show-current`, `git rev-parse HEAD`, `git worktree list`, `git branch -vv`, `git remote -v`, `git fetch origin` | PASS | Worktree `compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`, SHA inicial `6378a31`, árvore limpa antes das correções, up to date com origin. |
-| `npm run typecheck` | PASS | Executado após correções de tipos/hook. |
-| `npm run lint` | PASS com avisos preexistentes | 2 warnings preexistentes: `src/features/agenda/components/LessonCreatePanel.tsx` (`react-hooks/exhaustive-deps`) e `src/pages/professor/ProfilePage.tsx` (`react-hooks/exhaustive-deps`). Sem erros. |
-| `npm run test:run` | PASS com flakiness não relacionada na 1ª execução | 1ª execução: 25 arquivos, 172 passed, 2 failed (`tests/AgendaPage.c4.test.tsx` timeout; `tests/guards.test.tsx` redirect aceite legal). Reruns: C4 alvo PASS (1/15); `guards.test.tsx` completo PASS (5/5). Não atribuídos às alterações. |
-| `npm run build` | PASS | Build de produção concluído. |
-| `npm run test:e2e -- --reporter=list` | PASS | 22 testes aprovados. Inclui Alunos, Financeiro (consulta/baixa, cancelamento, exportação CSV) e regressões Frente A/admin layout/smoke. |
-| `npx vitest run tests/alunos.test.tsx` | PASS | 14 passed (8 existentes + 6 novos de isolamento A→B: edição, prévia lifecycle, histórico, cobranças, planos, erro tardio). |
+| Rodada | Comando | Resultado | Observações |
+|---|---|---|---|
+| Correção A→B (SHA `b748c52`, local) | `npm run typecheck` | PASS | Sem erros. |
+| Correção A→B | `npm run lint` | PASS com avisos preexistentes | 2 warnings: `LessonCreatePanel.tsx`, `ProfilePage.tsx` (`react-hooks/exhaustive-deps`). |
+| Correção A→B | `npx vitest run tests/alunos.test.tsx` | PASS | 14 passed. |
+| Correção A→B | `npm run test:run` | PASS com flakiness não relacionada na 1ª execução | 1ª: 25 arquivos, 172 passed, 2 failed (`AgendaPage.c4` timeout, `guards` redirect aceite legal). Reruns passaram. |
+| Correção A→B | `npm run build` | PASS | Build concluído. |
+| Correção A→B | `npm run test:e2e -- --reporter=list` | PASS | 22 passed. |
+| StrictMode (base `e69181b`, local, 27/11/2026) | `npm run typecheck` | PASS | Sem erros. |
+| StrictMode | `npm run lint` | PASS com avisos preexistentes | Mesmos 2 warnings preexistentes; sem erros. |
+| StrictMode | `npx vitest run tests/alunos.test.tsx` | PASS | 22 passed (inclui 8 testes novos de StrictMode/A→B/lifecycle/unmount/exportação). |
+| StrictMode | `npm run test:run` | PASS | 25 arquivos, 182 passed, 0 failed. Flakiness anterior de `AgendaPage.c4`/`guards` não observada nesta execução. |
+| StrictMode | `npm run build` | PASS | Build concluído. |
+| StrictMode | `npm run test:e2e -- --reporter=list` | PASS | 22 passed (1.7m). |
 
 ### 2.5 Testes não executados / limitações
 
 - **Integração real com Backend/Docker/Gate 2:** não executada (fora do escopo; Gate 1 usa mocks/fixtures).
-- **CI remota:** não verificada nesta correção local. Branch local à frente de `origin/feature/frontend-frente-b` por 2 commits; nenhum push realizado.
+- **CI remota:** não verificada nesta rodada.
 - **Acessibilidade manual completa:** não executada (Gate 2/QA manual).
+- **Push:** não realizado nesta rodada (aguardando autorização explícita).
 
 ### 2.6 Situação de P28, P32 e Gates
 
@@ -523,6 +529,46 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 ### Status
 
 - **Achado bloqueante de isolamento A→B:** corrigido em código e coberto por regressões locais; **pendente revisão independente de QA**.
+- **Correção StrictMode `mountedRef`:** aplicada localmente e validada (typecheck/lint/testes/build/E2E); commit/push pendentes.
 - **P28:** bloqueado.
 - **Gate 1:** **NÃO aprovado**.
 - **Gate 2:** pendente.
+
+## 2.8 Correção QA — `mountedRef` e `React.StrictMode` — 27/11/2026
+
+**Referência validada:** worktree `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`, baseline `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04` (`origin/feature/frontend-frente-b` no início da rodada).
+
+### Problema confirmado
+
+`AlunoDetailPage`, `AlunoLifecycleSection` e `AlunoPlanosSection` tinham efeito de montagem que apenas setava `mountedRef.current = false` no cleanup. Com `React.StrictMode` (`frontend/src/main.tsx`), o ciclo setup/cleanup/setup de desenvolvimento podia deixar a ref `false` após a remontagem simulada, fazendo respostas assíncronas legítimas serem ignoradas pela UI.
+
+### Correção
+
+- `mountedRef.current = true` adicionado no setup do efeito de montagem/cleanup nos três componentes.
+- Nenhum `mountedRef` com o mesmo defeito encontrado em `frontend/src`.
+- Proteções de identidade (`alunoIdRef`, `actionAlunoId`, `isStale`), unmount e isolamento A→B preservadas.
+
+### Testes adicionados (alunos.test.tsx)
+
+- PATCH do aluno sob `<React.StrictMode>`: request enviada, resposta processada, submissão encerrada, edição finalizada, ficha atualizada.
+- Inativação sob StrictMode: operação enviada uma vez, confirmação encerrada, sucesso exibido, refresh disparado.
+- Criação de plano sob StrictMode: mutação enviada, submissão encerrada, lista/notice atualizados.
+- Proteção A→B sob StrictMode: resposta tardia de A não contamina B nem dispara POST em B.
+- Unmount real: resposta tardia após unmount não gera atualização indevida.
+- Anonimização A→B: prévia tardia de A não aparece em B; nenhum POST de anonimização indevido.
+- Mutação tardia de plano A→B: encerramento tardio de A não contamina lista/notice de B.
+- Exportação CSV A→B: download tardio de A não dispara `click`/notice em B (usa mock de `apiDownload`).
+
+### Validação (rodada local)
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS (2 warnings preexistentes: `LessonCreatePanel.tsx`, `ProfilePage.tsx`).
+- `npx vitest run tests/alunos.test.tsx`: PASS (22 passed).
+- `npm run test:run`: PASS (25 files, 182 passed).
+- `npm run build`: PASS.
+- `npm run test:e2e -- --reporter=list`: PASS (22 passed).
+
+### Limitações
+
+- Alterações locais não commitadas/pushadas nesta rodada; CI remota não verificada.
+- Gate 1 permanece não aprovado.

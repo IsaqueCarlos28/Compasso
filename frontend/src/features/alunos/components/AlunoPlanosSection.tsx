@@ -108,6 +108,7 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
   }, [alunoId])
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
       mountedRef.current = false
     }

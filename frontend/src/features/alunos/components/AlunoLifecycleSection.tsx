@@ -45,6 +45,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }, [aluno.id])
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
       mountedRef.current = false
     }

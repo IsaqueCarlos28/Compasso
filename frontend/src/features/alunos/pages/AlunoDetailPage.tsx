@@ -50,6 +50,7 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
   }, [alunoId])
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
       mountedRef.current = false
     }

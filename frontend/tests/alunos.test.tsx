@@ -1,4 +1,5 @@
-﻿import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
+﻿import { StrictMode } from 'react'
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,9 +7,11 @@ import { AlunoCreatePage, AlunoDetailPage, AlunosPage } from '../src/features/al
 import { useAluno } from '../src/features/alunos/hooks/useAluno'
 
 const mockApiRequest = vi.fn()
+const mockApiDownload = vi.fn()
 
 vi.mock('../src/services/api', () => ({
   apiRequest: (...args: unknown[]) => mockApiRequest(...args),
+  apiDownload: (...args: unknown[]) => mockApiDownload(...args),
 }))
 
 const alunoAtivo = {
@@ -46,6 +49,7 @@ function renderAlunosPage() {
 
 beforeEach(() => {
   mockApiRequest.mockReset()
+  mockApiDownload.mockReset()
 })
 
 afterEach(() => {
@@ -645,5 +649,360 @@ describe('B1 Alunos', () => {
     resolveHistoricoB(historicoB)
     expect(await screen.findByText('B-OK')).toBeInTheDocument()
     expect(screen.queryByText('Erro ao carregar histórico')).not.toBeInTheDocument()
+  })
+})
+
+describe('Frente B - StrictMode e lifecycle', () => {
+  const alunoId = '11111111-1111-1111-1111-111111111111'
+  const aluno = {
+    id: alunoId,
+    nome: 'Ana Souza',
+    telefone: '11999990000',
+    email: 'ana@example.invalid',
+    dataNascimento: '2000-05-10',
+    observacoes: null,
+    responsavelLegal: null,
+    ativo: true,
+  }
+
+  beforeEach(() => {
+    mockApiRequest.mockReset()
+    mockApiDownload.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('PATCH do aluno funciona sob React.StrictMode', async () => {
+    const user = userEvent.setup()
+    const patchBodies: unknown[] = []
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoId}` && !init) return Promise.resolve(aluno)
+      if (path === `/alunos/${alunoId}` && init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body))
+        patchBodies.push(body)
+        return Promise.resolve({ ...aluno, ...body })
+      }
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/app/alunos/${alunoId}`]}>
+          <Routes>
+            <Route path="/app/alunos/:alunoId" element={<AlunoDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Ana Souza', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.clear(screen.getByLabelText('Telefone/WhatsApp'))
+    await user.type(screen.getByLabelText('Telefone/WhatsApp'), '11888880000')
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => {
+      expect(patchBodies.length).toBeGreaterThan(0)
+    })
+    expect(await screen.findByText('Aluno atualizado com sucesso.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Salvar alterações' })).not.toBeInTheDocument()
+    expect(screen.getByText('11888880000')).toBeInTheDocument()
+  })
+
+  it('inativação funciona sob React.StrictMode', async () => {
+    const user = userEvent.setup()
+    const inativarCalls: string[] = []
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoId}` && !init) return Promise.resolve(aluno)
+      if (path === `/alunos/${alunoId}/inativacao/previa`) {
+        return Promise.resolve({ aulasFuturas: 2, cobrancasPendentesCancelaveis: 1, cobrancasPagasRelacionadas: 3 })
+      }
+      if (path === `/alunos/${alunoId}/inativacao` && init?.method === 'POST') {
+        inativarCalls.push(path)
+        return Promise.resolve({ alunoId, aulasCanceladas: 2, cobrancasCanceladas: 1 })
+      }
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/app/alunos/${alunoId}`]}>
+          <Routes>
+            <Route path="/app/alunos/:alunoId" element={<AlunoDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Ana Souza', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Inativar aluno' }))
+    expect(await screen.findByText('Prévia de inativação')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirmar inativação' }))
+
+    expect(await screen.findByText(/Aluno inativado\./)).toBeInTheDocument()
+    expect(inativarCalls).toHaveLength(1)
+    expect(screen.queryByText('Prévia de inativação')).not.toBeInTheDocument()
+  })
+
+  it('criação de plano funciona sob React.StrictMode', async () => {
+    const user = userEvent.setup()
+    const planos: Array<Record<string, unknown>> = []
+    const createBodies: unknown[] = []
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoId}` && !init) return Promise.resolve(aluno)
+      if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve(planos)
+      if (path === `/alunos/${alunoId}/planos` && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        createBodies.push(body)
+        const created = { id: 'p-strict', ...body, status: 'ATIVO', encerradoEm: null }
+        planos.push(created)
+        return Promise.resolve(created)
+      }
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/app/alunos/${alunoId}`]}>
+          <Routes>
+            <Route path="/app/alunos/:alunoId" element={<AlunoDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Ana Souza', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(await screen.findByRole('button', { name: 'Criar plano' }))
+    await user.type(screen.getByLabelText('Valor'), '150')
+    await user.type(screen.getByLabelText('Início'), '2026-01-01')
+    await user.type(screen.getByLabelText('Dia de vencimento (1-28)'), '10')
+    await user.click(screen.getByRole('button', { name: 'Criar plano' }))
+
+    expect(await screen.findByText('Plano criado com sucesso.')).toBeInTheDocument()
+    expect(createBodies).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Salvar plano' })).not.toBeInTheDocument()
+  })
+
+  it('proteção A→B preservada sob React.StrictMode', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...aluno, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...aluno, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    let resolveInativarA: ((v: unknown) => void) | undefined
+    const inativarCalls: string[] = []
+
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoA.id}` && !init) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}` && !init) return Promise.resolve(alunoB)
+      if (path === `/alunos/${alunoA.id}/inativacao/previa`) return Promise.resolve({ aulasFuturas: 1, cobrancasPendentesCancelaveis: 0, cobrancasPagasRelacionadas: 0 })
+      if (path === `/alunos/${alunoA.id}/inativacao` && init?.method === 'POST') {
+        inativarCalls.push(path)
+        return new Promise((resolve) => { resolveInativarA = resolve })
+      }
+      if (path.includes('/inativacao') && init?.method === 'POST') return Promise.reject(new Error('inativação inesperada'))
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+          <Routes>
+            <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Inativar aluno' }))
+    expect(await screen.findByText('Prévia de inativação')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirmar inativação' }))
+    await waitFor(() => { expect(inativarCalls.length).toBe(1) })
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+
+    resolveInativarA?.({ alunoId: alunoA.id, aulasCanceladas: 1, cobrancasCanceladas: 0 })
+    await waitFor(() => {
+      expect(screen.queryByText(/Aluno inativado\./)).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    })
+    const bInativarCalls = mockApiRequest.mock.calls.filter(([p, i]) => String(p).includes(alunoB.id) && (i as RequestInit | undefined)?.method === 'POST')
+    expect(bInativarCalls).toHaveLength(0)
+  })
+
+  it('unmount real continua protegido após correção de StrictMode', async () => {
+    const user = userEvent.setup()
+    let resolvePatch: ((v: unknown) => void) | undefined
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoId}` && !init) return Promise.resolve(aluno)
+      if (path === `/alunos/${alunoId}` && init?.method === 'PATCH') {
+        return new Promise((resolve) => { resolvePatch = resolve })
+      }
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={[`/app/alunos/${alunoId}`]}>
+        <Routes>
+          <Route path="/app/alunos/:alunoId" element={<AlunoDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Ana Souza', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.clear(screen.getByLabelText('Telefone/WhatsApp'))
+    await user.type(screen.getByLabelText('Telefone/WhatsApp'), '11888880000')
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => { expect(resolvePatch).toBeDefined() })
+
+    unmount()
+    resolvePatch?.({ ...aluno, telefone: '11888880000' })
+    // No assertion of rendered state after unmount; test passes if no React state-update warning/error is thrown.
+    await Promise.resolve()
+  })
+
+  it('anonimização: prévia tardia de A não contamina B e não dispara ação em B', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...aluno, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...aluno, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    let resolvePreviewAnonA: ((v: unknown) => void) | undefined
+
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoA.id}` && !init) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}` && !init) return Promise.resolve(alunoB)
+      if (path === `/alunos/${alunoA.id}/anonimizacao/previa`) return new Promise((resolve) => { resolvePreviewAnonA = resolve })
+      if (path.includes('/anonimizacao') && init?.method === 'POST') return Promise.reject(new Error('não deveria anonimizar'))
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+          <Routes>
+            <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Anonimizar aluno' }))
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+
+    resolvePreviewAnonA?.({ dadosPessoais: ['nome'], registrosPreservados: ['pagamentos'], totalAulas: 1, totalCobrancas: 1 })
+    await waitFor(() => {
+      expect(screen.queryByText('Prévia de anonimização')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Confirmar anonimização' })).not.toBeInTheDocument()
+    })
+    const anonPosts = mockApiRequest.mock.calls.filter(([p, i]) => String(p).includes('/anonimizacao') && (i as RequestInit | undefined)?.method === 'POST')
+    expect(anonPosts).toHaveLength(0)
+  })
+
+  it('mutação tardia de plano de A não contamina B', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...aluno, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...aluno, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    const planosA = [{ id: 'pa1', periodicidade: 'MENSAL', valor: 111, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
+    const planosB = [{ id: 'pb1', periodicidade: 'MENSAL', valor: 222, inicioEm: '2026-02-01', diaVencimento: 5, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
+    let resolveCloseA: ((v: unknown) => void) | undefined
+
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoA.id}` && !init) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}` && !init) return Promise.resolve(alunoB)
+      if (path === `/alunos/${alunoA.id}/planos` && !init) return Promise.resolve(planosA)
+      if (path === `/alunos/${alunoB.id}/planos` && !init) return Promise.resolve(planosB)
+      if (path === '/planos/pa1/encerramento' && init?.method === 'POST') return new Promise((resolve) => { resolveCloseA = resolve })
+      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+          <Routes>
+            <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    expect(await screen.findByText(/R\$\s*111,00/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Encerrar' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar encerramento' }))
+    await waitFor(() => { expect(resolveCloseA).toBeDefined() })
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    expect(await screen.findByText(/R\$\s*222,00/)).toBeInTheDocument()
+
+    resolveCloseA?.(undefined)
+    await waitFor(() => {
+      expect(screen.queryByText('Plano encerrado com sucesso.')).not.toBeInTheDocument()
+      expect(screen.getByText(/R\$\s*222,00/)).toBeInTheDocument()
+    })
+    expect(screen.queryByText(/R\$\s*111,00/)).not.toBeInTheDocument()
+  })
+
+  it('exportação CSV de A não dispara download em B após navegação', async () => {
+    const user = userEvent.setup()
+    const alunoA = { ...aluno, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
+    const alunoB = { ...aluno, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
+    let resolveExportA: ((v: unknown) => void) | undefined
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const originalCreateObjectURL = URL.createObjectURL
+    const originalRevokeObjectURL = URL.revokeObjectURL
+    if (!URL.createObjectURL) URL.createObjectURL = () => 'blob:mock'
+    if (!URL.revokeObjectURL) URL.revokeObjectURL = () => {}
+    const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoA.id}`) return Promise.resolve(alunoA)
+      if (path === `/alunos/${alunoB.id}`) return Promise.resolve(alunoB)
+      return Promise.reject(new Error(`unexpected GET ${path}`))
+    })
+    mockApiDownload.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoA.id}/exportacao` && init?.method === 'POST') {
+        return new Promise((resolve) => { resolveExportA = resolve })
+      }
+      return Promise.reject(new Error(`unexpected download ${String(init?.method ?? 'GET')} ${path}`))
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+          <Routes>
+            <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Exportar dados' }))
+    await user.type(screen.getByLabelText('Senha atual'), 'senha123')
+    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await waitFor(() => { expect(resolveExportA).toBeDefined() })
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+
+    resolveExportA?.({ blob: new Blob(['csv']), filename: 'aluno-a.csv' })
+    await waitFor(() => {
+      expect(clickSpy).not.toHaveBeenCalled()
+    })
+    expect(screen.queryByText('Exportação concluída. Verifique o arquivo baixado.')).not.toBeInTheDocument()
+
+    clickSpy.mockRestore()
+    createObjectURLSpy.mockRestore()
+    revokeSpy.mockRestore()
+    if (originalCreateObjectURL) URL.createObjectURL = originalCreateObjectURL
+    if (originalRevokeObjectURL) URL.revokeObjectURL = originalRevokeObjectURL
   })
 })

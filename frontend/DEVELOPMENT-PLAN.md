@@ -2,7 +2,7 @@
 
 > **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1–B5) implementada na branch `feature/frontend-frente-b` e em revisão final de QA. **A Frente B ainda não foi integrada à `main`; Gate 1 não está aprovado.**  
 > **Data de atualização:** 27/11/2026.  
-> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; correção bloqueante de isolamento A→B validada localmente no SHA `b748c52eb70fbce48e1589319e3cbbc149076531` (local, sem push). Gate 1 segue não aprovado; Gate 2 permanece futuro. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
+> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; correções A→B e StrictMode/mountedRef validadas localmente sobre base `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04` (correção StrictMode ainda não commitada/pushada nesta rodada). Gate 1 segue não aprovado; Gate 2 permanece futuro. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
@@ -74,7 +74,7 @@ UX01/UX02 definem P21 (Agenda) como a experiência inicial do professor, compost
 
 ## 15. Frente B — Alunos e Financeiro (planejamento documental de 26/11/2026)
 
-> **Estado atualizado em 27/11/2026:** escopo e implementação B1–B5 presentes na branch `feature/frontend-frente-b` (SHA `b748c52eb70fbce48e1589319e3cbbc149076531` (local)); revisão final de QA identificou pendência bloqueante de alta prioridade. A implementação ainda não está integrada à `main`, Gate 1 não foi aprovado e Gate 2 permanece futuro. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
+> **Estado atualizado em 27/11/2026:** escopo e implementação B1–B5 presentes na branch `feature/frontend-frente-b`; correções de isolamento A→B e compatibilidade `mountedRef` com `React.StrictMode` aplicadas e validadas localmente sobre base `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04`. A implementação ainda não está integrada à `main`, Gate 1 não foi aprovado e Gate 2 permanece futuro. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
 
 ### 15.1 Diagnóstico confirmado na main após PR #62
 
@@ -115,9 +115,9 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 15.6 Estado da implementação e revisão de QA (27/11/2026)
 
-- **Branch/commit validado:** `feature/frontend-frente-b`, HEAD local `b748c52eb70fbce48e1589319e3cbbc149076531`. Base remota antes da correção: `672cb26e43d6832bf65c752ea2e2f33830bc027a` (fast-forward aplicado). Branch local à frente de `origin/feature/frontend-frente-b` por 2 commits; sem push.
+- **Branch/commit validado:** `feature/frontend-frente-b`. Base remota validada no início da rodada StrictMode: `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04` (`origin/feature/frontend-frente-b`). Correção StrictMode aplicada localmente, validada e ainda não commitada/pushada nesta rodada.
 - **Implementação:** B1–B5 presentes na branch. P28 permanece bloqueado por contrato/backend.
-- **Correção bloqueante aplicada (isolamento A→B):** `AlunoDetailPage` remonta subárvore por `key={alunoId}`; hooks de histórico/cobranças/planos filtram dados/erro/loading pelo `settled` do ID/página/reload atual; `AlunoLifecycleSection`, `AlunoPlanosSection` e submit da ficha usam guards `mountedRef + alunoIdRef` contra respostas tardias/mutações obsoletas; `AlunoForm` isolado por remount/key.
-- **Regressões adicionadas:** 6 testes em `frontend/tests/alunos.test.tsx` cobrindo edição A→B com inspeção de payload, preview de lifecycle A→B sem confirmação/operação contaminada, histórico/cobranças/planos sem dados de A durante loading e após resolução de B, e erro tardio de A sem contaminar B. Testes existentes A→B e concorrência de `refetch` preservados.
-- **Validação local executada (b748c52):** typecheck PASS; lint PASS com 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 14 PASS; `npm run test:run` 1ª execução 25 arquivos/172 passed/2 failed por flakiness não relacionada (`AgendaPage.c4` timeout, `guards` redirect) com reruns passando (`C4` alvo 1/15, `guards.test.tsx` completo 5/5); build PASS; E2E 22 PASS.
-- **CI remota:** não verificada nesta correção local. **Gate 1:** não aprovado (aguarda revisão independente de QA/CI). **Gate 2:** pendente.
+- **Correção A→B (commits `46fe73a`, `b748c52`, `e69181b`):** remount por `key={alunoId}`, hooks filtrados por settled identity, guards `mountedRef + alunoIdRef + actionAlunoId` em mutações, regressões A→B.
+- **Correção StrictMode (local, não commitada):** `mountedRef.current = true` no setup do efeito em `AlunoDetailPage`, `AlunoLifecycleSection` e `AlunoPlanosSection`; testes explícitos sob `<React.StrictMode>` (PATCH aluno, inativação, criação plano, A→B) e regressões (unmount real, anonimização tardia A→B, mutação tardia plano A→B, exportação CSV A→B sem download indevido).
+- **Validação local executada (rodada StrictMode):** typecheck PASS; lint PASS com 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `npm run test:run` 25 files/182 PASS; build PASS; `npm run test:e2e -- --reporter=list` 22 PASS. Flakiness anterior de `AgendaPage.c4`/`guards` não observada nesta execução.
+- **CI remota:** não verificada nesta rodada. **Gate 1:** não aprovado (aguarda revisão independente de QA/CI). **Gate 2:** pendente.
