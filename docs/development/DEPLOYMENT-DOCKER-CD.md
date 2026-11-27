@@ -56,10 +56,10 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 
 ### 2.2 Observações e riscos identificados
 
-- A documentação `docs/development/CI-SETUP.md` foi alinhada nesta branch ao estado das PRs #52 e #54; a atualização ainda precisa passar por revisão e merge.
-- **Compose/consumo por digest (Fase 4, esta branch):** `compose.yaml` exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (sem fallback para `:main`), referência operacional imutável do artefato. `BACKEND_IMAGE_TAG=sha-<40hex>` é opcional para rastreabilidade. Validação por `scripts/validate-backend-image-ref.*`. `.env.example` na raiz documenta as variáveis.
-- **AUD-INF-01/race (Fase 4, esta branch):** `backend-cd.yml` publica somente `sha-<commit>` (sem tag mutável `:main`), eliminando a dependência de atualizar alias mutável. Publicação somente após Backend CI verde em `workflow_run` de push para `main`, com checkout de `github.event.workflow_run.head_sha`. Sem `workflow_dispatch`.
-- **AUD-INF-02 (Fase 4, esta branch):** `infra-ci.yml` adiciona actionlint (digest fixado), builds Docker de Backend/Frontend (PR/push, sem push GHCR) e validação `docker compose config --quiet` para base e full-stack com placeholders seguros. Paths cobrem `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml` e `.github/workflows/**`; suporta `workflow_dispatch` seguro (sem publicação).
+- A documentação `docs/development/CI-SETUP.md` foi alinhada ao estado das PRs #52 e #54 na branch de planejamento e a atualização correspondente está integrada à `main` (PR #65, `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Não há pendência de revisão/merge dessa atualização específica.
+- **Compose/consumo por digest (Fase 4, implementado na PR #65, integrado à `main`):** `compose.yaml` exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (sem fallback para `:main`), referência operacional imutável do artefato. `BACKEND_IMAGE_TAG=sha-<40hex>` é opcional para rastreabilidade. Validação por `scripts/validate-backend-image-ref.*`. `.env.example` na raiz documenta as variáveis.
+- **AUD-INF-01/race (Fase 4, implementado na PR #65, integrado à `main`):** `backend-cd.yml` publica somente `sha-<commit>` (sem tag mutável `:main`), eliminando a dependência de atualizar alias mutável. Publicação somente após Backend CI verde em `workflow_run` de push para `main`, com checkout de `github.event.workflow_run.head_sha`. Sem `workflow_dispatch`.
+- **AUD-INF-02 (Fase 4, implementado na PR #65, integrado à `main`):** `infra-ci.yml` adiciona actionlint (digest fixado), builds Docker de Backend/Frontend (PR/push, sem push GHCR) e validação `docker compose config --quiet` para base e full-stack com placeholders seguros. Paths cobrem `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml` e `.github/workflows/**`; suporta `workflow_dispatch` seguro (sem publicação).
 - A configuração de cookies/forwarded headers da PR #64 é preparatória. Os valores finais dependem de como Vercel encaminhará as chamadas e de quais origens serão efetivamente usadas.
 - Sessões e limitadores do Backend são mantidos em memória. O MVP deve permanecer em uma única instância até existir uma decisão arquitetural e suporte para estado compartilhado.
 - O projeto Supabase de desenvolvimento não deve ser reutilizado como banco de produção/hospedagem.
@@ -154,7 +154,7 @@ Docker pós-auditoria (raiz do repositório, código validado no working tree de
 - O timeout observado em `AgendaPage.c4.test.tsx` na execução completa do Vitest não teve causa determinada (sem comparação com SHA inicial); não foi alterado teste/timeout.
 - CSP não adicionada para evitar bloqueio do script inline de tema e fontes externas já presentes no frontend.
 - `/api/*` cai no fallback SPA na Fase 2 por ausência de proxy; tratamento explícito fica para Fase 3.
-- O Compose full-stack, proxy `/api/*`, publicação GHCR e deploy permanecem pendentes.
+- **Estado histórico ao final da Fase 2 (antes das Fases 3/4):** Compose full-stack, proxy `/api/*` e publicação GHCR ainda estavam pendentes. **Estado atual:** Compose full-stack e proxy `/api/*` foram implementados/validados na Fase 3 e integrados à `main` pela PR #65; Backend CD executou após merge da PR #65 e imagem foi publicada no GHCR. **Permanece pendente:** deploy hospedado (Render/Vercel) e integração funcional Frontend–Backend.
 
 **Não faz parte desta fase:** publicar imagem Frontend no GHCR ou fazer deploy Vercel.
 

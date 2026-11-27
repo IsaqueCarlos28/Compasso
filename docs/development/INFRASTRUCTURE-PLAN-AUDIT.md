@@ -97,7 +97,7 @@ Evidência:
 - `backend/src/main/resources/application-migration.properties` habilita Flyway e usa `FLYWAY_USERNAME` e `FLYWAY_PASSWORD`.
 - O README do Backend identifica `RESEND_API_KEY` como necessária quando o provider é `resend`, e `EMAIL_FROM` obrigatório com esse provider.
 
-Correção aplicada ao plano nesta branch:
+Correção aplicada ao plano na branch de planejamento (integrada via PR #65):
 - A matriz Fase 5 agora inclui `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` como secrets separados das credenciais de runtime e restritos ao perfil `migration`.
 
 Recomendação:
@@ -138,7 +138,9 @@ Recomendação para Fase 3:
 - A recomendação de abandonar a tag mutável foi implementada: o Compose exige digest e aceita tag SHA opcional apenas para rastreabilidade.
 - O pré-requisito de `backend/.env` permanece documentado; secrets não são inseridos em defaults.
 - Healthcheck/readiness estão presentes na configuração atual.
-- Não inferir validação de pull/execução por digest real: isso depende de um digest efetivamente publicado e permanece pendente.
+- **Estado original (auditoria inicial, antes da publicação efetiva):** não inferir validação de pull/execução por digest real enquanto não houvesse digest efetivamente publicado.
+- **Estado posterior (27/11/2026, seção 8):** pull por digest e execução do Compose full-stack com a imagem publicada foram validados manualmente em ambiente local com Supabase de desenvolvimento.
+- **Limite que permanece:** essa validação não comprova integração funcional Frontend–Backend, chamadas reais de negócio/proxy `/api/*`, operações reais de negócio no Supabase nem deploy hospedado.
 
 ### AUD-INF-08 — Docker build atual não valida testes; isso precisa ser separado claramente
 
@@ -147,7 +149,7 @@ Recomendação para Fase 3:
 
 Evidência:
 - `backend/Dockerfile` usa `-DskipTests` nas etapas de dependências e empacotamento.
-- No estado original auditado, Backend CI executava Maven `verify`, mas não construía a imagem Docker em PR; a Infra CI adicionada nesta branch passou a validar o build Docker sem push.
+- No estado original auditado, Backend CI executava Maven `verify`, mas não construía a imagem Docker em PR; a Infra CI adicionada na Fase 4 (PR #65, integrada à `main`) passou a validar o build Docker sem push.
 - O fluxo de publicação GHCR constrói imagem após CI no push para `main`.
 
 Risco: o Dockerfile pode quebrar em PR mesmo com Maven CI verde, e a falha só aparecer no fluxo de publicação após merge.
@@ -182,7 +184,7 @@ Recomendação:
 - O cliente HTTP usa base relativa `/api/v1` por padrão, envia cookies com `credentials: include`, lê o cookie CSRF e trata downloads via `Content-Disposition`.
 - O plano não autoriza criar serviços, publicar aplicação ou executar migrations em banco compartilhado.
 
-## 4. Correções realizadas nesta branch (atualização)
+## 4. Correções realizadas nesta iniciativa / PR #65 (atualização)
 
 ### Corrigidas em código/workflows
 - **AUD-INF-01:** `backend-cd.yml` sem `workflow_dispatch`; publicação somente após Backend CI verde para o mesmo SHA (`workflow_run`), checkout de `head_sha`, tag `sha-<commit>` e digest no summary; sem tag mutável `:main`.
