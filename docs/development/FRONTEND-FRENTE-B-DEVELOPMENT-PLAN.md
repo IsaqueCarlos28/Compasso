@@ -1,11 +1,11 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; histórico publicado: `0b89056fead86b1f1d22a1d6926baab1890ada81` (reforço de testes), `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (rodada corretiva), `03c4f1f75d7d4d89ae64ef578773d855041e1588` (investigação residual/registro documental). Suíte completa: 181/182 FAIL, 180/182 FAIL, 182/182 PASS (intermitência residual; causa raiz inconclusiva). **Gate 1 NÃO aprovado**.  
+> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; correções da auditoria aplicadas em commits locais (F-001 hardening, F-004, F-002, F-003, F-005, F-006). Suíte completa nesta rodada: 184/184 PASS, 182/184 FAIL (2 falhas, detalhes não capturados no log), 184/184 PASS, 184/184 PASS, 184/184 PASS. **Flakiness residual ainda não resolvida conclusivamente; Gate 1 NÃO aprovado**.  
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHAs publicados:** `0b89056` (anterior), `cdafa07` (corretiva), `03c4f1f` (investigação residual); sincronização documental revisada publicada em `e39c45232e33b90b2eef42afb2a22e76d4028368`. O SHA de novas atualizações documentais deve ser consultado no histórico Git/HEAD da branch, não armazenado no conteúdo do próprio commit.  
-> **Escopo:** testes/documentação da Frente B; sem alteração de Backend/OpenAPI, sem P28, sem Gate 2, sem integração real, sem PR/merge.
+> **SHAs publicados anteriores:** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`. Correções locais desta rodada: `129d61a`, `a7e18c3`, `e4103d2`, `ed5a75c`, `dc650c9`, `af97f4f` (HEAD local no momento da validação; sem push). O SHA de novas atualizações documentais deve ser consultado no histórico Git/HEAD da branch, não armazenado no conteúdo do próprio commit.  
+> **Escopo:** correções frontend/testes/docs da Frente B; sem alteração de Backend/OpenAPI, sem P28, sem Gate 2, sem integração real, sem PR/merge/push.
 
 ## 1. Objetivo e princípios
 
@@ -699,3 +699,79 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **Gate 1:** NÃO aprovado (suíte completa sem confiabilidade verde em execução única; auditoria independente e aprovação explícita pendentes).
 - **P28:** bloqueado.
 - **Gate 2:** não iniciado.
+
+
+## 2.12 Correções pós-auditoria completa (F-001–F-006) — 27/11/2026
+
+**Baseline:** `bd8f00dd268ad261f70b64b4920a14f32ef5dd91` (`origin/feature/frontend-frente-b`, árvore limpa).
+
+### Commits locais (sem push)
+
+| Commit | Escopo | Resumo |
+|---|---|---|
+| `129d61a` | F-004 | Foco no `alertdialog` de encerramento de plano, retorno de foco para gatilho/fallback de seção e teste comportamental em `alunos-b2.test.tsx`. |
+| `a7e18c3` | F-001 (hardening) | `unstubGlobals: true` no Vitest e timeout 15s em testes assíncronos pesados da Agenda (C3/C4) sob carga. Não declara causa raiz resolvida. |
+| `e4103d2` | F-002 | Centralização de `PageResponse` e contratos de cobrança em `frontend/src/types/api.ts`; `getApiErrorMessage` em `frontend/src/services/api/errors.ts`; reexports de compatibilidade. Formatters e erros de campo específicos mantidos por semântica distinta. |
+| `ed5a75c` | F-003 | `useCobrancas` passou a expor `isLoading/isRefreshing`, preservando dados durante refresh/erro e alinhando convenção mínima de lista. |
+| `dc650c9` | F-005 | Validação de UUID no filtro de aluno do Financeiro antes da requisição; mensagem acessível; campo vazio segue como ausência de filtro; testes válidos/inválidos/vazios. |
+| `af97f4f` | F-006 | Remoção de jargão interno P28 da UI (Financeiro/Home) com texto orientado ao usuário; E2E atualizado. |
+
+### F-001 — Investigação e estabilidade
+
+- **Investigação:** revisados Vitest config, `tests/setup.ts`, `guards.test.tsx`, `App.test.tsx`, `AgendaPage.test.tsx`, mocks globais/fetch/cleanup. Não foi identificada causa raiz reproduzível e conclusiva da flakiness histórica de suíte completa.
+- **Hardening aplicado:** `unstubGlobals: true`; timeouts direcionados (15s) em dois testes Agenda C3/C4 que exibiram timeout sob carga na execução completa. Sem retries, sem sleeps arbitrários, sem enfraquecimento de asserções.
+- **Evidência de validação (suíte completa `npm run test:run`, 184 testes):**
+  - Execução 1: PASS — 184/184 (25 files).
+  - Execução 2: FAIL — 182/184 (2 falhas, 2 files; detalhes do log não capturados por falha de captura local — evidência incompleta, registrada com transparência).
+  - Execução 3: PASS — 184/184.
+  - Execução 4: PASS — 184/184.
+  - Execução 5: PASS — 184/184.
+- **Conclusão F-001:** **não resolvido conclusivamente**. Há melhora de hardening, mas a intermitência residual permanece possível; Gate 1 não pode ser aprovado com base nisso.
+
+### F-004 — Acessibilidade
+
+- Encerramento de plano: `alertdialog` com `aria-modal="false"`, `aria-labelledby`, `aria-describedby`, foco inicial no diálogo, retorno ao gatilho no cancelamento e fallback para seção quando gatilho deixa de existir após confirmação. Sem encerramento acidental.
+
+### F-002 — Consolidação técnica
+
+- Consolidado: `PageResponse`, `CobrancaApi`, `StatusCobranca`, `SituacaoCobranca`, `getApiErrorMessage`.
+- Não consolidado (justificado): formatters de data/moeda com semântica de placeholder distinta (`-` vs `—`), `getAlunoFieldErrors` vs `getApiFieldErrors` (mapas e contratos distintos). Sem abstração genérica desnecessária.
+
+### F-003 — Hooks de lista
+
+- `useCobrancas` alinhado ao padrão mínimo `data/isLoading/isRefreshing/error/refetch`, com preservação de dados em refresh e proteção por flag `active`.
+
+### F-005 — Filtro Financeiro
+
+- UUID inválido bloqueado antes da requisição; erro acessível; vazio permanece ausência de filtro; filtro válido e paginação preservados.
+
+### F-006 — UI P28
+
+- Texto interno P28 removido da UI; limitação de indicadores agregados permanece transparente ao usuário. Sem cálculo/indicador alternativo.
+
+### Validação desta rodada
+
+| Comando | Resultado |
+|---|---|
+| `npm run typecheck` | PASS |
+| `npm run lint` | PASS (0 erros; 2 warnings preexistentes: `LessonCreatePanel.tsx`, `ProfilePage.tsx`) |
+| `npm run build` | PASS (warning preexistente de chunk > 500kB) |
+| `npm run test:run` (5 execuções) | 184/184 PASS; 182/184 FAIL (detalhes não capturados); 184/184 PASS; 184/184 PASS; 184/184 PASS |
+| `npm run test:e2e -- --reporter=list` | PASS — 22/22 |
+
+### CI
+
+- Nenhuma execução CI observada para SHA auditado/branch nesta rodada (sem push). Workflows existentes devem ser verificados após push/PR conforme política do repositório; não declarar CI verde sem evidência.
+
+### Situação
+
+- **F-001:** não resolvido conclusivamente (bloqueador Gate 1).
+- **F-004:** corrigido com teste comportamental.
+- **F-002:** consolidação parcial justificada aplicada; sem mudança contratual.
+- **F-003:** normalização mínima aplicada.
+- **F-005:** corrigido com testes.
+- **F-006:** corrigido.
+- **P28:** BLOQUEADO.
+- **Gate 1:** NÃO APROVADO.
+- **Gate 2:** NÃO INICIADO.
+- **Push/PR/merge:** não realizados.

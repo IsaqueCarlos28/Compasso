@@ -2,7 +2,7 @@
 
 > **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1–B5) implementada na branch `feature/frontend-frente-b` e em revisão final de QA. **A Frente B ainda não foi integrada à `main`; Gate 1 não está aprovado.**  
 > **Data de atualização:** 27/11/2026.  
-> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; histórico de SHAs da frente: `0b89056fead86b1f1d22a1d6926baab1890ada81` (reforço de testes), `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (rodada corretiva publicada), `03c4f1f75d7d4d89ae64ef578773d855041e1588` (investigação residual e registro documental). Suíte completa: 181/182 FAIL, 180/182 FAIL, 182/182 PASS (intermitência residual; causa raiz inconclusiva). CI remota sem execução observada. Gate 1 segue não aprovado; P28 bloqueado; Gate 2 não iniciado. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
+> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; correções pós-auditoria locais: `129d61a` (F-004), `a7e18c3` (F-001 hardening), `e4103d2` (F-002), `ed5a75c` (F-003), `dc650c9` (F-005), `af97f4f` (F-006), sem push. Suíte completa 5 execuções: 184/184 PASS, 182/184 FAIL (detalhes não capturados), 184/184 PASS, 184/184 PASS, 184/184 PASS. F-001 não resolvido conclusivamente. CI remota sem execução observada. Gate 1 segue não aprovado; P28 bloqueado; Gate 2 não iniciado. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
@@ -120,15 +120,6 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 - **Correções anteriores:** A→B (`46fe73a`, `b748c52`, `e69181b`), StrictMode/mountedRef (`5b818a2`), reforço de testes (`0b89056`), rodada corretiva (`cdafa07`).
 - **Rodada corretiva publicada (`cdafa07`, baseline `0b89056`):** correção documental; `guards.test.tsx`/`App.test.tsx` com `cleanup()` e mock `/auth/me` fresco por chamada; `AgendaPage.test.tsx` primeiro teste com timeout direcionado 15000ms (sem alterar asserções).
 - **Validação local (rodada `cdafa07`):** typecheck PASS; lint PASS (2 warnings preexistentes `LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `tests/AgendaPage.test.tsx` 11 PASS; `tests/guards.test.tsx` 5 PASS; ambos juntos 16 PASS; repetições isoladas guards 3x5/5 e AgendaPage 3x11/11; `test:run` completa 25 arquivos/181 passed/1 failed (`guards.test.tsx` pending-acceptance renderizou `/app` Visão geral; rerun isolado 5/5 PASS); build PASS; E2E 22 PASS.
-- **Investigação residual publicada (`03c4f1f`, baseline `cdafa07`, sem mudança de código):** sem alteração de código/teste; causa raiz residual inconclusiva. CI remota sem execução observada.
-
-  | Verificação | Resultado |
-  |---|---|
-  | `guards.test.tsx` isolado (10 execuções) | 5/5 em todas |
-  | `App.test.tsx` | 2/2 PASS |
-  | `guards + App` | 7/7 PASS |
-  | `guards + AgendaPage` | 16/16 PASS |
-  | Suíte completa — Execução 1 | FAIL — 181/182 |
-  | Suíte completa — Execução 2 | FAIL — 180/182 |
-  | Suíte completa — Execução 3 | PASS — 182/182 |
-- **CI remota:** sem execução observada (check-runs/workflow runs ausentes para SHAs consultados). **Gate 1:** NÃO APROVADO. **P28:** bloqueado. **Gate 2:** não iniciado.
+- **Correções pós-auditoria (local, sem push):** F-004 foco/retorno no encerramento de plano (`129d61a`); F-001 hardening Vitest/timeout Agenda (`a7e18c3`); F-002 consolidação PageResponse/cobrança/getApiErrorMessage com reexports (`e4103d2`); F-003 `useCobrancas` com `isLoading/isRefreshing` (`ed5a75c`); F-005 validação UUID filtro aluno (`dc650c9`); F-006 remoção jargão P28 na UI (`af97f4f`).
+- **Validação (27/11/2026):** typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; E2E 22/22 PASS. Suíte completa 5 execuções: 184/184 PASS, 182/184 FAIL (2 falhas, detalhes não capturados), 184/184 PASS, 184/184 PASS, 184/184 PASS.
+- **F-001:** causa raiz não reproduzida conclusivamente; hardening aplicado; intermitência residual ainda possível. **Gate 1:** NÃO APROVADO. **P28:** bloqueado. **Gate 2:** não iniciado. **CI remota:** sem execução observada (sem push).
