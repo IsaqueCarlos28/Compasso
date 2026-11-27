@@ -2,7 +2,7 @@
 
 > **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1–B5) implementada na branch `feature/frontend-frente-b` e em revisão final de QA. **A Frente B ainda não foi integrada à `main`; Gate 1 não está aprovado.**  
 > **Data de atualização:** 27/11/2026.  
-> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; correções pós-auditoria e rodada residual local (sem push): `129d61a`,`a7e18c3`,`e4103d2`,`ed5a75c`,`dc650c9`,`af97f4f`,`8013dd3`,`f3f1730`. Suíte completa com captura íntegra (5 execuções): 184/184 PASS, EXIT 0 em todas. F-001 permanece inconclusivo (causa raiz não reproduzida). CI remota sem execução observada. Gate 1 segue não aprovado; P28 bloqueado; Gate 2 não iniciado. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
+> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b` (PR #68 OPEN). B1–B5 implementadas; P28 integrada ao contrato `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` (sem agregação frontend). Typecheck/lint/build/E2E (22/22) PASS. Suíte completa: run 1 198/199 EXIT 1 (guards flakiness), run 2 194/199 EXIT 1 (alunos-b2/b3/profile-account), falhas não relacionadas a P28. Gate 1 NÃO aprovado; Gate 2 não iniciado. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 

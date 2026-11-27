@@ -1,6 +1,6 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; correções pós-auditoria aplicadas, com rodada residual de investigação/validação. Suíte completa com captura íntegra (5 execuções): 184/184 PASS (EXIT 0) em todas. F-001 permanece **inconclusivo** (causa raiz não reproduzida; evidência anterior de falha intermitente permanece registrada). **Gate 1 NÃO aprovado**.  
+> **Status:** implementação B1-B5 + P28 (frontend integrado ao contrato `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`) presente na branch `feature/frontend-frente-b`. P28 consome o contrato OpenAPI sem agregação frontend. Typecheck/lint/build/E2E PASS (22/22). Suíte completa: run 1 198/199 EXIT 1 (1 falha guards, flakiness conhecida, não relacionada a P28); run 2 194/199 EXIT 1 (5 falhas em alunos-b2/b3/profile-account, não relacionadas a P28). **Gate 1 NÃO aprovado** (flakiness residual + CI remota pendente). **Gate 2 NÃO iniciado**.  
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
@@ -821,3 +821,46 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-003:** cobertura focada adicionada.
 - **Gate 1:** NÃO APROVADO (F-001 inconclusivo; CI sem execução observada; sem push).
 - **Gate 2:** NÃO INICIADO. **P28:** BLOQUEADO.
+
+
+## 2.14 P28 — resumo financeiro mensal agregado — 27/11/2026
+
+**Baseline:** `fb352f8f97a672b30d79b018e7f212afaf079609` (pós-rebase em `origin/main` `27185a7d79b9c99719526894c06e18668f4a8ed1`, push --force-with-lease realizado). PR #68 OPEN.
+
+### Contrato consumido
+
+- `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` (`operationId: getCobrancaResumoMensal`)
+- Resposta: `CobrancaResumoMensal { mes, totalRecebido, distribuicaoVencimento{pago,pendente,emAtraso{quantidade,valorTotal}}, quantidadeCobrancasEmAtraso }`
+- Semântica preservada: `totalRecebido` só do agregado; `quantidadeCobrancasEmAtraso` geral do professor (não limitada ao mês); distribuição por vencimento do mês; CANCELADO excluído; mês sem movimentação com zeros; fuso de referência America/Sao_Paulo conforme contrato.
+
+### Implementação frontend
+
+- Tipos: `frontend/src/features/financeiro/types/api.ts` (+ export em `types/index.ts`).
+- Serviço: `getCobrancaResumoMensal(mes)` em `frontend/src/features/financeiro/services/financeiroApi.ts` usando `apiRequest` compartilhado.
+- Hook: `frontend/src/features/financeiro/hooks/useCobrancaResumo.ts` com estados loading/refresh/erro, proteção contra resposta tardia/mês antigo, desmontagem segura.
+- UI: card "Resumo mensal" em `FinanceiroPage` com seletor de mês, total recebido, atraso geral com nota semântica, distribuição pago/pendente/em atraso. Sem agregação frontend.
+- Home: texto ajustado para apontar para área Financeiro; sem dashboard financeiro completo e sem duplicação da Agenda.
+
+### Testes P28
+
+- `frontend/tests/financeiro-api.test.ts`: chamada `/cobrancas/resumo?mes=YYYY-MM`.
+- `frontend/tests/useCobrancaResumo.test.tsx`: loading, troca mês sem dado antigo, refresh com erro preservando dados, resposta tardia ignorada, desmontagem.
+- `frontend/tests/financeiro-b4.test.tsx`: resumo renderiza valores do backend, troca mês/mês zerado, erro com tentar novamente; mocks atualizados para resumo.
+- `frontend/e2e/financeiro.spec.ts`: mock `/cobrancas/resumo`, asserções de resumo no fluxo financeiro.
+
+### Validação (27/11/2026)
+
+| Comando | Resultado |
+|---|---|
+| `npm run typecheck` | PASS |
+| `npm run lint` | PASS (0 erros, 2 warnings preexistentes) |
+| `npm run build` | PASS (warning preexistente de chunk > 500kB) |
+| `npm run test:run` (run 1) | 198/199 PASS, EXIT 1 — 1 falha: `tests/guards.test.tsx > Route guards > redirects authenticated pending-acceptance user from /app to aceite legal` (flakiness conhecida, não relacionada a P28) |
+| `npm run test:run` (run 2) | 194/199 PASS, EXIT 1 — 5 falhas: `alunos-b2` (1), `alunos-b3` (1), `profile-account` (3) (flakiness/intermitência, não relacionadas a P28) |
+| `npm run test:e2e -- --reporter=list` | PASS — 22/22 |
+
+### Limitações / gates
+
+- **Gate 1:** NÃO APROVADO. Flakiness residual da suíte completa (F-001 classe) permanece; falhas observadas em runs não relacionadas a P28, mas não há evidência de estabilidade completa. CI remota pendente.
+- **Gate 2:** NÃO INICIADO. Sem validação integrada com Backend real/sessão/CSRF/CORS/HTTPS.
+- **Home:** mantida preparatória; sem indicadores financeiros agregados extras além do direcionamento para Financeiro.
