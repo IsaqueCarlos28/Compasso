@@ -53,6 +53,10 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
             delegate = Clock.fixed(instante, ZONA);
         }
 
+        void fixar(Instant instante) {
+            delegate = Clock.fixed(instante, ZONA);
+        }
+
         @Override
         public ZoneId getZone() {
             return delegate.getZone();
@@ -287,6 +291,31 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
                 .andExpect(jsonPath("$.distribuicaoVencimento.pendente.quantidade").value(0))
                 .andExpect(jsonPath("$.distribuicaoVencimento.emAtraso.quantidade").value(1))
                 .andExpect(jsonPath("$.distribuicaoVencimento.emAtraso.valorTotal").value(closeTo(150.00, 0.001)));
+    }
+
+    @Test
+    void cobrancaNoDiaDoVencimentoNaoEstaAtrasadaNaFronteiraDeFusoHorario() throws Exception {
+        // 2026-11-15T02:30:00Z = 2026-11-14 23:30:00 em America/Sao_Paulo; portanto "hoje" em SP ainda é 2026-11-14.
+        mutableClock.fixar(Instant.parse("2026-11-15T02:30:00Z"));
+
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = inserirPlanoEncerrado(professorId, alunoId, new BigDecimal("150.00"), LocalDate.of(2026, 1, 14), 14);
+
+        // Vencimento 2026-11-14: no instante informado ainda é o próprio dia em SP, então não deve ser EM_ATRASO.
+        inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
+                LocalDate.of(2026, 11, 14), LocalDate.of(2026, 11, 14), LocalDate.of(2026, 12, 13),
+                CobrancaStatus.PENDENTE, null, null);
+
+        getJson(CAMINHO_RESUMO + "?mes=2026-11", conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.distribuicaoVencimento.pendente.quantidade").value(1))
+                .andExpect(jsonPath("$.distribuicaoVencimento.pendente.valorTotal").value(closeTo(150.00, 0.001)))
+                .andExpect(jsonPath("$.distribuicaoVencimento.emAtraso.quantidade").value(0))
+                .andExpect(jsonPath("$.distribuicaoVencimento.emAtraso.valorTotal").value(org.hamcrest.Matchers.anyOf(org.hamcrest.Matchers.equalTo(0), closeTo(0.0, 0.001))))
+                .andExpect(jsonPath("$.quantidadeCobrancasEmAtraso").value(0));
     }
 
     private UUID criarPlano(ContaTeste conta, UUID alunoId) throws Exception {
