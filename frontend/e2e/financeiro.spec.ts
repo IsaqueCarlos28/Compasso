@@ -77,7 +77,7 @@ test.describe('B4 Financeiro', () => {
 
     await page.goto('/app/financeiro')
     await expect(page.getByRole('heading', { name: 'Financeiro', level: 1 })).toBeVisible()
-    await expect(page.getByText(/Indicadores agregados \(P28\) permanecem bloqueados/)).toBeVisible()
+    await expect(page.getByText(/Indicadores financeiros agregados ainda não estão disponíveis nesta versão/)).toBeVisible()
     await expect(page.getByText('R$ 150,50')).toBeVisible()
 
     await page.getByRole('button', { name: `Baixar cobrança ${COBRANCA_PENDENTE.id}` }).click()

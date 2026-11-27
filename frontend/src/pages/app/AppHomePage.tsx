@@ -44,7 +44,7 @@ export function AppHomePage() {
         <p className="text-sm text-[var(--muted)]">
           Esta página inicial oferece acesso rápido às jornadas do MVP, sem substituir as áreas
           específicas de Agenda, Alunos, Financeiro, Perfil, Página pública e Conta. Indicadores
-          financeiros agregados (P28) permanecem bloqueados até contrato backend.
+          financeiros agregados ainda não estão disponíveis nesta versão.
         </p>
       </Card>
 

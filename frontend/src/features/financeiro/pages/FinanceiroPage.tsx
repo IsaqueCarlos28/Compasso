@@ -237,7 +237,7 @@ export function FinanceiroPage() {
     <div className="space-y-6">
       <Card
         title="Financeiro"
-        description="Consulte cobranças, registre baixa, cancele cobranças pendentes e exporte o CSV mensal. Indicadores agregados (P28) permanecem bloqueados até contrato backend."
+        description="Consulte cobranças, registre baixa, cancele cobranças pendentes e exporte o CSV mensal. Indicadores financeiros agregados ainda não estão disponíveis nesta versão."
         actions={
           <Button
             variant="secondary"
