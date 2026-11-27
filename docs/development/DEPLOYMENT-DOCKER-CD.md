@@ -1,6 +1,6 @@
 # Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
 
-**Status:** planejamento operacional aprovado; execução limitada às Fases 1–5.  
+**Status:** planejamento em revisão após auditoria crítica; execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
 **Data de referência:** 26/11/2026.  
 **Branch de planejamento:** `docs/infrastructure-preparation-phases-1-5`.  
 **Base auditada:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).  
