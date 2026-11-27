@@ -58,13 +58,25 @@ A14 v3.4 e migration:
 
 Contrato em `docs/api/openapi.yaml`:
 - `GET/POST /alunos/{alunoId}/planos`
-- `GET/PATCH /planos/{planoId}` — o PATCH aceita periodicidade, valor, início, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobranças.
+- `GET/PATCH /planos/{planoId}` ? o PATCH aceita periodicidade, valor, in?cio, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobran?as.
 - `POST /planos/{planoId}/encerramento`
 - `GET /cobrancas`
+- `GET /cobrancas/resumo?mes=YYYY-MM`
 - `GET /cobrancas/{cobrancaId}`
 - `POST /cobrancas/{cobrancaId}/baixa`
 - `POST /cobrancas/{cobrancaId}/cancelamento`
 - `POST /cobrancas/exportacao` com corpo `{ "mes": "YYYY-MM", "senha": "..." }`
+
+### 5.1 Agrega??o financeira mensal
+
+A vis?o P28 usa duas refer?ncias temporais independentes:
+
+- **Total recebido:** somar o valor das cobran?as com status `PAGO` cuja `data_pagamento` esteja dentro do m?s solicitado.
+- **Distribui??o por vencimento:** selecionar cobran?as cujo `vencimento_em` esteja dentro do m?s solicitado e retornar, para cada situa??o atual (`PAGO`, `PENDENTE` e `EM_ATRASO`), quantidade e valor total. `EM_ATRASO` ? situa??o derivada pelo Backend conforme `America/Sao_Paulo`.
+- **Canceladas:** excluir cobran?as `CANCELADO` tanto do total recebido quanto da distribui??o por vencimento.
+- **Indicador G01/P21:** retornar a quantidade de todas as cobran?as atualmente em atraso do professor, sem restringir pelo m?s solicitado. Esse indicador ? independente da distribui??o mensal de P28.
+
+A consulta ? agregada no Backend e escopada pelo professor autenticado. O Frontend n?o pode calcular os valores a partir de `/cobrancas` paginado nem buscar todas as p?ginas. O contrato definitivo est? em `docs/api/openapi.yaml` (`GET /cobrancas/resumo`, schema `CobrancaResumoMensal`). ?ndice composto s? deve ser adicionado com evid?ncia de consulta/plano de execu??o; n?o criar ?ndice especulativo.
 
 ## 6. Validações e erros
 

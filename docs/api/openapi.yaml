@@ -943,6 +943,33 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /cobrancas/resumo:
+    get:
+      tags: [Financeiro]
+      summary: Consultar resumo financeiro mensal
+      description: >-
+        Retorna agregados financeiros do professor autenticado para o mês de referência (YYYY-MM, America/Sao_Paulo).
+        totalRecebido soma cobranças com status PAGO cuja dataPagamento esteja no mês solicitado.
+        distribuicaoVencimento considera cobranças cujo vencimentoEm esteja no mês solicitado e classifica pela situação atual:
+        PAGO, PENDENTE ou EM_ATRASO (derivada quando status=PENDENTE e vencimentoEm anterior à data atual em America/Sao_Paulo).
+        Cobranças CANCELADO são excluídas do totalRecebido e da distribuicaoVencimento.
+        quantidadeCobrancasEmAtraso informa todas as cobranças atualmente em atraso do professor, sem limitar pelo mês solicitado.
+        Em mês sem registros aplicáveis, os valores retornam zerados.
+      operationId: getCobrancaResumoMensal
+      parameters:
+        - name: mes
+          in: query
+          required: true
+          description: Mês de referência no formato YYYY-MM (America/Sao_Paulo).
+          schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Resumo financeiro mensal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CobrancaResumoMensal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /cobrancas/{cobrancaId}:
     parameters:
       - name: cobrancaId
@@ -1449,6 +1476,47 @@ components:
         situacao: { type: string, enum: [PENDENTE, EM_ATRASO, PAGO, CANCELADO] }
         recebidoEm: { type: [string, 'null'], format: date }
         formaPagamento: { type: [string, 'null'], maxLength: 30 }
+    CobrancaResumoMensal:
+      type: object
+      additionalProperties: false
+      required: [mes, totalRecebido, distribuicaoVencimento, quantidadeCobrancasEmAtraso]
+      properties:
+        mes:
+          type: string
+          pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+          description: Mês de referência no formato YYYY-MM (America/Sao_Paulo).
+        totalRecebido:
+          type: number
+          minimum: 0
+          description: Soma dos valores de cobranças PAGO cuja dataPagamento esteja dentro do mês solicitado.
+        distribuicaoVencimento:
+          $ref: '#/components/schemas/CobrancaResumoDistribuicaoVencimento'
+        quantidadeCobrancasEmAtraso:
+          type: integer
+          minimum: 0
+          description: Quantidade total de cobranças atualmente em atraso do professor, sem limitar pelo mês solicitado.
+    CobrancaResumoDistribuicaoVencimento:
+      type: object
+      additionalProperties: false
+      required: [pago, pendente, emAtraso]
+      description: >-
+        Distribuição das cobranças cujo vencimentoEm esteja no mês solicitado, por situação atual.
+        Exclui cobranças CANCELADO. EM_ATRASO é derivada quando status=PENDENTE e vencimentoEm é anterior à data atual em America/Sao_Paulo.
+      properties:
+        pago: { $ref: '#/components/schemas/CobrancaResumoSituacaoValor' }
+        pendente: { $ref: '#/components/schemas/CobrancaResumoSituacaoValor' }
+        emAtraso: { $ref: '#/components/schemas/CobrancaResumoSituacaoValor' }
+    CobrancaResumoSituacaoValor:
+      type: object
+      additionalProperties: false
+      required: [quantidade, valorTotal]
+      properties:
+        quantidade:
+          type: integer
+          minimum: 0
+        valorTotal:
+          type: number
+          minimum: 0
     PublicPage:
       type: object
       description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente. Quando mostrarValores=false, as modalidades retornam valor e valorAtualizadoEm como null. Não expõe propriedades exclusivamente administrativas.

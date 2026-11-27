@@ -187,4 +187,51 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
             @Param("periodoInicio") LocalDate periodoInicio,
             @Param("periodoFim") LocalDate periodoFim,
             @Param("status") String status);
+
+    @Query("""
+            select sum(c.valor) from Cobranca c
+            where c.professorId = :professorId
+              and c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PAGO
+              and c.dataPagamento >= :inicioMes and c.dataPagamento <= :fimMes
+            """)
+    BigDecimal somarRecebidoPorMes(@Param("professorId") UUID professorId,
+            @Param("inicioMes") LocalDate inicioMes,
+            @Param("fimMes") LocalDate fimMes);
+
+    @Query(value = """
+            SELECT
+                COALESCE(SUM(CASE WHEN status = 'pago' THEN 1 ELSE 0 END), 0) AS pagoQuantidade,
+                COALESCE(SUM(CASE WHEN status = 'pago' THEN valor ELSE 0 END), 0) AS pagoValorTotal,
+                COALESCE(SUM(CASE WHEN status = 'pendente' AND vencimento_em >= :hoje THEN 1 ELSE 0 END), 0) AS pendenteQuantidade,
+                COALESCE(SUM(CASE WHEN status = 'pendente' AND vencimento_em >= :hoje THEN valor ELSE 0 END), 0) AS pendenteValorTotal,
+                COALESCE(SUM(CASE WHEN status = 'pendente' AND vencimento_em < :hoje THEN 1 ELSE 0 END), 0) AS emAtrasoQuantidade,
+                COALESCE(SUM(CASE WHEN status = 'pendente' AND vencimento_em < :hoje THEN valor ELSE 0 END), 0) AS emAtrasoValorTotal
+            FROM pagamento
+            WHERE professor_id = :professorId
+              AND vencimento_em >= :inicioMes
+              AND vencimento_em <= :fimMes
+              AND status <> 'cancelado'
+            """, nativeQuery = true)
+    ResumoDistribuicaoVencimentoProjection resumirDistribuicaoVencimentoPorMes(
+            @Param("professorId") UUID professorId,
+            @Param("inicioMes") LocalDate inicioMes,
+            @Param("fimMes") LocalDate fimMes,
+            @Param("hoje") LocalDate hoje);
+
+    @Query("""
+            select count(c) from Cobranca c
+            where c.professorId = :professorId
+              and c.status = br.com.compasso.financeiro.entity.CobrancaStatus.PENDENTE
+              and c.vencimentoEm < :hoje
+            """)
+    long contarEmAtrasoAtuais(@Param("professorId") UUID professorId, @Param("hoje") LocalDate hoje);
+
+    interface ResumoDistribuicaoVencimentoProjection {
+        long getPagoQuantidade();
+        BigDecimal getPagoValorTotal();
+        long getPendenteQuantidade();
+        BigDecimal getPendenteValorTotal();
+        long getEmAtrasoQuantidade();
+        BigDecimal getEmAtrasoValorTotal();
+    }
 }

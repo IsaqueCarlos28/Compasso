@@ -33,6 +33,7 @@ import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
 import br.com.compasso.financeiro.dto.CobrancaCsv;
 import br.com.compasso.financeiro.dto.CobrancaExportacaoDados;
 import br.com.compasso.financeiro.dto.CobrancaResponse;
+import br.com.compasso.financeiro.dto.CobrancaResumoMensalResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
 import br.com.compasso.financeiro.dto.PlanoPagamentoExportacaoDados;
 import br.com.compasso.financeiro.dto.PlanoPatchRequest;
@@ -274,6 +275,41 @@ public class FinanceiroService implements GeracaoCobrancaService {
         Page<Cobranca> pagina = cobrancaRepository.findAll(filtro, pageable);
 
         return PageResponse.de(pagina, c -> CobrancaResponse.de(c, clock));
+    }
+
+    @Transactional(readOnly = true)
+    public CobrancaResumoMensalResponse resumirMes(UUID usuarioId, String mes) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        LocalDate[] periodo = mesDo(mes);
+        LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
+
+        BigDecimal totalRecebido = cobrancaRepository.somarRecebidoPorMes(
+                professor.getId(), periodo[0], periodo[1]);
+        if (totalRecebido == null) {
+            totalRecebido = BigDecimal.ZERO;
+        }
+
+        CobrancaRepository.ResumoDistribuicaoVencimentoProjection distribuicao =
+                cobrancaRepository.resumirDistribuicaoVencimentoPorMes(
+                        professor.getId(), periodo[0], periodo[1], hoje);
+
+        long quantidadeCobrancasEmAtraso = cobrancaRepository.contarEmAtrasoAtuais(professor.getId(), hoje);
+
+        CobrancaResumoMensalResponse.DistribuicaoVencimentoResumo distribuicaoVencimento =
+                new CobrancaResumoMensalResponse.DistribuicaoVencimentoResumo(
+                        situacaoResumo(distribuicao == null ? 0 : distribuicao.getPagoQuantidade(),
+                                distribuicao == null ? null : distribuicao.getPagoValorTotal()),
+                        situacaoResumo(distribuicao == null ? 0 : distribuicao.getPendenteQuantidade(),
+                                distribuicao == null ? null : distribuicao.getPendenteValorTotal()),
+                        situacaoResumo(distribuicao == null ? 0 : distribuicao.getEmAtrasoQuantidade(),
+                                distribuicao == null ? null : distribuicao.getEmAtrasoValorTotal()));
+
+        return new CobrancaResumoMensalResponse(mes, totalRecebido, distribuicaoVencimento, quantidadeCobrancasEmAtraso);
+    }
+
+    private CobrancaResumoMensalResponse.SituacaoQuantidadeValor situacaoResumo(long quantidade, BigDecimal valorTotal) {
+        return new CobrancaResumoMensalResponse.SituacaoQuantidadeValor(
+                quantidade, valorTotal == null ? BigDecimal.ZERO : valorTotal);
     }
 
     /**
