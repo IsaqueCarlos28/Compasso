@@ -100,6 +100,8 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmingCloseId, setConfirmingCloseId] = useState<string | null>(null)
+  const closeDialogRef = useRef<HTMLDivElement | null>(null)
+  const closeTriggerRef = useRef<HTMLButtonElement | null>(null)
   const mountedRef = useRef(true)
   const alunoIdRef = useRef(alunoId)
 
@@ -114,8 +116,23 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
     }
   }, [])
 
+  useEffect(() => {
+    if (confirmingCloseId) {
+      closeDialogRef.current?.focus()
+    }
+  }, [confirmingCloseId])
+
   function isStale(actionAlunoId: string): boolean {
     return !mountedRef.current || alunoIdRef.current !== actionAlunoId
+  }
+
+  function restoreCloseFocus() {
+    const trigger = closeTriggerRef.current
+    if (trigger && trigger.isConnected) {
+      trigger.focus()
+      return
+    }
+    document.getElementById('aluno-planos-section')?.focus()
   }
 
   const activePlano = planos?.find((p) => p.status === 'ATIVO') ?? null
@@ -158,26 +175,28 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
     }
   }
 
-  async function handleClose(plano: PlanoApi) {
+  async function handleClose(plano: PlanoApi): Promise<boolean> {
     const actionAlunoId = alunoId
     setIsSubmitting(true)
     setActionError(null)
     try {
       await closePlano(plano.id)
-      if (isStale(actionAlunoId)) return
+      if (isStale(actionAlunoId)) return false
       setConfirmingCloseId(null)
       setNotice('Plano encerrado com sucesso.')
       refetch()
+      return true
     } catch (err) {
-      if (isStale(actionAlunoId)) return
+      if (isStale(actionAlunoId)) return false
       setActionError(getApiErrorMessage(err, 'Não foi possível encerrar o plano.'))
+      return false
     } finally {
       if (!isStale(actionAlunoId)) setIsSubmitting(false)
     }
   }
 
   return (
-    <div className="space-y-4">
+    <div id="aluno-planos-section" tabIndex={-1} className="space-y-4 focus:outline-none">
       {notice ? <Notice variant="success" live="polite">{notice}</Notice> : null}
       {actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
 
@@ -213,17 +232,60 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
                   {plano.status === 'ATIVO' && mode === 'idle' ? (
                     <div className="flex gap-2">
                       <Button variant="secondary" onClick={() => { setEditing(plano); setMode('edit'); setActionError(null); setNotice(null); setConfirmingCloseId(null) }}>Editar</Button>
-                      <Button variant="danger" onClick={() => { setConfirmingCloseId(plano.id); setActionError(null); setNotice(null) }} disabled={isSubmitting}>Encerrar</Button>
+                      <Button
+                        variant="danger"
+                        onClick={(e) => {
+                          closeTriggerRef.current = e.currentTarget
+                          setConfirmingCloseId(plano.id)
+                          setActionError(null)
+                          setNotice(null)
+                        }}
+                        disabled={isSubmitting}
+                      >
+                        Encerrar
+                      </Button>
                     </div>
                   ) : null}
                 </div>
-                {confirmingCloseId === plano.id && mode === 'idle' ? (
-                  <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-2,var(--surface))] p-4" role="alertdialog" aria-labelledby={`confirm-close-title-${plano.id}`} aria-describedby={`confirm-close-desc-${plano.id}`}>
+                                {confirmingCloseId === plano.id && mode === 'idle' ? (
+                  <div
+                    ref={closeDialogRef}
+                    tabIndex={-1}
+                    className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-2,var(--surface))] p-4 focus:outline-none"
+                    role="alertdialog"
+                    aria-modal="false"
+                    aria-labelledby={`confirm-close-title-${plano.id}`}
+                    aria-describedby={`confirm-close-desc-${plano.id}`}
+                  >
                     <p id={`confirm-close-title-${plano.id}`} className="font-semibold text-[var(--ink)]">Confirmar encerramento</p>
                     <p id={`confirm-close-desc-${plano.id}`} className="mt-1 text-sm text-[var(--muted)]">Encerrar este plano? O plano encerrado será mantido no histórico.</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <Button variant="danger" onClick={() => void handleClose(plano)} loading={isSubmitting}>Confirmar encerramento</Button>
-                      <Button variant="secondary" onClick={() => setConfirmingCloseId(null)} disabled={isSubmitting}>Cancelar</Button>
+                      <Button
+                        variant="danger"
+                        onClick={() => {
+                          void handleClose(plano).then((ok) => {
+                            if (!mountedRef.current) return
+                            if (ok) {
+                              document.getElementById('aluno-planos-section')?.focus()
+                            } else {
+                              closeDialogRef.current?.focus()
+                            }
+                          })
+                        }}
+                        loading={isSubmitting}
+                      >
+                        Confirmar encerramento
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setConfirmingCloseId(null)
+                          restoreCloseFocus()
+                        }}
+                        disabled={isSubmitting}
+                      >
+                        Cancelar
+                      </Button>
                     </div>
                   </div>
                 ) : null}

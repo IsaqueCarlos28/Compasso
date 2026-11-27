@@ -125,7 +125,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     expect(await screen.findByText('Plano não pode ser alterado após primeira cobrança.')).toBeInTheDocument()
   })
 
-  it('encerra plano com confirmação acessível', async () => {
+  it('encerra plano com confirmação acessível e gerencia foco', async () => {
     const user = userEvent.setup()
     let closed = false
     const planos = [{ id: 'p1', periodicidade: 'MENSAL', valor: 100, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
@@ -142,12 +142,26 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     renderDetail()
     await screen.findByText('Ana Souza')
     await user.click(screen.getByRole('tab', { name: 'Planos' }))
-    await user.click(await screen.findByRole('button', { name: 'Encerrar' }))
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    const encerrarBtn = await screen.findByRole('button', { name: 'Encerrar' })
+    await user.click(encerrarBtn)
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveAttribute('aria-labelledby')
+    expect(dialog).toHaveAttribute('aria-describedby')
+    await waitFor(() => expect(dialog).toHaveFocus())
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Encerrar' })).toHaveFocus())
+
+    await user.click(screen.getByRole('button', { name: 'Encerrar' }))
+    await screen.findByRole('alertdialog')
     await user.click(screen.getByRole('button', { name: 'Confirmar encerramento' }))
 
     expect(await screen.findByText('Plano encerrado com sucesso.')).toBeInTheDocument()
     expect(closed).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Encerrar' })).not.toBeInTheDocument()
+    await waitFor(() => expect(document.getElementById('aluno-planos-section')).toHaveFocus())
   })
 
   it('traduz situação EM_ATRASO na lista de cobranças', async () => {
