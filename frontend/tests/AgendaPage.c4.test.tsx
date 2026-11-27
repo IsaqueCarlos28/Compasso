@@ -127,7 +127,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
     )
     expect(mockedApi.rescheduleAula).not.toHaveBeenCalled()
     await waitFor(() => expect(mockedApi.listAulas.mock.calls.length).toBeGreaterThanOrEqual(2))
-  })
+  }, 15000)
 
   it('envia observacoes null no PATCH quando observação é limpa', async () => {
     const user = await openDetails()

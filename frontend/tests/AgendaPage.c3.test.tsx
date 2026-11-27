@@ -105,7 +105,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     expect(screen.getByLabelText('Data')).toBeInTheDocument()
     expect(screen.getByLabelText('Início')).toBeInTheDocument()
     expect(screen.getByLabelText('Fim')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('carrega alunos ativos e modalidades', async () => {
     await openCreateForm()

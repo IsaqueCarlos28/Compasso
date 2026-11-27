@@ -9,6 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
     css: true,
+    unstubGlobals: true,
     coverage: { reporter: ['text', 'html'] },
   },
 })
