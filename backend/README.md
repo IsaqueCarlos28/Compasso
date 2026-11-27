@@ -124,7 +124,8 @@ A raiz do repositório contém Compose para executar o Backend publicado (GHCR) 
 
 - Docker Desktop (ou Docker Engine) com Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`). Verifique: `docker compose version`.
 - Arquivo local `backend/.env` preenchido com as variáveis de runtime descritas acima. O Compose não lê `.env.enc`; não versione nem compartilhe o arquivo em texto puro.
-- Variável `BACKEND_IMAGE_TAG` com a tag `sha-<commit>` validada pelo Backend CI (ex.: `sha-0123...`). Defina no shell ou em `.env` na raiz do repositório (veja `.env.example`). **Não use tag mutável `:main`.**
+- Variável `BACKEND_IMAGE_DIGEST` com o digest `sha256:<64hex>` do artefato publicado pelo Backend CD. Defina no shell ou em `.env` na raiz do repositório (veja `.env.example`). **Não use tag mutável `:main`.**
+- Opcional para rastreabilidade: `BACKEND_IMAGE_TAG=sha-<40hex>` (commit de origem). Valide o formato antes do Compose: `pwsh -File scripts/validate-backend-image-ref.ps1` (PowerShell) ou `bash scripts/validate-backend-image-ref.sh` (shell Unix).
 - Acesso de leitura ao pacote GHCR. Como o pacote exige autenticação no ambiente validado, faça login uma vez:
 
 ```powershell
@@ -135,10 +136,11 @@ Quando solicitado, informe um Personal Access Token (classic) com escopo `read:p
 
 ### Iniciar e acompanhar (backend-only)
 
-Execute na raiz do repositório (substitua `<commit>` pelo SHA validado):
+Execute na raiz do repositório (substitua `<digest>` pelo digest publicado pelo Backend CD):
 
 ```powershell
-$env:BACKEND_IMAGE_TAG="sha-<commit>"
+$env:BACKEND_IMAGE_DIGEST="sha256:<64hex>"
+pwsh -File scripts/validate-backend-image-ref.ps1
 docker compose pull backend
 docker compose up -d
 docker compose ps
@@ -156,7 +158,8 @@ docker compose down
 ### Full-stack local (Fase 3, branch de infraestrutura)
 
 ```powershell
-$env:BACKEND_IMAGE_TAG="sha-<commit>"
+$env:BACKEND_IMAGE_DIGEST="sha256:<64hex>"
+pwsh -File scripts/validate-backend-image-ref.ps1
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack ps
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
@@ -166,7 +169,7 @@ O frontend fica em `http://localhost:8080` e encaminha `/api/*` ao backend pela 
 
 Esse Compose não cria nem remove banco de dados, não possui volumes e não executa migrations. O Backend conecta ao banco indicado por `DB_URL` no arquivo `backend/.env`. Não use credenciais de produção.
 
-A imagem do backend é referenciada por tag SHA imutável por convenção operacional (`sha-<commit>`), publicada pelo Backend CD após CI verde. Para atualizar, defina `BACKEND_IMAGE_TAG` para o novo SHA validado e execute `docker compose pull backend` antes de recriar o container. O digest do artefato publicado deve ser registrado como identificador imutável.
+A imagem do backend é referenciada operacionalmente pelo digest imutável `sha256:<digest>` publicado pelo Backend CD. A tag `sha-<commit>` é rastreável (identifica o commit de origem), mas a imutabilidade efetiva da tag depende de política do registry. Para atualizar, defina `BACKEND_IMAGE_DIGEST` para o novo digest publicado, valide com `scripts/validate-backend-image-ref.*` e execute `docker compose pull backend` antes de recriar o container.
 
 ## Health check
 

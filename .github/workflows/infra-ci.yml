@@ -8,6 +8,8 @@ on:
       - "frontend/**"
       - "compose.yaml"
       - "compose.fullstack.yaml"
+      - ".env.example"
+      - "scripts/**"
       - ".github/workflows/**"
   push:
     branches: [main]
@@ -16,6 +18,8 @@ on:
       - "frontend/**"
       - "compose.yaml"
       - "compose.fullstack.yaml"
+      - ".env.example"
+      - "scripts/**"
       - ".github/workflows/**"
   workflow_dispatch:
 
@@ -82,11 +86,15 @@ jobs:
     name: Validate Docker Compose configs
     runs-on: ubuntu-latest
     env:
-      # Placeholder for structural compose validation only; not a published image reference.
+      # Placeholders for structural compose validation only; not published image references.
+      BACKEND_IMAGE_DIGEST: sha256:0000000000000000000000000000000000000000000000000000000000000000
       BACKEND_IMAGE_TAG: sha-0000000000000000000000000000000000000000
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Validate backend image reference format
+        run: bash scripts/validate-backend-image-ref.sh
 
       - name: Show Docker Compose version
         run: docker compose version

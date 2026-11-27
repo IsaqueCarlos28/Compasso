@@ -1,8 +1,9 @@
 services:
   backend:
-    # Referência explícita por SHA validado. Não usa tag mutável :main.
-    # Exemplo: BACKEND_IMAGE_TAG=sha-<commit> docker compose -f compose.yaml config --quiet
-    image: ghcr.io/isaquecarlos28/compasso-backend:${BACKEND_IMAGE_TAG:?Defina BACKEND_IMAGE_TAG=sha-<commit> (imagem validada pelo Backend CI). Consulte docs/development/DEPLOYMENT-DOCKER-CD.md}
+    # Referência operacional por digest imutável. Não usa tag mutável :main.
+    # Exemplo: BACKEND_IMAGE_DIGEST=sha256:<64hex> docker compose -f compose.yaml config --quiet
+    # Rastreabilidade: a tag sha-<commit> identifica o commit de origem; o digest identifica o artefato.
+    image: ghcr.io/isaquecarlos28/compasso-backend@${BACKEND_IMAGE_DIGEST:?Defina BACKEND_IMAGE_DIGEST=sha256:<digest> (digest do artefato publicado pelo Backend CD). Consulte docs/development/DEPLOYMENT-DOCKER-CD.md}
     env_file:
       - ./backend/.env
     environment:

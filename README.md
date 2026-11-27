@@ -71,7 +71,7 @@ A aplicação utiliza React 19, TypeScript, Vite e Tailwind CSS, com TypeScript 
 ### Infraestrutura
 
 - **Docker Backend:** Dockerfile multi-stage e `.dockerignore`, PR #50; build e execução local validados.
-- **GHCR / Backend CD:** PR #52 (evoluído na Fase 4); publicação da imagem `ghcr.io/isaquecarlos28/compasso-backend` com tag rastreável `sha-<commit>` (sem tag mutável `:main`), condicionada ao Backend CI verde para o mesmo SHA.
+- **GHCR / Backend CD:** PR #52 (evoluído na Fase 4); publicação da imagem `ghcr.io/isaquecarlos28/compasso-backend` por tag rastreável `sha-<commit>` e digest `sha256:<digest>` imutável do artefato (sem tag mutável `:main`), condicionada ao Backend CI verde para o mesmo SHA.
 - **Docker Compose inicial:** PR #54; Backend + Supabase externo, sem Frontend, PostgreSQL local ou migrations automáticas; validação local registrada.
 - **Preparação Backend para Render:** PR #64; cookies configuráveis para HTTPS, forwarded headers e graceful shutdown. Não representa criação de serviço nem deploy.
 - **Próximas fases de infraestrutura:** Docker Frontend, Compose full-stack, consolidação de CI/CD e preparação de configurações Render/Vercel/Supabase. O plano atual termina na Fase 5 e **não autoriza deploy hospedado**.
@@ -97,9 +97,11 @@ Consulte [docs/development/IMPLEMENTATION-STATUS.md](docs/development/IMPLEMENTA
 ## Próximas entregas técnicas
 
 1. Prosseguir com a Frente B (Alunos e Financeiro), mantendo integração real com Backend para etapa posterior conforme o plano do Frontend.
-2. Executar em paralelo as Fases 1–5 do [plano de infraestrutura](docs/development/DEPLOYMENT-DOCKER-CD.md).
+2. Revisar/validar no GitHub Actions os workflows da Fase 4 na branch `docs/infrastructure-preparation-phases-1-5` (Infra CI, Backend CI, gate de Backend CD) e comprovar configurações externas pendentes (proteção de branch/tags GHCR) antes de encerrar a Fase 4.
 3. Concluir correções e regressão funcional/E2E, segurança e acessibilidade do sistema integrado.
-4. Planejar separadamente a futura implantação hospedada, com aprovação explícita, smoke tests e rollback documentados.
+4. Planejar separadamente a Fase 5 (preparação Render/Vercel/Supabase) e futura implantação hospedada, com aprovação explícita, smoke tests e rollback documentados. Sem deploy nesta rodada.
+
+**Estado de infraestrutura (branch `docs/infrastructure-preparation-phases-1-5`, não integrada à `main`):** Docker Frontend, Compose full-stack, CI/CD com validação de infra e publicação Backend por `sha-<commit>` + digest implementados e validados localmente; validação real no GitHub Actions pendente. Na `main`, permanecem válidas as entregas já integradas (Backend Docker, GHCR, Compose backend-only, preparação Render PR #64).
 
 Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional.
 

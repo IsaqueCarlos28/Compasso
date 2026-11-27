@@ -43,7 +43,8 @@ Ele executa validações de infraestrutura sem publicar artefatos:
 1. **Lint workflows:** `actionlint` (versão fixada por digest) sobre `.github/workflows/*.yml`, sem credenciais.
 2. **Build Docker Backend:** `docker build` do `backend/Dockerfile` (sem push, sem GHCR, sem testes pulados no CI porque o Backend CI executa `./mvnw verify` separadamente; o Dockerfile mantém `-DskipTests` apenas no empacotamento da imagem).
 3. **Build Docker Frontend:** `docker build` do `frontend/Dockerfile` (sem push, sem GHCR, sem secrets `VITE_*`).
-4. **Validação Compose:** `docker compose config --quiet` para `compose.yaml` e para `compose.yaml + compose.fullstack.yaml --profile fullstack`, usando `backend/.env.example` como placeholder seguro quando `backend/.env` não existe. A validação não inicia containers, não executa migrations e não conecta ao Supabase.
+4. **Validação referência de imagem:** `scripts/validate-backend-image-ref.sh` com placeholders sintáticos seguros (`BACKEND_IMAGE_DIGEST/TAG`).
+5. **Validação Compose:** `docker compose config --quiet` para `compose.yaml` e para `compose.yaml + compose.fullstack.yaml --profile fullstack`, usando `backend/.env.example` como placeholder seguro quando `backend/.env` não existe. A validação não inicia containers, não executa migrations e não conecta ao Supabase.
 
 ## Backend CD — GHCR
 

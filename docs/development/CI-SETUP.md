@@ -49,17 +49,20 @@ docker build -f frontend/Dockerfile frontend
 
 # Compose validation (placeholders seguros; não cria .env real com segredos)
 cp backend/.env.example backend/.env  # se backend/.env não existir
-export BACKEND_IMAGE_TAG=sha-0000000000000000000000000000000000000000  # placeholder estrutural
+export BACKEND_IMAGE_DIGEST=sha256:0000000000000000000000000000000000000000000000000000000000000000  # placeholder estrutural
+export BACKEND_IMAGE_TAG=sha-0000000000000000000000000000000000000000  # opcional, rastreabilidade
+bash scripts/validate-backend-image-ref.sh
 docker compose -f compose.yaml config --quiet
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
 ```
 
 ## Operação GHCR/Compose (sem publicação nesta tarefa)
 
-- **Imagem confiável:** `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` (tag rastreável; digest do registry é o identificador imutável).
+- **Referência operacional:** `ghcr.io/isaquecarlos28/compasso-backend@sha256:<digest>` (digest imutável do artefato). A tag `sha-<commit>` é rastreável e identifica o commit de origem.
 - **Recuperar digest:** no GitHub Actions, ver o step summary "Backend image published" do job Backend CD; localmente/operacionalmente: `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
-- **Executar Compose:** definir `BACKEND_IMAGE_TAG=sha-<commit>` no shell ou em `.env` na raiz (modelo `.env.example`), depois `docker compose -f compose.yaml up -d` ou o overlay full-stack. Não há fallback para `:main`.
-- **Atualizar versão:** trocar `BACKEND_IMAGE_TAG` para o novo SHA validado, executar `docker compose pull backend` e recriar o container.
+- **Validar referência:** `pwsh -File scripts/validate-backend-image-ref.ps1` ou `bash scripts/validate-backend-image-ref.sh`. Rejeita ausente/vazio/formato inválido/`latest`/`main`.
+- **Executar Compose:** definir `BACKEND_IMAGE_DIGEST=sha256:<64hex>` no shell ou `.env` raiz (modelo `.env.example`), validar, depois `docker compose -f compose.yaml up -d` ou overlay full-stack. Sem fallback para `:main`.
+- **Atualizar versão:** trocar `BACKEND_IMAGE_DIGEST` pelo novo digest publicado, validar, `docker compose pull backend`, recriar container.
 - **Proteção de tag no GHCR:** não configurada/comprovada nesta tarefa; tratar como pendência externa.
 
 ## Limitações conhecidas

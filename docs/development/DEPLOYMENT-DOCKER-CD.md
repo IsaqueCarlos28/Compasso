@@ -57,7 +57,7 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 ### 2.2 Observações e riscos identificados
 
 - A documentação `docs/development/CI-SETUP.md` foi alinhada nesta branch ao estado das PRs #52 e #54; a atualização ainda precisa passar por revisão e merge.
-- **Compose/consumo por SHA (Fase 4, esta branch):** `compose.yaml` exige `BACKEND_IMAGE_TAG=sha-<commit>` (sem fallback para `:main`), tornando a referência explícita e rastreável. `.env.example` na raiz documenta a variável.
+- **Compose/consumo por digest (Fase 4, esta branch):** `compose.yaml` exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (sem fallback para `:main`), referência operacional imutável do artefato. `BACKEND_IMAGE_TAG=sha-<40hex>` é opcional para rastreabilidade. Validação por `scripts/validate-backend-image-ref.*`. `.env.example` na raiz documenta as variáveis.
 - **AUD-INF-01/race (Fase 4, esta branch):** `backend-cd.yml` publica somente `sha-<commit>` (sem tag mutável `:main`), eliminando a dependência de atualizar alias mutável. Publicação somente após Backend CI verde em `workflow_run` de push para `main`, com checkout de `github.event.workflow_run.head_sha`. Sem `workflow_dispatch`.
 - **AUD-INF-02 (Fase 4, esta branch):** `infra-ci.yml` adiciona actionlint (digest fixado), builds Docker de Backend/Frontend (PR/push, sem push GHCR) e validação `docker compose config --quiet` para base e full-stack com placeholders seguros. Paths cobrem `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml` e `.github/workflows/**`; suporta `workflow_dispatch` seguro (sem publicação).
 - A configuração de cookies/forwarded headers da PR #64 é preparatória. Os valores finais dependem de como Vercel encaminhará as chamadas e de quais origens serão efetivamente usadas.
@@ -183,7 +183,7 @@ Supabase PostgreSQL externo (configurado por backend/.env)
 
 - **Rede:** rede padrão do Compose (`compasso-bootstrap_default`), com resolução por DNS de nome de serviço. O backend não publica porta no host no modo full-stack, mas mantém conectividade de saída necessária ao Supabase. Ausência de publicação de porta no host não significa isolamento completo de rede; `internal: true` não foi usado para não prejudicar essa conectividade.
 - **Frontend:** build local `./frontend/Dockerfile`, imagem `compasso-frontend:fullstack-local`, perfil `fullstack`.
-- **Backend:** `ghcr.io/isaquecarlos28/compasso-backend:${BACKEND_IMAGE_TAG}` onde `BACKEND_IMAGE_TAG=sha-<commit>` é obrigatório (sem fallback para `:main`). A tag SHA é rastreável; o digest do registry é o identificador imutável do artefato.
+- **Backend:** `ghcr.io/isaquecarlos28/compasso-backend@${BACKEND_IMAGE_DIGEST}` onde `BACKEND_IMAGE_DIGEST=sha256:<64hex>` é obrigatório (sem fallback para `:main`). Digest = identificador imutável do artefato; tag `sha-<commit>` = rastreabilidade do commit de origem.
 - **Banco:** Supabase externo via `backend/.env`; sem PostgreSQL local, sem volumes, sem migrations automáticas.
 
 #### Modos de execução
@@ -238,7 +238,7 @@ Supabase PostgreSQL externo (configurado por backend/.env)
 - Backend healthcheck depende de `curl` presente na imagem GHCR atual; se a imagem mudar, revisar healthcheck.
 - `CORS_ALLOWED_ORIGINS` no override full-stack é fixado para `http://localhost:8080`; cenários com múltiplas origens locais exigem ajuste consciente.
 - `X-Forwarded-Port` usa `$server_port` (8080 no container); adequado ao mapeamento 8080:8080 documentado.
-- Tag mutável `:main` não é publicada pelo Backend CD nem usada por padrão no Compose; defina `BACKEND_IMAGE_TAG=sha-<commit>` e registre o digest para reprodutibilidade estrita.
+- Tag mutável `:main` não é publicada pelo Backend CD nem usada por padrão no Compose; defina `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (digest publicado) e, opcionalmente, `BACKEND_IMAGE_TAG=sha-<40hex>` para rastreabilidade. Valide com `scripts/validate-backend-image-ref.*`.
 
 ### Fase 4 — Consolidação de CI/CD e artefatos
 
@@ -249,19 +249,19 @@ Supabase PostgreSQL externo (configurado por backend/.env)
 #### Implementação
 
 - **`backend-ci.yml` (preservado):** lint OpenAPI e `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 via Testcontainers. Sem `-DskipTests`.
-- **`infra-ci.yml` (novo):** PR/push `main` para `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.github/workflows/**`, e `workflow_dispatch` para validação manual segura (sem publicação). Jobs: `actionlint` 1.7.7 fixado por digest, build Docker Backend/Frontend (sem push), e `docker compose config --quiet` para base e full-stack com placeholders seguros (`backend/.env.example` + `BACKEND_IMAGE_TAG` placeholder). Não inicia containers, não executa migrations, não conecta ao Supabase.
+- **`infra-ci.yml` (novo):** PR/push `main` para `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.env.example`, `scripts/**`, `.github/workflows/**`, e `workflow_dispatch` para validação manual segura (sem publicação). Jobs: `actionlint` 1.7.7 fixado por digest, build Docker Backend/Frontend (sem push), validação de formato de referência de imagem (`scripts/validate-backend-image-ref.sh`) e `docker compose config --quiet` para base e full-stack com placeholders seguros (`backend/.env.example` + `BACKEND_IMAGE_DIGEST/TAG` fictícios). Não inicia containers, não executa migrations, não conecta ao Supabase.
 - **`backend-cd.yml` (corrigido):** dispara apenas em `workflow_run` do Backend CI (`completed`, `main`, `event=push`, `conclusion=success`), faz checkout do `github.event.workflow_run.head_sha` e publica **somente** `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`. Não publica tag mutável `:main`, eliminando a dependência de atualização de alias mutável e a TOCTOU associada. Registra digest do registry no step summary. Sem `workflow_dispatch`.
 - **`frontend-ci.yml` (preservado):** validações existentes mantidas. Docker Frontend coberto pela Infra CI.
-- **Compose/consumidores:** `compose.yaml` exige `BACKEND_IMAGE_TAG=sha-<commit>` (sem fallback para `:main`); `.env.example` na raiz documenta a variável. READMEs e docs atualizados.
+- **Compose/consumidores:** `compose.yaml` exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (sem fallback para `:main`); `BACKEND_IMAGE_TAG=sha-<40hex>` opcional para rastreabilidade. `scripts/validate-backend-image-ref.*` rejeita valores ausentes/vazios/inválidos. `.env.example` na raiz documenta variáveis. READMEs e docs atualizados.
 - **AUD-INF-08:** `backend/Dockerfile` mantém `-DskipTests` no empacotamento; Backend CI executa testes completos; Infra CI valida build Docker.
 
 #### Rastreabilidade e operação
 
 - **Tag publicada:** `sha-<commit>` (rastreável, identifica commit de origem). Imutabilidade efetiva da tag depende de política do registry configurada/comprovada (pendência externa).
-- **Digest:** identificador imutável do artefato publicado; recuperar no summary do job Backend CD (`Image digest`) ou via `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
-- **Executar Compose com SHA validado:** `BACKEND_IMAGE_TAG=sha-<commit> docker compose -f compose.yaml up -d` (ou definir em `.env` na raiz a partir de `.env.example`).
-- **Atualizar versão:** definir novo `BACKEND_IMAGE_TAG` para SHA validado mais recente, `docker compose pull backend`, recriar container.
-- **Concorrência:** `backend-cd-main`, `cancel-in-progress: false`. Execuções para SHAs diferentes publicam tags diferentes sem sobrescrever; mesma tag SHA pode ser reempurrada (conteúdo esperado idêntico para mesmo SHA). Proteção de tag no GHCR não foi configurada nesta tarefa.
+- **Digest:** `sha256:<digest>` é o identificador imutável do artefato publicado; recuperar no summary do job Backend CD (`Image digest`) ou via `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
+- **Executar Compose (operacional):** `BACKEND_IMAGE_DIGEST=sha256:<64hex> docker compose -f compose.yaml up -d` (ou definir em `.env` na raiz a partir de `.env.example`) após validar com `scripts/validate-backend-image-ref.*`.
+- **Atualizar versão:** definir novo `BACKEND_IMAGE_DIGEST` para o digest publicado, validar, `docker compose pull backend`, recriar container. Opcionalmente registrar `BACKEND_IMAGE_TAG=sha-<40hex>` para rastreabilidade.
+- **Concorrência:** `backend-cd-main`, `cancel-in-progress: false`. Execuções para SHAs diferentes publicam tags diferentes; mesma tag SHA pode ser reempurrada (conteúdo esperado idêntico para mesmo SHA). Proteção de tag no GHCR não foi configurada nesta tarefa.
 
 #### Permissões e segurança
 
