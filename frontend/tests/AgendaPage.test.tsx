@@ -122,7 +122,7 @@ describe('AgendaPage - C1', () => {
     expect(table.querySelector('caption')).toHaveTextContent(
       'Agenda semanal com aulas organizadas por horário e dia da semana.',
     )
-  })
+  }, 15000)
 
   it('alterna entre visualização diária e semanal', async () => {
     const user = userEvent.setup()

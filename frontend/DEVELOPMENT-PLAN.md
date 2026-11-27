@@ -1,14 +1,14 @@
 # Plano de desenvolvimento — Frontend Compasso
 
-> **Status:** planejamento operacional atualizado após a integração da Frente A; Frente B priorizada para implementação.  
-> **Data de referência:** 26/11/2026.  
-> **Estado integrado em 26/11/2026:** Frente A concluída no escopo Frontend pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída no escopo Frontend pelas PRs #36–#40, #59 e #60. A Frente B (Alunos e Financeiro) ainda não foi implementada no Frontend e passa a ser a próxima frente priorizada. A integração real com Backend e a estabilização E2E global permanecem em etapa futura, conforme seção 10. O detalhamento da Frente B está em `FRONTEND-FRENTE-B-PLAN.md`.  
-> **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.  
-> **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.  
+> **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1-B5 + P28) implementada na branch `feature/frontend-frente-b` (PR #68 aberto, sem merge). P28 integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`; correções P28-01/P28-02 aplicadas.
+> **Data de atualização:** 27/11/2026 (rodada corretiva documental).
+> **Validação mais recente (rodada corretiva, SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`):** Vitest 204/204 PASS; Playwright E2E 22/22 PASS; typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; Frontend CI PASS; Infra CI PASS. PR #68 continua aberto e sem merge.
+> **Gates:** Gate 1 aguarda revisão final/aprovação explícita (não declarar estabilidade histórica comprovada apenas pela última execução verde). Gate 2 permanece pendente (integração real com Backend). F-001 continua inconclusiva.
+> **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.
+> **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.
 > **Equipe:** Isaque Carlos, Caue Rodrigues e Lise Hevellin Fliess Chaves.
->
-> Este documento organiza dependências e paralelismo. Não substitui requisitos, regras de negócio, decisões aprovadas, inventário de telas, sitemap, SPECs ou contrato OpenAPI. Não presume que rotas descritas no contrato estejam implementadas no Backend.
 
+> Este documento organiza dependências e paralelismo. Não substitui requisitos, regras de negócio, decisões aprovadas, inventário de telas, sitemap, SPECs ou contrato OpenAPI. Em conflito, prevalecem as fontes de verdade definidas na Seção 1.
 ## 1. Objetivo e fontes de verdade
 
 Decompor a implementação do Frontend em entregas pequenas, testáveis e distribuíveis entre três participantes, permitindo trabalho paralelo sem criar conflitos frequentes nos mesmos arquivos ou antecipar dependências.
@@ -464,7 +464,7 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 | B1 — Núcleo de alunos | B | Planejada; planejamento documental concluído | Auditoria e plano em `FRONTEND-FRENTE-B-PLAN.md` | Aprovar plano e iniciar implementação em branch própria |
 | B2 — Contexto do aluno, histórico e plano | B | Planejada | UX01 P13–P15/P49; RF14/RF25/RF57; SPEC Aluno/Financeiro | Depende de B1 e contratos de Agenda/Financeiro |
 | B3 — Ciclo de vida e privacidade do aluno | B | Planejada | UX01 P17–P19; RF15/RF39/RF40; SPEC Aluno | Implementar prévias, confirmação por senha e efeitos transversais conforme contrato |
-| B4 — Operações financeiras | B | Planejada | UX01 P28–P30/P32/P50; RF22–RF24/RF42/RF58/RF59; SPEC Financeiro | Implementar conforme contrato atual; P28/G01 dependem de agregação futura do Backend |
+| B4 — Operações financeiras | B | Implementada no frontend (P28 integrada ao contrato agregado; P28-01/P28-02 corrigidos) | UX01 P28–P30/P32/P50; RF22–RF24/RF42/RF58/RF59; SPEC Financeiro | Gate 1 não aprovado; Gate 2/integração real pendente; F-001 inconclusiva |
 | C1–C4 — Agenda | C | Concluídas e integradas | PRs #36–#40 | Não reabrir sem evidência |
 | C5 — Analytics | C | Concluída e integrada | PR #59; merge `296c55b2f572ee8b6f66f5000d8ebcdc8011fde5`; RF26–RF29; RF30 M3 | Manter escopo Analytics-only |
 | C6 — QA da Agenda | C | Concluída com ressalvas e integrada | PR #60; merge `0ae7620e123fe40ed87eb166136c72642ff48f68`; correções de foco/Escape; CI integrado | Complementar a11y manual e integração real na estabilização |
@@ -559,7 +559,7 @@ UX01/UX02 definem P21 (Agenda) como a experiência inicial do professor, compost
 
 ## 15. Frente B — Alunos e Financeiro (planejamento documental de 26/11/2026)
 
-> **Estado:** escopo auditado e plano de execução documentado; nenhuma implementação da Frente B foi realizada nesta branch. A Frente B é a próxima frente funcional priorizada. O detalhamento de requisitos, fatias, contratos, dependências e QA está em [FRONTEND-FRENTE-B-PLAN.md](FRONTEND-FRENTE-B-PLAN.md).
+> **Estado atualizado em 27/11/2026:** escopo e implementação B1–B5 presentes na branch `feature/frontend-frente-b`; correções de isolamento A→B e compatibilidade `mountedRef` com `React.StrictMode` aplicadas e validadas localmente sobre base `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04`. A implementação ainda não está integrada à `main`, Gate 1 não foi aprovado e Gate 2 permanece futuro. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
 
 ### 15.1 Diagnóstico confirmado na main após PR #62
 
@@ -584,7 +584,7 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 15.4 Pendências de contrato e alinhamento antes da implementação
 
-- **B-DEC-01 — Decisão confirmada:** P28 exige total recebido pela data efetiva de recebimento e situação das cobranças pelo mês de vencimento. O Backend deverá implementar posteriormente uma rota de consulta agregada e o índice composto necessário no banco. Até essa evolução, o Frontend não deve calcular totais a partir de uma página parcial nem inventar endpoint. B1–B3 podem avançar; P28 e a prévia financeira G01/P21 dependem da disponibilização do contrato agregado.
+- **B-DEC-01 - Decisão confirmada (histórico + estado atual):** P28 exige total recebido pela data efetiva de recebimento e situação das cobranças pelo mês de vencimento. O contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` já está disponível no OpenAPI/main e é consumido pelo frontend. O índice composto permanece não criado e condicionado a evidência de desempenho (`EXPLAIN`), não sendo pré-requisito automático para a integração frontend. Gate 2/validação real permanecem pendentes.
 - **B-DEC-02 — Decisão confirmada:** P32 deve usar confirmação N3, com senha, conforme o contrato atual do OpenAPI (`POST /cobrancas/exportacao`). O OpenAPI está correto; o escopo/documentação de UX do Frontend deve ser alinhado para N3. Não remover a exigência de senha.
 - G01/P21 inclui total recebido no mês e cobranças em atraso na prévia da Agenda. A Frente B fornece os dados do domínio Financeiro; a composição visual ocorre em B5, em coordenação com C e o responsável pelo shell. Esses indicadores continuam pertencendo ao Financeiro, não ao escopo de Analytics/C5.
 - A `AppHomePage` é a estrutura preparatória entregue pela Frente A para a composição da experiência inicial; não é um dashboard independente nem divergência que reabra A. B5 completa a prévia financeira e coordena com C a composição G01/P21, preservando a Agenda como experiência inicial prevista no UX01.
@@ -597,3 +597,16 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 - Responsividade a partir de 320 px, teclado, foco, semântica, mensagens acessíveis e evidências de contraste.
 - Typecheck, lint, testes, build e E2E local documentados; CI verde no SHA da PR.
 - Integração real com Backend explicitamente fora do Gate 1 e reservada ao Gate 2 de estabilização.
+
+### 15.6 Estado da implementação e revisão de QA (27/11/2026)
+
+- **SHAs publicados (histórico + atual):** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`, `0295cb2` (P28 integrada), `96af1cd625d72b70e9cfc12e61c2ae120c428b08` (rodada corretiva P28-01/P28-02, funcional), `2d0b005fda2ac5047c7461b759979e890b25da93` (rodada corretiva documental; somente docs). As correções antes descritas como locais/sem push foram posteriormente publicadas na branch/PR. Consultar `git log`/HEAD para histórico completo.
+- **Implementação:** B1-B5 e P28 presentes na branch `feature/frontend-frente-b` (PR #68 aberto, sem merge). P28 integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`. P28-01/P28-02 corrigidos (atualização de resumo após baixa/cancelamento bem-sucedido; preservação de dados em erro de atualização).
+- **Correções anteriores (histórico):** A→B (`46fe73a`, `b748c52`, `e69181b`), StrictMode/mountedRef (`5b818a2`), reforço de testes (`0b89056`), rodada corretiva (`cdafa07`).
+- **Correções pós-auditoria (histórico; posteriormente publicadas):** F-004 foco/retorno no encerramento de plano (`129d61a`); F-001 hardening Vitest/timeout Agenda (`a7e18c3`); F-002 consolidação PageResponse/cobrança/getApiErrorMessage com reexports (`e4103d2`); F-003 `useCobrancas` com `isLoading/isRefreshing` (`ed5a75c`); F-005 validação UUID filtro aluno (`dc650c9`); F-006 remoção jargão P28 na UI (`af97f4f`).
+- **Validação histórica (rodada `cdafa07`, preservada):** typecheck PASS; lint PASS (2 warnings preexistentes `LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `tests/AgendaPage.test.tsx` 11 PASS; `tests/guards.test.tsx` 5 PASS; ambos juntos 16 PASS; repetições isoladas guards 3x5/5 e AgendaPage 3x11/11; `test:run` completa 25 arquivos/181 passed/1 failed (`guards.test.tsx` pending-acceptance renderizou `/app` Visão geral; rerun isolado 5/5 PASS); build PASS; E2E 22 PASS.
+- **Validação corretiva mais recente (SHA funcional `96af1cd625d72b70e9cfc12e61c2ae120c428b08`, publicada):** typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; testes direcionados financeiros 31/31 PASS (`useCobrancaResumo`, `financeiro-api`, `financeiro-b4`); `npm run test:run` 27 arquivos/204/204 PASS; `npx playwright test e2e/financeiro.spec.ts --reporter=list` 3/3 PASS; `npm run test:e2e -- --reporter=list` 22/22 PASS; Frontend CI PASS; Infra CI PASS (mesmo SHA). O commit documental `2d0b005` não teve CI própria evidenciada; não afirmar CI aprovada nesse SHA.
+- **F-001:** causa raiz não reproduzida; falha intermitente anterior permanece registrada/inconclusiva. Não mascarar com retries/sleeps/skips/timeout global.
+- **Gate 1 (frontend com mocks/fixtures):** NÃO aprovado. Aguarda revisão final/aprovação explícita. CI Frontend/Infra aprovadas no SHA funcional `96af1cd`; commit documental `2d0b005` sem evidência de CI própria.
+- **Gate 2 (integração real Backend):** NÃO iniciado/pendente. Sessão, CSRF, CORS, HTTPS e isolamento por professor ainda precisam de validação integrada.
+- **P28:** implementada no frontend, integrada ao contrato agregado, testada com mocks/fixtures fiéis ao OpenAPI. P28-01/P28-02 corrigidos. Sem validação contra Backend real.

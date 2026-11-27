@@ -20,3 +20,31 @@ export interface ApiError extends Error {
   status: number
   problem: ProblemDetails | null
 }
+
+export interface PageResponse<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  first: boolean
+  last: boolean
+}
+
+export type StatusCobranca = 'PENDENTE' | 'PAGO' | 'CANCELADO'
+export type SituacaoCobranca = 'PENDENTE' | 'EM_ATRASO' | 'PAGO' | 'CANCELADO'
+
+export interface CobrancaApi {
+  id: string
+  alunoId: string
+  planoId: string
+  aulaId: string | null
+  valor: number
+  periodoInicio: string | null
+  periodoFim: string | null
+  vencimentoEm: string
+  status: StatusCobranca
+  situacao?: SituacaoCobranca
+  recebidoEm: string | null
+  formaPagamento: string | null
+}

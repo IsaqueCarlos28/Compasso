@@ -6,6 +6,8 @@ import { useSession } from '../providers/sessionContext'
 const NAV_ITEMS: AdminNavItem[] = [
   { id: 'visao-geral', label: 'Visão geral', to: '/app' },
   { id: 'agenda', label: 'Agenda', to: '/agenda' },
+  { id: 'alunos', label: 'Alunos', to: '/app/alunos' },
+  { id: 'financeiro', label: 'Financeiro', to: '/app/financeiro' },
   { id: 'perfil', label: 'Perfil', to: '/app/perfil' },
   { id: 'pagina-publica', label: 'Página pública', to: '/app/pagina-publica' },
   { id: 'conta', label: 'Conta', to: '/app/conta' },
@@ -19,6 +21,18 @@ const TITLES: Record<string, { title: string; subtitle?: string }> = {
   '/agenda': {
     title: 'Agenda',
     subtitle: 'Consulte e organize suas aulas e indicadores.',
+  },
+  '/app/alunos': {
+    title: 'Alunos',
+    subtitle: 'Consulte, cadastre e acompanhe seus alunos.',
+  },
+  '/app/alunos/novo': {
+    title: 'Cadastrar aluno',
+    subtitle: 'Registre os dados cadastrais do aluno.',
+  },
+  '/app/financeiro': {
+    title: 'Financeiro',
+    subtitle: 'Consulte cobranças, registre baixas, cancele pendências e exporte o CSV mensal.',
   },
   '/app/perfil': {
     title: 'Perfil do professor',
@@ -42,10 +56,13 @@ export function AppLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { logout, user } = useSession()
-  const header = TITLES[location.pathname] ?? {
-    title: 'Área administrativa',
-    subtitle: 'Compasso',
-  }
+  const header = TITLES[location.pathname] ??
+    (location.pathname.startsWith('/app/alunos/')
+      ? { title: 'Ficha do aluno', subtitle: 'Consulte e atualize os dados do aluno.' }
+      : {
+          title: 'Área administrativa',
+          subtitle: 'Compasso',
+        })
 
   async function handleLogout() {
     await logout()
