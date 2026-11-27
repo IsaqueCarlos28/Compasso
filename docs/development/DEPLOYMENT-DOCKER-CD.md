@@ -180,7 +180,7 @@ Preparar matriz de variáveis e origem dos valores:
 | `EMAIL_PROVIDER` | Configuração | `noop` apenas em testes; envio real exige provedor aprovado e configuração válida. |
 | `EMAIL_FROM` / `RESEND_API_KEY` | Remetente e secret, se Resend for adotado | Entrega real depende de domínio/remetente verificados e credenciais. |
 | `APP_PUBLIC_URL` | Origem pública HTTPS do Frontend | Usada em links enviados por e-mail; preencher somente quando a origem estiver definida. |
-| `CORS_ALLOWED_ORIGINS` | Lista explícita de origens canônicas | Com proxy same-origin pode não ser necessário CORS do navegador para o fluxo normal; não usar wildcard com credenciais. |
+| `CORS_ALLOWED_ORIGINS` | Lista explícita de origens canônicas | Mesmo com proxy same-origin no navegador, confirmar se o proxy encaminha o header `Origin`: o filtro CORS do Backend ainda pode validar/rejeitar a origem encaminhada. Não presumir que CORS é dispensável; não usar wildcard com credenciais. |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`, sujeito à validação do proxy | Preparação já introduzida pela PR #64. |
 | `SESSION_COOKIE_SECURE` | `true` em HTTPS | Preparação já introduzida pela PR #64. |
 | `SESSION_COOKIE_SAME_SITE` | `lax` como hipótese para same-origin | Confirmar com proxy real e testes; não adotar `None` sem necessidade. |
