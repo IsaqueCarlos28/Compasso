@@ -152,7 +152,10 @@ export function AlunoForm(props: AlunoFormProps) {
     await props.onSubmit(payload)
   }
 
-  const fieldErrors = { ...localErrors, ...serverFieldErrors }
+  const fieldErrors: FieldErrors = { ...serverFieldErrors }
+  for (const [key, value] of Object.entries(localErrors) as Array<[keyof FieldErrors, string | undefined]>) {
+    if (value) fieldErrors[key] = value
+  }
 
   return (
     <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)} noValidate>
@@ -209,9 +212,10 @@ export function AlunoForm(props: AlunoFormProps) {
           value={observacoes}
           onChange={(e) => setObservacoes(e.target.value)}
           aria-invalid={fieldErrors.observacoes ? 'true' : undefined}
+          aria-describedby={fieldErrors.observacoes ? 'aluno-observacoes-error' : undefined}
         />
         {fieldErrors.observacoes ? (
-          <p className="error-text" role="status">
+          <p id="aluno-observacoes-error" className="error-text" role="status">
             {fieldErrors.observacoes}
           </p>
         ) : null}
