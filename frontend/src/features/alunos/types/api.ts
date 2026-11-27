@@ -53,3 +53,62 @@ export interface ListAlunosParams {
   nome?: string
   ativo?: boolean
 }
+
+export type StatusAula = 'AGENDADA' | 'DADA' | 'FALTA' | 'CANCELADA'
+
+export interface AulaHistoricoApi {
+  id: string
+  alunoId: string
+  modalidadeId: string
+  inicioEm: string
+  fimEm: string
+  status: StatusAula
+  observacoes?: string | null
+}
+
+export type PeriodicidadePlano = 'MENSAL' | 'POR_AULA'
+export type StatusPlano = 'ATIVO' | 'ENCERRADO'
+
+export interface PlanoApi {
+  id: string
+  periodicidade: PeriodicidadePlano
+  valor: number
+  inicioEm: string
+  diaVencimento: number | null
+  prazoVencimentoDias: number | null
+  status: StatusPlano
+  encerradoEm: string | null
+}
+
+export interface PlanoCreateApi {
+  periodicidade: PeriodicidadePlano
+  valor: number
+  inicioEm: string
+  diaVencimento?: number | null
+  prazoVencimentoDias?: number | null
+}
+
+export interface PlanoPatchApi {
+  periodicidade?: PeriodicidadePlano
+  valor?: number
+  inicioEm?: string
+  diaVencimento?: number | null
+  prazoVencimentoDias?: number | null
+}
+
+export type StatusCobranca = 'PENDENTE' | 'PAGO' | 'CANCELADO'
+
+export interface CobrancaApi {
+  id: string
+  alunoId: string
+  planoId: string
+  aulaId: string | null
+  valor: number
+  periodoInicio: string | null
+  periodoFim: string | null
+  vencimentoEm: string
+  status: StatusCobranca
+  situacao?: 'PENDENTE' | 'EM_ATRASO' | 'PAGO' | 'CANCELADO'
+  recebidoEm: string | null
+  formaPagamento: string | null
+}

@@ -1,0 +1,220 @@
+﻿import { useState, type FormEvent } from 'react'
+import { Button, Card, Input, Notice } from '../../../components/ui'
+import { closePlano, createPlano, patchPlano } from '../services/alunosApi'
+import { usePlanosAluno } from '../hooks/usePlanosAluno'
+import type { PeriodicidadePlano, PlanoApi, PlanoCreateApi, PlanoPatchApi } from '../types'
+import { getApiErrorMessage } from '../utils/errors'
+
+function formatDate(value: string | null): string {
+  if (!value) return '—'
+  const [y, m, d] = value.split('-')
+  if (!y || !m || !d) return value
+  return `${d}/${m}/${y}`
+}
+
+function formatCurrency(value: number): string {
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+interface PlanoFormProps {
+  initial?: PlanoApi
+  alunoAtivo: boolean
+  isSubmitting: boolean
+  onCancel: () => void
+  onSubmit: (payload: PlanoCreateApi | PlanoPatchApi) => Promise<void>
+}
+
+function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: PlanoFormProps) {
+  const [periodicidade, setPeriodicidade] = useState<PeriodicidadePlano>(initial?.periodicidade ?? 'MENSAL')
+  const [valor, setValor] = useState(initial ? String(initial.valor) : '')
+  const [inicioEm, setInicioEm] = useState(initial?.inicioEm ?? '')
+  const [diaVencimento, setDiaVencimento] = useState(initial?.diaVencimento?.toString() ?? '')
+  const [prazoVencimentoDias, setPrazoVencimentoDias] = useState(initial?.prazoVencimentoDias?.toString() ?? '0')
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    setLocalError(null)
+    if (!alunoAtivo && !initial) {
+      setLocalError('Aluno inativo não pode receber novo plano.')
+      return
+    }
+    const valorNum = Number(valor.replace(',', '.'))
+    if (!valor || Number.isNaN(valorNum) || valorNum < 0) {
+      setLocalError('Informe um valor válido.')
+      return
+    }
+    if (!inicioEm) {
+      setLocalError('Informe a data de início.')
+      return
+    }
+    if (periodicidade === 'MENSAL') {
+      const dia = Number(diaVencimento)
+      if (!diaVencimento || !Number.isInteger(dia) || dia < 1 || dia > 28) {
+        setLocalError('Informe o dia de vencimento entre 1 e 28.')
+        return
+      }
+      await onSubmit({ periodicidade, valor: valorNum, inicioEm, diaVencimento: dia, prazoVencimentoDias: null })
+      return
+    }
+    const prazo = Number(prazoVencimentoDias)
+    if (prazoVencimentoDias === '' || !Number.isInteger(prazo) || prazo < 0) {
+      setLocalError('Informe o prazo de vencimento em dias (0 ou maior).')
+      return
+    }
+    await onSubmit({ periodicidade, valor: valorNum, inicioEm, diaVencimento: null, prazoVencimentoDias: prazo })
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)} noValidate>
+      {localError ? <Notice variant="error" live="polite">{localError}</Notice> : null}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="field-label" htmlFor="plano-periodicidade">Periodicidade</label>
+          <select id="plano-periodicidade" className="input" value={periodicidade} onChange={(e) => setPeriodicidade(e.target.value as PeriodicidadePlano)}>
+            <option value="MENSAL">Mensal</option>
+            <option value="POR_AULA">Por aula</option>
+          </select>
+        </div>
+        <Input label="Valor" value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" required />
+        <Input label="Início" type="date" value={inicioEm} onChange={(e) => setInicioEm(e.target.value)} required />
+        {periodicidade === 'MENSAL' ? (
+          <Input label="Dia de vencimento (1-28)" value={diaVencimento} onChange={(e) => setDiaVencimento(e.target.value)} inputMode="numeric" required />
+        ) : (
+          <Input label="Prazo de vencimento (dias)" value={prazoVencimentoDias} onChange={(e) => setPrazoVencimentoDias(e.target.value)} inputMode="numeric" required />
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" loading={isSubmitting}>{initial ? 'Salvar plano' : 'Criar plano'}</Button>
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={isSubmitting}>Cancelar</Button>
+      </div>
+    </form>
+  )
+}
+
+export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; alunoAtivo: boolean }) {
+  const { planos, isLoading, error, refetch } = usePlanosAluno(alunoId)
+  const [mode, setMode] = useState<'idle' | 'create' | 'edit'>('idle')
+  const [editing, setEditing] = useState<PlanoApi | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const activePlano = planos?.find((p) => p.status === 'ATIVO') ?? null
+
+  async function handleCreate(payload: PlanoCreateApi | PlanoPatchApi) {
+    setIsSubmitting(true)
+    setActionError(null)
+    try {
+      await createPlano(alunoId, payload as PlanoCreateApi)
+      setMode('idle')
+      setNotice('Plano criado com sucesso.')
+      refetch()
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Não foi possível criar o plano.'))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleEdit(payload: PlanoCreateApi | PlanoPatchApi) {
+    if (!editing) return
+    setIsSubmitting(true)
+    setActionError(null)
+    try {
+      await patchPlano(editing.id, payload as PlanoPatchApi)
+      setMode('idle')
+      setEditing(null)
+      setNotice('Plano atualizado com sucesso.')
+      refetch()
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Não foi possível atualizar o plano.'))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleClose(plano: PlanoApi) {
+    if (!window.confirm('Encerrar este plano? O plano encerrado será mantido no histórico.')) return
+    setIsSubmitting(true)
+    setActionError(null)
+    try {
+      await closePlano(plano.id)
+      setNotice('Plano encerrado com sucesso.')
+      refetch()
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Não foi possível encerrar o plano.'))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {notice ? <Notice variant="success" live="polite">{notice}</Notice> : null}
+      {actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
+
+      {isLoading ? <p className="text-sm text-[var(--muted)]">Carregando planos...</p> : null}
+      {error ? (
+        <Notice variant="error" live="polite" title="Erro ao carregar planos">
+          <p>Não foi possível carregar os planos.</p>
+          <div className="mt-3"><Button variant="secondary" onClick={refetch}>Tentar novamente</Button></div>
+        </Notice>
+      ) : null}
+
+      {!isLoading && !error && planos && planos.length === 0 && mode !== 'create' ? (
+        <Notice variant="info" title="Sem plano">Este aluno não possui plano cadastrado.</Notice>
+      ) : null}
+
+      {!isLoading && !error && planos && planos.length > 0 ? (
+        <Card title="Planos" description="Histórico e situação dos planos do aluno.">
+          <div className="space-y-3">
+            {planos.map((plano) => (
+              <div key={plano.id} className="rounded-xl border border-[var(--border)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-[var(--ink)]">
+                      {plano.periodicidade === 'MENSAL' ? 'Mensal' : 'Por aula'} — {formatCurrency(plano.valor)}
+                    </p>
+                    <p className="text-sm text-[var(--muted)]">
+                      Início: {formatDate(plano.inicioEm)} | {plano.periodicidade === 'MENSAL' ? `Dia venc.: ${plano.diaVencimento ?? '—'}` : `Prazo: ${plano.prazoVencimentoDias ?? 0} dia(s)`}
+                    </p>
+                    <p className="text-sm text-[var(--muted)]">
+                      Status: {plano.status === 'ATIVO' ? 'Ativo' : `Encerrado em ${formatDate(plano.encerradoEm)}`}
+                    </p>
+                  </div>
+                  {plano.status === 'ATIVO' && mode === 'idle' ? (
+                    <div className="flex gap-2">
+                      <Button variant="secondary" onClick={() => { setEditing(plano); setMode('edit'); setActionError(null); setNotice(null) }}>Editar</Button>
+                      <Button variant="danger" onClick={() => void handleClose(plano)} disabled={isSubmitting}>Encerrar</Button>
+                    </div>
+                  ) : null}
+                </div>
+                {mode === 'edit' && editing?.id === plano.id ? (
+                  <div className="mt-4">
+                    <PlanoForm initial={plano} alunoAtivo={alunoAtivo} isSubmitting={isSubmitting} onCancel={() => { setMode('idle'); setEditing(null) }} onSubmit={handleEdit} />
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
+      {mode === 'create' ? (
+        <Card title="Novo plano" description="Cadastre um novo plano para o aluno.">
+          <PlanoForm alunoAtivo={alunoAtivo} isSubmitting={isSubmitting} onCancel={() => setMode('idle')} onSubmit={handleCreate} />
+        </Card>
+      ) : null}
+
+      {!isLoading && !error && mode === 'idle' && !activePlano ? (
+        <div>
+          <Button onClick={() => { setMode('create'); setActionError(null); setNotice(null) }} disabled={!alunoAtivo}>
+            Criar plano
+          </Button>
+          {!alunoAtivo ? <p className="mt-2 text-sm text-[var(--muted)]">Aluno inativo não pode receber novo plano.</p> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}

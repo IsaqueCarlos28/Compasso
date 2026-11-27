@@ -1,5 +1,16 @@
 ﻿import { apiRequest } from '../../../services/api'
-import type { AlunoApi, AlunoCreateApi, AlunoPatchApi, ListAlunosParams, PageResponse } from '../types'
+import type {
+  AlunoApi,
+  AlunoCreateApi,
+  AlunoPatchApi,
+  AulaHistoricoApi,
+  CobrancaApi,
+  ListAlunosParams,
+  PageResponse,
+  PlanoApi,
+  PlanoCreateApi,
+  PlanoPatchApi,
+} from '../types'
 
 function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
   const search = new URLSearchParams()
@@ -38,4 +49,51 @@ export async function patchAluno(alunoId: string, payload: AlunoPatchApi): Promi
     headers: { 'Content-Type': 'application/merge-patch+json' },
     body: JSON.stringify(payload),
   })
+}
+
+export async function listHistoricoAulas(
+  alunoId: string,
+  params: { page?: number; size?: number } = {},
+): Promise<PageResponse<AulaHistoricoApi>> {
+  const query = buildQuery({ page: params.page, size: params.size })
+  return apiRequest<PageResponse<AulaHistoricoApi>>(
+    `/alunos/${encodeURIComponent(alunoId)}/historico-aulas${query}`,
+  )
+}
+
+export async function listPlanosAluno(alunoId: string): Promise<PlanoApi[]> {
+  return apiRequest<PlanoApi[]>(`/alunos/${encodeURIComponent(alunoId)}/planos`)
+}
+
+export async function createPlano(alunoId: string, payload: PlanoCreateApi): Promise<PlanoApi> {
+  return apiRequest<PlanoApi>(`/alunos/${encodeURIComponent(alunoId)}/planos`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getPlano(planoId: string): Promise<PlanoApi> {
+  return apiRequest<PlanoApi>(`/planos/${encodeURIComponent(planoId)}`)
+}
+
+export async function patchPlano(planoId: string, payload: PlanoPatchApi): Promise<PlanoApi> {
+  return apiRequest<PlanoApi>(`/planos/${encodeURIComponent(planoId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function closePlano(planoId: string): Promise<void> {
+  await apiRequest<void>(`/planos/${encodeURIComponent(planoId)}/encerramento`, {
+    method: 'POST',
+  })
+}
+
+export async function listCobrancasAluno(
+  alunoId: string,
+  params: { page?: number; size?: number } = {},
+): Promise<PageResponse<CobrancaApi>> {
+  const query = buildQuery({ page: params.page, size: params.size, alunoId })
+  return apiRequest<PageResponse<CobrancaApi>>(`/cobrancas${query}`)
 }
