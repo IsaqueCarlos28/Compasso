@@ -198,11 +198,12 @@ Recomendação:
 ### Pendências dependentes de configuração externa
 - Proteção da branch `main`, required checks e regras de aprovação no GitHub.
 - Política de imutabilidade/proteção/retenção de tags no GHCR e permissões do pacote.
-- Validação real de pull/execução por digest publicado no GHCR.
+- Validação real do Backend CD em `workflow_run` pós-merge em `main` e comprovação de publicação/pull por digest em ambiente limpo/CI.
 
 ### Validações ainda não realizadas/comprovadas
-- Execução real do Backend CD em `workflow_run` pós-merge em `main`.
-- Smoke/runtime integrado completo com proxy hospedado real.
+- Smoke/runtime integrado completo com proxy hospedado real (Vercel/Render).
+- Integração funcional Frontend–Backend através do proxy `/api/*` (chamadas reais de negócio, autenticação, CSRF ponta a ponta).
+- Operações reais de leitura/escrita no Supabase validadas por teste funcional (além de readiness/inicialização).
 
 ## 5. Gate / status para revisão
 
@@ -225,8 +226,92 @@ Links: [Infra CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/460308
 
 A execução anterior da Infra CI (`46028108868`) falhou devido ao SHA inválido do Buildx; a execução posterior acima comprova que os dois jobs Docker passaram após a correção. O Backend CD não foi executado e nenhuma imagem foi publicada.
 
-## 7. Conclusão
+## 8. Validação operacional manual — Backend GHCR + Frontend Docker + Supabase
 
-A implementação das Fases 1–4 avançou substancialmente. Os achados originais de alta severidade AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows; a Infra CI, Backend CI e Frontend CI passaram no SHA registrado acima. Isso valida os checks de PR e a construção das imagens sem publicação.
+**Data da execução:** 27/11/2026
+**Tipo:** validação operacional manual reportada (evidência complementar; não substitui validação automatizada/CI pós-merge nem deploy).
 
-**Não declarar as Fases 1–5 integralmente validadas ainda.** Permanecem pendentes a execução real do Backend CD após merge em `main`, a verificação de branch protection/required checks, as políticas e permissões do GHCR, o pull/execução por digest publicado e os testes integrados de proxy/sessão/CSRF/CORS e hospedagem Vercel/Render.
+### Contexto
+- **Commit de referência da infraestrutura:** `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53` (PR #65 integrada à `main`).
+- **Imagem Backend (digest imutável):** `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`
+- **Worktree de execução:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\Compasso-Bootstrap`
+- **Compose files:** `compose.yaml` + `compose.fullstack.yaml`
+- **Profile:** `fullstack`
+
+### Comandos / evidências reportadas
+
+Inicialização (após pull do Backend por digest e build separado do Frontend; `--no-build` na subida):
+
+```powershell
+docker compose -p compasso-supabase-test -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --no-build backend frontend
+```
+
+Resultado reportado:
+
+```text
+Network compasso-supabase-test_default Created
+Container compasso-supabase-test-backend-1 Healthy
+Container compasso-supabase-test-frontend-1 Started
+```
+
+**Backend**
+- Imagem efetiva: `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`
+- Configuração efetiva de conexão: apontando para Supabase de desenvolvimento (destino verificado no ambiente do container; credenciais/URL JDBC/secrets não registrados).
+- Estado observado: `Up 2 minutes (healthy)`
+- Health check (dentro do container):
+
+```powershell
+docker compose -p compasso-supabase-test -f compose.yaml -f compose.fullstack.yaml --profile fullstack exec backend curl -fsS http://localhost:8080/actuator/health/readiness
+```
+
+Resposta:
+
+```json
+{"status":"UP"}
+```
+
+**Frontend**
+- Imagem local: `compasso-frontend:fullstack-local`
+- Estado observado: `Up About a minute (healthy)`
+- Porta publicada: `0.0.0.0:8080->8080/tcp`
+- Health check:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/healthz
+```
+
+Resposta:
+
+```text
+ok
+```
+
+### Classificação das evidências
+
+| Item | Resultado |
+|---|---|
+| Pull da imagem Backend por digest | PASS |
+| Uso do digest no Compose | PASS |
+| Ausência de build local do Backend | PASS |
+| Configuração efetiva apontando para Supabase | PASS |
+| Inicialização do Backend | PASS |
+| Health check Backend | PASS |
+| Build local do Frontend | PASS |
+| Inicialização do Frontend | PASS |
+| Health check Frontend | PASS |
+| Execução simultânea dos dois containers | PASS |
+| Integração funcional Frontend–Backend | NÃO TESTADA |
+| Chamadas reais ao proxy `/api/` | NÃO TESTADAS |
+| Operações reais de leitura/escrita no Supabase | NÃO TESTADAS |
+
+### Limitações e interpretação
+
+- **Supabase:** comprovou-se que a configuração efetiva do container aponta para o Supabase de desenvolvimento e que o Backend inicializou com readiness `UP`. **Não** foi realizado teste independente de leitura/escrita SQL ou operação de negócio no banco nesta rodada; o health check de readiness **não** é evidência de consulta SQL de negócio bem-sucedida.
+- **Frontend:** comprovou-se build local, inicialização e `healthz`. O Frontend ainda está em desenvolvimento e a integração real com o contrato da API será realizada posteriormente. **Não** classificar integração Frontend–Backend como concluída; **não** classificar ausência de chamadas à API como falha desta validação; **não** declarar autenticação/operações de negócio testadas. A existência de configuração/proxy Nginx não equivale a integração funcional comprovada.
+- **Escopo:** esta evidência não conclui deploy Render/Vercel, configuração de produção, integração funcional Frontend–Backend, nem testes de operações de negócio contra Supabase. Fases 1–5 permanecem com pendências externas/validações integradas.
+
+## 9. Conclusão
+
+A implementação das Fases 1–4 avançou substancialmente. Os achados originais de alta severidade AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows; a Infra CI, Backend CI e Frontend CI passaram no SHA registrado na seção 6. Isso valida os checks de PR e a construção das imagens sem publicação. A seção 8 registra validação operacional manual complementar (Backend GHCR por digest + Frontend Docker local + Supabase de desenvolvimento) com readiness/healthz positivos.
+
+**Não declarar as Fases 1–5 integralmente validadas ainda.** Permanecem pendentes a execução real do Backend CD após merge em `main`, a verificação de branch protection/required checks, as políticas e permissões do GHCR, testes integrados de proxy/sessão/CSRF/CORS e hospedagem Vercel/Render, integração funcional Frontend–Backend e validações funcionais/negócio contra Supabase.

@@ -240,6 +240,17 @@ Supabase PostgreSQL externo (configurado por backend/.env)
 - `X-Forwarded-Port` usa `$server_port` (8080 no container); adequado ao mapeamento 8080:8080 documentado.
 - Tag mutável `:main` não é publicada pelo Backend CD nem usada por padrão no Compose; defina `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (digest publicado) e, opcionalmente, `BACKEND_IMAGE_TAG=sha-<40hex>` para rastreabilidade. Valide com `scripts/validate-backend-image-ref.*`.
 
+#### Validação operacional manual complementar (27/11/2026)
+
+Evidência operacional manual reportada (não é deploy, não altera o escopo das fases 1–5):
+
+- **Commit:** `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53` (PR #65).
+- **Imagem Backend:** `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`.
+- **Comando:** `docker compose -p compasso-supabase-test -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --no-build backend frontend` (após pull do Backend e build separado do Frontend).
+- **Resultado observado:** `compasso-supabase-test-backend-1 Healthy`, `compasso-supabase-test-frontend-1 Started`; backend `Up ... (healthy)`, readiness `{"status":"UP"}` via `/actuator/health/readiness`; frontend `Up ... (healthy)`, porta `0.0.0.0:8080->8080/tcp`, `/healthz` retornou `ok`.
+- **Supabase:** configuração efetiva do container apontando para Supabase de desenvolvimento confirmada; sem credenciais/URL JDBC/secrets registrados. Não houve teste independente de leitura/escrita/negócio no banco.
+- **Não testados:** integração funcional Frontend–Backend, chamadas reais ao proxy `/api/`, operações reais de leitura/escrita no Supabase. Classificação completa em [INFRASTRUCTURE-PLAN-AUDIT.md, seção 8](INFRASTRUCTURE-PLAN-AUDIT.md#8-validação-operacional-manual--backend-ghcr--frontend-docker--supabase).
+
 ### Fase 4 — Consolidação de CI/CD e artefatos
 
 **Objetivo:** deixar os pipelines coerentes, rastreáveis e prontos para uma futura publicação, sem disparar deploy hospedado.
