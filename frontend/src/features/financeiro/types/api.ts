@@ -20,3 +20,21 @@ export interface CobrancaExportacaoRequest {
   mes: string
   senha: string
 }
+
+export interface CobrancaResumoSituacaoValor {
+  quantidade: number
+  valorTotal: number
+}
+
+export interface CobrancaResumoDistribuicaoVencimento {
+  pago: CobrancaResumoSituacaoValor
+  pendente: CobrancaResumoSituacaoValor
+  emAtraso: CobrancaResumoSituacaoValor
+}
+
+export interface CobrancaResumoMensal {
+  mes: string
+  totalRecebido: number
+  distribuicaoVencimento: CobrancaResumoDistribuicaoVencimento
+  quantidadeCobrancasEmAtraso: number
+}

@@ -3,6 +3,7 @@ import type {
   CobrancaApi,
   CobrancaBaixaRequest,
   CobrancaExportacaoRequest,
+  CobrancaResumoMensal,
   ListCobrancasParams,
   PageResponse,
 } from '../types'
@@ -56,4 +57,9 @@ export async function exportarCobrancasCsv(
     method: 'POST',
     body: JSON.stringify(payload),
   })
+}
+
+export async function getCobrancaResumoMensal(mes: string): Promise<CobrancaResumoMensal> {
+  const query = buildQuery({ mes })
+  return apiRequest<CobrancaResumoMensal>(`/cobrancas/resumo${query}`)
 }

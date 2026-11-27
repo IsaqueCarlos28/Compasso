@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, Input, Notice, Table, TableBody, TableHead, TableRow, Td, Th } from '../../../components/ui'
 import { triggerDownload } from '../../../utils/download'
+import { useCobrancaResumo } from '../hooks/useCobrancaResumo'
 import { useCobrancas } from '../hooks/useCobrancas'
 import { baixarCobranca, cancelarCobranca, exportarCobrancasCsv } from '../services/financeiroApi'
 import type { CobrancaApi, StatusCobranca } from '../types'
@@ -58,12 +59,20 @@ export function FinanceiroPage() {
   const [alunoIdFiltro, setAlunoIdFiltro] = useState('')
   const [alunoIdFiltroError, setAlunoIdFiltroError] = useState<string | null>(null)
   const [appliedFilters, setAppliedFilters] = useState<{ mes?: string; status?: StatusCobranca; alunoId?: string }>({})
+  const [resumoMes, setResumoMes] = useState(currentMonth())
 
   const params = useMemo(
     () => ({ ...appliedFilters, page, size: 20 }),
     [appliedFilters, page],
   )
   const { data, isLoading, isRefreshing, error, refetch } = useCobrancas(params)
+  const {
+    data: resumo,
+    isLoading: isResumoLoading,
+    isRefreshing: isResumoRefreshing,
+    error: resumoError,
+    refetch: refetchResumo,
+  } = useCobrancaResumo(resumoMes)
 
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -233,11 +242,77 @@ export function FinanceiroPage() {
     }
   }
 
+  function renderResumoCard() {
+    return (
+      <Card
+        title="Resumo mensal"
+        description="Indicadores agregados do mês de referência. Valores calculados pelo backend."
+        actions={isResumoRefreshing ? <span className="text-sm text-[var(--muted)]">Atualizando...</span> : null}
+      >
+        <div className="space-y-4">
+          <div className="max-w-xs">
+            <Input
+              label="Mês do resumo"
+              type="month"
+              value={resumoMes}
+              onChange={(e) => setResumoMes(e.target.value || currentMonth())}
+            />
+          </div>
+
+          {isResumoLoading && !resumo ? <p className="text-sm text-[var(--muted)]" role="status">Carregando resumo...</p> : null}
+
+          {resumoError ? (
+            <Notice variant="error" live="polite" title="Erro ao carregar resumo">
+              <p>{getApiErrorMessage(resumoError, 'Não foi possível carregar o resumo mensal.')}</p>
+              <div className="mt-3"><Button variant="secondary" onClick={refetchResumo}>Tentar novamente</Button></div>
+            </Notice>
+          ) : null}
+
+          {!resumoError && resumo ? (
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-xl border border-[var(--border)] p-4">
+                  <p className="text-sm font-semibold text-[var(--muted)]">Total recebido no mês</p>
+                  <p className="mt-1 text-2xl font-semibold text-[var(--ink)]">{formatCurrency(resumo.totalRecebido)}</p>
+                </div>
+                <div className="rounded-xl border border-[var(--border)] p-4">
+                  <p className="text-sm font-semibold text-[var(--muted)]">Cobranças em atraso (geral)</p>
+                  <p className="mt-1 text-2xl font-semibold text-[var(--ink)]">{resumo.quantidadeCobrancasEmAtraso}</p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">Total atual do professor, sem limitar pelo mês selecionado.</p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-sm font-semibold text-[var(--ink)]">Distribuição por vencimento no mês</p>
+                <p className="text-sm text-[var(--muted)]">Cobranças com vencimento no mês selecionado, por situação atual. Canceladas não entram na distribuição.</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  {([
+                    ['pago', 'Pago', resumo.distribuicaoVencimento.pago],
+                    ['pendente', 'Pendente', resumo.distribuicaoVencimento.pendente],
+                    ['emAtraso', 'Em atraso', resumo.distribuicaoVencimento.emAtraso],
+                  ] as const).map(([key, label, item]) => (
+                    <div key={key} className="rounded-xl border border-[var(--border)] p-4">
+                      <p className="text-sm font-semibold text-[var(--muted)]">{label}</p>
+                      <p className="mt-1 text-lg font-semibold text-[var(--ink)]">{formatCurrency(item.valorTotal)}</p>
+                      <p className="text-sm text-[var(--muted)]">{item.quantidade} cobrança(s)</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </Card>
+    )
+  }
+
   return (
     <div className="space-y-6">
+      {renderResumoCard()}
+
       <Card
         title="Financeiro"
-        description="Consulte cobranças, registre baixa, cancele cobranças pendentes e exporte o CSV mensal. Indicadores financeiros agregados ainda não estão disponíveis nesta versão."
+        description="Consulte cobranças, registre baixa, cancele cobranças pendentes e exporte o CSV mensal."
         actions={
           <Button
             variant="secondary"
