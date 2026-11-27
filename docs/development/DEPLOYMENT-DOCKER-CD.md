@@ -48,7 +48,7 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 | Preparação Backend para Render | Integrada | PR #64 / commit-base desta auditoria; propriedades configuráveis de cookies `Secure`/ `SameSite`, forwarded headers, graceful shutdown e testes HTTP reais de cookies. Isso não configura um serviço Render. |
 | Frontend CI | Implementada | `.github/workflows/frontend-ci.yml` executa npm ci, typecheck, lint, Vitest, build e Playwright E2E. |
 | Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
-| Integração Vercel → Render | Apenas documentada | `docs/development/VERCEL-RENDER-INTEGRATION.md` descreve requisitos de proxy same-origin; não há `vercel.json`, projeto Vercel ou rewrite implementado. |
+| Integração Vercel → Render | Decisão ainda não consolidada em artefato verificável | O caminho `docs/development/VERCEL-RENDER-INTEGRATION.md` citado inicialmente não foi localizado na branch auditada; não há `vercel.json`, projeto Vercel ou rewrite implementado. A estratégia de proxy precisa ser especificada e testada antes de ser tratada como documentada. |
 | Docker Frontend | Pendente | Não foi identificado Dockerfile de produção para o Frontend. |
 | Compose full-stack | Pendente | O Compose atual não inclui o Frontend nem proxy local. |
 | CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
@@ -56,12 +56,14 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 
 ### 2.2 Observações e riscos identificados
 
-- A documentação existente `docs/development/CI-SETUP.md` estava desatualizada em relação às PRs #52 e #54: ainda declarava CD não implementada e Compose pendente. Deve ser alinhada ao estado real.
+- A documentação `docs/development/CI-SETUP.md` foi alinhada nesta branch ao estado das PRs #52 e #54; a atualização ainda precisa passar por revisão e merge.
 - O `compose.yaml` atual usa a tag mutável `:main`. Para validações reproduzíveis, avaliar parâmetro de imagem/tag imutável sem quebrar o uso local atual.
-- O workflow Backend CD depende de conclusão bem-sucedida do Backend CI em push para `main`; o gatilho manual também é restrito à branch `main`. Preservar esse gate e revisar a associação exata entre SHA validado e SHA publicado.
+- O workflow Backend CD depende de conclusão bem-sucedida do Backend CI em push para `main` e faz checkout do SHA validado. **A execução manual (`workflow_dispatch`) não verifica uma execução CI verde para o mesmo SHA**; estar restrita à branch `main` não equivale a passar pelo gate. Corrigir ou remover esse caminho manual na Fase 4.
+- Os filtros atuais de Backend CI não incluem `compose.yaml` nem toda a documentação de infraestrutura; Frontend CI não inclui mudanças em `compose.yaml`/documentação geral e não constrói a imagem Docker do Frontend. Além disso, Backend CI não executa `docker build` do Backend em PR. Mapear os caminhos e validações necessários na Fase 4.
 - A configuração de cookies/forwarded headers da PR #64 é preparatória. Os valores finais dependem de como Vercel encaminhará as chamadas e de quais origens serão efetivamente usadas.
 - Sessões e limitadores do Backend são mantidos em memória. O MVP deve permanecer em uma única instância até existir uma decisão arquitetural e suporte para estado compartilhado.
 - O projeto Supabase de desenvolvimento não deve ser reutilizado como banco de produção/hospedagem.
+- A Fase 5 deve registrar separadamente as credenciais de runtime (`DB_*`) e as credenciais DDL/migration (`FLYWAY_*`), conforme o perfil `migration`; o processo de migration deve permanecer manual, fora do startup do serviço.
 - O Backend tem pendências de validação funcional/E2E registradas nos relatórios de auditoria. Preparar infraestrutura não equivale a aprovar a prontidão funcional para publicação.
 
 ## 3. Fases e sequência de execução
@@ -183,6 +185,7 @@ Preparar matriz de variáveis e origem dos valores:
 | `SESSION_COOKIE_SECURE` | `true` em HTTPS | Preparação já introduzida pela PR #64. |
 | `SESSION_COOKIE_SAME_SITE` | `lax` como hipótese para same-origin | Confirmar com proxy real e testes; não adotar `None` sem necessidade. |
 | `FLYWAY_ENABLED` | `false` por padrão | Migrations seguem procedimento separado, revisado e autorizado. |
+| `FLYWAY_USERNAME` / `FLYWAY_PASSWORD` | Secrets separados das credenciais de runtime | Usados pelo perfil `migration` (`application-migration.properties`); não configurar no serviço normal de runtime. |
 | `PORT` | Fornecida pela plataforma | Não fixar porta pública; aplicação já lê `PORT`. |
 
 Também preparar:
@@ -200,7 +203,8 @@ Preparar:
 - Output Directory: `dist`.
 - Node.js: linha 22, versão recomendada registrada em `frontend/.nvmrc`.
 - `VITE_API_BASE_URL=/api/v1` para a estratégia same-origin; variável pública, nunca segredo.
-- Rewrite/proxy futuro de `/api/:path*` para o serviço Render, preservando métodos, query, body, cookies, `Set-Cookie`, `X-XSRF-TOKEN`, status e headers relevantes.
+- Rewrite/proxy futuro de `/api/:path*` para o serviço Render, preservando métodos, query, body, cookies, `Set-Cookie`, `X-XSRF-TOKEN`, status e headers relevantes. Validar também o tratamento de `Origin`, `Host`, `X-Forwarded-*`, `Content-Disposition` (downloads CSV) e o comportamento de cookies host-only; não definir `Domain` de cookie entre domínios de provedores diferentes.
+- Preferir proxy same-origin para a sessão stateful do MVP. Uma chamada direta do browser entre domínios Vercel/Render exige revisão específica de `SameSite`, CORS com credenciais e restrições de cookies cross-site; não tratar como equivalente ao proxy.
 - Sem cache indevido de respostas autenticadas/API.
 - Headers de segurança e CSP em modo Report-Only inicialmente, após inventário real de recursos; não aplicar política bloqueante sem teste.
 - Não comprar domínio próprio para o MVP; usar origens fornecidas pelos provedores inicialmente.
