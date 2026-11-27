@@ -12,34 +12,33 @@ interface UseAlunoResult {
 
 export function useAluno(alunoId: string | undefined): UseAlunoResult {
   const [aluno, setAluno] = useState<AlunoApi | null>(null)
-  const [isLoading, setIsLoading] = useState(Boolean(alunoId))
   const [error, setError] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [settledId, setSettledId] = useState<string | undefined>(undefined)
 
   useEffect(() => {
     if (!alunoId) {
       setAluno(null)
-      setIsLoading(false)
       setError(null)
+      setSettledId(undefined)
       return
     }
 
     const id = alunoId
     let active = true
-    setIsLoading(true)
-    setError(null)
 
     async function load() {
       try {
         const response = await getAluno(id)
         if (!active) return
         setAluno(response)
+        setError(null)
       } catch (err) {
         if (!active) return
         setAluno(null)
         setError(err)
       } finally {
-        if (active) setIsLoading(false)
+        if (active) setSettledId(id)
       }
     }
 
@@ -49,7 +48,20 @@ export function useAluno(alunoId: string | undefined): UseAlunoResult {
     }
   }, [alunoId, reloadKey])
 
-  const refetch = useCallback(() => setReloadKey((value) => value + 1), [])
+  const refetch = useCallback(() => {
+    setSettledId(undefined)
+    setError(null)
+    setReloadKey((value) => value + 1)
+  }, [])
 
-  return { aluno, isLoading, error, refetch, setAluno }
+  const currentAluno = alunoId && aluno?.id === alunoId ? aluno : null
+  const isLoading = Boolean(alunoId) && settledId !== alunoId
+
+  return {
+    aluno: currentAluno,
+    isLoading,
+    error: settledId === alunoId ? error : null,
+    refetch,
+    setAluno,
+  }
 }

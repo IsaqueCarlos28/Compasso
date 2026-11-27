@@ -1,6 +1,6 @@
 ﻿import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlunoCreatePage, AlunoDetailPage, AlunosPage } from '../src/features/alunos'
 
@@ -218,6 +218,87 @@ describe('B1 Alunos', () => {
     await user.selectOptions(screen.getByLabelText('Situação'), 'inativos')
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenLastCalledWith('/alunos?page=0&size=20&ativo=false')
+    })
+  })
+
+  it('não vaza dados do aluno anterior ao trocar de :alunoId na mesma rota', async () => {
+    const user = userEvent.setup()
+
+    const alunoA = {
+      ...alunoAtivo,
+      id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      nome: 'Aluno A',
+      email: 'a@example.invalid',
+    }
+    const alunoB = {
+      ...alunoAtivo,
+      id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      nome: 'Aluno B',
+      email: 'b@example.invalid',
+    }
+
+    let resolveAInitial!: (value: unknown) => void
+    let resolveB!: (value: unknown) => void
+    let resolveADelayed: ((value: unknown) => void) | undefined
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoA.id}`) {
+        if (!resolveAInitial) {
+          return new Promise((resolve) => {
+            resolveAInitial = resolve
+          })
+        }
+        return new Promise((resolve) => {
+          resolveADelayed = resolve
+        })
+      }
+      if (path === `/alunos/${alunoB.id}`) {
+        return new Promise((resolve) => {
+          resolveB = resolve
+        })
+      }
+      return Promise.reject(new Error(`unexpected ${path}`))
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+        <Routes>
+          <Route
+            path="/app/alunos/:alunoId"
+            element={
+              <>
+                <AlunoDetailPage />
+                <Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link>
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    resolveAInitial(alunoA)
+    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+    expect(screen.getByText('a@example.invalid')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText('Aluno A')).not.toBeInTheDocument()
+      expect(screen.queryByText('a@example.invalid')).not.toBeInTheDocument()
+    })
+    expect(screen.getByText('Carregando ficha do aluno...')).toBeInTheDocument()
+
+    resolveB(alunoB)
+    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    expect(screen.getByText('b@example.invalid')).toBeInTheDocument()
+    expect(screen.queryByText('Aluno A')).not.toBeInTheDocument()
+
+    if (resolveADelayed) {
+      resolveADelayed({ ...alunoA, nome: 'Aluno A atrasado' })
+    }
+    await waitFor(() => {
+      expect(screen.queryByText('Aluno A atrasado')).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
     })
   })
 })
