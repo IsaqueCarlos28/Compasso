@@ -1,7 +1,7 @@
 # Plano de CI/CD
 
 **Data de referência:** 26/11/2026.  
-**Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado.
+**Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. A auditoria crítica do plano está em [INFRASTRUCTURE-PLAN-AUDIT.md](INFRASTRUCTURE-PLAN-AUDIT.md).
 
 ## Estado integrado
 
@@ -42,7 +42,7 @@ O workflow utiliza:
 - Faz checkout do SHA exato validado pelo evento `workflow_run`.
 - Publica no GHCR com `GITHUB_TOKEN` e permissão `packages: write`.
 - Tags: `sha-<commit>` (identificação imutável) e `:main` (alias mutável).
-- Gatilho manual restrito à branch `main`.
+- Gatilho manual restrito à branch `main`; **atenção:** no estado auditado, esse caminho não exige Backend CI verde para o mesmo SHA. A correção/remoção está pendente na Fase 4; não usar o acionamento manual como prova de gate CI.
 - Não executa deploy, não altera infraestrutura hospedada, não executa migrations e não acessa Supabase.
 
 A publicação de imagem é CD de artefato, não deploy de aplicação.
