@@ -1,6 +1,8 @@
 services:
   backend:
-    image: ghcr.io/isaquecarlos28/compasso-backend:main
+    # Referência explícita por SHA validado. Não usa tag mutável :main.
+    # Exemplo: BACKEND_IMAGE_TAG=sha-<commit> docker compose -f compose.yaml config --quiet
+    image: ghcr.io/isaquecarlos28/compasso-backend:${BACKEND_IMAGE_TAG:?Defina BACKEND_IMAGE_TAG=sha-<commit> (imagem validada pelo Backend CI). Consulte docs/development/DEPLOYMENT-DOCKER-CD.md}
     env_file:
       - ./backend/.env
     environment:

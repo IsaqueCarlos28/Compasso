@@ -108,6 +108,9 @@ O modo full-stack local usa `compose.yaml` + `compose.fullstack.yaml` para expor
 Comandos (raiz do repositório):
 
 ```bash
+# Defina a tag SHA validada (sem fallback para :main)
+export BACKEND_IMAGE_TAG=sha-<commit>
+
 # Backend-only (preservado)
 docker compose -f compose.yaml up -d
 
@@ -118,4 +121,4 @@ docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up 
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
 ```
 
-Pré-requisitos: Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`, verifique com `docker compose version`), `backend/.env` local configurado (não versionado), Docker acessível e Supabase externo disponível. `FLYWAY_ENABLED=false` é mantido pelo Compose. Sem proxy `/api/*` não há fallback SPA para API no modo full-stack; chamadas `/api/*` devem chegar ao backend ou retornar erro HTTP do proxy.
+Pré-requisitos: Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`, verifique com `docker compose version`), `backend/.env` local configurado (não versionado), `BACKEND_IMAGE_TAG=sha-<commit>` definido (raiz `.env` ou shell; sem fallback para `:main`), Docker acessível e Supabase externo disponível. `FLYWAY_ENABLED=false` é mantido pelo Compose. Sem proxy `/api/*` não há fallback SPA para API no modo full-stack; chamadas `/api/*` devem chegar ao backend ou retornar erro HTTP do proxy.

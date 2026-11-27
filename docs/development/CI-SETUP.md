@@ -9,7 +9,7 @@
 - **Backend CI:** implementada em `.github/workflows/backend-ci.yml`; valida OpenAPI e executa `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 efêmero via Testcontainers. Não usa `-DskipTests`.
 - **Frontend CI:** implementada em `.github/workflows/frontend-ci.yml`; executa `npm ci`, typecheck, lint, testes Vitest, build e Playwright E2E.
 - **Infra CI (Fase 4, esta branch):** implementada em `.github/workflows/infra-ci.yml`; em PRs/pushes relevantes executa `actionlint` (digest fixado) nos workflows, build Docker do Backend e Frontend sem push/GHCR/secrets, e valida `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack` com `docker compose config --quiet` usando placeholders seguros (`backend/.env.example`). Não inicia containers, não executa migrations e não conecta ao Supabase.
-- **Backend CD / GHCR:** implementada em `.github/workflows/backend-cd.yml`; publica `ghcr.io/isaquecarlos28/compasso-backend` com tag `sha-<commit>` e alias `:main` somente após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout do `head_sha` validado. **AUD-INF-01:** `workflow_dispatch` removido por não comprovar CI verde para o mesmo SHA. Não há caminho manual de publicação nesta fase.
+- **Backend CD / GHCR:** implementada em `.github/workflows/backend-cd.yml`; publica `ghcr.io/isaquecarlos28/compasso-backend` **apenas** com tag rastreável `sha-<commit>` (sem alias mutável `:main`) após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout do `head_sha` validado. O digest do registry é registrado como identificador imutável do artefato. **AUD-INF-01:** `workflow_dispatch` removido por não comprovar CI verde para o mesmo SHA. Não há caminho manual de publicação nesta fase.
 - **Docker Backend:** Dockerfile multi-stage integrado na `main`; build validado também pela Infra CI.
 - **Docker Frontend:** Dockerfile/nginx implementados na Fase 2 (branch); build validado pela Infra CI, sem publicação GHCR.
 - **Docker Compose:** base backend-only na `main`; full-stack Fase 3 na branch. Validação estrutural por `config --quiet` coberta pela Infra CI.
@@ -21,14 +21,14 @@
 |---|---|---|---|---|
 | Backend CI | `.github/workflows/backend-ci.yml` | PR/push `main`: `backend/**`, `docs/api/**`, `compose.yaml`, `compose.fullstack.yaml`, `backend-ci.yml`, `backend-cd.yml` | Redocly lint OpenAPI; `mvnw verify` (Java 21, PostgreSQL 17.11 Testcontainers) | Não |
 | Frontend CI | `.github/workflows/frontend-ci.yml` | PR/push `main`: `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, docs/workflow frontend específicos | `npm ci`, typecheck, lint, Vitest, build, Playwright E2E | Não |
-| Infra CI | `.github/workflows/infra-ci.yml` | PR/push `main`: `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.github/workflows/**` | actionlint (digest fixado); Docker build backend/frontend (no push); Compose config base+fullstack com placeholders | Não |
-| Backend CD | `.github/workflows/backend-cd.yml` | `workflow_run` Backend CI `completed` em `main` (push, success) | Gate por SHA validado; build+push GHCR | Sim: `ghcr.io/isaquecarlos28/compasso-backend` (`sha-<commit>`, `main`) |
+| Infra CI | `.github/workflows/infra-ci.yml` | PR/push `main` nos paths de infra; `workflow_dispatch` para validação manual segura | actionlint (digest fixado); Docker build backend/frontend (no push); Compose config base+fullstack com placeholders | Não |
+| Backend CD | `.github/workflows/backend-cd.yml` | `workflow_run` Backend CI `completed` em `main` (push, success) | Gate por SHA validado; build+push GHCR somente `sha-<commit>` | Sim: `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` |
 
 ## Gates e rastreabilidade
 
 - **PR:** nenhuma imagem é publicada no GHCR. Docker builds e Compose validation rodam na Infra CI; testes/lints rodam nas CIs específicas.
-- **Backend CD:** só executa quando Backend CI conclui com sucesso para um `push` na `main` e publica exatamente `github.event.workflow_run.head_sha`. Antes do build/push, compara o SHA validado com o HEAD atual de `main`; execução obsoleta falha sem publicar para não sobrescrever a tag mutável `main`.
-- **SHA/tags:** `sha-<commit>` é tag rastreável que identifica o commit de origem (imutabilidade real depende de política do registry efetivamente configurada e comprovada); `main` é alias mutável. O artefato publicado deve corresponder ao SHA validado pela CI.
+- **Backend CD:** só executa quando Backend CI conclui com sucesso para um `push` na `main` e publica exatamente `github.event.workflow_run.head_sha`. Publica somente `sha-<commit>`; não publica alias mutável `:main`.
+- **SHA/tags/digest:** `sha-<commit>` é a tag rastreável que identifica o commit de origem; imutabilidade efetiva da tag depende de política do registry configurada/comprovada. O digest retornado pelo registry é o identificador imutável do artefato publicado. O artefato publicado deve corresponder ao SHA validado pela CI.
 - **Permissões:** `contents: read` por padrão; `packages: write` apenas no job de publicação do Backend CD. Actions fixadas por SHA.
 - **Segredos:** nenhum segredo no build Docker/Compose validation; GHCR usa `GITHUB_TOKEN` no CD.
 
@@ -49,9 +49,18 @@ docker build -f frontend/Dockerfile frontend
 
 # Compose validation (placeholders seguros; não cria .env real com segredos)
 cp backend/.env.example backend/.env  # se backend/.env não existir
+export BACKEND_IMAGE_TAG=sha-0000000000000000000000000000000000000000  # placeholder estrutural
 docker compose -f compose.yaml config --quiet
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
 ```
+
+## Operação GHCR/Compose (sem publicação nesta tarefa)
+
+- **Imagem confiável:** `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` (tag rastreável; digest do registry é o identificador imutável).
+- **Recuperar digest:** no GitHub Actions, ver o step summary "Backend image published" do job Backend CD; localmente/operacionalmente: `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
+- **Executar Compose:** definir `BACKEND_IMAGE_TAG=sha-<commit>` no shell ou em `.env` na raiz (modelo `.env.example`), depois `docker compose -f compose.yaml up -d` ou o overlay full-stack. Não há fallback para `:main`.
+- **Atualizar versão:** trocar `BACKEND_IMAGE_TAG` para o novo SHA validado, executar `docker compose pull backend` e recriar o container.
+- **Proteção de tag no GHCR:** não configurada/comprovada nesta tarefa; tratar como pendência externa.
 
 ## Limitações conhecidas
 

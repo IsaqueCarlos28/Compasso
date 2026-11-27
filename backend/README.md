@@ -124,6 +124,7 @@ A raiz do repositório contém Compose para executar o Backend publicado (GHCR) 
 
 - Docker Desktop (ou Docker Engine) com Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`). Verifique: `docker compose version`.
 - Arquivo local `backend/.env` preenchido com as variáveis de runtime descritas acima. O Compose não lê `.env.enc`; não versione nem compartilhe o arquivo em texto puro.
+- Variável `BACKEND_IMAGE_TAG` com a tag `sha-<commit>` validada pelo Backend CI (ex.: `sha-0123...`). Defina no shell ou em `.env` na raiz do repositório (veja `.env.example`). **Não use tag mutável `:main`.**
 - Acesso de leitura ao pacote GHCR. Como o pacote exige autenticação no ambiente validado, faça login uma vez:
 
 ```powershell
@@ -134,9 +135,10 @@ Quando solicitado, informe um Personal Access Token (classic) com escopo `read:p
 
 ### Iniciar e acompanhar (backend-only)
 
-Execute na raiz do repositório:
+Execute na raiz do repositório (substitua `<commit>` pelo SHA validado):
 
 ```powershell
+$env:BACKEND_IMAGE_TAG="sha-<commit>"
 docker compose pull backend
 docker compose up -d
 docker compose ps
@@ -154,6 +156,7 @@ docker compose down
 ### Full-stack local (Fase 3, branch de infraestrutura)
 
 ```powershell
+$env:BACKEND_IMAGE_TAG="sha-<commit>"
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack ps
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
@@ -163,7 +166,7 @@ O frontend fica em `http://localhost:8080` e encaminha `/api/*` ao backend pela 
 
 Esse Compose não cria nem remove banco de dados, não possui volumes e não executa migrations. O Backend conecta ao banco indicado por `DB_URL` no arquivo `backend/.env`. Não use credenciais de produção.
 
-A imagem do backend usa a tag mutável `:main`; execute `docker compose pull backend` para buscar a publicação mais recente antes de recriar o container.
+A imagem do backend é referenciada por tag SHA imutável por convenção operacional (`sha-<commit>`), publicada pelo Backend CD após CI verde. Para atualizar, defina `BACKEND_IMAGE_TAG` para o novo SHA validado e execute `docker compose pull backend` antes de recriar o container. O digest do artefato publicado deve ser registrado como identificador imutável.
 
 ## Health check
 

@@ -71,7 +71,7 @@ A aplicação utiliza React 19, TypeScript, Vite e Tailwind CSS, com TypeScript 
 ### Infraestrutura
 
 - **Docker Backend:** Dockerfile multi-stage e `.dockerignore`, PR #50; build e execução local validados.
-- **GHCR / Backend CD:** PR #52; publicação da imagem `ghcr.io/isaquecarlos28/compasso-backend` com tag por SHA e alias `:main`, condicionada ao Backend CI verde.
+- **GHCR / Backend CD:** PR #52 (evoluído na Fase 4); publicação da imagem `ghcr.io/isaquecarlos28/compasso-backend` com tag rastreável `sha-<commit>` (sem tag mutável `:main`), condicionada ao Backend CI verde para o mesmo SHA.
 - **Docker Compose inicial:** PR #54; Backend + Supabase externo, sem Frontend, PostgreSQL local ou migrations automáticas; validação local registrada.
 - **Preparação Backend para Render:** PR #64; cookies configuráveis para HTTPS, forwarded headers e graceful shutdown. Não representa criação de serviço nem deploy.
 - **Próximas fases de infraestrutura:** Docker Frontend, Compose full-stack, consolidação de CI/CD e preparação de configurações Render/Vercel/Supabase. O plano atual termina na Fase 5 e **não autoriza deploy hospedado**.

@@ -32,7 +32,7 @@ Ele executa `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test:run`, `
 
 ## Infra CI
 
-O workflow `infra-ci.yml` está ativo para pull requests direcionados à `main` e pushes na `main`, quando houver alterações em:
+O workflow `infra-ci.yml` está ativo para pull requests direcionados à `main`, pushes na `main`, e validação manual segura via `workflow_dispatch` (sem publicação de imagens). Em PR/push, dispara quando houver alterações em:
 - `backend/**`
 - `frontend/**`
 - `compose.yaml`
@@ -50,9 +50,9 @@ Ele executa validações de infraestrutura sem publicar artefatos:
 O workflow `backend-cd.yml` constrói e publica a imagem do Backend no GitHub Container Registry (GHCR):
 - É acionado após a conclusão do **Backend CI** em um push na `main`, e só publica quando a CI terminou com sucesso (`workflow_run` com `event=push`, `head_branch=main`, `conclusion=success`).
 - Faz checkout do SHA exato validado pelo Backend CI (`github.event.workflow_run.head_sha`), garantindo correspondência entre commit validado e artefato publicado.
-- Antes de publicar, verifica se `head_sha` validado ainda é o HEAD atual de `main`; se a execução estiver obsoleta, falha sem publicar para não sobrescrever a tag mutável `main`.
+- Publica **apenas** a tag rastreável `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` (identifica o commit de origem). Não publica tag mutável `:main`, eliminando a dependência de atualização de alias mutável no fluxo automático.
+- O digest retornado pelo registry (`steps.build-push.outputs.digest`) é o identificador imutável do artefato publicado e é registrado no summary do job.
 - **AUD-INF-01:** o gatilho manual `workflow_dispatch` foi removido porque não comprovava sucesso do Backend CI para o mesmo SHA. Não existe caminho manual de publicação nesta fase.
-- Publica `ghcr.io/isaquecarlos28/compasso-backend` com tags `sha-<commit>` (rastreável, identifica o commit de origem; imutabilidade real depende de política do registry efetivamente configurada e comprovada) e `main` (alias mutável/conveniência).
 - Não cria tags Git, não executa deploy no Render e não publica imagem Frontend.
 
 ## Boas práticas

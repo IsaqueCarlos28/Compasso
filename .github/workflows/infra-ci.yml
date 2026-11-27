@@ -17,6 +17,7 @@ on:
       - "compose.yaml"
       - "compose.fullstack.yaml"
       - ".github/workflows/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -80,6 +81,9 @@ jobs:
   compose-validate:
     name: Validate Docker Compose configs
     runs-on: ubuntu-latest
+    env:
+      # Placeholder for structural compose validation only; not a published image reference.
+      BACKEND_IMAGE_TAG: sha-0000000000000000000000000000000000000000
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

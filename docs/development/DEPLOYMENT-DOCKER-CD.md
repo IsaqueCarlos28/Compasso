@@ -43,7 +43,7 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 | Área | Estado observado | Evidência / limite |
 |---|---|---|
 | Docker Backend | Implementado e integrado | PR #50; `backend/Dockerfile` multi-stage, runtime Java 21 JRE, usuário não-root e `.dockerignore`. Build e execução local foram validados. |
-| Imagem Backend no GHCR | Implementada | PR #52; `.github/workflows/backend-cd.yml` publica `ghcr.io/isaquecarlos28/compasso-backend` com tag rastreável `sha-<commit>` (identifica commit de origem; imutabilidade real depende de política do registry configurada/comprovada) e alias mutável `:main`, após Backend CI bem-sucedida em push para `main`. |
+| Imagem Backend no GHCR | Implementada (evoluída Fase 4) | `.github/workflows/backend-cd.yml` publica apenas `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` após Backend CI bem-sucedida em push para `main`, com checkout do `head_sha` validado. Sem tag mutável `:main`. Digest do registry é identificador imutável do artefato. |
 | Docker Compose inicial | Implementado e validado localmente | PR #54; `compose.yaml` executa somente Backend e usa Supabase externo por `backend/.env`. Não contém Frontend, banco local, volumes ou serviço de migrations. |
 | Preparação Backend para Render | Integrada | PR #64 / commit-base desta auditoria; propriedades configuráveis de cookies `Secure`/ `SameSite`, forwarded headers, graceful shutdown e testes HTTP reais de cookies. Isso não configura um serviço Render. |
 | Frontend CI | Implementada | `.github/workflows/frontend-ci.yml` executa npm ci, typecheck, lint, Vitest, build e Playwright E2E. |
@@ -57,9 +57,9 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 ### 2.2 Observações e riscos identificados
 
 - A documentação `docs/development/CI-SETUP.md` foi alinhada nesta branch ao estado das PRs #52 e #54; a atualização ainda precisa passar por revisão e merge.
-- O `compose.yaml` atual usa a tag mutável `:main`. Para validações reproduzíveis, avaliar parâmetro de imagem/tag imutável sem quebrar o uso local atual.
-- **AUD-INF-01 (Fase 4, esta branch):** `workflow_dispatch` foi removido do `backend-cd.yml`. A publicação automática permanece após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout de `github.event.workflow_run.head_sha`.
-- **AUD-INF-02 (Fase 4, esta branch):** `infra-ci.yml` adiciona builds Docker de Backend/Frontend (PR/push, sem push GHCR) e validação `docker compose config --quiet` para base e full-stack com placeholders seguros. Os path filters cobrem `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml` e `.github/workflows/**`.
+- **Compose/consumo por SHA (Fase 4, esta branch):** `compose.yaml` exige `BACKEND_IMAGE_TAG=sha-<commit>` (sem fallback para `:main`), tornando a referência explícita e rastreável. `.env.example` na raiz documenta a variável.
+- **AUD-INF-01/race (Fase 4, esta branch):** `backend-cd.yml` publica somente `sha-<commit>` (sem tag mutável `:main`), eliminando a dependência de atualizar alias mutável. Publicação somente após Backend CI verde em `workflow_run` de push para `main`, com checkout de `github.event.workflow_run.head_sha`. Sem `workflow_dispatch`.
+- **AUD-INF-02 (Fase 4, esta branch):** `infra-ci.yml` adiciona actionlint (digest fixado), builds Docker de Backend/Frontend (PR/push, sem push GHCR) e validação `docker compose config --quiet` para base e full-stack com placeholders seguros. Paths cobrem `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml` e `.github/workflows/**`; suporta `workflow_dispatch` seguro (sem publicação).
 - A configuração de cookies/forwarded headers da PR #64 é preparatória. Os valores finais dependem de como Vercel encaminhará as chamadas e de quais origens serão efetivamente usadas.
 - Sessões e limitadores do Backend são mantidos em memória. O MVP deve permanecer em uma única instância até existir uma decisão arquitetural e suporte para estado compartilhado.
 - O projeto Supabase de desenvolvimento não deve ser reutilizado como banco de produção/hospedagem.
@@ -183,7 +183,7 @@ Supabase PostgreSQL externo (configurado por backend/.env)
 
 - **Rede:** rede padrão do Compose (`compasso-bootstrap_default`), com resolução por DNS de nome de serviço. O backend não publica porta no host no modo full-stack, mas mantém conectividade de saída necessária ao Supabase. Ausência de publicação de porta no host não significa isolamento completo de rede; `internal: true` não foi usado para não prejudicar essa conectividade.
 - **Frontend:** build local `./frontend/Dockerfile`, imagem `compasso-frontend:fullstack-local`, perfil `fullstack`.
-- **Backend:** `ghcr.io/isaquecarlos28/compasso-backend:main` (tag mutável já usada pelo fluxo validado; seleção por tag imutável/digest permanece recomendada para reprodutibilidade quando houver necessidade operacional).
+- **Backend:** `ghcr.io/isaquecarlos28/compasso-backend:${BACKEND_IMAGE_TAG}` onde `BACKEND_IMAGE_TAG=sha-<commit>` é obrigatório (sem fallback para `:main`). A tag SHA é rastreável; o digest do registry é o identificador imutável do artefato.
 - **Banco:** Supabase externo via `backend/.env`; sem PostgreSQL local, sem volumes, sem migrations automáticas.
 
 #### Modos de execução
@@ -238,36 +238,44 @@ Supabase PostgreSQL externo (configurado por backend/.env)
 - Backend healthcheck depende de `curl` presente na imagem GHCR atual; se a imagem mudar, revisar healthcheck.
 - `CORS_ALLOWED_ORIGINS` no override full-stack é fixado para `http://localhost:8080`; cenários com múltiplas origens locais exigem ajuste consciente.
 - `X-Forwarded-Port` usa `$server_port` (8080 no container); adequado ao mapeamento 8080:8080 documentado.
-- Tag backend `:main` é mutável; para reprodutibilidade estrita, preferir tag imutável/digest.
+- Tag mutável `:main` não é publicada pelo Backend CD nem usada por padrão no Compose; defina `BACKEND_IMAGE_TAG=sha-<commit>` e registre o digest para reprodutibilidade estrita.
 
 ### Fase 4 — Consolidação de CI/CD e artefatos
 
 **Objetivo:** deixar os pipelines coerentes, rastreáveis e prontos para uma futura publicação, sem disparar deploy hospedado.
 
-**Estado:** implementada e validada localmente nesta branch (27/11/2026, SHA final registrado em `IMPLEMENTATION-STATUS.md` após commit). Não integrada à `main`, sem PR/merge, sem deploy, sem publicação Frontend GHCR, sem alterações no Supabase/migrations.
+**Estado:** implementada e validada localmente nesta branch (27/11/2026). Não integrada à `main`, sem PR/merge, sem deploy, sem publicação Frontend GHCR, sem alterações no Supabase/migrations. Validação real no GitHub Actions permanece pendente.
 
 #### Implementação
 
-- **`backend-ci.yml` (preservado):** mantém lint OpenAPI e `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 via Testcontainers. Nenhum `-DskipTests`/`-Dmaven.test.skip` na validação.
-- **`infra-ci.yml` (novo):** PR/push `main` para `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.github/workflows/**`. Jobs: `actionlint` (versão fixada por digest, sem credenciais), build Docker Backend (`backend/Dockerfile`, sem push), build Docker Frontend (`frontend/Dockerfile`, sem push, sem secrets `VITE_*`), e validação Compose (`docker compose config --quiet`) para `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack`. Compose validation cria `backend/.env` a partir de `backend/.env.example` apenas quando ausente (placeholders seguros), não inicia containers, não executa migrations e não conecta ao Supabase.
-- **`backend-cd.yml` (AUD-INF-01 corrigido):** removido `workflow_dispatch`. Publicação automática preservada apenas em `workflow_run` do Backend CI com `event=push`, `head_branch=main`, `conclusion=success`, checkout em `github.event.workflow_run.head_sha`. Antes de publicar, o workflow compara o SHA validado com o HEAD atual de `main`; execução obsoleta falha sem publicar (não atualiza a tag mutável `main`). Tags publicadas: `sha-<commit>` (rastreável, identifica commit de origem; imutabilidade real depende de política do registry) e `main` (alias mutável/conveniência). Sem caminho manual de publicação.
-- **`frontend-ci.yml` (preservado):** validações existentes mantidas. Docker Frontend build coberto pela Infra CI.
-- **AUD-INF-08:** `backend/Dockerfile` mantém `-DskipTests` no empacotamento da imagem; Backend CI executa testes completos separadamente e Infra CI valida o build Docker. Decisão não alterada cegamente.
+- **`backend-ci.yml` (preservado):** lint OpenAPI e `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 via Testcontainers. Sem `-DskipTests`.
+- **`infra-ci.yml` (novo):** PR/push `main` para `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.github/workflows/**`, e `workflow_dispatch` para validação manual segura (sem publicação). Jobs: `actionlint` 1.7.7 fixado por digest, build Docker Backend/Frontend (sem push), e `docker compose config --quiet` para base e full-stack com placeholders seguros (`backend/.env.example` + `BACKEND_IMAGE_TAG` placeholder). Não inicia containers, não executa migrations, não conecta ao Supabase.
+- **`backend-cd.yml` (corrigido):** dispara apenas em `workflow_run` do Backend CI (`completed`, `main`, `event=push`, `conclusion=success`), faz checkout do `github.event.workflow_run.head_sha` e publica **somente** `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`. Não publica tag mutável `:main`, eliminando a dependência de atualização de alias mutável e a TOCTOU associada. Registra digest do registry no step summary. Sem `workflow_dispatch`.
+- **`frontend-ci.yml` (preservado):** validações existentes mantidas. Docker Frontend coberto pela Infra CI.
+- **Compose/consumidores:** `compose.yaml` exige `BACKEND_IMAGE_TAG=sha-<commit>` (sem fallback para `:main`); `.env.example` na raiz documenta a variável. READMEs e docs atualizados.
+- **AUD-INF-08:** `backend/Dockerfile` mantém `-DskipTests` no empacotamento; Backend CI executa testes completos; Infra CI valida build Docker.
 
-#### Permissões, segurança e rastreabilidade
+#### Rastreabilidade e operação
 
-- Permissões mínimas (`contents: read`; `packages: write` apenas no job de publicação Backend CD).
+- **Tag publicada:** `sha-<commit>` (rastreável, identifica commit de origem). Imutabilidade efetiva da tag depende de política do registry configurada/comprovada (pendência externa).
+- **Digest:** identificador imutável do artefato publicado; recuperar no summary do job Backend CD (`Image digest`) ou via `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
+- **Executar Compose com SHA validado:** `BACKEND_IMAGE_TAG=sha-<commit> docker compose -f compose.yaml up -d` (ou definir em `.env` na raiz a partir de `.env.example`).
+- **Atualizar versão:** definir novo `BACKEND_IMAGE_TAG` para SHA validado mais recente, `docker compose pull backend`, recriar container.
+- **Concorrência:** `backend-cd-main`, `cancel-in-progress: false`. Execuções para SHAs diferentes publicam tags diferentes sem sobrescrever; mesma tag SHA pode ser reempurrada (conteúdo esperado idêntico para mesmo SHA). Proteção de tag no GHCR não foi configurada nesta tarefa.
+
+#### Permissões e segurança
+
+- `contents: read` por padrão; `packages: write` apenas no job de publicação Backend CD.
 - Actions fixadas por SHA; sem `pull_request_target`.
-- PRs não publicam imagens GHCR. Frontend não é publicado no GHCR.
-- Artefato Backend publicado é rastreável por `sha-<commit>` e corresponde ao SHA validado pelo Backend CI.
-- Compose validation exige Docker Compose v2.24.4+ por `!reset` em `compose.fullstack.yaml`.
+- PRs não publicam imagens GHCR. Frontend não publicado no GHCR.
+- Sem segredos em builds/logs; compose validation usa placeholders.
 
 #### Limitações
 
 - Comportamento completo de `workflow_run`/publicação GHCR só é observável no GitHub Actions.
-- Obrigatoriedade de checks por branch protection depende de configuração no GitHub (não ativada pelo repositório).
-- Compose validation é estrutural (`config --quiet`); não prova runtime, conectividade Supabase ou migrations.
-- Reintrodução de publicação manual exigiria gate explícito que comprove CI verde para o mesmo SHA.
+- Imutabilidade efetiva de tag no GHCR depende de configuração externa não comprovada aqui.
+- Obrigatoriedade de checks por branch protection depende de configuração no GitHub.
+- Compose validation é estrutural; não prova runtime/Supabase/migrations.
 
 ### Fase 5 — Preparação de configuração Render + Vercel + Supabase
 
