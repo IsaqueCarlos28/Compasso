@@ -1,11 +1,11 @@
 # Auditoria crítica do plano de infraestrutura — Fases 1–5
 
 **Data da auditoria inicial:** 27/11/2026  
-**Atualização deste documento:** 27/11/2026 (pós-implementação Fases 1–4 e correções de revisão da PR #65; SHA validado nos runs citados: `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`; esta revisão documental ocorre em commit posterior)  
+**Atualização deste documento:** 27/11/2026 (pós-merge da PR #65 e validação operacional manual; checks da PR validados no SHA `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`; Backend CD pós-merge e imagem GHCR por digest confirmados). Revisão documental complementar na branch `docs/infra-fullstack-supabase-validation-evidence`.
 **Branch auditada:** `docs/infrastructure-preparation-phases-1-5`  
 **Base da comparação:** `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`  
 **Escopo:** consistência do plano com arquivos/workflows existentes, riscos arquiteturais, gates de CI/CD e critérios de aceite.  
-**Limite:** auditoria documental/estática original; as correções posteriores foram implementadas. Os resultados de CI citados comprovam os jobs executados para o SHA indicado; não comprovam configuração externa do GitHub/GHCR, execução pós-merge do Backend CD, publicação/pull de imagem em GHCR ou deploy hospedado.
+**Limite:** a auditoria inicial foi documental/estática. As atualizações posteriores incorporam evidências específicas: checks da PR #65, execução pós-merge do Backend CD, publicação da imagem GHCR por digest e validação manual de pull/Compose full-stack com Supabase de desenvolvimento. Essas evidências não comprovam configuração externa de proteção do GitHub/GHCR, runtime hospedado, integração funcional Frontend–Backend, operações de negócio no Supabase ou deploy.
 
 ## 1. Resultado executivo
 
@@ -124,7 +124,7 @@ Recomendação para Fase 1:
 ### AUD-INF-07 — Compose atual depende de arquivo local obrigatório e usa tag mutável
 
 **Severidade original: Média**  
-**Status atual: Parcialmente endereçado em código/doc (Fase 3/4, esta branch).** O Compose atual não usa mais `:main`; exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` sem fallback, valida a referência por `scripts/validate-backend-image-ref.*` e mantém o pré-requisito de `backend/.env` documentado. Healthcheck/readiness estão presentes. As evidências abaixo descrevem o estado original que motivou o achado, não o estado atual.
+**Status atual: Parcialmente endereçado em código/doc (Fases 3/4, integradas à `main` pela PR #65).** O Compose atual não usa mais `:main`; exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` sem fallback, valida a referência por `scripts/validate-backend-image-ref.*` e mantém o pré-requisito de `backend/.env` documentado. Healthcheck/readiness estão presentes. As evidências abaixo descrevem o estado original que motivou o achado, não o estado atual.
 
 Evidência:
 - `compose.yaml` usa `ghcr.io/isaquecarlos28/compasso-backend:main`.
@@ -132,7 +132,7 @@ Evidência:
 - O serviço define `FLYWAY_ENABLED=false`, mas não declara healthcheck, rede explícita ou política de restart.
 - O README do Backend orienta criar `backend/.env` localmente; o arquivo não deve ser versionado.
 
-Risco original: setup dependia do arquivo local e da tag mutável; a ausência de healthcheck dificultava distinguir container iniciado de API pronta. A parte da tag mutável e da ausência de healthcheck foi superada pelas alterações desta branch; permanece o pré-requisito de `backend/.env`.
+Risco original: setup dependia do arquivo local e da tag mutável; a ausência de healthcheck dificultava distinguir container iniciado de API pronta. A parte da tag mutável e da ausência de healthcheck foi superada pelas alterações integradas à `main` pela PR #65; permanece o pré-requisito de `backend/.env`.
 
 Recomendação para Fase 3:
 - A recomendação de abandonar a tag mutável foi implementada: o Compose exige digest e aceita tag SHA opcional apenas para rastreabilidade.
