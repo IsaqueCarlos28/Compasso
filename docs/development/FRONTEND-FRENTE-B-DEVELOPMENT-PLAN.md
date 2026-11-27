@@ -1,10 +1,10 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
 > **Status:** implementação B1-B5 + P28 presente na branch `feature/frontend-frente-b` (PR #68 aberto, sem merge). P28 integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`. Rodada corretiva P28-01/P28-02 aplicada (atualização de resumo após baixa/cancelamento; preservação de dados em erro de atualização). Gate 1 não aprovado; Gate 2 pendente.
-> **Data de atualização:** 27/11/2026.  
+> **Data de atualização:** 27/11/2026 (sincronização final documental; validação corretiva mais recente no SHA `96af1cd`; CI não afirmada para `2d0b005`).
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHAs publicados anteriores:** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`. Correções locais: `129d61a`, `a7e18c3`, `e4103d2`, `ed5a75c`, `dc650c9`, `af97f4f`, `8013dd3`, `f3f1730` (HEAD local no momento da validação; sem push). O SHA de novas atualizações documentais deve ser consultado no histórico Git/HEAD da branch, não armazenado no conteúdo do próprio commit.  
+> **SHAs publicados relevantes:** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`, `0295cb2` (P28 integrada), `96af1cd` (rodada corretiva P28-01/P28-02, CI Frontend/Infra PASS), `2d0b005` (rodada corretiva documental; commit somente docs, sem evidência de CI própria). As correções anteriormente descritas como locais/sem push foram posteriormente publicadas na branch/PR. Consultar `git log`/HEAD para o histórico completo.
 > **Escopo desta rodada corretiva:** correções frontend/testes/docs P28-01/P28-02; sem alteração de Backend/OpenAPI; sem Gate 2; sem integração real; sem merge do PR #68.
 
 ## 1. Objetivo e princípios
@@ -72,18 +72,34 @@ Princípios obrigatórios:
 | StrictMode | `npm run build` | PASS | Build concluído. |
 | StrictMode | `npm run test:e2e -- --reporter=list` | PASS | 22 passed (1.7m). |
 
+#### Validação corretiva mais recente (SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`, publicada)
+
+| Comando/Check | Resultado | Observações |
+|---|---|---|
+| `npm run typecheck` | PASS | Sem erros. |
+| `npm run lint` | PASS | 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`). |
+| `npm run build` | PASS | Build concluído. |
+| Testes direcionados financeiros (`useCobrancaResumo`, `financeiro-api`, `financeiro-b4`) | PASS | 31/31. |
+| `npm run test:run` | PASS | 27 arquivos, 204/204 testes. |
+| `npx playwright test e2e/financeiro.spec.ts --reporter=list` | PASS | 3/3. |
+| `npm run test:e2e -- --reporter=list` | PASS | 22/22. |
+| Frontend CI (PR #68) | PASS | SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`. |
+| Infra CI (PR #68) | PASS | Mesmo SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`. |
+
+> Os resultados acima são da rodada corretiva funcional publicada. O commit documental `2d0b005fda2ac5047c7461b759979e890b25da93` não teve CI própria evidenciada; não afirmar CI aprovada nesse SHA.
+
 ### 2.5 Testes não executados / limitações
 
 - **Integração real com Backend/Docker/Gate 2:** não executada (fora do escopo; Gate 1 usa mocks/fixtures).
-- **CI remota:** não verificada nesta rodada.
-- **Acessibilidade manual completa:** não executada (Gate 2/QA manual).
-- **Push:** não realizado nesta rodada (aguardando autorização explícita).
+- **Acessibilidade manual completa:** não executada (pendente conforme escopo planejado/Gate 2/QA manual).
+- **Push/PR:** branch publicada; PR #68 aberto e sem merge. Commit documental `2d0b005fda2ac5047c7461b759979e890b25da93` publicado; contém somente documentação.
+- **CI:** Frontend CI e Infra CI aprovadas no SHA funcional `96af1cd625d72b70e9cfc12e61c2ae120c428b08`. Não há evidência de CI executada no SHA documental `2d0b005`; não afirmar CI aprovada nesse SHA.
 
 ### 2.6 Situação de P28, P32 e Gates
 
 - **P28:** implementada no frontend e integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` (OpenAPI). A UI consome o endpoint via cliente compartilhado; não calcula agregados no frontend. P28-01: após baixa/cancelamento bem-sucedido, a listagem e o resumo do mês selecionado são atualizados (sem atualizar resumo em falha). P28-02: erro na primeira carga mostra erro sem dados fictícios; erro durante atualização preserva dados anteriores, exibe aviso e permite nova tentativa; não exibe dados de outro mês como atuais.
 - **P32:** confirmação **N3 com senha** preservada para exportação CSV de cobranças; usa `apiDownload` e só reporta sucesso após download válido.
-- **Gate 1:** **não aprovado** nesta rodada corretiva. CI remota anterior aprovou SHA `0295cb2`; esta rodada corretiva exige nova validação/CI no novo SHA. F-001 permanece inconclusiva (não mascarar flakiness).
+- **Gate 1:** **não aprovado**. CI Frontend e Infra aprovadas no SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`; commit documental `2d0b005` publicado sem evidência de CI própria. Gate 1 aguarda revisão final/aprovação explícita. F-001 permanece inconclusiva (não mascarar flakiness).
 - **Gate 2:** **pendente**. Sem integração real com backend, sessão/CSRF/CORS/HTTPS reais, persistência/autorização real ou E2E integrado.
 
 ## 3. Baseline da auditoria
@@ -705,7 +721,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 **Baseline:** `bd8f00dd268ad261f70b64b4920a14f32ef5dd91` (`origin/feature/frontend-frente-b`, árvore limpa).
 
-### Commits locais (sem push)
+### Commits locais (naquela rodada; posteriormente publicados na branch/PR)
 
 | Commit | Escopo | Resumo |
 |---|---|---|
