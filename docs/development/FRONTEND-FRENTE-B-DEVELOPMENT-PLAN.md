@@ -1,11 +1,11 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 + P28 (frontend integrado ao contrato `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`) presente na branch `feature/frontend-frente-b`. P28 consome o contrato OpenAPI sem agregação frontend. Typecheck/lint/build/E2E PASS (22/22). Suíte completa: run 1 198/199 EXIT 1 (1 falha guards, flakiness conhecida, não relacionada a P28); run 2 194/199 EXIT 1 (5 falhas em alunos-b2/b3/profile-account, não relacionadas a P28). **Gate 1 NÃO aprovado** (flakiness residual + CI remota pendente). **Gate 2 NÃO iniciado**.  
+> **Status:** implementação B1-B5 + P28 presente na branch `feature/frontend-frente-b` (PR #68 aberto, sem merge). P28 integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`. Rodada corretiva P28-01/P28-02 aplicada (atualização de resumo após baixa/cancelamento; preservação de dados em erro de atualização). Gate 1 não aprovado; Gate 2 pendente.
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
 > **SHAs publicados anteriores:** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`. Correções locais: `129d61a`, `a7e18c3`, `e4103d2`, `ed5a75c`, `dc650c9`, `af97f4f`, `8013dd3`, `f3f1730` (HEAD local no momento da validação; sem push). O SHA de novas atualizações documentais deve ser consultado no histórico Git/HEAD da branch, não armazenado no conteúdo do próprio commit.  
-> **Escopo:** correções frontend/testes/docs da Frente B; sem alteração de Backend/OpenAPI, sem P28, sem Gate 2, sem integração real, sem PR/merge/push.
+> **Escopo desta rodada corretiva:** correções frontend/testes/docs P28-01/P28-02; sem alteração de Backend/OpenAPI; sem Gate 2; sem integração real; sem merge do PR #68.
 
 ## 1. Objetivo e princípios
 
@@ -36,7 +36,7 @@ Princípios obrigatórios:
 | B1 | P11/P12/P13/P16 — núcleo de Alunos | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Listagem, cadastro, ficha e edição com merge-patch; sem fallback por ID. |
 | B2 | P14/P15/P49 — contexto, histórico e planos | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Histórico/cobranças paginados; planos com regras de periodicidade/encerramento. |
 | B3 | P17/P18/P19 — ciclo de vida e privacidade | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Inativação/reativação/anonimização/exportação com confirmação/senha N3 conforme contrato; sem sucesso simulado. |
-| B4 | P29/P30/P32/P50 — financeiro (P28 bloqueado) | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 permanece bloqueado.** |
+| B4 | P29/P30/P32/P50 - financeiro + P28 integrado ao contrato agregado | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 permanece bloqueado.** |
 | B5 | Integração transversal | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Rotas/nav/sidebar/Home integrados; sem preview financeiro P28. |
 
 ### 2.2 Correções pós-QA aplicadas
@@ -81,9 +81,9 @@ Princípios obrigatórios:
 
 ### 2.6 Situação de P28, P32 e Gates
 
-- **P28:** permanece **bloqueado**. Não existe endpoint agregado/contrato/índice composto no backend; a UI não inventa indicador, soma de páginas, prévia financeira ou fixture como contrato.
+- **P28:** implementada no frontend e integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` (OpenAPI). A UI consome o endpoint via cliente compartilhado; não calcula agregados no frontend. P28-01: após baixa/cancelamento bem-sucedido, a listagem e o resumo do mês selecionado são atualizados (sem atualizar resumo em falha). P28-02: erro na primeira carga mostra erro sem dados fictícios; erro durante atualização preserva dados anteriores, exibe aviso e permite nova tentativa; não exibe dados de outro mês como atuais.
 - **P32:** confirmação **N3 com senha** preservada para exportação CSV de cobranças; usa `apiDownload` e só reporta sucesso após download válido.
-- **Gate 1:** **não aprovado**. Achado bloqueante de isolamento A→B foi corrigido em código e coberto por regressões locais; falta revisão independente de QA, confirmação de CI remota e aprovação explícita do usuário.
+- **Gate 1:** **n?o aprovado** nesta rodada corretiva. CI remota anterior aprovou SHA `0295cb2`; esta rodada corretiva exige nova valida??o/CI no novo SHA. F-001 permanece inconclusiva (n?o mascarar flakiness).
 - **Gate 2:** **pendente**. Sem integração real com backend, sessão/CSRF/CORS/HTTPS reais, persistência/autorização real ou E2E integrado.
 
 ## 3. Baseline da auditoria
@@ -310,7 +310,7 @@ Restrições:
 - Baixa deve enviar data civil e forma de pagamento quando exigidas.
 - Operações devem respeitar conflitos e regras do Backend.
 
-**Bloqueio P28:** indicadores financeiros agregados dependem de futura alteração no Backend (rota agregada e índice composto no banco). Não inventar endpoint, schema, cálculo ou fixture como se o contrato existisse. P28 e a prévia financeira correspondente na Home permanecem pendentes até o contrato ser publicado e revisado. B4 pode entregar os demais recursos com contrato disponível.
+**P28 (estado atual):** contrato agregado j? publicado no OpenAPI/main e consumido pelo frontend. ?ndice composto n?o criado; necessidade condicionada a evid?ncia de desempenho (`EXPLAIN`), n?o pr?-requisito autom?tico para integra??o frontend. N?o inventar agrega??o client-side.
 
 **P32:** manter confirmação N3 com senha, conforme OpenAPI. Não simplificar para N2. Usar `apiDownload` e disponibilizar o arquivo recebido; sucesso somente após download válido.
 
@@ -380,7 +380,7 @@ Não declarar execução bem-sucedida sem logs/resultados observados. Testes loc
 **Status: NÃO APROVADO.** Revisão explícita do usuário pendente. CI remota não confirmada nesta correção.
 
 Obrigatório:
-- [x] Telas e jornadas B1–B5 implementadas no código, exceto P28 enquanto não houver contrato;
+- [x] Telas e jornadas B1-B5 e P28 implementadas no c?digo, com P28 consumindo contrato agregado;
 - [x] Serviços alinhados ao OpenAPI (com divergência `Cobranca.situacao` registrada em 2.3);
 - [x] Hooks e estados de interface;
 - [x] Fixtures/mocks fiéis aos contratos existentes;
@@ -447,7 +447,7 @@ Após cada fatia, apresentar:
 2. B1 implementado, revisado e commitado.
 3. B2 implementado, revisado e commitado.
 4. B3 implementado, revisado e commitado.
-5. B4 implementado, revisado e commitado (P28 bloqueada).
+5. B4 implementado, revisado e commitado, incluindo P28 integrada ao contrato agregado.
 6. B5 implementado, revisado e commitado.
 7. Revisão de QA técnica pelo agente realizada; **aprovação explícita do usuário por etapa/Gate 1 ainda pendente**.
 8. Correções pós-QA aplicadas anteriormente: vazamento por troca de `:alunoId` na ficha principal, teste de regressão de rota, concorrência `refetch`, alinhamento de tipos ao OpenAPI, documentação e validação local.
@@ -484,7 +484,7 @@ Não começar nova etapa funcional enquanto a revisão de QA/correções pós-QA
 1. Adotar `/app/alunos/novo` como rota de cadastro proposta, sujeita à conferência final da configuração do router.
 2. Concentrar integração de shell, sidebar e Home em B5.
 3. Atualizar referências de SHA nos documentos de planejamento quando houver revisão documental coordenada; não misturar atualização ampla de documentação com mudanças funcionais.
-4. Manter P28 bloqueada até existir contrato agregado publicado e revisado.
+4. Manter Gate 2 pendente até validação integrada real com Backend; não declarar integração real concluída.
 5. Preservar P32 em N3 com senha.
 
 
@@ -529,8 +529,8 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 - **Achado bloqueante de isolamento A→B:** corrigido em código e coberto por regressões locais; **pendente revisão independente de QA**.
 - **Correção StrictMode `mountedRef`:** aplicada e publicada em `5b818a2` (validada localmente com typecheck/lint/testes/build/E2E).
-- **P28:** bloqueado.
-- **Gate 1:** **NÃO aprovado**.
+- **P28:** implementada no frontend (contrato agregado), com P28-01/P28-02 corrigidos; sem validação Backend real.
+- **Gate 1:** **NÃO aprovado** nesta rodada corretiva até nova validação/CI do SHA atual.
 - **Gate 2:** pendente.
 
 ## 2.8 Correção QA — `mountedRef` e `React.StrictMode` — 27/11/2026
