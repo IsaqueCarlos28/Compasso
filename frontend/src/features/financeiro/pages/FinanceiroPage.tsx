@@ -178,6 +178,7 @@ export function FinanceiroPage() {
       setNotice('Baixa registrada com sucesso.')
       closeBaixa()
       refetch()
+      refetchResumo()
     } catch (err) {
       const apiFieldErrors = getApiFieldErrors(err)
       if (Object.keys(apiFieldErrors).length > 0) setBaixaFieldErrors(apiFieldErrors)
@@ -208,6 +209,7 @@ export function FinanceiroPage() {
       setNotice('Cobrança cancelada com sucesso.')
       setCancelTarget(null)
       refetch()
+      refetchResumo()
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Não foi possível cancelar a cobrança.'))
     } finally {
@@ -261,14 +263,21 @@ export function FinanceiroPage() {
 
           {isResumoLoading && !resumo ? <p className="text-sm text-[var(--muted)]" role="status">Carregando resumo...</p> : null}
 
-          {resumoError ? (
+          {resumoError && !resumo ? (
             <Notice variant="error" live="polite" title="Erro ao carregar resumo">
               <p>{getApiErrorMessage(resumoError, 'Não foi possível carregar o resumo mensal.')}</p>
               <div className="mt-3"><Button variant="secondary" onClick={refetchResumo}>Tentar novamente</Button></div>
             </Notice>
           ) : null}
 
-          {!resumoError && resumo ? (
+          {resumoError && resumo ? (
+            <Notice variant="error" live="polite" title="Não foi possível atualizar o resumo">
+              <p>{getApiErrorMessage(resumoError, 'Não foi possível atualizar o resumo mensal. Os dados exibidos podem estar desatualizados.')}</p>
+              <div className="mt-3"><Button variant="secondary" onClick={refetchResumo}>Tentar novamente</Button></div>
+            </Notice>
+          ) : null}
+
+          {resumo ? (
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="rounded-xl border border-[var(--border)] p-4">
