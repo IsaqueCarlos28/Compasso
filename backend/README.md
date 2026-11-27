@@ -118,12 +118,14 @@ Os testes de integração utilizam PostgreSQL 17.11 efêmero via Testcontainers.
 
 ## Executar com Docker Compose
 
-A raiz do repositório contém um Compose inicial para executar a imagem publicada do Backend usando o Supabase de desenvolvimento como banco externo. O Frontend e um PostgreSQL local ainda não fazem parte desta configuração.
+A raiz do repositório contém Compose para executar o Backend publicado (GHCR) usando Supabase externo. O modo backend-only permanece o padrão; o modo full-stack (Frontend + proxy `/api/*` + Backend) está implementado nesta branch e documentado em `docs/development/DEPLOYMENT-DOCKER-CD.md`. PostgreSQL local não faz parte da configuração.
 
 ### Pré-requisitos
 
-- Docker Desktop (ou Docker Engine) com Docker Compose v2.
+- Docker Desktop (ou Docker Engine) com Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`). Verifique: `docker compose version`.
 - Arquivo local `backend/.env` preenchido com as variáveis de runtime descritas acima. O Compose não lê `.env.enc`; não versione nem compartilhe o arquivo em texto puro.
+- Variável `BACKEND_IMAGE_DIGEST` com o digest `sha256:<64hex>` do artefato publicado pelo Backend CD. Defina no shell ou em `.env` na raiz do repositório (veja `.env.example`). **Não use tag mutável `:main`.**
+- Opcional para rastreabilidade: `BACKEND_IMAGE_TAG=sha-<40hex>` (commit de origem). Valide o formato antes do Compose: `pwsh -File scripts/validate-backend-image-ref.ps1` (PowerShell) ou `bash scripts/validate-backend-image-ref.sh` (shell Unix).
 - Acesso de leitura ao pacote GHCR. Como o pacote exige autenticação no ambiente validado, faça login uma vez:
 
 ```powershell
@@ -132,11 +134,13 @@ docker login ghcr.io -u SEU_USUARIO_GITHUB
 
 Quando solicitado, informe um Personal Access Token (classic) com escopo `read:packages`. Não coloque o token no repositório, no Compose ou no histórico do terminal.
 
-### Iniciar e acompanhar
+### Iniciar e acompanhar (backend-only)
 
-Execute na raiz do repositório:
+Execute na raiz do repositório (substitua `<digest>` pelo digest publicado pelo Backend CD):
 
 ```powershell
+$env:BACKEND_IMAGE_DIGEST="sha256:<64hex>"
+pwsh -File scripts/validate-backend-image-ref.ps1
 docker compose pull backend
 docker compose up -d
 docker compose ps
@@ -151,9 +155,21 @@ Para parar e remover o container criado pelo Compose:
 docker compose down
 ```
 
-Esse Compose não cria nem remove banco de dados, não possui volumes e não executa migrations. O Backend conecta ao banco indicado por `DB_URL` no arquivo `backend/.env`. `FLYWAY_ENABLED=false` é imposto pela configuração para impedir migrations automáticas nessa execução. Não use credenciais de produção.
+### Full-stack local (Fase 3, branch de infraestrutura)
 
-A imagem usa a tag mutável `:main`; execute `docker compose pull backend` para buscar a publicação mais recente antes de recriar o container. O Frontend poderá ser adicionado posteriormente, quando sua imagem/Dockerfile e a configuração de comunicação estiverem prontas.
+```powershell
+$env:BACKEND_IMAGE_DIGEST="sha256:<64hex>"
+pwsh -File scripts/validate-backend-image-ref.ps1
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack ps
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
+```
+
+O frontend fica em `http://localhost:8080` e encaminha `/api/*` ao backend pela rede padrão do Compose (DNS por nome de serviço). O backend não publica porta host nesse modo, mas mantém conectividade de saída necessária (ex.: Supabase); ausência de publicação de porta no host não significa isolamento completo de rede. Use `backend/.env` local; `FLYWAY_ENABLED=false` é mantido.
+
+Esse Compose não cria nem remove banco de dados, não possui volumes e não executa migrations. O Backend conecta ao banco indicado por `DB_URL` no arquivo `backend/.env`. Não use credenciais de produção.
+
+A imagem do backend é referenciada operacionalmente pelo digest imutável `sha256:<digest>` publicado pelo Backend CD. A tag `sha-<commit>` é rastreável (identifica o commit de origem), mas a imutabilidade efetiva da tag depende de política do registry. Para atualizar, defina `BACKEND_IMAGE_DIGEST` para o novo digest publicado, valide com `scripts/validate-backend-image-ref.*` e execute `docker compose pull backend` antes de recriar o container.
 
 ## Health check
 
@@ -208,7 +224,7 @@ Quem preferir executar PostgreSQL localmente pode seguir [PostgreSQL local opcio
 
 ## Estado do Backend
 
-Estado técnico de referência: `main` em `e77368205538ccdcc4cc566603c49849d03faccb` (25/11/2026), após integração da documentação de publicação GHCR (PR #53). O Compose incremental está em revisão nesta etapa. Detalhamento em [IMPLEMENTATION-STATUS.md](../docs/development/IMPLEMENTATION-STATUS.md).
+Estado técnico de referência: `main` em `e77368205538ccdcc4cc566603c49849d03faccb` (25/11/2026), após integração da documentação de publicação GHCR (PR #53). O Compose backend-only foi validado na `main`; nesta branch, a Fase 3 adicionou full-stack local com proxy `/api/*`, sem integração à `main`. Detalhamento em [IMPLEMENTATION-STATUS.md](../docs/development/IMPLEMENTATION-STATUS.md).
 
 **Implementado (evidência em código/testes/PRs integradas):**
 
@@ -229,14 +245,14 @@ Estado técnico de referência: `main` em `e77368205538ccdcc4cc566603c49849d03fa
 - Validação operacional de e-mail em ambiente hospedado com domínio/remetente verificados e credenciais seguras.
 - Configuração final de hospedagem: HTTPS, proxy, domínios, cookies e CORS de produção.
 - **CD:** publicação da imagem Backend no GHCR implementada e validada pela PR #52. Deploy hospedado, smoke tests no ambiente e rollback ainda dependem da definição da infraestrutura.
-- **Docker Compose:** configuração inicial Backend + Supabase externo adicionada em `compose.yaml`; validação local pendente. Frontend e PostgreSQL local não fazem parte desta primeira versão.
+- **Docker Compose:** backend-only validado na `main` (`compose.yaml` + Supabase externo). Nesta branch, Fase 3 adicionou `compose.fullstack.yaml` com frontend/proxy `/api/*` e validação local técnica; não integrado à `main`, sem PR/merge. PostgreSQL local não faz parte da configuração.
 - Validação ponta a ponta integrada com o Frontend quando as jornadas forem implementadas.
 
 ## Docker (imagem do Backend)
 
 **Entrega 3.2 integrada — PR #50.** A imagem foi validada localmente no container `compasso-backend-test` (`compasso-backend:3.2-test`), com inicialização Spring Boot, conexão PostgreSQL e endpoints Actuator health/liveness/readiness em estado UP. Essa validação local não representa deploy hospedado nem pipeline de CD.
 
-Escopo da atividade 3.2: somente a imagem Docker do Backend. O Compose foi adicionado posteriormente como configuração incremental separada; não há serviço de migrações em contêiner nem Docker do Frontend nesta etapa.
+Escopo da atividade 3.2: somente a imagem Docker do Backend. O Compose backend-only foi adicionado posteriormente como configuração incremental separada. Nesta branch de infraestrutura, a Fase 3 adicionou Compose full-stack local com frontend/proxy, sem publicação/deploy e sem integração à `main`; não há serviço de migrações em contêiner.
 
 ### Pré-requisitos
 
@@ -335,4 +351,4 @@ Após alterações no código ou no `pom.xml`, reconstrua a imagem com o mesmo c
 
 ## Docker, CD e deploy
 
-A imagem Docker do Backend (3.2) está integrada e documentada conforme a seção acima. Docker Compose, automação de migrações em contêiner, CD e deploy permanecem pendentes. A auditoria E2E de 25/11/2026 identificou achados funcionais ainda abertos; consulte [relatório e pendências](../docs/testing/E2E-AUDIT-2026-11-25.md). Não execute deploy nem altere infraestrutura compartilhada sem autorização explícita. Consulte `docs/development/DEPLOYMENT-DOCKER-CD.md`.
+A imagem Docker do Backend (3.2) está integrada e documentada conforme a seção acima. Docker Compose backend-only está integrado à `main`; o full-stack local foi implementado e validado tecnicamente nesta branch (sem PR/merge). Automação de migrações em contêiner, CD e deploy permanecem pendentes. A auditoria E2E de 25/11/2026 identificou achados funcionais ainda abertos; consulte [relatório e pendências](../docs/testing/E2E-AUDIT-2026-11-25.md). Não execute deploy nem altere infraestrutura compartilhada sem autorização explícita. Consulte `docs/development/DEPLOYMENT-DOCKER-CD.md`.

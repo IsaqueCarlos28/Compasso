@@ -1,59 +1,75 @@
 # Plano de CI/CD
 
-## Estado
+**Data de referência:** 27/11/2026.  
+**Branch de trabalho:** `docs/infrastructure-preparation-phases-1-5` (Fases 1-4 documentadas/implementadas nesta branch; sem integração à `main`, sem PR/merge, sem deploy).  
+**Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. A auditoria crítica do plano está em [INFRASTRUCTURE-PLAN-AUDIT.md](INFRASTRUCTURE-PLAN-AUDIT.md).
 
-- **Backend:** workflow implementado em `.github/workflows/backend-ci.yml`.
-- **Frontend:** workflow implementado em `.github/workflows/frontend-ci.yml`; execução validada com sucesso no PR #9 (run #6).
-- **Docker Backend 3.2:** imagem integrada pela PR #50 e validada em execução local; o workflow de Backend CI ainda não constrói nem publica imagem.
-- **CD:** não implementada; permanece como próxima entrega. Esta documentação não declara publicação de artefato nem deploy.
+## Estado atual
 
-## Backend — `backend-ci.yml`
+- **Backend CI:** implementada em `.github/workflows/backend-ci.yml`; valida OpenAPI e executa `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 efêmero via Testcontainers. Não usa `-DskipTests`.
+- **Frontend CI:** implementada em `.github/workflows/frontend-ci.yml`; executa `npm ci`, typecheck, lint, testes Vitest, build e Playwright E2E.
+- **Infra CI (Fase 4, esta branch):** implementada em `.github/workflows/infra-ci.yml`; em PRs/pushes relevantes executa `actionlint` (digest fixado) nos workflows, build Docker do Backend e Frontend sem push/GHCR/secrets, e valida `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack` com `docker compose config --quiet` usando placeholders seguros (`backend/.env.example`). Não inicia containers, não executa migrations e não conecta ao Supabase.
+- **Backend CD / GHCR:** implementada em `.github/workflows/backend-cd.yml`; publica `ghcr.io/isaquecarlos28/compasso-backend` **apenas** com tag rastreável `sha-<commit>` (sem alias mutável `:main`) após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout do `head_sha` validado. O digest do registry é registrado como identificador imutável do artefato. **AUD-INF-01:** `workflow_dispatch` removido por não comprovar CI verde para o mesmo SHA. Não há caminho manual de publicação nesta fase.
+- **Docker Backend:** Dockerfile multi-stage integrado na `main`; build validado também pela Infra CI.
+- **Docker Frontend:** Dockerfile/nginx implementados na Fase 2 (branch); build validado pela Infra CI, sem publicação GHCR.
+- **Docker Compose:** base backend-only na `main`; full-stack Fase 3 na branch. Validação estrutural por `config --quiet` coberta pela Infra CI.
+- **Futuro (fora da Fase 4):** deploy Render/Vercel, publicação Frontend GHCR, migrations remotas e Supabase hospedado permanecem fora de escopo.
 
-O workflow do Backend possui duas verificações independentes:
+## Workflows
 
-1. **Validate OpenAPI contract:** `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml`.
-2. **Build and test backend (PostgreSQL 17.11):** Java 21 (Temurin), Maven Wrapper, `./mvnw --batch-mode --no-transfer-progress verify` em `backend`, com `POSTGRES_TEST_IMAGE=postgres:17.11-alpine` e testes de integração em PostgreSQL efêmero via Testcontainers.
+| Workflow | Arquivo | Triggers | Validações | Publica artefato |
+|---|---|---|---|---|
+| Backend CI | `.github/workflows/backend-ci.yml` | PR/push `main`: `backend/**`, `docs/api/**`, `compose.yaml`, `compose.fullstack.yaml`, `backend-ci.yml`, `backend-cd.yml` | Redocly lint OpenAPI; `mvnw verify` (Java 21, PostgreSQL 17.11 Testcontainers) | Não |
+| Frontend CI | `.github/workflows/frontend-ci.yml` | PR/push `main`: `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, docs/workflow frontend específicos | `npm ci`, typecheck, lint, Vitest, build, Playwright E2E | Não |
+| Infra CI | `.github/workflows/infra-ci.yml` | PR/push `main` nos paths de infra; `workflow_dispatch` para validação manual segura | actionlint (digest fixado); Docker build backend/frontend (no push); Compose config base+fullstack com placeholders | Não |
+| Backend CD | `.github/workflows/backend-cd.yml` | `workflow_run` Backend CI `completed` em `main` (push, success) | Gate por SHA validado; build+push GHCR somente `sha-<commit>` | Sim: `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` |
 
-Características:
+## Gates e rastreabilidade
 
-- Dispara em Pull Requests para `main` e pushes para `main`, quando há alterações em `backend/**`, `docs/api/**` ou no próprio workflow. Alterações somente em documentação geral (`docs/development/**`, `docs/testing/**` ou READMEs) não acionam este workflow pelos filtros atuais; por isso, uma PR apenas documental não recebe automaticamente os dois jobs de validação do Backend.
-- Não acessa Supabase compartilhado, não executa migrations em banco compartilhado e não depende de credenciais externas para as verificações padrão.
-- Permissões mínimas de leitura (`contents: read`) e concorrência por referência com cancelamento de execuções antigas.
-- PostgreSQL 16 não faz parte da matriz atual e não deve ser descrito como compatibilidade verificada.
+- **PR:** nenhuma imagem é publicada no GHCR. Docker builds e Compose validation rodam na Infra CI; testes/lints rodam nas CIs específicas.
+- **Backend CD:** só executa quando Backend CI conclui com sucesso para um `push` na `main` e publica exatamente `github.event.workflow_run.head_sha`. Publica somente `sha-<commit>`; não publica alias mutável `:main`.
+- **SHA/tags/digest:** `sha-<commit>` é a tag rastreável que identifica o commit de origem; imutabilidade efetiva da tag depende de política do registry configurada/comprovada. O digest retornado pelo registry é o identificador imutável do artefato publicado. O artefato publicado deve corresponder ao SHA validado pela CI.
+- **Permissões:** `contents: read` por padrão; `packages: write` apenas no job de publicação do Backend CD. Actions fixadas por SHA.
+- **Segredos:** nenhum segredo no build Docker/Compose validation; GHCR usa `GITHUB_TOKEN` no CD.
 
-A CI deve falhar se lint OpenAPI, compilação, migrations ou testes falharem. Não adicionar passos que apenas simulem sucesso.
+## Comandos locais equivalentes
 
-## Frontend — `frontend-ci.yml`
+Executar a partir da raiz do repositório, salvo indicação:
 
-O frontend utiliza:
-- Node.js 22 LTS, mínimo **22.22.2**, recomendado **22.23.5** (fixado em `frontend/.nvmrc`).
-- npm 10.x e `frontend/package-lock.json`.
-- `npm ci` para instalação reproduzível.
-- `npm run typecheck` para verificação TypeScript.
-- `npm run lint` para ESLint.
-- `npm run test:run` para testes unitários/componentes com Vitest.
-- `npm run build` para build de produção.
-- `npx playwright install --with-deps chromium` e `npm run test:e2e` para testes E2E.
+```bash
+# Backend CI (a partir de backend/)
+cd backend && ./mvnw --batch-mode --no-transfer-progress verify
 
-O workflow executa em Pull Requests para `main` e pushes para `main`, com filtros para alterações no frontend, documentação de stack/CI e o próprio workflow. O job usa somente permissões de leitura e instala dependências a partir do lockfile versionado.
+# Frontend CI (a partir de frontend/)
+cd frontend && npm ci && npm run typecheck && npm run lint && npm run test:run && npm run build && npm run test:e2e
 
-## Segurança e dependências
+# Docker builds (sem push)
+docker build -f backend/Dockerfile backend
+docker build -f frontend/Dockerfile frontend
 
-- Ativar verificações disponíveis no plano GitHub atual.
-- Manter Dependabot para GitHub Actions e adicionar ecossistemas de aplicação quando os manifestos existirem.
-- Fixar Actions de terceiros em SHA completo quando viável.
-- Declarar permissões mínimas por workflow (`permissions` explícitas).
-- Não imprimir segredos nem payloads sensíveis.
-- Não usar `pull_request_target` para executar código não confiável.
-- Não conceder `write-all`.
-- PostgreSQL de CI deve ser efêmero e conter somente dados fictícios.
+# Compose validation (placeholders seguros; não cria .env real com segredos)
+cp backend/.env.example backend/.env  # se backend/.env não existir
+export BACKEND_IMAGE_DIGEST=sha256:0000000000000000000000000000000000000000000000000000000000000000  # placeholder estrutural
+export BACKEND_IMAGE_TAG=sha-0000000000000000000000000000000000000000  # opcional, rastreabilidade
+bash scripts/validate-backend-image-ref.sh
+docker compose -f compose.yaml config --quiet
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
+```
 
-## Pendência não bloqueante
+## Operação GHCR/Compose (sem publicação nesta tarefa)
 
-- Confirmar a versão de Node.js instalada nos computadores da faculdade. Ambientes abaixo de 22.22.2 devem atualizar para uma versão compatível da linha 22 LTS.
+- **Referência operacional:** `ghcr.io/isaquecarlos28/compasso-backend@sha256:<digest>` (digest imutável do artefato). A tag `sha-<commit>` é rastreável e identifica o commit de origem.
+- **Recuperar digest:** no GitHub Actions, ver o step summary "Backend image published" do job Backend CD; localmente/operacionalmente: `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
+- **Validar referência:** `pwsh -File scripts/validate-backend-image-ref.ps1` ou `bash scripts/validate-backend-image-ref.sh`. Rejeita ausente/vazio/formato inválido/`latest`/`main`.
+- **Executar Compose:** definir `BACKEND_IMAGE_DIGEST=sha256:<64hex>` no shell ou `.env` raiz (modelo `.env.example`), validar, depois `docker compose -f compose.yaml up -d` ou overlay full-stack. Sem fallback para `:main`.
+- **Atualizar versão:** trocar `BACKEND_IMAGE_DIGEST` pelo novo digest publicado, validar, `docker compose pull backend`, recriar container.
+- **Proteção de tag no GHCR:** não configurada/comprovada nesta tarefa; tratar como pendência externa.
 
-Antes de cada merge, revisar os checks aplicáveis e exigir CI verde, além da revisão humana. Se nenhum workflow de CI for acionado por causa dos filtros de caminho, registrar isso no PR e executar as validações documentais pertinentes (links, caminhos, comandos, consistência e sintaxe).
+## Limitações conhecidas
 
-## GitHub Free / repositório privado
-
-A proteção técnica de `main` pode não estar disponível no plano atual. Até eventual mudança de plano, o processo depende de revisão humana, CI verde e disciplina de não fazer push direto.
+- A publicação automática do Backend depende do `workflow_run` do Backend CI em push para `main`; a observação completa desse comportamento ocorre no GitHub Actions.
+- Não há gatilho manual de publicação no Backend CD (AUD-INF-01). Qualquer reintrodução futura deve comprovar CI verde para o mesmo SHA.
+- O Dockerfile do Backend usa `-DskipTests` no empacotamento da imagem; isso é aceitável porque Backend CI executa testes completos separadamente e Infra CI valida o build Docker.
+- Compose validation usa placeholders e não prova conectividade com Supabase, migrations ou runtime completo.
+- Frontend não é publicado no GHCR nesta fase.
+- A obrigatoriedade de checks por proteção de branch depende de configuração no GitHub, não do repositório.

@@ -1,8 +1,8 @@
 # Estado da implementação — Compasso
 
-**Data de referência:** 26/11/2026  
+**Data de referência:** 27/11/2026  
 **Branch de referência:** `main`  
-**Commit de referência:** `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7` (merge da PR #62 — conclusão frontend da Frente A). As informações de Backend abaixo mantêm as evidências e datas específicas de cada entrega; esta atualização não representa nova auditoria integral do Backend.  
+**Commit de referência:** `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (merge da PR #64 — preparação do Backend para hospedagem no Render). As informações abaixo refletem o código integrado até esse SHA e preservam as evidências/datas específicas de cada entrega; esta atualização documental não representa nova auditoria integral do Backend.  
 **Escopo:** fotografia técnica do código integrado à `main` e das validações documentadas. Requisitos, MVP e decisões de produto continuam no Notion.
 
 > Este documento é um retrato datado. Atualize-o quando mudanças forem integradas à `main`. Não confunda decisão documentada ou rota descrita no OpenAPI com funcionalidade implementada.
@@ -22,9 +22,9 @@
 | Conta do titular (RF44) | Implementada | Exportação e encerramento implementados. AUD-01/AUD-03 corrigidos na PR #55. Follow-up E2E 26/11/2026 revalidou AUD-01 no escopo exercitado e identificou AUD-E2E26-01/AUD-E2E26-02; AUD-E2E26-01 tratado na PR dedicada (`fix/audit-patch-media-type-csv`) e AUD-E2E26-02 investigado sem alteração de comportamento. Regressão E2E abrangente permanece pendente. Ver [E2E 25/11](../testing/E2E-AUDIT-2026-11-25.md) e [E2E 26/11](../testing/E2E-AUDIT-2026-11-26.md). |
 | E-mail | Implementado por adaptador; operação depende de ambiente | Contrato `EmailSender`/dispatcher pós-commit; `noop` e `resend` por configuração. Entrega real depende de credenciais, domínio/remetente verificado e configuração do ambiente. |
 | Frontend | Frentes A e C concluídas no escopo Frontend e integradas; Frente B pendente | PR #56 (shell), PRs #36–#40 e #59–#60 (Agenda/Analytics), PR #62 (Frente A; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`). A main contém autenticação, perfil, página pública, Agenda e Analytics; ainda não contém páginas/serviços frontend de Alunos e Financeiro. A `AppHomePage` da Frente A é estrutura preparatória para a composição inicial G01/P21, a ser completada transversalmente pela Frente B (dados financeiros) e Frente C (Agenda/Analytics), sem constituir dashboard independente. Integração real com Backend, E2E global e a11y manual complementar permanecem na estabilização futura. Plano B: `frontend/FRONTEND-FRENTE-B-PLAN.md`. |
-| Docker | Implementado para o Backend | Dockerfile multi-stage, `.dockerignore`, build e execução local validados; imagem publicada no GHCR e execução local da imagem publicada confirmada pelo usuário. |
-| Docker Compose | Validado localmente | `compose.yaml` executa somente o Backend pela imagem GHCR e usa Supabase externo via `backend/.env`. Validação local concluída pelo responsável do projeto. Não inclui Frontend, PostgreSQL local, volumes ou migrations automáticas. |
-| CD / deploy | Publicação GHCR implementada; deploy hospedado pendente | Workflow Backend CD publica tags `sha-<commit>` e `:main` após Backend CI. Deploy hospedado, smoke tests de ambiente e rollback ainda precisam ser definidos/implementados. |
+| Docker | Backend implementado na `main`; Frontend Fase 2 implementado e validado tecnicamente nesta branch (não integrado à `main`) | Backend: Dockerfile multi-stage, `.dockerignore`, build/execução local validados, imagem GHCR publicada. Frontend: `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com SPA fallback, `/healthz`, cache e headers de segurança; imagem `compasso-frontend:phase2` (~88.7 MiB) reconstruída e validada localmente em 27/11/2026 após correção pós-auditoria QA; Trivy 0.69.3 sem vulnerabilidades HIGH/CRITICAL/MEDIUM/LOW conhecidas no resultado final. Sem publicação GHCR, sem PR/merge. |
+| Docker Compose | Backend-only validado na `main`; full-stack Fase 3 implementado e validado tecnicamente nesta branch (não integrado à `main`) | Base: `compose.yaml` preserva backend-only (Backend GHCR, `backend/.env`, `FLYWAY_ENABLED=false`). Fase 3: `compose.fullstack.yaml` adiciona frontend perfil `fullstack`, proxy Nginx `/api/*`, rede padrão do Compose (DNS), healthchecks e overrides de origem/forwarded headers; backend sem porta host no full-stack, com conectividade de saída preservada. Validação local 27/11/2026: backend-only, full-stack, rotas SPA, proxy API, 502 sem SPA com backend indisponível, query string e POST+CSRF encaminhados. Sem PostgreSQL local, sem migrations automáticas, sem deploy. |
+| CD / deploy | Publicação GHCR implementada; Fase 4 corrigida para publicação somente por `sha-<commit>` (sem tag mutável `:main`); deploy hospedado pendente | Backend CD publica apenas `sha-<commit>` (rastreável; imutabilidade efetiva depende de política do registry) após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout do `head_sha` validado. Digest do registry registrado como identificador imutável. Sem `workflow_dispatch`. Infra CI (branch) valida actionlint, Docker builds e Compose (com `workflow_dispatch` seguro, sem publicação). Compose exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (digest imutável; `BACKEND_IMAGE_TAG` opcional para rastreabilidade), validado por `scripts/validate-backend-image-ref.*`. PR #64 preparou cookies configuráveis, forwarded headers e graceful shutdown; não criou serviço Render nem realizou deploy. |
 
 ## 2. Fechamento técnico Backend 2.8.x e entrega Docker
 
@@ -39,6 +39,7 @@
 | 2.8.7 | Documentação e CI final | — | Integrada antes da entrega Docker |
 | 3.2 | Dockerização do Backend (Dockerfile, `.dockerignore`, README) | #50 | Integrada; container local validado |
 | 3.3 | Compose inicial (Backend + Supabase externo) | #54 | Integrada na `main`; validação local concluída pelo responsável do projeto |
+| 3.4 | Preparação do Backend para hospedagem no Render (cookies, proxy headers, graceful shutdown e testes HTTP de cookies) | #64 | Integrada; preparação de código/configuração, sem criação de serviço ou deploy |
 
 ## 3. Estado funcional integrado (síntese)
 
@@ -57,11 +58,13 @@
 
 ## 5. CI e validações
 
-### CI integrada (`.github/workflows/backend-ci.yml`)
+### CI/CD integrada
 
-- **Validate OpenAPI contract:** `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml`.
-- **Build and test backend (PostgreSQL 17.11):** `./mvnw --batch-mode --no-transfer-progress verify` em `backend`, Java 21 Temurin, `POSTGRES_TEST_IMAGE=postgres:17.11-alpine`.
-- **Política:** permissões mínimas, concorrência por ref, sem Supabase compartilhado, sem deploy, sem migrations em banco compartilhado.
+- **Backend CI (`backend-ci.yml`):** lint OpenAPI (`redocly/cli@1.34.5`) e `./mvnw --batch-mode --no-transfer-progress verify` em `backend`, Java 21 Temurin, `POSTGRES_TEST_IMAGE=postgres:17.11-alpine`.
+- **Frontend CI (`frontend-ci.yml`):** `npm ci`, typecheck, lint, Vitest, build e Playwright E2E.
+- **Infra CI (`infra-ci.yml`, Fase 4 nesta branch):** `actionlint` fixado por digest para `.github/workflows/*.yml`, validação de referência de imagem (`scripts/validate-backend-image-ref.sh`), builds Docker Backend/Frontend sem push/GHCR/secrets e `docker compose config --quiet` para `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack`, com placeholders seguros (`backend/.env.example`, `BACKEND_IMAGE_DIGEST/TAG`). Suporta `workflow_dispatch` para validação manual segura (sem publicação).
+- **Backend CD (`backend-cd.yml`):** publicação GHCR após Backend CI verde em `workflow_run` de push para `main`, checkout do `head_sha` validado. Publica apenas `sha-<commit>` (rastreável; imutabilidade efetiva depende de política do registry); sem tag mutável `:main`. Registra digest do registry no step summary. Sem `workflow_dispatch`.
+- **Política:** permissões mínimas, Actions SHA-pinned, concorrência por ref, sem `pull_request_target`, sem Supabase compartilhado, sem deploy, sem migrations em banco compartilhado.
 
 ### Validações documentadas
 
@@ -70,34 +73,47 @@
 - **Docker PR #50:** CI Backend concluída com sucesso no commit `63dc8d917e7a6a555e61c711c9ccda7c0fea471a`; PR integrada em `main` pelo commit `237093a210f3865729ff4917f7281899cb2a2d71`.
 - **GHCR PR #52:** publicação automática da imagem validada no run `45728149856`; pull e execução local da imagem `ghcr.io/isaquecarlos28/compasso-backend:main` confirmados pelo usuário. Digest registrado na documentação de Docker/CD.
 - **Compose:** `compose.yaml` validado localmente pelo responsável do projeto (Backend + Supabase externo, sem PostgreSQL local, sem Frontend, sem migrations automáticas).
+- **Preparação Render — PR #64:** merge commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`; `.\mvnw.cmd verify` reportado na PR com 508 testes, 0 falhas, 0 erros e 0 ignorados; testes focados de cookies/binding (14) e autenticação/CORS/headers (40) aprovados. A PR não realizou deploy nem alterou Supabase.
 - **Auditoria E2E 25/11/2026:** 48/48 operações do OpenAPI chamadas; resultado global NÃO APROVADO integralmente. Ver [E2E-AUDIT-2026-11-25.md](../testing/E2E-AUDIT-2026-11-25.md).
 - **Auditoria E2E 26/11/2026 (follow-up):** revalidação parcial em runtime com conta de teste controlada; recuperação de senha real, matriz temporal/financeira parcial e encerramento de conta E2E com plano futuro executados. Achados AUD-E2E26-01 (415 em PATCH com `application/json`, tratado na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno, alinhado à SPEC; sem alteração). IDOR cross-tenant e rate limiting volumétrico permanecem pendentes. Ver [E2E-AUDIT-2026-11-26.md](../testing/E2E-AUDIT-2026-11-26.md).
+- **Fase 4 CI/CD (esta branch, 27/11/2026):** `backend-ci.yml`/`frontend-ci.yml` preservados; `infra-ci.yml` criado com actionlint+docker+compose+`workflow_dispatch` seguro e validação de formato de ref de imagem; `backend-cd.yml` publica apenas `sha-<commit>` (sem `:main`), checkout `head_sha`, digest no summary, sem `workflow_dispatch`. Compose exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (digest imutável) com `BACKEND_IMAGE_TAG` opcional rastreável; `scripts/validate-backend-image-ref.*` rejeita formatos inválidos. Execução real no GitHub Actions e proteção de tags/branch no GHCR/GitHub permanecem pendentes. Sem deploy/publicação/Supabase.
 
 ## 6. Pendências reais
 
 | Área | Pendência | Tipo |
 |---|---|---|
-| Auditoria E2E | AUD-01/AUD-03 corrigidos na PR #55. Follow-up 26/11/2026: AUD-E2E26-01 (PATCH `application/json` retornava 500; corrigido para 415 Problem Details na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno investigado; comportamento alinhado às specs, sem alteração). Regressǜo E2E abrangente continua pendente. AUD-02, AUD-04 e AUD-05 permanecem com resolução/conferência documentada. | Funcional |
+| Auditoria E2E | AUD-01/AUD-03 corrigidos na PR #55. Follow-up 26/11/2026: AUD-E2E26-01 (PATCH `application/json` retornava 500; corrigido para 415 Problem Details na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno investigado; comportamento alinhado às specs, sem alteração). Regressão E2E abrangente continua pendente. AUD-02, AUD-04 e AUD-05 permanecem com resolução/conferência documentada. | Funcional |
 | Segurança E2E | Executar IDOR cross-tenant com dois titulares de teste e avaliar rate limiting de forma controlada. Revalidar a obtenção de CSRF por cliente anônimo em um teste de integração cliente-servidor, se esse cliente for implementado. | Segurança |
 | Autenticação E2E | Concluir verificação de e-mail e recuperação de senha com tokens reais em ambiente de teste. | Testes/ambiente |
 | Regressão E2E | Completar matriz temporal de status de aula e inspeção segura do conteúdo CSV; repetir auditoria após correções. | Qualidade |
 | E-mail | Configurar/validar entrega real em ambiente hospedado (domínio verificado, remetente, secrets, observabilidade operacional). | Ambiente/operação |
-| Hospedagem | HTTPS/proxy, domínios reais, política final de cookies `Secure`/`SameSite`/`Domain`, CORS por ambiente. | Infra |
+| Hospedagem | Criar/configurar ambiente Render/Vercel, HTTPS/proxy efetivo, origens permitidas, secrets, política final de cookies `Secure`/`SameSite`/`Domain` e smoke tests integrados. A PR #64 preparou parte do Backend, mas não configura os provedores. | Infra |
 | Escalabilidade MVP | Sessões e limitadores em memória assumem instância única; revisar antes de múltiplas instâncias. | Arquitetura/infra |
-| CD/deploy | Publicação de imagem no GHCR concluída; definir hospedagem, deploy, smoke tests e rollback. | Infra/entrega |
-| Docker Compose | Validar localmente o Compose inicial; adicionar Frontend e/ou PostgreSQL local somente quando necessário. | Infra/validação |
+| CD/deploy | Publicação de imagem no GHCR concluída; preparação de código do Backend para Render integrada pela PR #64; definir/configurar hospedagem, deploy, smoke tests e rollback em etapa autorizada. | Infra/entrega |
+| Docker Compose | Full-stack implementado e validado tecnicamente nesta branch (não integrado à `main`, sem PR/merge). Preservar validação backend-only na `main` e revalidar na integração. | Infra/validação |
 | Frontend | Implementar jornadas funcionais e validar integração ponta a ponta. | Produto/desenvolvimento |
 
 ## 7. Próxima sequência de execução
 
-Após a auditoria local de 25/11/2026, Docker 3.2, publicação da imagem no GHCR e validação local do Compose inicial foram concluídos. A sequência imediata passa a ser:
+As pendências gerais de qualidade e a preparação de infraestrutura são trilhas relacionadas, mas independentes. A execução de uma não deve ser apresentada como prova de conclusão da outra.
 
-1. **Correções da auditoria — PR #55:** AUD-01 e AUD-03 corrigidos e validados; a regressão E2E abrangente e as demais pendências de cobertura continuam em seguida.
-2. **Regressão E2E completa:** repetir os fluxos afetados e a auditoria transversal após as correções, com contas/dados de teste próprios.
-3. **Conteinerização do Frontend:** quando o Dockerfile/imagem do Frontend estiverem prontos, adicioná-lo ao Compose e validar a comunicação entre os serviços.
-4. **Deploy hospedado:** definir provedor/topologia, secrets, smoke tests e rollback. O deploy depende da regressão funcional, revisão de segurança e autorização humana explícita; não realizar publicação em produção sem essa autorização.
+### Pendências gerais do projeto
 
-Essa ordem é uma priorização de execução após a auditoria, não uma declaração de que os defeitos foram aceitos ou resolvidos. AUD-01 e AUD-03 só devem ser considerados encerrados após validação completa, merge e evidência de regressão.
+1. **Regressão E2E abrangente:** repetir os fluxos afetados e a auditoria transversal após as correções, com contas e dados de teste próprios.
+2. **Segurança E2E:** concluir as verificações pendentes de IDOR cross-tenant, rate limiting e obtenção de CSRF conforme a matriz de auditoria.
+3. **Autenticação e operação de e-mail:** concluir validações com tokens reais e ambiente de teste autorizado.
+
+Os achados corrigidos nas PRs #55 e na PR dedicada de PATCH devem continuar vinculados às respectivas evidências; a existência de correção integrada não substitui a regressão global pendente.
+
+### Preparação de infraestrutura — Fases 1–5
+
+1. **Fase 1 — Auditoria e consolidação:** concluída documentalmente nesta branch, com as correções de consistência registradas e a arquitetura/proxy mantidos como decisão sujeita a validação integrada.
+2. **Fase 2 — Docker Frontend:** implementada e validada tecnicamente nesta branch em 27/11/2026 (não integrada à `main`, sem PR/merge). Imagem-base corrigida para `nginx/nginx-unprivileged:1.30.8-alpine` (digest verificado), container reconstruído/revalidado, e varredura Trivy 0.69.3 sem vulnerabilidades HIGH/CRITICAL/MEDIUM/LOW conhecidas no resultado final. Sem publicação GHCR, sem deploy e sem alteração de Compose/CI/CD hospedado.
+3. **Fase 3 — Compose full-stack:** implementada e validada tecnicamente nesta branch em 27/11/2026 (não integrada à `main`, sem PR/merge). `compose.yaml` preserva backend-only; `compose.fullstack.yaml` + proxy `/api/*` no frontend viabilizam origem única local com Supabase externo e `FLYWAY_ENABLED=false`. Sem deploy/publicação.
+4. **Fase 4 — CI/CD:** implementada e corrigida nesta branch (não integrada à `main`, sem PR/merge). `infra-ci.yml` valida actionlint (digest fixado), formato de referência de imagem, builds Docker Backend/Frontend (sem push) e Compose config base+fullstack com placeholders seguros; suporta `workflow_dispatch` seguro. `backend-cd.yml` publica apenas `sha-<commit>` após Backend CI verde para o mesmo SHA (`workflow_run` + checkout `head_sha`), registra digest e não publica tag mutável `:main`. Compose exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (digest imutável; tag `sha-<commit>` rastreável); `scripts/validate-backend-image-ref.*` valida formato. Sem deploy, sem Frontend GHCR, sem migrations/Supabase. Validação real no GitHub Actions e proteção de branch/tags no GHCR permanecem pendentes.
+5. **Fase 5 — Preparação de hospedagem:** documentar variáveis, secrets e topologia Render/Vercel/Supabase, sem provisionar ou publicar serviços.
+
+**Deploy hospedado permanece fora do escopo** e dependerá de iniciativa e autorização humana explícitas posteriores.
 
 ## 8. Fontes
 

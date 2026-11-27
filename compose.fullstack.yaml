@@ -1,0 +1,25 @@
+# Override para modo full-stack local.
+# Requer Docker Compose v2.24.4+ (usa `!reset`). Verifique: docker compose version
+# Uso:
+#   docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up --build
+#
+# Este arquivo remove a porta publicada do backend para evitar conflito com o
+# frontend na porta 8080 e configura a origem same-origin usada pelo proxy Nginx.
+
+services:
+  backend:
+    ports: !reset []
+    environment:
+      # Mantém migrations desabilitadas no Compose.
+      FLYWAY_ENABLED: "false"
+      # Origem única local servida pelo frontend/proxy.
+      CORS_ALLOWED_ORIGINS: "http://localhost:8080"
+      APP_PUBLIC_URL: "http://localhost:8080"
+      # Backend atrás do Nginx local.
+      SERVER_FORWARD_HEADERS_STRATEGY: "framework"
+      SESSION_COOKIE_SECURE: "false"
+      SESSION_COOKIE_SAME_SITE: "lax"
+
+  frontend:
+    ports:
+      - "8080:8080"

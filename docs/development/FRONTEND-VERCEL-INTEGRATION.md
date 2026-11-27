@@ -5,7 +5,7 @@
 ## 1. Arquitetura planejada
 
 - **Frontend:** Vercel (deploy futuro).
-- **Backend:** Render (imagem Docker GHCR por tag imutável `sha-<commit>`).
+- **Backend:** Render (imagem Docker GHCR por tag rastreável `sha-<commit>`; imutabilidade efetiva depende de política do registry).
 - **Banco:** Supabase PostgreSQL.
 - **Sem domínio próprio no MVP.**
 

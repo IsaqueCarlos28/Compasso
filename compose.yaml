@@ -1,6 +1,9 @@
 services:
   backend:
-    image: ghcr.io/isaquecarlos28/compasso-backend:main
+    # Referência operacional por digest imutável. Não usa tag mutável :main.
+    # Exemplo: BACKEND_IMAGE_DIGEST=sha256:<64hex> docker compose -f compose.yaml config --quiet
+    # Rastreabilidade: a tag sha-<commit> identifica o commit de origem; o digest identifica o artefato.
+    image: ghcr.io/isaquecarlos28/compasso-backend@${BACKEND_IMAGE_DIGEST:?Defina BACKEND_IMAGE_DIGEST=sha256:<digest> (digest do artefato publicado pelo Backend CD). Consulte docs/development/DEPLOYMENT-DOCKER-CD.md}
     env_file:
       - ./backend/.env
     environment:
@@ -9,3 +12,23 @@ services:
       FLYWAY_ENABLED: "false"
     ports:
       - "8080:8080"
+    healthcheck:
+      # A imagem GHCR atual inclui curl; readiness exposta pelo Actuator.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  frontend:
+    profiles: ["fullstack"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: compasso-frontend:fullstack-local
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Portas/overrides de full-stack ficam em compose.fullstack.yaml para evitar
+    # conflito com a porta 8080 publicada pelo backend-only. Use:
+    # docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up

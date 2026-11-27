@@ -71,3 +71,63 @@ A inicialização efetiva do cookie CSRF depende do comportamento do backend e d
 - Stack e versões: `../docs/development/TECH-STACK.md`.
 - Contrato HTTP: `../docs/api/openapi.yaml` e `../docs/api/README.md`.
 - Instruções para agentes: `AGENTS.md` e `../AGENTS.md`.
+
+## Docker de produção (Fase 2)
+
+Artefatos: `Dockerfile`, `.dockerignore` e `nginx.conf`. A imagem serve o build Vite com Nginx unprivileged na porta 8080, com fallback SPA, endpoint `/healthz`, cache longo para `/assets/` e `index.html` sem cache longo.
+
+Build (a partir da raiz do repositório):
+
+```bash
+docker build -f frontend/Dockerfile -t compasso-frontend:phase2 ./frontend
+```
+
+Execução local:
+
+```bash
+docker run --rm -p 8081:8080 --name compasso-frontend-phase2 compasso-frontend:phase2
+```
+
+Verificações rápidas:
+
+```bash
+curl -i http://localhost:8081/healthz
+curl -i http://localhost:8081/login
+```
+
+Observações:
+
+- O build usa `npm ci` e Node 22.23.5 (Alpine). Variáveis `VITE_*` são embutidas no build e são públicas; não passar segredos.
+- `VITE_API_BASE_URL` não é definida na imagem de produção; o cliente mantém a base relativa padrão `/api/v1`.
+- Fase 2 não publica imagem no GHCR e não configura deploy hospedado.
+
+## Docker Compose full-stack (Fase 3)
+
+O modo full-stack local usa `compose.yaml` + `compose.fullstack.yaml` para expor uma única origem em `http://localhost:8080`. O Nginx do frontend serve a SPA e encaminha `/api/*` ao backend pela rede padrão do Compose (DNS por nome de serviço). O backend não publica porta no host no modo full-stack, mas mantém conectividade de saída necessária (ex.: Supabase); ausência de publicação de porta no host não significa isolamento completo de rede.
+
+Comandos (raiz do repositório):
+
+```bash
+# Defina o digest publicado pelo Backend CD (sem fallback para :main)
+export BACKEND_IMAGE_DIGEST=sha256:<64hex>
+bash scripts/validate-backend-image-ref.sh
+
+# Backend-only (preservado)
+docker compose -f compose.yaml up -d
+
+# Full-stack
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build
+
+# Encerramento
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
+```
+
+PowerShell equivalente:
+
+```powershell
+$env:BACKEND_IMAGE_DIGEST="sha256:<64hex>"
+pwsh -File scripts/validate-backend-image-ref.ps1
+docker compose -f compose.yaml up -d
+```
+
+Pré-requisitos: Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`, verifique com `docker compose version`), `backend/.env` local configurado (não versionado), `BACKEND_IMAGE_DIGEST=sha256:<64hex>` definido (raiz `.env` ou shell; sem fallback para `:main`) e validado por `scripts/validate-backend-image-ref.*`, Docker acessível e Supabase externo disponível. `BACKEND_IMAGE_TAG=sha-<40hex>` é opcional para rastreabilidade. `FLYWAY_ENABLED=false` é mantido pelo Compose. Sem proxy `/api/*` não há fallback SPA para API no modo full-stack; chamadas `/api/*` devem chegar ao backend ou retornar erro HTTP do proxy.
