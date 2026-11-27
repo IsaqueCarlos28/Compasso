@@ -10,13 +10,14 @@ import static org.mockito.Mockito.verify;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 
-
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+
+import jakarta.mail.AuthenticationFailedException;
 
 class SmtpEmailSenderTest {
 
@@ -49,6 +50,24 @@ class SmtpEmailSenderTest {
                 .isInstanceOf(EmailSendException.class)
                 .hasMessageContaining("autenticação")
                 .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("535").doesNotContain("credentials"));
+    }
+
+    @Test
+    void deveMapearFalhaDeAutenticacaoEncapsuladaEmMailSendException() {
+        JavaMailSender mailSender = mock(JavaMailSender.class);
+        MailSendException ex = new MailSendException("Mail server connection failed",
+                new AuthenticationFailedException("535 5.7.8 Username and Password not accepted"));
+        doThrow(ex).when(mailSender).send(any(SimpleMailMessage.class));
+        SmtpEmailSender sender = new SmtpEmailSender(mailSender, REMETENTE);
+
+        assertThatThrownBy(() -> sender.enviar(mensagemPadrao()))
+                .isInstanceOf(EmailSendException.class)
+                .hasMessageContaining("autenticação")
+                .hasCauseInstanceOf(MailSendException.class)
+                .satisfies(e -> assertThat(e.getMessage())
+                        .doesNotContain("535")
+                        .doesNotContain("Username")
+                        .doesNotContain("Password"));
     }
 
     @Test

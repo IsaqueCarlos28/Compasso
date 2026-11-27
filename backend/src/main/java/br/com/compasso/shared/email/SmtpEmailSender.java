@@ -32,7 +32,7 @@ public class SmtpEmailSender implements EmailSender {
         try {
             mailSender.send(mail);
         } catch (MailAuthenticationException ex) {
-            throw new EmailSendException("Falha de autenticação no provedor SMTP.", ex);
+            throw erroAutenticacao(ex);
         } catch (MailPreparationException ex) {
             throw new EmailSendException("Falha ao preparar mensagem para envio SMTP.", ex);
         } catch (MailSendException ex) {
@@ -45,27 +45,50 @@ public class SmtpEmailSender implements EmailSender {
     }
 
     private EmailSendException mapearErroEnvio(MailSendException ex) {
+        if (contemAutenticacao(ex)) {
+            return erroAutenticacao(ex);
+        }
         if (contemTimeout(ex)) {
-            return new EmailSendException(
-                    "Falha de comunicação com o provedor SMTP: timeout ou indisponibilidade de rede.", ex);
+            return erroComunicacao(ex);
         }
         if (contemConexao(ex)) {
-            return new EmailSendException(
-                    "Falha de comunicação com o provedor SMTP: timeout ou indisponibilidade de rede.", ex);
+            return erroComunicacao(ex);
         }
         return new EmailSendException("Falha ao enviar e-mail pelo provedor SMTP: mensagem rejeitada ou erro no servidor.", ex);
     }
 
     private EmailSendException mapearErroGenerico(MailException ex) {
+        if (contemAutenticacao(ex)) {
+            return erroAutenticacao(ex);
+        }
         if (contemTimeout(ex)) {
-            return new EmailSendException(
-                    "Falha de comunicação com o provedor SMTP: timeout ou indisponibilidade de rede.", ex);
+            return erroComunicacao(ex);
         }
         if (contemConexao(ex)) {
-            return new EmailSendException(
-                    "Falha de comunicação com o provedor SMTP: timeout ou indisponibilidade de rede.", ex);
+            return erroComunicacao(ex);
         }
         return new EmailSendException("Falha inesperada ao enviar e-mail pelo provedor SMTP.", ex);
+    }
+
+    private EmailSendException erroAutenticacao(Exception ex) {
+        return new EmailSendException("Falha de autenticação no provedor SMTP.", ex);
+    }
+
+    private EmailSendException erroComunicacao(Exception ex) {
+        return new EmailSendException(
+                "Falha de comunicação com o provedor SMTP: timeout ou indisponibilidade de rede.", ex);
+    }
+
+    private boolean contemAutenticacao(Throwable ex) {
+        Throwable atual = ex;
+        while (atual != null) {
+            if (atual instanceof MailAuthenticationException
+                    || atual instanceof jakarta.mail.AuthenticationFailedException) {
+                return true;
+            }
+            atual = atual.getCause();
+        }
+        return false;
     }
 
     private boolean contemTimeout(Throwable ex) {
@@ -90,7 +113,7 @@ public class SmtpEmailSender implements EmailSender {
             if (atual instanceof java.net.ConnectException
                     || atual instanceof java.net.UnknownHostException
                     || atual instanceof java.net.NoRouteToHostException
-                    || atual instanceof java.io.IOException && atual.getClass().getSimpleName().contains("MailConnect")) {
+                    || (atual instanceof java.io.IOException && atual.getClass().getSimpleName().contains("MailConnect"))) {
                 return true;
             }
             String nome = atual.getClass().getName().toLowerCase();

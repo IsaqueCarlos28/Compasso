@@ -1,6 +1,7 @@
 package br.com.compasso.shared.email;
 
 import java.util.Properties;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -17,6 +18,7 @@ public class SmtpEmailConfig {
     static final int DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
     static final int DEFAULT_READ_TIMEOUT_MS = 10_000;
     static final int DEFAULT_WRITE_TIMEOUT_MS = 10_000;
+    private static final Set<Integer> PORTAS_SUPORTADAS = Set.of(465, 587);
 
     @Bean
     JavaMailSender smtpJavaMailSender(
@@ -52,7 +54,7 @@ public class SmtpEmailConfig {
         props.put("mail.smtp.timeout", String.valueOf(readTimeoutMs));
         props.put("mail.smtp.writetimeout", String.valueOf(writeTimeoutMs));
 
-        configurarCriptografia(props, porta);
+        configurarTransporte(props, porta);
         return sender;
     }
 
@@ -66,39 +68,52 @@ public class SmtpEmailConfig {
         return new SmtpEmailSender(smtpJavaMailSender, remetente.trim());
     }
 
-    private static void configurarCriptografia(Properties props, int porta) {
-        boolean ssl = porta == 465;
+    private static void configurarTransporte(Properties props, int porta) {
+        boolean sslImplicito = porta == 465;
         boolean starttls = porta == 587;
-        if (!ssl && !starttls) {
-            // Portas diferentes de 587/465: padrão seguro com STARTTLS; operador deve confirmar compatibilidade.
-            starttls = true;
+        if (!PORTAS_SUPORTADAS.contains(porta)) {
+            throw new IllegalStateException(
+                    "SMTP_PORT não suportada: use 587 (STARTTLS) ou 465 (SSL implícito) quando EMAIL_PROVIDER=smtp.");
         }
-        if (ssl && starttls) {
+        if (sslImplicito && starttls) {
             throw new IllegalStateException(
                     "Configuração SMTP inválida: STARTTLS e SSL implícito não podem ser habilitados ao mesmo tempo.");
         }
-        props.put("mail.smtp.ssl.enable", String.valueOf(ssl));
+
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.ssl.enable", String.valueOf(sslImplicito));
         props.put("mail.smtp.starttls.enable", String.valueOf(starttls));
         props.put("mail.smtp.starttls.required", String.valueOf(starttls));
-        if (ssl) {
+        if (sslImplicito) {
             props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
             props.put("mail.smtp.socketFactory.port", String.valueOf(porta));
+            props.remove("mail.smtp.socketFactory.fallback");
+        } else {
+            props.remove("mail.smtp.socketFactory.class");
+            props.remove("mail.smtp.socketFactory.port");
+            props.remove("mail.smtp.socketFactory.fallback");
         }
     }
 
     private static int parsePorta(String portValue) {
         String normalizado = exigirTexto(portValue, "SMTP_PORT",
                 "SMTP_PORT não configurado. Defina a porta SMTP quando EMAIL_PROVIDER=smtp.");
+        final int porta;
         try {
-            int porta = Integer.parseInt(normalizado);
-            if (porta < 1 || porta > 65535) {
-                throw new NumberFormatException("fora do intervalo");
-            }
-            return porta;
+            porta = Integer.parseInt(normalizado);
         } catch (NumberFormatException ex) {
             throw new IllegalStateException(
                     "SMTP_PORT inválida: informe uma porta numérica entre 1 e 65535 quando EMAIL_PROVIDER=smtp.", ex);
         }
+        if (porta < 1 || porta > 65535) {
+            throw new IllegalStateException(
+                    "SMTP_PORT inválida: informe uma porta numérica entre 1 e 65535 quando EMAIL_PROVIDER=smtp.");
+        }
+        if (!PORTAS_SUPORTADAS.contains(porta)) {
+            throw new IllegalStateException(
+                    "SMTP_PORT não suportada: use 587 (STARTTLS) ou 465 (SSL implícito) quando EMAIL_PROVIDER=smtp.");
+        }
+        return porta;
     }
 
     private static void validarTimeout(int valor, String nome) {

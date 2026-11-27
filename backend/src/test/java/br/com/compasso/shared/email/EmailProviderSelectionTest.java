@@ -135,9 +135,12 @@ class EmailProviderSelectionTest {
                         "SMTP_PASSWORD=senha-de-aplicativo")
                 .run(context -> {
                     JavaMailSenderImpl sender = context.getBean("smtpJavaMailSender", JavaMailSenderImpl.class);
-                    assertThat(sender.getJavaMailProperties().getProperty("mail.smtp.starttls.enable")).isEqualTo("true");
-                    assertThat(sender.getJavaMailProperties().getProperty("mail.smtp.starttls.required")).isEqualTo("true");
-                    assertThat(sender.getJavaMailProperties().getProperty("mail.smtp.ssl.enable")).isEqualTo("false");
+                    Properties props = sender.getJavaMailProperties();
+                    assertThat(props.getProperty("mail.smtp.auth")).isEqualTo("true");
+                    assertThat(props.getProperty("mail.smtp.starttls.enable")).isEqualTo("true");
+                    assertThat(props.getProperty("mail.smtp.starttls.required")).isEqualTo("true");
+                    assertThat(props.getProperty("mail.smtp.ssl.enable")).isEqualTo("false");
+                    assertThat(props.getProperty("mail.smtp.socketFactory.class")).isNull();
                 });
     }
 
@@ -153,8 +156,13 @@ class EmailProviderSelectionTest {
                         "SMTP_PASSWORD=senha-de-aplicativo")
                 .run(context -> {
                     JavaMailSenderImpl sender = context.getBean("smtpJavaMailSender", JavaMailSenderImpl.class);
-                    assertThat(sender.getJavaMailProperties().getProperty("mail.smtp.ssl.enable")).isEqualTo("true");
-                    assertThat(sender.getJavaMailProperties().getProperty("mail.smtp.starttls.enable")).isEqualTo("false");
+                    Properties props = sender.getJavaMailProperties();
+                    assertThat(props.getProperty("mail.smtp.auth")).isEqualTo("true");
+                    assertThat(props.getProperty("mail.smtp.ssl.enable")).isEqualTo("true");
+                    assertThat(props.getProperty("mail.smtp.starttls.enable")).isEqualTo("false");
+                    assertThat(props.getProperty("mail.smtp.starttls.required")).isEqualTo("false");
+                    assertThat(props.getProperty("mail.smtp.socketFactory.class"))
+                            .isEqualTo("javax.net.ssl.SSLSocketFactory");
                 });
     }
 
@@ -276,6 +284,25 @@ class EmailProviderSelectionTest {
                 .run(context -> {
                     assertThat(context).hasFailed();
                     assertThat(context.getStartupFailure()).hasStackTraceContaining("SMTP_PORT");
+                });
+    }
+
+    @Test
+    void deveFalharQuandoSmtpPortaNaoSuportada() {
+        contextRunner
+                .withPropertyValues(
+                        "EMAIL_PROVIDER=smtp",
+                        "EMAIL_FROM=contato@exemplo.test",
+                        "SMTP_HOST=smtp.gmail.com",
+                        "SMTP_PORT=25",
+                        "SMTP_USERNAME=contato@exemplo.test",
+                        "SMTP_PASSWORD=senha")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasStackTraceContaining("SMTP_PORT")
+                            .hasStackTraceContaining("587")
+                            .hasStackTraceContaining("465");
                 });
     }
 
