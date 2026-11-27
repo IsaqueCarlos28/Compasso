@@ -36,8 +36,8 @@ Princípios obrigatórios:
 | B1 | P11/P12/P13/P16 — núcleo de Alunos | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Listagem, cadastro, ficha e edição com merge-patch; sem fallback por ID. |
 | B2 | P14/P15/P49 — contexto, histórico e planos | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Histórico/cobranças paginados; planos com regras de periodicidade/encerramento. |
 | B3 | P17/P18/P19 — ciclo de vida e privacidade | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Inativação/reativação/anonimização/exportação com confirmação/senha N3 conforme contrato; sem sucesso simulado. |
-| B4 | P29/P30/P32/P50 - financeiro + P28 integrado ao contrato agregado | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 permanece bloqueado.** |
-| B5 | Integração transversal | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Rotas/nav/sidebar/Home integrados; sem preview financeiro P28. |
+| B4 | P29/P30/P32/P50 - financeiro + P28 integrado ao contrato agregado | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos); Gate 2 pendente.** |
+| B5 | Integração transversal | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Rotas/nav/sidebar/Home integrados; preview/indicadores financeiros P28 integrados quando disponíveis no contrato agregado. |
 
 ### 2.2 Correções pós-QA aplicadas
 
@@ -83,7 +83,7 @@ Princípios obrigatórios:
 
 - **P28:** implementada no frontend e integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` (OpenAPI). A UI consome o endpoint via cliente compartilhado; não calcula agregados no frontend. P28-01: após baixa/cancelamento bem-sucedido, a listagem e o resumo do mês selecionado são atualizados (sem atualizar resumo em falha). P28-02: erro na primeira carga mostra erro sem dados fictícios; erro durante atualização preserva dados anteriores, exibe aviso e permite nova tentativa; não exibe dados de outro mês como atuais.
 - **P32:** confirmação **N3 com senha** preservada para exportação CSV de cobranças; usa `apiDownload` e só reporta sucesso após download válido.
-- **Gate 1:** **n?o aprovado** nesta rodada corretiva. CI remota anterior aprovou SHA `0295cb2`; esta rodada corretiva exige nova valida??o/CI no novo SHA. F-001 permanece inconclusiva (n?o mascarar flakiness).
+- **Gate 1:** **não aprovado** nesta rodada corretiva. CI remota anterior aprovou SHA `0295cb2`; esta rodada corretiva exige nova validação/CI no novo SHA. F-001 permanece inconclusiva (não mascarar flakiness).
 - **Gate 2:** **pendente**. Sem integração real com backend, sessão/CSRF/CORS/HTTPS reais, persistência/autorização real ou E2E integrado.
 
 ## 3. Baseline da auditoria
@@ -310,7 +310,7 @@ Restrições:
 - Baixa deve enviar data civil e forma de pagamento quando exigidas.
 - Operações devem respeitar conflitos e regras do Backend.
 
-**P28 (estado atual):** contrato agregado j? publicado no OpenAPI/main e consumido pelo frontend. ?ndice composto n?o criado; necessidade condicionada a evid?ncia de desempenho (`EXPLAIN`), n?o pr?-requisito autom?tico para integra??o frontend. N?o inventar agrega??o client-side.
+**P28 (estado atual):** contrato agregado já publicado no OpenAPI/main e consumido pelo frontend. Índice composto não criado; necessidade condicionada a evidência de desempenho (`EXPLAIN`), não pré-requisito automático para integração frontend. Não inventar agregação client-side.
 
 **P32:** manter confirmação N3 com senha, conforme OpenAPI. Não simplificar para N2. Usar `apiDownload` e disponibilizar o arquivo recebido; sucesso somente após download válido.
 
@@ -380,7 +380,7 @@ Não declarar execução bem-sucedida sem logs/resultados observados. Testes loc
 **Status: NÃO APROVADO.** Revisão explícita do usuário pendente. CI remota não confirmada nesta correção.
 
 Obrigatório:
-- [x] Telas e jornadas B1-B5 e P28 implementadas no c?digo, com P28 consumindo contrato agregado;
+- [x] Telas e jornadas B1-B5 e P28 implementadas no código, com P28 consumindo contrato agregado;
 - [x] Serviços alinhados ao OpenAPI (com divergência `Cobranca.situacao` registrada em 2.3);
 - [x] Hooks e estados de interface;
 - [x] Fixtures/mocks fiéis aos contratos existentes;
@@ -602,7 +602,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 - Flakiness/instabilidade observada em `guards.test.tsx` em execução completa da suíte permaneceu intermitente; reruns direcionados passaram. Não foram removidos testes nem ajustados timeouts indiscriminadamente.
 - CI remota não verificada nesta rodada.
-- Gate 1 permanece **NÃO aprovado**. P28 bloqueado. Gate 2 não iniciado.
+- Gate 1 permanece **NÃO aprovado**. P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Gate 2 não iniciado.
 
 ## 2.10 Rodada corretiva final — documentação, flakiness e CI — 27/11/2026
 
@@ -649,7 +649,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 ### Status
 
 - **Gate 1:** NÃO aprovado.
-- **P28:** bloqueado.
+- **P28:** implementada no frontend (contrato agregado); P28-01/P28-02 corrigidos; Gate 2/integração real pendente.
 - **Gate 2:** não iniciado.
 - **CI remota:** sem execução observada (check-runs/workflow runs ausentes para os SHAs consultados).
 
@@ -697,7 +697,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 ### Status
 
 - **Gate 1:** NÃO aprovado (suíte completa sem confiabilidade verde em execução única; auditoria independente e aprovação explícita pendentes).
-- **P28:** bloqueado.
+- **P28:** implementada no frontend (contrato agregado); P28-01/P28-02 corrigidos; Gate 2/integração real pendente.
 - **Gate 2:** não iniciado.
 
 
@@ -771,7 +771,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-003:** normalização mínima aplicada.
 - **F-005:** corrigido com testes.
 - **F-006:** corrigido.
-- **P28:** BLOQUEADO.
+- **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Gate 2 pendente.
 - **Gate 1:** NÃO APROVADO.
 - **Gate 2:** NÃO INICIADO.
 - **Push/PR/merge:** não realizados.
@@ -820,7 +820,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-004:** revisado, sem defeito concreto identificado.
 - **F-003:** cobertura focada adicionada.
 - **Gate 1:** NÃO APROVADO (F-001 inconclusivo; CI sem execução observada; sem push).
-- **Gate 2:** NÃO INICIADO. **P28:** BLOQUEADO.
+- **Gate 2:** NÃO INICIADO. **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado).
 
 
 ## 2.14 P28 — resumo financeiro mensal agregado — 27/11/2026
