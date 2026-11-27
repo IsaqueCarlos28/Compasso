@@ -1,16 +1,16 @@
 # Auditoria crítica do plano de infraestrutura — Fases 1–5
 
 **Data da auditoria inicial:** 27/11/2026  
-**Atualização deste documento:** 27/11/2026 (pós-implementação Fases 1–4 e correções de revisão da PR #65; SHA de referência da branch no momento da atualização: `57ea502d0ca4216ab26ebe570481ce666924601e`)  
+**Atualização deste documento:** 27/11/2026 (pós-implementação Fases 1–4 e correções de revisão da PR #65; SHA validado nos runs citados: `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`; esta revisão documental ocorre em commit posterior)  
 **Branch auditada:** `docs/infrastructure-preparation-phases-1-5`  
 **Base da comparação:** `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`  
 **Escopo:** consistência do plano com arquivos/workflows existentes, riscos arquiteturais, gates de CI/CD e critérios de aceite.  
-**Limite:** auditoria documental/estática original; as correções de código/workflow posteriores foram implementadas no repositório, mas **validações reais no GitHub Actions, proteção de branch/tags GHCR e deploy permanecem pendentes** quando não houver evidência externa.
+**Limite:** auditoria documental/estática original; as correções posteriores foram implementadas. Os resultados de CI citados comprovam os jobs executados para o SHA indicado; não comprovam configuração externa do GitHub/GHCR, execução pós-merge do Backend CD, publicação/pull de imagem em GHCR ou deploy hospedado.
 
 ## 1. Resultado executivo
 
 **Resultado original (27/11/2026): APROVAÇÃO CONDICIONAL.**  
-**Estado atual (atualização):** os achados AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows nesta branch; demais achados permanecem como documentais, pendências externas ou itens de validação ainda não comprovada. A Fase 4 **não está completamente encerrada** até validação real no GitHub Actions e configurações externas de proteção.
+**Estado atual (atualização):** AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows. A Infra CI e os demais checks da PR #65 executaram com sucesso no SHA `82f2bb2501dd7366ffa89ab8a772281b2a88be7f` (runs registrados na seção 6). A validação pós-merge do Backend CD, as configurações externas de proteção do GitHub/GHCR e os testes de runtime hospedado continuam pendentes. Portanto, a Fase 4 tem seus checks de PR validados, mas o ciclo de publicação e as proteções externas ainda não estão integralmente comprovados.
 
 A direção geral é válida: aproveitar Docker Backend, GHCR, Compose inicial e preparação Render já integrados; desenvolver Docker Frontend e Compose full-stack local; consolidar CI/CD e preparar variáveis/topologia sem executar deploy.
 
@@ -19,7 +19,7 @@ A direção geral é válida: aproveitar Docker Backend, GHCR, Compose inicial e
 ### AUD-INF-01 — Backend CD manual pode publicar sem CI verde para o mesmo SHA
 
 **Severidade original: Alta**  
-**Status atual: Corrigido em código/workflow (Fase 4, esta branch). Validação real no GitHub Actions pendente.**
+**Status atual: Corrigido em código/workflow. Backend CI e Infra CI da PR #65 passaram no SHA `82f2bb2`. A execução real do Backend CD após merge em `main` permanece pendente.**
 
 Evidência original (auditoria inicial):
 - `.github/workflows/backend-cd.yml` permitia `workflow_dispatch`.
@@ -40,7 +40,7 @@ Pendências externas / não comprovadas:
 ### AUD-INF-02 — Mudanças de infraestrutura não têm cobertura de CI suficiente
 
 **Severidade original: Alta**  
-**Status atual: Corrigido em código/workflows (Fase 4, esta branch). Validação real no GitHub Actions pendente.**
+**Status atual: Corrigido em código/workflows e validado em execução real da Infra CI da PR #65 no SHA `82f2bb2` (run `46030893420`: ambos os builds Docker e validação Compose passaram).**
 
 Evidência original (auditoria inicial):
 - Backend CI não executava `docker build` em PR.
@@ -54,7 +54,6 @@ Correção implementada:
 - Backend CI e Frontend CI receberam paths adicionais para `compose.yaml`/`compose.fullstack.yaml`.
 
 Pendências externas / não comprovadas:
-- Execução real da Infra CI no GitHub Actions para o SHA atual (run anterior `46028108868` falhou por SHA inválido do Buildx; correção aplicada nesta rodada, aguardando nova execução).
 - Configuração de checks obrigatórios/branch protection no GitHub.
 
 ### AUD-INF-03 — Referência a documento Vercel/Render não foi confirmada
@@ -125,7 +124,7 @@ Recomendação para Fase 1:
 ### AUD-INF-07 — Compose atual depende de arquivo local obrigatório e usa tag mutável
 
 **Severidade original: Média**  
-**Status atual: Parcialmente endereçado em código/doc (Fase 3/4, esta branch).** Compose não usa mais `:main`; exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (sem fallback), com validação por `scripts/validate-backend-image-ref.*`. O pré-requisito de `backend/.env` permanece e está documentado. Healthcheck/readiness já estavam presentes no compose.
+**Status atual: Parcialmente endereçado em código/doc (Fase 3/4, esta branch).** O Compose atual não usa mais `:main`; exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` sem fallback, valida a referência por `scripts/validate-backend-image-ref.*` e mantém o pré-requisito de `backend/.env` documentado. Healthcheck/readiness estão presentes. As evidências abaixo descrevem o estado original que motivou o achado, não o estado atual.
 
 Evidência:
 - `compose.yaml` usa `ghcr.io/isaquecarlos28/compasso-backend:main`.
@@ -133,14 +132,13 @@ Evidência:
 - O serviço define `FLYWAY_ENABLED=false`, mas não declara healthcheck, rede explícita ou política de restart.
 - O README do Backend orienta criar `backend/.env` localmente; o arquivo não deve ser versionado.
 
-Risco: setup falha se o arquivo local não existir; a tag `:main` é mutável e pode tornar uma execução não reproduzível. A ausência de healthcheck impede que o Compose distinga container iniciado de API pronta.
+Risco original: setup dependia do arquivo local e da tag mutável; a ausência de healthcheck dificultava distinguir container iniciado de API pronta. A parte da tag mutável e da ausência de healthcheck foi superada pelas alterações desta branch; permanece o pré-requisito de `backend/.env`.
 
 Recomendação para Fase 3:
-- Manter `:main` como conveniência opcional, mas suportar tag por SHA via variável obrigatória/documentada para validação reproduzível.
-- Documentar pré-requisito de `backend/.env` e falhar com mensagem clara; não inserir secrets em defaults.
-- Definir healthcheck baseado no endpoint Actuator efetivamente exposto e validar que não mascara falha.
-- Avaliar `depends_on: condition: service_healthy` somente se houver dependência real entre serviços.
-- Não adicionar restart policy/volumes/rede customizada por padrão sem justificar o comportamento.
+- A recomendação de abandonar a tag mutável foi implementada: o Compose exige digest e aceita tag SHA opcional apenas para rastreabilidade.
+- O pré-requisito de `backend/.env` permanece documentado; secrets não são inseridos em defaults.
+- Healthcheck/readiness estão presentes na configuração atual.
+- Não inferir validação de pull/execução por digest real: isso depende de um digest efetivamente publicado e permanece pendente.
 
 ### AUD-INF-08 — Docker build atual não valida testes; isso precisa ser separado claramente
 
@@ -149,7 +147,7 @@ Recomendação para Fase 3:
 
 Evidência:
 - `backend/Dockerfile` usa `-DskipTests` nas etapas de dependências e empacotamento.
-- Backend CI executa Maven `verify`, mas não constrói a imagem Docker em PR.
+- No estado original auditado, Backend CI executava Maven `verify`, mas não construía a imagem Docker em PR; a Infra CI adicionada nesta branch passou a validar o build Docker sem push.
 - O fluxo de publicação GHCR constrói imagem após CI no push para `main`.
 
 Risco: o Dockerfile pode quebrar em PR mesmo com Maven CI verde, e a falha só aparecer no fluxo de publicação após merge.
@@ -203,18 +201,32 @@ Recomendação:
 - Validação real de pull/execução por digest publicado no GHCR.
 
 ### Validações ainda não realizadas/comprovadas
-- Execução bem-sucedida da Infra CI no GitHub Actions para o SHA com correção do Buildx.
 - Execução real do Backend CD em `workflow_run` pós-merge em `main`.
 - Smoke/runtime integrado completo com proxy hospedado real.
 
 ## 5. Gate / status para revisão
 
-- **AUD-INF-01 e AUD-INF-02:** corrigidos em código/workflows nesta branch; aguardam evidência de execução verde no GitHub Actions.
+- **AUD-INF-01:** correção do Backend CD e checks de CI da PR validados; execução real do gatilho `workflow_run` e publicação após merge em `main` ainda pendentes.
+- **AUD-INF-02:** corrigido e validado pela Infra CI no run `46030893420`, incluindo os builds Docker Backend/Frontend sem push e validação Compose.
 - **AUD-INF-03 (doc Vercel/Render):** permanece pendente de artefato/decisão consolidada.
 - **AUD-INF-04 (proxy/sessão/CSRF/CORS):** permanece dependente de validação integrada.
 - **AUD-INF-07 (Compose tag mutável):** superado pelo modelo atual com `BACKEND_IMAGE_DIGEST` obrigatório e sem fallback `:main`; rastreabilidade por `sha-<commit>` e digest.
 - **Proteção de branch/required checks GHCR:** pendência externa, não comprovada por código.
 
-## 6. Conclusão
+## 6. Evidências de GitHub Actions
 
-A implementação das Fases 1–4 avançou substancialmente e os dois achados de alta severidade originais (AUD-INF-01, AUD-INF-02) foram corrigidos no repositório. A correção do SHA do Buildx remove a causa conhecida da falha da Infra CI run `46028108868`, mas **a aprovação da correção depende de nova execução bem-sucedida no GitHub Actions**. Não declarar Fases 1–5 totalmente validadas enquanto houver validações externas/real-GHA pendentes.
+Os seguintes runs foram concluídos com sucesso para o commit `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`:
+
+- **Infra CI — run `46030893420`:** lint de workflows, build Docker Backend sem push, build Docker Frontend sem push e validação das configurações Compose; os quatro jobs passaram. Nos dois jobs Docker, o step `Set up Docker Buildx` foi concluído com sucesso.
+- **Backend CI — run `46030893240`:** validação do contrato OpenAPI e `mvn verify` com PostgreSQL 17.11 passaram.
+- **Frontend CI — run `46030893167`:** typecheck, lint, testes unitários/componentes, bundle de produção, instalação do Chromium e E2E passaram.
+
+Links: [Infra CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893420) · [Backend CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893240) · [Frontend CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893167).
+
+A execução anterior da Infra CI (`46028108868`) falhou devido ao SHA inválido do Buildx; a execução posterior acima comprova que os dois jobs Docker passaram após a correção. O Backend CD não foi executado e nenhuma imagem foi publicada.
+
+## 7. Conclusão
+
+A implementação das Fases 1–4 avançou substancialmente. Os achados originais de alta severidade AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows; a Infra CI, Backend CI e Frontend CI passaram no SHA registrado acima. Isso valida os checks de PR e a construção das imagens sem publicação.
+
+**Não declarar as Fases 1–5 integralmente validadas ainda.** Permanecem pendentes a execução real do Backend CD após merge em `main`, a verificação de branch protection/required checks, as políticas e permissões do GHCR, o pull/execução por digest publicado e os testes integrados de proxy/sessão/CSRF/CORS e hospedagem Vercel/Render.
