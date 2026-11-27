@@ -40,17 +40,19 @@ O workflow `infra-ci.yml` está ativo para pull requests direcionados à `main` 
 - `.github/workflows/**`
 
 Ele executa validações de infraestrutura sem publicar artefatos:
-1. **Build Docker Backend:** `docker build` do `backend/Dockerfile` (sem push, sem GHCR, sem testes pulados no CI porque o Backend CI executa `./mvnw verify` separadamente; o Dockerfile mantém `-DskipTests` apenas no empacotamento da imagem).
-2. **Build Docker Frontend:** `docker build` do `frontend/Dockerfile` (sem push, sem GHCR, sem secrets `VITE_*`).
-3. **Validação Compose:** `docker compose config --quiet` para `compose.yaml` e para `compose.yaml + compose.fullstack.yaml --profile fullstack`, usando `backend/.env.example` como placeholder seguro quando `backend/.env` não existe. A validação não inicia containers, não executa migrations e não conecta ao Supabase.
+1. **Lint workflows:** `actionlint` (versão fixada por digest) sobre `.github/workflows/*.yml`, sem credenciais.
+2. **Build Docker Backend:** `docker build` do `backend/Dockerfile` (sem push, sem GHCR, sem testes pulados no CI porque o Backend CI executa `./mvnw verify` separadamente; o Dockerfile mantém `-DskipTests` apenas no empacotamento da imagem).
+3. **Build Docker Frontend:** `docker build` do `frontend/Dockerfile` (sem push, sem GHCR, sem secrets `VITE_*`).
+4. **Validação Compose:** `docker compose config --quiet` para `compose.yaml` e para `compose.yaml + compose.fullstack.yaml --profile fullstack`, usando `backend/.env.example` como placeholder seguro quando `backend/.env` não existe. A validação não inicia containers, não executa migrations e não conecta ao Supabase.
 
 ## Backend CD — GHCR
 
 O workflow `backend-cd.yml` constrói e publica a imagem do Backend no GitHub Container Registry (GHCR):
 - É acionado após a conclusão do **Backend CI** em um push na `main`, e só publica quando a CI terminou com sucesso (`workflow_run` com `event=push`, `head_branch=main`, `conclusion=success`).
 - Faz checkout do SHA exato validado pelo Backend CI (`github.event.workflow_run.head_sha`), garantindo correspondência entre commit validado e artefato publicado.
+- Antes de publicar, verifica se `head_sha` validado ainda é o HEAD atual de `main`; se a execução estiver obsoleta, falha sem publicar para não sobrescrever a tag mutável `main`.
 - **AUD-INF-01:** o gatilho manual `workflow_dispatch` foi removido porque não comprovava sucesso do Backend CI para o mesmo SHA. Não existe caminho manual de publicação nesta fase.
-- Publica `ghcr.io/isaquecarlos28/compasso-backend` com tags `sha-<commit>` (rastreável) e `main` (mutável/conveniência).
+- Publica `ghcr.io/isaquecarlos28/compasso-backend` com tags `sha-<commit>` (rastreável, identifica o commit de origem; imutabilidade real depende de política do registry efetivamente configurada e comprovada) e `main` (alias mutável/conveniência).
 - Não cria tags Git, não executa deploy no Render e não publica imagem Frontend.
 
 ## Boas práticas

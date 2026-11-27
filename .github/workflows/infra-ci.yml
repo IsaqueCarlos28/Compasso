@@ -26,6 +26,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workflow-lint:
+    name: Lint GitHub workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Run actionlint (1.7.7, pinned digest)
+        run: >-
+          docker run --rm -v "${PWD}:/repo:ro" -w /repo
+          rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
+          -color
+
   docker-build-backend:
     name: Build Backend Docker image
     runs-on: ubuntu-latest
