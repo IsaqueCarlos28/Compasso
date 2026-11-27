@@ -60,7 +60,7 @@ export function FinanceiroPage() {
     () => ({ ...appliedFilters, page, size: 20 }),
     [appliedFilters, page],
   )
-  const { data, isLoading, error, refetch } = useCobrancas(params)
+  const { data, isLoading, isRefreshing, error, refetch } = useCobrancas(params)
 
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -370,7 +370,7 @@ export function FinanceiroPage() {
         ) : null}
         {!error && data && data.content.length > 0 ? (
           <>
-            {isLoading ? <p className="text-sm text-[var(--muted)] mb-3" role="status">Atualizando cobranças...</p> : null}
+            {isRefreshing ? <p className="text-sm text-[var(--muted)] mb-3" role="status">Atualizando cobranças...</p> : null}
             <Table caption="Cobranças financeiras">
               <TableHead>
                 <TableRow>
