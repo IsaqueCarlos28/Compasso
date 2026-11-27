@@ -1,8 +1,9 @@
-﻿import { cleanup, render, screen, waitFor } from '@testing-library/react'
+﻿import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlunoCreatePage, AlunoDetailPage, AlunosPage } from '../src/features/alunos'
+import { useAluno } from '../src/features/alunos/hooks/useAluno'
 
 const mockApiRequest = vi.fn()
 
@@ -239,17 +240,11 @@ describe('B1 Alunos', () => {
 
     let resolveAInitial!: (value: unknown) => void
     let resolveB!: (value: unknown) => void
-    let resolveADelayed: ((value: unknown) => void) | undefined
 
     mockApiRequest.mockImplementation((path: string) => {
       if (path === `/alunos/${alunoA.id}`) {
-        if (!resolveAInitial) {
-          return new Promise((resolve) => {
-            resolveAInitial = resolve
-          })
-        }
         return new Promise((resolve) => {
-          resolveADelayed = resolve
+          resolveAInitial = resolve
         })
       }
       if (path === `/alunos/${alunoB.id}`) {
@@ -292,13 +287,78 @@ describe('B1 Alunos', () => {
     expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
     expect(screen.getByText('b@example.invalid')).toBeInTheDocument()
     expect(screen.queryByText('Aluno A')).not.toBeInTheDocument()
+  })
 
-    if (resolveADelayed) {
-      resolveADelayed({ ...alunoA, nome: 'Aluno A atrasado' })
+  it('ignora resposta obsoleta quando refetch cria requisição concorrente para o mesmo aluno', async () => {
+    const alunoA = {
+      ...alunoAtivo,
+      id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      nome: 'Aluno A v1',
+      email: 'a-v1@example.invalid',
     }
-    await waitFor(() => {
-      expect(screen.queryByText('Aluno A atrasado')).not.toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+    const alunoAAtualizado = {
+      ...alunoA,
+      nome: 'Aluno A v2',
+      email: 'a-v2@example.invalid',
+    }
+    const alunoAObsoleto = {
+      ...alunoA,
+      nome: 'Aluno A obsoleto',
+      email: 'a-obsoleto@example.invalid',
+    }
+
+    const pendingRequests: Array<{ resolve: (value: unknown) => void; reject: (reason?: unknown) => void }> = []
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoA.id}`) {
+        return new Promise((resolve, reject) => {
+          pendingRequests.push({ resolve, reject })
+        })
+      }
+      return Promise.reject(new Error(`unexpected ${path}`))
     })
+
+    const { result } = renderHook(() => useAluno(alunoA.id))
+
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenCalledTimes(1)
+    })
+    expect(pendingRequests).toHaveLength(1)
+    expect(result.current.isLoading).toBe(true)
+    expect(result.current.aluno).toBeNull()
+    expect(result.current.error).toBeNull()
+
+    await act(async () => {
+      result.current.refetch()
+    })
+
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenCalledTimes(2)
+    })
+    expect(pendingRequests).toHaveLength(2)
+    expect(result.current.isLoading).toBe(true)
+    expect(result.current.aluno).toBeNull()
+    expect(result.current.error).toBeNull()
+
+    await act(async () => {
+      pendingRequests[1]!.resolve(alunoAAtualizado)
+    })
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false)
+    })
+    expect(result.current.aluno).toEqual(alunoAAtualizado)
+    expect(result.current.error).toBeNull()
+
+    await act(async () => {
+      pendingRequests[0]!.resolve(alunoAObsoleto)
+    })
+
+    await waitFor(() => {
+      expect(result.current.aluno).toEqual(alunoAAtualizado)
+    })
+    expect(result.current.aluno?.nome).toBe('Aluno A v2')
+    expect(result.current.isLoading).toBe(false)
+    expect(result.current.error).toBeNull()
+    expect(mockApiRequest).toHaveBeenCalledTimes(2)
   })
 })
