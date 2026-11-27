@@ -1,11 +1,12 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1–B5 presente na branch `feature/frontend-frente-b`; revisão final de QA em andamento. **Gate 1 NÃO aprovado.**  
+> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; correção bloqueante de isolamento de identidade aplicada localmente e validada. **Gate 1 NÃO aprovado** (aguarda revisão independente de QA).  
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHA remoto verificado:** `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4` (`test(frontend): cobre concorrencia de refetch no useAluno`).  
-> **Baseline da correção de concorrência:** `5622aa9dfab97188f64a4362dd75a9e4071921b3`; commit corretivo `85cf257`.  
+> **SHA local validado nesta correção:** `b748c52eb70fbce48e1589319e3cbbc149076531` (HEAD local após correção).  
+> **Base remota antes desta correção:** `origin/feature/frontend-frente-b` em `672cb26e43d6832bf65c752ea2e2f33830bc027a` (fast-forward aplicado na worktree antes das alterações).  
+> **Commits desta correção:** `46fe73a` (isolamento por identidade) e `b748c52` (regressões A→B).  
 > **Escopo:** implementação frontend B1–B5, revisão estática de QA, atualização documental e correções pendentes identificadas. Sem integração real, PR ou merge.
 
 ## 1. Objetivo e princípios
@@ -47,6 +48,7 @@ Princípios obrigatórios:
 3. **Teste de concorrência no mesmo ID** — o teste `ignora resposta obsoleta quando refetch cria requisição concorrente para o mesmo aluno` cria duas Promises pendentes para A, resolve a segunda primeiro e a primeira depois, verificando o estado observável do hook (`aluno`, `isLoading` e `error`).
 3. **Alinhamento de tipos ao OpenAPI** — `frontend/src/features/alunos/types/api.ts`: `AlunoApi` passou a ter `telefone`, `email`, `dataNascimento`, `observacoes`, `responsavelLegal` opcionais, alinhando ao schema `Aluno` (`required: [id, nome, ativo]`); `PlanoApi.encerradoEm/diaVencimento/prazoVencimentoDias` opcionais conforme schema `Plano/PlanoCreate` (campos não exigidos). `frontend/src/features/financeiro/types/api.ts`: `CobrancaBaixaRequest.formaPagamento` opcional, alinhando ao request body de `POST /cobrancas/{cobrancaId}/baixa` (`required: [recebidoEm]`). Ajustes de compatibilidade: `formatDate` aceita `undefined` onde campos opcionais podem ser exibidos.
 4. **Observações menores de QA anterior** — `AlunosPage` usa `getApiErrorMessage`; e2e financeiro renomeado e com caso dedicado de cancelamento.
+5. **Isolamento de identidade A→B na ficha (correção bloqueante QA 27/11/2026)** — `AlunoDetailPage` passou a remontar subárvore por `key={alunoId}` (`AlunoDetailContent`), isolando tab, edição, erros, notices, formulário, lifecycle e seções. `useAlunoHistorico`, `useAlunoCobrancas` e `usePlanosAluno` agora expõem apenas dados/erro do `settled` correspondente ao ID/página/reload atual. `AlunoLifecycleSection`, `AlunoPlanosSection` e `AlunoDetailContent` receberam guards de montagem/identidade para ignorar respostas tardias de mutações. `AlunoForm` recebe `key={aluno.id}` como defesa adicional.
 
 ### 2.3 Divergência de contrato registrada (não alterada)
 
@@ -61,22 +63,22 @@ Princípios obrigatórios:
 | `git status`, `git branch --show-current`, `git rev-parse HEAD`, `git worktree list`, `git branch -vv`, `git remote -v`, `git fetch origin` | PASS | Worktree `compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`, SHA inicial `6378a31`, árvore limpa antes das correções, up to date com origin. |
 | `npm run typecheck` | PASS | Executado após correções de tipos/hook. |
 | `npm run lint` | PASS com avisos preexistentes | 2 warnings preexistentes: `src/features/agenda/components/LessonCreatePanel.tsx` (`react-hooks/exhaustive-deps`) e `src/pages/professor/ProfilePage.tsx` (`react-hooks/exhaustive-deps`). Sem erros. |
-| `npm run test:run` | PASS (conforme relatório local do responsável) | 25 arquivos, 168 testes aprovados no SHA `85cf257` (+1 teste de concorrência). Não houve execução independente nesta revisão. |
+| `npm run test:run` | PASS com flakiness não relacionada na 1ª execução | 1ª execução: 25 arquivos, 172 passed, 2 failed (`tests/AgendaPage.c4.test.tsx` timeout; `tests/guards.test.tsx` redirect aceite legal). Reruns: C4 alvo PASS (1/15); `guards.test.tsx` completo PASS (5/5). Não atribuídos às alterações. |
 | `npm run build` | PASS | Build de produção concluído. |
 | `npm run test:e2e -- --reporter=list` | PASS | 22 testes aprovados. Inclui Alunos, Financeiro (consulta/baixa, cancelamento, exportação CSV) e regressões Frente A/admin layout/smoke. |
-| `npx vitest run tests/alunos.test.tsx` | PASS (conforme relatório local do responsável) | 8 testes aprovados; inclui A→B e concorrência de `refetch`. |
+| `npx vitest run tests/alunos.test.tsx` | PASS | 14 passed (8 existentes + 6 novos de isolamento A→B: edição, prévia lifecycle, histórico, cobranças, planos, erro tardio). |
 
 ### 2.5 Testes não executados / limitações
 
 - **Integração real com Backend/Docker/Gate 2:** não executada (fora do escopo; Gate 1 usa mocks/fixtures).
-- **CI remota:** não comprovada. A consulta ao status/checks do commit `85cf257` não retornou verificações registradas; não classificar como CI aprovada nem como CI falha.
+- **CI remota:** não verificada nesta correção local. Branch local à frente de `origin/feature/frontend-frente-b` por 2 commits; nenhum push realizado.
 - **Acessibilidade manual completa:** não executada (Gate 2/QA manual).
 
 ### 2.6 Situação de P28, P32 e Gates
 
 - **P28:** permanece **bloqueado**. Não existe endpoint agregado/contrato/índice composto no backend; a UI não inventa indicador, soma de páginas, prévia financeira ou fixture como contrato.
 - **P32:** confirmação **N3 com senha** preservada para exportação CSV de cobranças; usa `apiDownload` e só reporta sucesso após download válido.
-- **Gate 1:** **não aprovado**. Implementação e validações locais existem, mas falta aprovação explícita do QA/usuário e o fechamento formal do gate.
+- **Gate 1:** **não aprovado**. Achado bloqueante de isolamento A→B foi corrigido em código e coberto por regressões locais; falta revisão independente de QA, confirmação de CI remota e aprovação explícita do usuário.
 - **Gate 2:** **pendente**. Sem integração real com backend, sessão/CSRF/CORS/HTTPS reais, persistência/autorização real ou E2E integrado.
 
 ## 3. Baseline da auditoria
@@ -443,13 +445,14 @@ Após cada fatia, apresentar:
 5. B4 implementado, revisado e commitado (P28 bloqueada).
 6. B5 implementado, revisado e commitado.
 7. Revisão de QA técnica pelo agente realizada; **aprovação explícita do usuário por etapa/Gate 1 ainda pendente**.
-8. Correções pós-QA aplicadas nesta atividade: vazamento por troca de `:alunoId`, teste de regressão de rota, alinhamento de tipos ao OpenAPI, documentação e validação local.
+8. Correções pós-QA aplicadas anteriormente: vazamento por troca de `:alunoId` na ficha principal, teste de regressão de rota, concorrência `refetch`, alinhamento de tipos ao OpenAPI, documentação e validação local.
+9. Correção bloqueante 27/11/2026: isolamento completo de identidade ao trocar `:alunoId` (subárvore por key, hooks filtrados por settled, guards de mutação, 6 regressões A→B). Validação local executada; Gate 1 ainda não aprovado.
 
 ### Próximos passos (aguardando usuário)
 
-1. Revisão de QA do usuário sobre B1–B5 e correções pós-QA.
+1. Revisão de QA independente sobre a correção de isolamento A→B (edição, lifecycle, histórico, cobranças, planos, mutações tardias).
 2. Confirmar decisão sobre divergência `Cobranca.situacao` (OpenAPI x achado) se necessário.
-3. Verificar CI remota da branch.
+3. Fazer push (quando autorizado) e verificar CI remota da branch.
 4. Somente após aprovação explícita: declarar Gate 1 aprovado e seguir para abertura de PR final conforme política já definida.
 
 Não começar nova etapa funcional enquanto a revisão de QA/correções pós-QA não for concluída.
@@ -468,7 +471,7 @@ Não começar nova etapa funcional enquanto a revisão de QA/correções pós-QA
 | P32 rebaixada para N2 | Alta | Exigir senha N3 |
 | Regressão na Agenda/Frente A | Alta | Baseline e regressão contínua |
 | Mock confundido com integração | Crítica | Separar Gate 1 e Gate 2 |
-| Vazamento de dados ao trocar `:alunoId` na mesma rota | Alta | `useAluno` expõe apenas aluno do ID atual; `isLoading` até settle do ID atual; teste de regressão de rota real |
+| Vazamento de dados ao trocar `:alunoId` na mesma rota | Alta | `AlunoDetailContent` remonta por `alunoId`; hooks de ficha/histórico/cobranças/planos filtram por identidade settled; guards de montagem/identidade em mutações; testes A→B cobrem edição, lifecycle, histórico, cobranças, planos e erro tardio |
 | Divergência de contrato `Cobranca.situacao` (achado x OpenAPI) | Média | Tipo mantido alinhado ao OpenAPI atual; divergência registrada; sem alteração contratual unilateral |
 
 ### Decisões do plano
@@ -480,26 +483,46 @@ Não começar nova etapa funcional enquanto a revisão de QA/correções pós-QA
 5. Preservar P32 em N3 com senha.
 
 
-## 2.7 Revisão final de QA — 27/11/2026
+## 2.7 Correção bloqueante de isolamento A→B — 27/11/2026
 
-**Referência revisada:** branch remota `feature/frontend-frente-b`, SHA `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4`. A comparação com `main` (`bb7f7281fbf67534a05233b0bb4b782adf64f3ac`) indica 14 commits à frente e zero atrás. A revisão foi estática via GitHub; não houve checkout local nem execução independente dos testes nesta revisão.
+**Referência validada:** worktree local `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`, HEAD `b748c52eb70fbce48e1589319e3cbbc149076531`. Base remota antes da correção: `672cb26e43d6832bf65c752ea2e2f33830bc027a` (fast-forward aplicado). Branch local à frente de `origin/feature/frontend-frente-b` por 2 commits; **sem push**.
 
-**Achados encerrados:**
+### Problema confirmado
 
-- A cobertura de concorrência de `useAluno` foi corrigida: duas requisições simultâneas para o mesmo ID são controladas por Promises manuais; a resposta mais recente é aplicada antes da antiga; o teste verifica que a antiga não substitui o estado atualizado.
-- O teste A→B continua cobrindo a troca de ID na mesma rota, sem dados cadastrais do aluno anterior durante o carregamento do próximo.
-- A revisão anterior de tipos de Aluno, Plano e Cobrança permanece coerente com os schemas OpenAPI inspecionados; `Cobranca.situacao` não está na lista `required`; `formaPagamento` é opcional e nullable no request de baixa.
+A revisão estática anterior identificou que, ao trocar `:alunoId` na mesma rota, estados locais e dados carregados podiam vazar do aluno A para B: `AlunoDetailPage` mantinha tab/edição/erros/notices; `AlunoForm` inicializava estado apenas na montagem; `AlunoLifecycleSection` mantinha prévias/confirmações e podia aplicar resultado tardio no contexto novo; `useAlunoHistorico`, `useAlunoCobrancas` e `usePlanosAluno` expunham dados antigos antes do settle do novo ID.
 
-**Achado bloqueante novo — estado local associado ao aluno não é reinicializado ao trocar `:alunoId`:**
+### Estratégia de correção
 
-- `AlunoDetailPage` mantém estado local (`tab`, `isEditing`, `serverError`, `serverFieldErrors` e `notice`) enquanto o React Router reutiliza o mesmo elemento de rota dinâmica.
-- Se a ficha de A estiver em edição e a navegação ocorrer para B sem desmontar a página, `AlunoForm` pode permanecer montado com os valores locais de A, embora receba `initialValue` de B. Como o formulário inicializa seu estado apenas na montagem, existe risco de submeter dados de A como alterações de B.
-- `AlunoLifecycleSection` também mantém estado local de prévias/confirmações. Uma prévia carregada para A pode permanecer associada à instância do componente quando a rota passa para B; a ação posterior usa o `aluno.id` atual, podendo aplicar em B uma confirmação que foi apresentada para A.
-- `useAlunoHistorico`, `useAlunoCobrancas` e `usePlanosAluno` mantêm dados anteriores no estado quando o `alunoId` muda. A proteção `active` impede resposta tardia, mas não filtra imediatamente os dados já armazenados pelo novo ID; a renderização pode reutilizar dados antigos antes de o efeito atualizar `isLoading`.
-- O teste A→B atual cobre apenas a troca na aba padrão, sem formulário de edição aberto, prévia sensível aberta ou abas de histórico/cobranças/planos selecionadas. Portanto, não cobre esses estados persistentes.
+- **Limite de identidade na UI:** `AlunoDetailPage` renderiza `AlunoDetailContent key={alunoId} alunoId={alunoId}`. A troca de ID remonta a subárvore, limpando tab, edição, submissão, erros, notices, formulários, seções e hooks dependentes.
+- **Hooks seguros por identidade:** `useAlunoHistorico`, `useAlunoCobrancas` e `usePlanosAluno` passaram a expor `data/planos/error` apenas quando o `settled` corresponde ao ID/página/size/reload atual; durante troca, retornam loading e não expõem dados/erro antigos.
+- **Guards de mutação:** `AlunoDetailContent.handleSubmit`, `AlunoLifecycleSection` e `AlunoPlanosSection` usam `mountedRef` + `alunoIdRef` e ignoram respostas tardias após unmount/troca de identidade. Operações de lifecycle também capturam `actionAlunoId` e só aplicam efeito/refresh/download quando a identidade ainda é atual.
+- **Defesa adicional:** `AlunoForm` recebe `key={aluno.id}` no modo edição.
 
-**Classificação:** alta — risco de contaminação entre fichas e de operação confirmada com prévia de outro aluno. **Gate 1 permanece bloqueado** até que os estados dependentes do aluno sejam resetados/remontados por ID e existam testes de regressão para os cenários descritos.
+### Testes de regressão adicionados (alunos.test.tsx)
 
-**Correção recomendada para a próxima atividade:** tratar a identidade do aluno como limite de ciclo de vida da UI. Ao mudar `alunoId`, desmontar/remontar ou limpar explicitamente formulários, prévias, confirmações, erros e notices; filtrar dados dos hooks de histórico/cobranças/planos pelo ID atual ou limpá-los imediatamente. Adicionar testes que naveguem A→B na mesma rota com: (a) edição aberta; (b) prévia de inativação/anonimização aberta; (c) aba de histórico, cobranças ou planos ativa e dados de A carregados. Verificar que nenhum dado/ação de A permanece associado a B e que não é possível enviar payload de A para B.
+- `isolamento A→B: edição não reaproveita valores do aluno anterior` — abre edição em A, altera campo, navega para B, verifica campos de B, submete PATCH em B e inspeciona payload (sem dados de A).
+- `isolamento A→B: prévia de ciclo de vida de A não contamina B` — abre preview de inativação em A, navega para B durante pendência, confirma que preview/confirmação não aparecem em B e que resposta tardia de A não cria confirmação/operação em B.
+- `isolamento A→B: histórico não exibe registros de A em B` — aba histórico com dados de A; navega para B; loading sem dados de A; resolve B e verifica apenas B.
+- `isolamento A→B: cobranças não exibem dados de A em B` — mesmo cenário para cobranças.
+- `isolamento A→B: planos não exibem dados de A em B` — mesmo cenário para planos.
+- `isolamento A→B: erro/requisição tardia de A não contamina B` — rejeição tardia de histórico de A após navegação para B não exibe erro em B; resposta de B é exibida.
 
-**Demais limitações:** Gate 2 não executado; P28 continua bloqueado pela futura rota agregada e índice composto no Backend; acessibilidade manual completa não foi executada; status CI remoto não comprovado. Os resultados locais (168 unitários, 22 E2E, typecheck, lint e build) são registrados como informação do relatório fornecido pelo responsável, não como execução independente desta revisão.
+Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` foram preservados.
+
+### Validação executada (SHA b748c52)
+
+| Comando | Resultado | Observações |
+|---|---|---|
+| `npm run typecheck` | PASS | Sem erros. |
+| `npm run lint` | PASS com avisos preexistentes | 0 erros, 2 warnings preexistentes: `LessonCreatePanel.tsx` e `ProfilePage.tsx` (`react-hooks/exhaustive-deps`). |
+| `npx vitest run tests/alunos.test.tsx` | PASS | 14 passed. |
+| `npm run test:run` | PASS com flakiness não relacionada na 1ª execução | 1ª execução: 25 arquivos, 172 passed, 2 failed. Falhas: `tests/AgendaPage.c4.test.tsx` (timeout 5000ms, "edita modalidade e observações via JSON Merge Patch") e `tests/guards.test.tsx` ("redirects authenticated pending-acceptance user from /app to aceite legal"). Reruns: C4 alvo PASS (1/15); `guards.test.tsx` completo PASS (5/5). Não atribuídos às alterações. |
+| `npm run build` | PASS | Build de produção concluído. |
+| `npm run test:e2e -- --reporter=list` | PASS | 22 passed. |
+
+### Status
+
+- **Achado bloqueante de isolamento A→B:** corrigido em código e coberto por regressões locais; **pendente revisão independente de QA**.
+- **P28:** bloqueado.
+- **Gate 1:** **NÃO aprovado**.
+- **Gate 2:** pendente.
