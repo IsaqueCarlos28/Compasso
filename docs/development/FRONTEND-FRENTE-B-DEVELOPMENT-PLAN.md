@@ -1,11 +1,12 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1–B5 presente na branch; correções pós-QA em andamento neste documento/branch. **QA por etapa e Gate 1 NÃO aprovados pelo usuário.**  
+> **Status:** implementação B1–B5 presente na branch `feature/frontend-frente-b`; revisão final de QA em andamento. **Gate 1 NÃO aprovado.**  
+> **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **Base da auditoria original:** `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (`main`, 2026-11-26)  
-> **Baseline Git desta correção pós-QA:** SHA inicial `6378a31eb7d95016fb7fcd7eb3442c0e3510295d` (worktree limpa, up to date com `origin/feature/frontend-frente-b`, após `git fetch origin`).  
-> **Escopo:** correções pós-QA, alinhamento de tipos ao OpenAPI, atualização documental e validação. Sem ampliação de escopo, sem integração real, sem PR/merge.
+> **SHA remoto verificado:** `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4` (`test(frontend): cobre concorrencia de refetch no useAluno`).  
+> **Baseline da correção de concorrência:** `5622aa9dfab97188f64a4362dd75a9e4071921b3`; commit corretivo `85cf257`.  
+> **Escopo:** implementação frontend B1–B5, revisão estática de QA, atualização documental e correções pendentes identificadas. Sem integração real, PR ou merge.
 
 ## 1. Objetivo e princípios
 
@@ -26,8 +27,8 @@ Princípios obrigatórios:
 
 ## 2. Estado de execução atual (correção pós-QA)
 
-> Atualizado em 2026-11-27 na worktree `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`.  
-> Baseline desta correção: `6378a31eb7d95016fb7fcd7eb3442c0e3510295d` (árvore limpa, sincronizada com `origin/feature/frontend-frente-b` antes das correções).
+> Atualizado em 2026-11-27. Worktree informada pelo responsável: `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`.  
+> Baseline das correções anteriores: `6378a31eb7d95016fb7fcd7eb3442c0e3510295d`; commit de alinhamento/correções `5622aa9`; correção específica da cobertura de concorrência `85cf257`. O HEAD remoto da branch foi confirmado no GitHub em `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4`. O estado limpo da worktree é informação reportada pelo responsável, não verificação local independente desta revisão.
 
 ### 2.1 Situação por etapa
 
@@ -41,8 +42,9 @@ Princípios obrigatórios:
 
 ### 2.2 Correções pós-QA aplicadas nesta atividade
 
-1. **Troca de aluno na ficha (privacidade/consistência)** — `frontend/src/features/alunos/hooks/useAluno.ts`: o hook agora não expõe `aluno` de ID diferente do `alunoId` atual (`currentAluno` derivado por ID), mantém `isLoading` enquanto `settledId !== alunoId`, limpa erro exibido ao trocar ID e preserva proteção contra respostas atrasadas (resposta só aplicada se `active` e `settledId` marcado para o ID solicitado). `refetch` força novo ciclo de carregamento.
-2. **Teste de regressão de rota** — `frontend/tests/alunos.test.tsx`: teste “não vaza dados do aluno anterior ao trocar de :alunoId na mesma rota” cobre A resolve, navega para B sem desmontar rota, B pendente sem dados de A, B resolve, resposta atrasada de A não substitui B.
+1. **Troca de aluno na ficha (privacidade/consistência)** — `frontend/src/features/alunos/hooks/useAluno.ts`: o hook filtra o registro exposto pelo `alunoId` atual, mantém loading enquanto `settledId !== alunoId`, e invalida handlers de sucesso/erro/finally da execução anterior pelo cleanup (`active = false`). `refetch` provoca novo ciclo do efeito. A proteção do hook foi revisada estaticamente no SHA `85cf257`; nenhuma alteração de implementação foi necessária nessa correção.
+2. **Teste A→B** — `frontend/tests/alunos.test.tsx`: cobre A carregado, navegação para B na mesma rota dinâmica, ausência dos dados de A durante o carregamento de B e apresentação de B após a resposta. O antigo ramo condicional de resposta atrasada de A foi removido porque não disparava uma segunda requisição e não exercitava concorrência real.
+3. **Teste de concorrência no mesmo ID** — o teste `ignora resposta obsoleta quando refetch cria requisição concorrente para o mesmo aluno` cria duas Promises pendentes para A, resolve a segunda primeiro e a primeira depois, verificando o estado observável do hook (`aluno`, `isLoading` e `error`).
 3. **Alinhamento de tipos ao OpenAPI** — `frontend/src/features/alunos/types/api.ts`: `AlunoApi` passou a ter `telefone`, `email`, `dataNascimento`, `observacoes`, `responsavelLegal` opcionais, alinhando ao schema `Aluno` (`required: [id, nome, ativo]`); `PlanoApi.encerradoEm/diaVencimento/prazoVencimentoDias` opcionais conforme schema `Plano/PlanoCreate` (campos não exigidos). `frontend/src/features/financeiro/types/api.ts`: `CobrancaBaixaRequest.formaPagamento` opcional, alinhando ao request body de `POST /cobrancas/{cobrancaId}/baixa` (`required: [recebidoEm]`). Ajustes de compatibilidade: `formatDate` aceita `undefined` onde campos opcionais podem ser exibidos.
 4. **Observações menores de QA anterior** — `AlunosPage` usa `getApiErrorMessage`; e2e financeiro renomeado e com caso dedicado de cancelamento.
 
@@ -59,15 +61,15 @@ Princípios obrigatórios:
 | `git status`, `git branch --show-current`, `git rev-parse HEAD`, `git worktree list`, `git branch -vv`, `git remote -v`, `git fetch origin` | PASS | Worktree `compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`, SHA inicial `6378a31`, árvore limpa antes das correções, up to date com origin. |
 | `npm run typecheck` | PASS | Executado após correções de tipos/hook. |
 | `npm run lint` | PASS com avisos preexistentes | 2 warnings preexistentes: `src/features/agenda/components/LessonCreatePanel.tsx` (`react-hooks/exhaustive-deps`) e `src/pages/professor/ProfilePage.tsx` (`react-hooks/exhaustive-deps`). Sem erros. |
-| `npm run test:run` | PASS | 25 arquivos, 167 testes aprovados. Inclui teste de regressão de troca de `:alunoId`. |
+| `npm run test:run` | PASS (conforme relatório local do responsável) | 25 arquivos, 168 testes aprovados no SHA `85cf257` (+1 teste de concorrência). Não houve execução independente nesta revisão. |
 | `npm run build` | PASS | Build de produção concluído. |
 | `npm run test:e2e -- --reporter=list` | PASS | 22 testes aprovados. Inclui Alunos, Financeiro (consulta/baixa, cancelamento, exportação CSV) e regressões Frente A/admin layout/smoke. |
-| `npx vitest run tests/alunos.test.tsx -t "não vaza dados do aluno anterior"` | PASS | 1 teste aprovado, 6 pulados (seleção por filtro). |
+| `npx vitest run tests/alunos.test.tsx` | PASS (conforme relatório local do responsável) | 8 testes aprovados; inclui A→B e concorrência de `refetch`. |
 
 ### 2.5 Testes não executados / limitações
 
 - **Integração real com Backend/Docker/Gate 2:** não executada (fora do escopo; Gate 1 usa mocks/fixtures).
-- **CI remota:** não executada nesta sessão local; resultados locais equivalentes aos scripts foram registrados acima.
+- **CI remota:** não comprovada. A consulta ao status/checks do commit `85cf257` não retornou verificações registradas; não classificar como CI aprovada nem como CI falha.
 - **Acessibilidade manual completa:** não executada (Gate 2/QA manual).
 
 ### 2.6 Situação de P28, P32 e Gates
@@ -477,3 +479,27 @@ Não começar nova etapa funcional enquanto a revisão de QA/correções pós-QA
 4. Manter P28 bloqueada até existir contrato agregado publicado e revisado.
 5. Preservar P32 em N3 com senha.
 
+
+## 2.7 Revisão final de QA — 27/11/2026
+
+**Referência revisada:** branch remota `feature/frontend-frente-b`, SHA `85cf257a2a611d8c0d409f8f5b25db8f0df3cae4`. A comparação com `main` (`bb7f7281fbf67534a05233b0bb4b782adf64f3ac`) indica 14 commits à frente e zero atrás. A revisão foi estática via GitHub; não houve checkout local nem execução independente dos testes nesta revisão.
+
+**Achados encerrados:**
+
+- A cobertura de concorrência de `useAluno` foi corrigida: duas requisições simultâneas para o mesmo ID são controladas por Promises manuais; a resposta mais recente é aplicada antes da antiga; o teste verifica que a antiga não substitui o estado atualizado.
+- O teste A→B continua cobrindo a troca de ID na mesma rota, sem dados cadastrais do aluno anterior durante o carregamento do próximo.
+- A revisão anterior de tipos de Aluno, Plano e Cobrança permanece coerente com os schemas OpenAPI inspecionados; `Cobranca.situacao` não está na lista `required`; `formaPagamento` é opcional e nullable no request de baixa.
+
+**Achado bloqueante novo — estado local associado ao aluno não é reinicializado ao trocar `:alunoId`:**
+
+- `AlunoDetailPage` mantém estado local (`tab`, `isEditing`, `serverError`, `serverFieldErrors` e `notice`) enquanto o React Router reutiliza o mesmo elemento de rota dinâmica.
+- Se a ficha de A estiver em edição e a navegação ocorrer para B sem desmontar a página, `AlunoForm` pode permanecer montado com os valores locais de A, embora receba `initialValue` de B. Como o formulário inicializa seu estado apenas na montagem, existe risco de submeter dados de A como alterações de B.
+- `AlunoLifecycleSection` também mantém estado local de prévias/confirmações. Uma prévia carregada para A pode permanecer associada à instância do componente quando a rota passa para B; a ação posterior usa o `aluno.id` atual, podendo aplicar em B uma confirmação que foi apresentada para A.
+- `useAlunoHistorico`, `useAlunoCobrancas` e `usePlanosAluno` mantêm dados anteriores no estado quando o `alunoId` muda. A proteção `active` impede resposta tardia, mas não filtra imediatamente os dados já armazenados pelo novo ID; a renderização pode reutilizar dados antigos antes de o efeito atualizar `isLoading`.
+- O teste A→B atual cobre apenas a troca na aba padrão, sem formulário de edição aberto, prévia sensível aberta ou abas de histórico/cobranças/planos selecionadas. Portanto, não cobre esses estados persistentes.
+
+**Classificação:** alta — risco de contaminação entre fichas e de operação confirmada com prévia de outro aluno. **Gate 1 permanece bloqueado** até que os estados dependentes do aluno sejam resetados/remontados por ID e existam testes de regressão para os cenários descritos.
+
+**Correção recomendada para a próxima atividade:** tratar a identidade do aluno como limite de ciclo de vida da UI. Ao mudar `alunoId`, desmontar/remontar ou limpar explicitamente formulários, prévias, confirmações, erros e notices; filtrar dados dos hooks de histórico/cobranças/planos pelo ID atual ou limpá-los imediatamente. Adicionar testes que naveguem A→B na mesma rota com: (a) edição aberta; (b) prévia de inativação/anonimização aberta; (c) aba de histórico, cobranças ou planos ativa e dados de A carregados. Verificar que nenhum dado/ação de A permanece associado a B e que não é possível enviar payload de A para B.
+
+**Demais limitações:** Gate 2 não executado; P28 continua bloqueado pela futura rota agregada e índice composto no Backend; acessibilidade manual completa não foi executada; status CI remoto não comprovado. Os resultados locais (168 unitários, 22 E2E, typecheck, lint e build) são registrados como informação do relatório fornecido pelo responsável, não como execução independente desta revisão.
