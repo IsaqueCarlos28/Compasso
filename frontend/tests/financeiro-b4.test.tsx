@@ -260,6 +260,7 @@ describe('B4 Financeiro', () => {
 
   it('aplica filtro por alunoId e pagina', async () => {
     const user = userEvent.setup()
+    const alunoId = '11111111-1111-1111-1111-111111111111'
     mockApiRequest.mockImplementation((path: string) => {
       if (path.startsWith('/cobrancas?')) {
         return Promise.resolve({ content: [cobrancaPendente], page: path.includes('page=1') ? 1 : 0, size: 20, totalElements: 21, totalPages: 2, first: !path.includes('page=1'), last: path.includes('page=1') })
@@ -269,17 +270,53 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findByText('R$ 150,50')
-    await user.type(screen.getByLabelText('ID do aluno (opcional)'), 'aluno-1')
+    await user.type(screen.getByLabelText('ID do aluno (opcional)'), alunoId)
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
     await waitFor(() => {
-      expect(mockApiRequest).toHaveBeenLastCalledWith('/cobrancas?alunoId=aluno-1&page=0&size=20')
+      expect(mockApiRequest).toHaveBeenLastCalledWith(`/cobrancas?alunoId=${alunoId}&page=0&size=20`)
     })
 
     await user.click(screen.getByRole('button', { name: 'Próxima' }))
     await waitFor(() => {
-      expect(mockApiRequest).toHaveBeenLastCalledWith('/cobrancas?alunoId=aluno-1&page=1&size=20')
+      expect(mockApiRequest).toHaveBeenLastCalledWith(`/cobrancas?alunoId=${alunoId}&page=1&size=20`)
     })
+  })
+
+  it('bloqueia filtro com alunoId inválido e mostra erro acessível', async () => {
+    const user = userEvent.setup()
+    mockApiRequest.mockResolvedValue(pageResponse([cobrancaPendente]))
+
+    renderPage()
+    await screen.findByText('R$ 150,50')
+    mockApiRequest.mockClear()
+
+    await user.type(screen.getByLabelText('ID do aluno (opcional)'), 'aluno-invalido')
+    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
+
+    expect(await screen.findByText('Informe um ID de aluno válido no formato UUID.')).toBeInTheDocument()
+    expect(mockApiRequest).not.toHaveBeenCalled()
+
+    await user.clear(screen.getByLabelText('ID do aluno (opcional)'))
+    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
+    expect(screen.queryByText('Informe um ID de aluno válido no formato UUID.')).not.toBeInTheDocument()
+    expect(mockApiRequest).not.toHaveBeenCalled()
+  })
+
+  it('aceita alunoId UUID válido no filtro', async () => {
+    const user = userEvent.setup()
+    const alunoId = '11111111-1111-4111-8111-111111111111'
+    mockApiRequest.mockResolvedValue(pageResponse([cobrancaPendente]))
+
+    renderPage()
+    await screen.findByText('R$ 150,50')
+    await user.type(screen.getByLabelText('ID do aluno (opcional)'), alunoId)
+    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
+
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenLastCalledWith(`/cobrancas?alunoId=${alunoId}&page=0&size=20`)
+    })
+    expect(screen.queryByText('Informe um ID de aluno válido no formato UUID.')).not.toBeInTheDocument()
   })
 
   it('trata erro 429 na exportação sem anunciar sucesso', async () => {

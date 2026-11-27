@@ -28,6 +28,8 @@ const situacaoLabel: Record<string, string> = {
   CANCELADO: 'Cancelado',
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 function statusVariant(status: StatusCobranca): 'warning' | 'success' | 'neutral' {
   if (status === 'PAGO') return 'success'
   if (status === 'PENDENTE') return 'warning'
@@ -54,6 +56,7 @@ export function FinanceiroPage() {
   const [mesFiltro, setMesFiltro] = useState('')
   const [statusFiltro, setStatusFiltro] = useState<'' | StatusCobranca>('')
   const [alunoIdFiltro, setAlunoIdFiltro] = useState('')
+  const [alunoIdFiltroError, setAlunoIdFiltroError] = useState<string | null>(null)
   const [appliedFilters, setAppliedFilters] = useState<{ mes?: string; status?: StatusCobranca; alunoId?: string }>({})
 
   const params = useMemo(
@@ -103,11 +106,17 @@ export function FinanceiroPage() {
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const alunoIdTrimmed = alunoIdFiltro.trim()
+    if (alunoIdTrimmed && !UUID_REGEX.test(alunoIdTrimmed)) {
+      setAlunoIdFiltroError('Informe um ID de aluno válido no formato UUID.')
+      return
+    }
+    setAlunoIdFiltroError(null)
     setPage(0)
     setAppliedFilters({
       mes: mesFiltro || undefined,
       status: statusFiltro || undefined,
-      alunoId: alunoIdFiltro.trim() || undefined,
+      alunoId: alunoIdTrimmed || undefined,
     })
   }
 
@@ -115,6 +124,7 @@ export function FinanceiroPage() {
     setMesFiltro('')
     setStatusFiltro('')
     setAlunoIdFiltro('')
+    setAlunoIdFiltroError(null)
     setPage(0)
     setAppliedFilters({})
   }
@@ -274,8 +284,12 @@ export function FinanceiroPage() {
           <Input
             label="ID do aluno (opcional)"
             value={alunoIdFiltro}
-            onChange={(e) => setAlunoIdFiltro(e.target.value)}
+            onChange={(e) => {
+              setAlunoIdFiltro(e.target.value)
+              if (alunoIdFiltroError) setAlunoIdFiltroError(null)
+            }}
             placeholder="UUID do aluno"
+            error={alunoIdFiltroError ?? undefined}
           />
           <Button type="submit" variant="secondary">Filtrar</Button>
           <Button type="button" variant="ghost" onClick={clearFilters}>Limpar</Button>
