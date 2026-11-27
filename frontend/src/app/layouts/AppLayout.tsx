@@ -20,6 +20,14 @@ const TITLES: Record<string, { title: string; subtitle?: string }> = {
     title: 'Agenda',
     subtitle: 'Consulte e organize suas aulas e indicadores.',
   },
+  '/app/alunos': {
+    title: 'Alunos',
+    subtitle: 'Consulte, cadastre e acompanhe seus alunos.',
+  },
+  '/app/alunos/novo': {
+    title: 'Cadastrar aluno',
+    subtitle: 'Registre os dados cadastrais do aluno.',
+  },
   '/app/perfil': {
     title: 'Perfil do professor',
     subtitle: 'Consulte e atualize seus dados cadastrais.',
@@ -42,10 +50,13 @@ export function AppLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { logout, user } = useSession()
-  const header = TITLES[location.pathname] ?? {
-    title: 'Área administrativa',
-    subtitle: 'Compasso',
-  }
+  const header = TITLES[location.pathname] ??
+    (location.pathname.startsWith('/app/alunos/')
+      ? { title: 'Ficha do aluno', subtitle: 'Consulte e atualize os dados do aluno.' }
+      : {
+          title: 'Área administrativa',
+          subtitle: 'Compasso',
+        })
 
   async function handleLogout() {
     await logout()
