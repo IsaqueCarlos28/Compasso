@@ -7,14 +7,14 @@ $ErrorActionPreference = 'Stop'
 # BACKEND_IMAGE_TAG, se definido, deve ser sha-<40 hex minúsculos>.
 
 function Test-ShaTag([string]$Value) {
-  if ($Value -notmatch '^sha-[0-9a-f]{40}$') {
+  if ($Value -cnotmatch '^sha-[0-9a-f]{40}\z') {
     Write-Error "BACKEND_IMAGE_TAG inválido: '$Value'. Esperado: sha-<40 caracteres hexadecimais minúsculos>, ex.: sha-0123456789abcdef0123456789abcdef01234567"
     exit 1
   }
 }
 
 function Test-Digest([string]$Value) {
-  if ($Value -notmatch '^sha256:[0-9a-f]{64}$') {
+  if ($Value -cnotmatch '^sha256:[0-9a-f]{64}\z') {
     Write-Error "BACKEND_IMAGE_DIGEST inválido: '$Value'. Esperado: sha256:<64 caracteres hexadecimais minúsculos>"
     exit 1
   }
