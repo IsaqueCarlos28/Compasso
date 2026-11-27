@@ -1,7 +1,7 @@
 # Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
 
-**Status:** planejamento em revisão após auditoria crítica; execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
-**Data de referência:** 26/11/2026.  
+**Status:** Fase 1 concluída documentalmente; execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
+**Data de referência:** 27/11/2026.  
 **Branch de planejamento:** `docs/infrastructure-preparation-phases-1-5`.  
 **Base auditada:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).  
 **Limite explícito:** esta iniciativa prepara código, artefatos, pipelines e configuração para futura hospedagem. **Não inclui criar/ativar serviços hospedados, publicar a aplicação, executar migrations em banco compartilhado nem realizar deploy.** Qualquer deploy dependerá de autorização explícita posterior.
@@ -85,6 +85,8 @@ Critérios de aceite:
 - Estado descrito corresponde ao código e workflows integrados na `main`.
 - Cada entrega declarada como concluída possui PR/commit e validação rastreável.
 - Pendências e limites não são descritos como implementados.
+
+**Resultado da revisão — 27/11/2026:** Fase 1 concluída no escopo documental. README, CI-SETUP, IMPLEMENTATION-STATUS, este plano e a auditoria foram conferidos contra a base `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`. Foram corrigidas as inconsistências de status do Compose e da sequência de execução, e esclarecido o uso da variável local do Frontend. Não foram executados builds Docker, Compose full-stack, testes de proxy ou validações em provedores; essas atividades pertencem às fases seguintes. A estratégia de proxy same-origin permanece preferencial, mas não aprovada operacionalmente até os testes integrados de sessão, CSRF, cookies, headers e downloads.
 
 ### Fase 2 — Docker de produção do Frontend
 
