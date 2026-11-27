@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type KeyboardEvent } from 'react'
+﻿import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Button, Card, Notice } from '../../../components/ui'
 import { AlunoCobrancasSection } from '../components/AlunoCobrancasSection'
@@ -33,8 +33,7 @@ function getLoadError(error: unknown): { title: string; message: string } {
   return { title: 'Erro ao carregar aluno', message: getApiErrorMessage(error, 'Não foi possível carregar a ficha do aluno.') }
 }
 
-export function AlunoDetailPage() {
-  const { alunoId } = useParams<{ alunoId: string }>()
+function AlunoDetailContent({ alunoId }: { alunoId: string }) {
   const location = useLocation()
   const { aluno, isLoading, error, refetch, setAluno } = useAluno(alunoId)
   const [tab, setTab] = useState<TabId>('dados')
@@ -43,6 +42,18 @@ export function AlunoDetailPage() {
   const [serverError, setServerError] = useState<string | null>(null)
   const [serverFieldErrors, setServerFieldErrors] = useState<ReturnType<typeof getAlunoFieldErrors>>({})
   const [notice, setNotice] = useState<string | null>(null)
+  const mountedRef = useRef(true)
+  const alunoIdRef = useRef(alunoId)
+
+  useEffect(() => {
+    alunoIdRef.current = alunoId
+  }, [alunoId])
+
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     const state = location.state as { notice?: string } | null
@@ -61,26 +72,28 @@ export function AlunoDetailPage() {
   }, [aluno, isEditing])
 
   async function handleSubmit(payload: AlunoPatchApi) {
-    if (!alunoId) return
     if (Object.keys(payload).length === 0) {
       setIsEditing(false)
       setServerError(null)
       setServerFieldErrors({})
       return
     }
+    const actionAlunoId = alunoId
     setIsSubmitting(true)
     setServerError(null)
     setServerFieldErrors({})
     try {
-      const updated = await patchAluno(alunoId, payload)
+      const updated = await patchAluno(actionAlunoId, payload)
+      if (!mountedRef.current || alunoIdRef.current !== actionAlunoId) return
       setAluno(updated)
       setIsEditing(false)
       setNotice('Aluno atualizado com sucesso.')
     } catch (err) {
+      if (!mountedRef.current || alunoIdRef.current !== actionAlunoId) return
       setServerError(getApiErrorMessage(err, 'Não foi possível salvar as alterações.'))
       setServerFieldErrors(getAlunoFieldErrors(err))
     } finally {
-      setIsSubmitting(false)
+      if (mountedRef.current && alunoIdRef.current === actionAlunoId) setIsSubmitting(false)
     }
   }
 
@@ -176,6 +189,7 @@ export function AlunoDetailPage() {
           >
             {isEditing ? (
               <AlunoForm
+                key={aluno.id}
                 mode="edit"
                 initialValue={aluno}
                 isSubmitting={isSubmitting}
@@ -199,10 +213,26 @@ export function AlunoDetailPage() {
           </>
         ) : null}
 
-        {tab === 'historico' && alunoId ? <AlunoHistoricoSection alunoId={alunoId} /> : null}
-        {tab === 'cobrancas' && alunoId ? <AlunoCobrancasSection alunoId={alunoId} /> : null}
-        {tab === 'planos' && alunoId ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo} /> : null}
+        {tab === 'historico' ? <AlunoHistoricoSection alunoId={alunoId} /> : null}
+        {tab === 'cobrancas' ? <AlunoCobrancasSection alunoId={alunoId} /> : null}
+        {tab === 'planos' ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo} /> : null}
       </div>
     </div>
   )
+}
+
+export function AlunoDetailPage() {
+  const { alunoId } = useParams<{ alunoId: string }>()
+  if (!alunoId) {
+    return (
+      <div className="space-y-4">
+        <p><Link className="text-sm font-bold text-[var(--link)] underline" to="/app/alunos">Voltar para alunos</Link></p>
+        <Notice variant="error" live="polite" title="Aluno não encontrado">
+          <p>O aluno informado não foi encontrado.</p>
+        </Notice>
+      </div>
+    )
+  }
+
+  return <AlunoDetailContent key={alunoId} alunoId={alunoId} />
 }

@@ -1,4 +1,4 @@
-﻿import { useState, type FormEvent } from 'react'
+﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, Card, Input, Notice } from '../../../components/ui'
 import { closePlano, createPlano, patchPlano } from '../services/alunosApi'
 import { usePlanosAluno } from '../hooks/usePlanosAluno'
@@ -100,53 +100,78 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmingCloseId, setConfirmingCloseId] = useState<string | null>(null)
+  const mountedRef = useRef(true)
+  const alunoIdRef = useRef(alunoId)
+
+  useEffect(() => {
+    alunoIdRef.current = alunoId
+  }, [alunoId])
+
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  function isStale(actionAlunoId: string): boolean {
+    return !mountedRef.current || alunoIdRef.current !== actionAlunoId
+  }
 
   const activePlano = planos?.find((p) => p.status === 'ATIVO') ?? null
 
   async function handleCreate(payload: PlanoCreateApi | PlanoPatchApi) {
+    const actionAlunoId = alunoId
     setIsSubmitting(true)
     setActionError(null)
     try {
-      await createPlano(alunoId, payload as PlanoCreateApi)
+      await createPlano(actionAlunoId, payload as PlanoCreateApi)
+      if (isStale(actionAlunoId)) return
       setMode('idle')
       setNotice('Plano criado com sucesso.')
       refetch()
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível criar o plano.'))
     } finally {
-      setIsSubmitting(false)
+      if (!isStale(actionAlunoId)) setIsSubmitting(false)
     }
   }
 
   async function handleEdit(payload: PlanoCreateApi | PlanoPatchApi) {
     if (!editing) return
+    const actionAlunoId = alunoId
     setIsSubmitting(true)
     setActionError(null)
     try {
       await patchPlano(editing.id, payload as PlanoPatchApi)
+      if (isStale(actionAlunoId)) return
       setMode('idle')
       setEditing(null)
       setNotice('Plano atualizado com sucesso.')
       refetch()
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível atualizar o plano.'))
     } finally {
-      setIsSubmitting(false)
+      if (!isStale(actionAlunoId)) setIsSubmitting(false)
     }
   }
 
   async function handleClose(plano: PlanoApi) {
+    const actionAlunoId = alunoId
     setIsSubmitting(true)
     setActionError(null)
     try {
       await closePlano(plano.id)
+      if (isStale(actionAlunoId)) return
       setConfirmingCloseId(null)
       setNotice('Plano encerrado com sucesso.')
       refetch()
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível encerrar o plano.'))
     } finally {
-      setIsSubmitting(false)
+      if (!isStale(actionAlunoId)) setIsSubmitting(false)
     }
   }
 

@@ -4,31 +4,31 @@ import type { CobrancaApi, PageResponse } from '../types'
 
 export function useAlunoCobrancas(alunoId: string | undefined, page: number, size = 20) {
   const [data, setData] = useState<PageResponse<CobrancaApi> | null>(null)
-  const [isLoading, setIsLoading] = useState(Boolean(alunoId))
   const [error, setError] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [settled, setSettled] = useState<{ id: string; page: number; size: number; reloadKey: number } | null>(null)
 
   useEffect(() => {
     if (!alunoId) {
       setData(null)
-      setIsLoading(false)
       setError(null)
+      setSettled(null)
       return
     }
     const id = alunoId
     let active = true
-    setIsLoading(true)
-    setError(null)
     async function load() {
       try {
         const response = await listCobrancasAluno(id, { page, size })
         if (!active) return
         setData(response)
+        setError(null)
       } catch (err) {
         if (!active) return
+        setData(null)
         setError(err)
       } finally {
-        if (active) setIsLoading(false)
+        if (active) setSettled({ id, page, size, reloadKey })
       }
     }
     void load()
@@ -37,6 +37,20 @@ export function useAlunoCobrancas(alunoId: string | undefined, page: number, siz
     }
   }, [alunoId, page, reloadKey, size])
 
-  const refetch = useCallback(() => setReloadKey((v) => v + 1), [])
-  return { data, isLoading, error, refetch }
+  const refetch = useCallback(() => {
+    setSettled(null)
+    setError(null)
+    setReloadKey((v) => v + 1)
+  }, [])
+
+  const isCurrent = Boolean(
+    alunoId && settled?.id === alunoId && settled.page === page && settled.size === size && settled.reloadKey === reloadKey,
+  )
+
+  return {
+    data: isCurrent ? data : null,
+    isLoading: Boolean(alunoId) && !isCurrent,
+    error: isCurrent ? error : null,
+    refetch,
+  }
 }

@@ -37,6 +37,18 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   const inativacaoRef = useRef<HTMLDivElement | null>(null)
   const exportRef = useRef<HTMLFormElement | null>(null)
   const anonimizacaoRef = useRef<HTMLFormElement | null>(null)
+  const mountedRef = useRef(true)
+  const alunoIdRef = useRef(aluno.id)
+
+  useEffect(() => {
+    alunoIdRef.current = aluno.id
+  }, [aluno.id])
+
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const anon = isAlunoAnonimizado(aluno)
 
@@ -57,7 +69,12 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     setActionError(null)
   }
 
+  function isStale(actionAlunoId: string): boolean {
+    return !mountedRef.current || alunoIdRef.current !== actionAlunoId
+  }
+
   async function handlePreviewInativacao() {
+    const actionAlunoId = aluno.id
     resetMessages()
     setShowExport(false)
     setExportSenha('')
@@ -67,48 +84,57 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     setAnonConfirmar(false)
     setBusyAction('preview-inativacao')
     try {
-      const previa = await previewInativacaoAluno(aluno.id)
+      const previa = await previewInativacaoAluno(actionAlunoId)
+      if (isStale(actionAlunoId)) return
       setInativacaoPrevia(previa)
       setShowInativacao(true)
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível carregar a prévia de inativação.'))
     } finally {
-      setBusyAction(null)
+      if (!isStale(actionAlunoId)) setBusyAction(null)
     }
   }
 
   async function handleInativar() {
+    const actionAlunoId = aluno.id
     resetMessages()
     setBusyAction('inativar')
     try {
-      const resultado = await inativarAluno(aluno.id)
+      const resultado = await inativarAluno(actionAlunoId)
+      if (isStale(actionAlunoId)) return
       setShowInativacao(false)
       setInativacaoPrevia(null)
       setNotice(`Aluno inativado. Aulas futuras canceladas: ${resultado.aulasCanceladas}. Cobranças pendentes canceladas: ${resultado.cobrancasCanceladas}.`)
       onRefresh()
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível inativar o aluno.'))
     } finally {
-      setBusyAction(null)
+      if (!isStale(actionAlunoId)) setBusyAction(null)
     }
   }
 
   async function handleReativar() {
+    const actionAlunoId = aluno.id
     resetMessages()
     setBusyAction('reativar')
     try {
-      await reativarAluno(aluno.id)
+      await reativarAluno(actionAlunoId)
+      if (isStale(actionAlunoId)) return
       setNotice('Aluno reativado com sucesso. Aulas canceladas e plano encerrado não são recriados automaticamente.')
       onRefresh()
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível reativar o aluno.'))
     } finally {
-      setBusyAction(null)
+      if (!isStale(actionAlunoId)) setBusyAction(null)
     }
   }
 
   async function handleExport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const actionAlunoId = aluno.id
     resetMessages()
     if (!exportSenha) {
       setActionError('Informe sua senha para confirmar a exportação.')
@@ -116,19 +142,22 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     }
     setBusyAction('exportar')
     try {
-      const { blob, filename } = await exportarAlunoCsv(aluno.id, exportSenha)
-      triggerDownload(blob, filename ?? `aluno-${aluno.id}.csv`)
+      const { blob, filename } = await exportarAlunoCsv(actionAlunoId, exportSenha)
+      if (isStale(actionAlunoId)) return
+      triggerDownload(blob, filename ?? `aluno-${actionAlunoId}.csv`)
       setNotice('Exportação concluída. Verifique o arquivo baixado.')
       setExportSenha('')
       setShowExport(false)
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível exportar os dados do aluno.'))
     } finally {
-      setBusyAction(null)
+      if (!isStale(actionAlunoId)) setBusyAction(null)
     }
   }
 
   async function handlePreviewAnonimizacao() {
+    const actionAlunoId = aluno.id
     resetMessages()
     setShowInativacao(false)
     setInativacaoPrevia(null)
@@ -136,20 +165,23 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     setExportSenha('')
     setBusyAction('preview-anonimizacao')
     try {
-      const previa = await previewAnonimizacaoAluno(aluno.id)
+      const previa = await previewAnonimizacaoAluno(actionAlunoId)
+      if (isStale(actionAlunoId)) return
       setAnonimizacaoPrevia(previa)
       setShowAnonimizacao(true)
       setAnonSenha('')
       setAnonConfirmar(false)
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível carregar a prévia de anonimização.'))
     } finally {
-      setBusyAction(null)
+      if (!isStale(actionAlunoId)) setBusyAction(null)
     }
   }
 
   async function handleAnonimizar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const actionAlunoId = aluno.id
     resetMessages()
     if (!anonSenha) {
       setActionError('Informe sua senha para confirmar a anonimização.')
@@ -161,7 +193,8 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     }
     setBusyAction('anonimizar')
     try {
-      await anonimizarAluno(aluno.id, anonSenha)
+      await anonimizarAluno(actionAlunoId, anonSenha)
+      if (isStale(actionAlunoId)) return
       setShowAnonimizacao(false)
       setAnonimizacaoPrevia(null)
       setAnonSenha('')
@@ -169,9 +202,10 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       setNotice('Aluno anonimizado com sucesso. Os dados pessoais foram removidos conforme o contrato.')
       onRefresh()
     } catch (err) {
+      if (isStale(actionAlunoId)) return
       setActionError(getApiErrorMessage(err, 'Não foi possível anonimizar o aluno.'))
     } finally {
-      setBusyAction(null)
+      if (!isStale(actionAlunoId)) setBusyAction(null)
     }
   }
 
