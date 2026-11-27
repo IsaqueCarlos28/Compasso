@@ -8,6 +8,16 @@ const quickLinks = [
     description: 'Consulte suas aulas, horários e indicadores da rotina.',
   },
   {
+    to: '/app/alunos',
+    title: 'Alunos',
+    description: 'Cadastre, consulte e gerencie alunos, planos e histórico.',
+  },
+  {
+    to: '/app/financeiro',
+    title: 'Financeiro',
+    description: 'Consulte cobranças, registre baixas, cancele pendências e exporte CSV mensal.',
+  },
+  {
     to: '/app/perfil',
     title: 'Perfil do professor',
     description: 'Revise e atualize seus dados cadastrais.',
@@ -33,7 +43,8 @@ export function AppHomePage() {
       >
         <p className="text-sm text-[var(--muted)]">
           Esta página inicial oferece acesso rápido às jornadas do MVP, sem substituir as áreas
-          específicas de Agenda, Perfil, Página pública e Conta.
+          específicas de Agenda, Alunos, Financeiro, Perfil, Página pública e Conta. Indicadores
+          financeiros agregados (P28) permanecem bloqueados até contrato backend.
         </p>
       </Card>
 

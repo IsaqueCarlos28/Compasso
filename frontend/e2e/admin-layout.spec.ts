@@ -10,12 +10,21 @@ const CURRENT_USER = {
 
 test.describe('AdminLayout responsive and keyboard navigation', () => {
   test.beforeEach(async ({ page }) => {
-    await page.route('**/api/v1/auth/me', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(CURRENT_USER),
-      })
+    await page.route('**/api/v1/**', async (route) => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const path = url.pathname.replace('/api/v1', '')
+      if (path === '/auth/me') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CURRENT_USER) })
+      }
+      if (path === '/cobrancas' && req.method() === 'GET') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true }),
+        })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{}' })
     })
   })
   test('desktop hides mobile controls and keeps sidebar accessible on scroll', async ({ page }) => {
@@ -42,11 +51,15 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     const nav = page.locator(NAV)
     const visao = nav.getByRole('link', { name: 'Visão geral' })
     const agenda = nav.getByRole('link', { name: 'Agenda' })
+    const alunos = nav.getByRole('link', { name: 'Alunos' })
+    const financeiro = nav.getByRole('link', { name: 'Financeiro' })
     const perfil = nav.getByRole('link', { name: 'Perfil' })
     const conta = nav.getByRole('link', { name: 'Conta' })
 
     await expect(visao).toHaveAttribute('tabindex', '0')
     await expect(agenda).toHaveAttribute('tabindex', '-1')
+    await expect(alunos).toHaveAttribute('tabindex', '-1')
+    await expect(financeiro).toHaveAttribute('tabindex', '-1')
     await expect(perfil).toHaveAttribute('tabindex', '-1')
 
     await visao.focus()
@@ -55,6 +68,10 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     const scrollBefore = await page.evaluate(() => window.scrollY)
     await page.keyboard.press('ArrowDown')
     await expect(agenda).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(alunos).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(financeiro).toBeFocused()
     await page.keyboard.press('End')
     await expect(conta).toBeFocused()
     await page.keyboard.press('Home')
@@ -67,6 +84,10 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     await page.keyboard.press('Home')
     await page.keyboard.press('ArrowDown')
     await expect(agenda).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(alunos).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(financeiro).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(perfil).toBeFocused()
     await page.keyboard.press('Enter')
@@ -121,8 +142,10 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     await expect(nav.getByRole('link', { name: 'Visão geral' })).toBeFocused()
 
     // Enter activates in mobile drawer
-    await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown') // Agenda
+    await page.keyboard.press('ArrowDown') // Alunos
+    await page.keyboard.press('ArrowDown') // Financeiro
+    await page.keyboard.press('ArrowDown') // Perfil
     await expect(nav.getByRole('link', { name: 'Perfil' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/app\/perfil$/)
@@ -160,7 +183,7 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
   })
 
   test('no horizontal overflow at required breakpoints', async ({ page }) => {
-    for (const route of ['/login', '/app', '/termos']) {
+    for (const route of ['/login', '/app', '/app/financeiro', '/termos']) {
       for (const viewport of [
         { width: 1440, height: 900 },
         { width: 1280, height: 800 },

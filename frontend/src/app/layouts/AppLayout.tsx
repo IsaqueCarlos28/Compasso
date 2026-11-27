@@ -6,6 +6,8 @@ import { useSession } from '../providers/sessionContext'
 const NAV_ITEMS: AdminNavItem[] = [
   { id: 'visao-geral', label: 'Visão geral', to: '/app' },
   { id: 'agenda', label: 'Agenda', to: '/agenda' },
+  { id: 'alunos', label: 'Alunos', to: '/app/alunos' },
+  { id: 'financeiro', label: 'Financeiro', to: '/app/financeiro' },
   { id: 'perfil', label: 'Perfil', to: '/app/perfil' },
   { id: 'pagina-publica', label: 'Página pública', to: '/app/pagina-publica' },
   { id: 'conta', label: 'Conta', to: '/app/conta' },
@@ -27,6 +29,10 @@ const TITLES: Record<string, { title: string; subtitle?: string }> = {
   '/app/alunos/novo': {
     title: 'Cadastrar aluno',
     subtitle: 'Registre os dados cadastrais do aluno.',
+  },
+  '/app/financeiro': {
+    title: 'Financeiro',
+    subtitle: 'Consulte cobranças, registre baixas, cancele pendências e exporte o CSV mensal.',
   },
   '/app/perfil': {
     title: 'Perfil do professor',

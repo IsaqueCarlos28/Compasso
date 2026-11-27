@@ -7,6 +7,7 @@ import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AgendaPage } from '../features/agenda'
 import { AlunoCreatePage, AlunoDetailPage, AlunosPage } from '../features/alunos'
+import { FinanceiroPage } from '../features/financeiro'
 import { AccountPage } from '../pages/account/AccountPage'
 import { AppHomePage } from '../pages/app/AppHomePage'
 import { LoginPage } from '../pages/auth/LoginPage'
@@ -66,6 +67,7 @@ export const routes: RouteObject[] = [
               { path: 'alunos', element: <AlunosPage /> },
               { path: 'alunos/novo', element: <AlunoCreatePage /> },
               { path: 'alunos/:alunoId', element: <AlunoDetailPage /> },
+              { path: 'financeiro', element: <FinanceiroPage /> },
               { path: 'perfil', element: <ProfilePage /> },
               { path: 'pagina-publica', element: <PublicEditorPage /> },
             ],
