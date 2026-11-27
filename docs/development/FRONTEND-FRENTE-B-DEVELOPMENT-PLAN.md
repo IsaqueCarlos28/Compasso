@@ -1,10 +1,11 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** planejamento aprovado para detalhamento; implementação ainda não iniciada.  
+> **Status:** implementação B1–B5 presente na branch; correções pós-QA em andamento neste documento/branch. **QA por etapa e Gate 1 NÃO aprovados pelo usuário.**  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
-> **Branch única de implementação:** `feature/frontend-frente-b`  
-> **Base da auditoria:** `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (`main`, 2026-11-26)  
-> **Escopo desta etapa:** conclusão da Frente B no Frontend (Gate 1). A integração operacional com o Backend real pertence ao Gate 2.
+> **Branch de implementação:** `feature/frontend-frente-b`  
+> **Base da auditoria original:** `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (`main`, 2026-11-26)  
+> **Baseline Git desta correção pós-QA:** SHA inicial `6378a31eb7d95016fb7fcd7eb3442c0e3510295d` (worktree limpa, up to date com `origin/feature/frontend-frente-b`, após `git fetch origin`).  
+> **Escopo:** correções pós-QA, alinhamento de tipos ao OpenAPI, atualização documental e validação. Sem ampliação de escopo, sem integração real, sem PR/merge.
 
 ## 1. Objetivo e princípios
 
@@ -23,9 +24,62 @@ Princípios obrigatórios:
 - Não alterar a `main` nem fazer merge sem autorização explícita.
 - A IA local está autorizada a abrir um único PR final da branch `feature/frontend-frente-b` para `main` somente após B1–B5, QAs intermediários aprovados, regressão final, revisão do diff e CI concluídos. Não abrir PR antecipadamente.
 
-## 2. Baseline da auditoria
+## 2. Estado de execução atual (correção pós-QA)
 
-### 2.1 Git e referência
+> Atualizado em 2026-11-27 na worktree `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`.  
+> Baseline desta correção: `6378a31eb7d95016fb7fcd7eb3442c0e3510295d` (árvore limpa, sincronizada com `origin/feature/frontend-frente-b` antes das correções).
+
+### 2.1 Situação por etapa
+
+| Etapa | Escopo | Implementação | QA | Observações |
+|---|---|---|---|---|
+| B1 | P11/P12/P13/P16 — núcleo de Alunos | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Listagem, cadastro, ficha e edição com merge-patch; sem fallback por ID. |
+| B2 | P14/P15/P49 — contexto, histórico e planos | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Histórico/cobranças paginados; planos com regras de periodicidade/encerramento. |
+| B3 | P17/P18/P19 — ciclo de vida e privacidade | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Inativação/reativação/anonimização/exportação com confirmação/senha N3 conforme contrato; sem sucesso simulado. |
+| B4 | P29/P30/P32/P50 — financeiro (P28 bloqueado) | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 permanece bloqueado.** |
+| B5 | Integração transversal | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Rotas/nav/sidebar/Home integrados; sem preview financeiro P28. |
+
+### 2.2 Correções pós-QA aplicadas nesta atividade
+
+1. **Troca de aluno na ficha (privacidade/consistência)** — `frontend/src/features/alunos/hooks/useAluno.ts`: o hook agora não expõe `aluno` de ID diferente do `alunoId` atual (`currentAluno` derivado por ID), mantém `isLoading` enquanto `settledId !== alunoId`, limpa erro exibido ao trocar ID e preserva proteção contra respostas atrasadas (resposta só aplicada se `active` e `settledId` marcado para o ID solicitado). `refetch` força novo ciclo de carregamento.
+2. **Teste de regressão de rota** — `frontend/tests/alunos.test.tsx`: teste “não vaza dados do aluno anterior ao trocar de :alunoId na mesma rota” cobre A resolve, navega para B sem desmontar rota, B pendente sem dados de A, B resolve, resposta atrasada de A não substitui B.
+3. **Alinhamento de tipos ao OpenAPI** — `frontend/src/features/alunos/types/api.ts`: `AlunoApi` passou a ter `telefone`, `email`, `dataNascimento`, `observacoes`, `responsavelLegal` opcionais, alinhando ao schema `Aluno` (`required: [id, nome, ativo]`); `PlanoApi.encerradoEm/diaVencimento/prazoVencimentoDias` opcionais conforme schema `Plano/PlanoCreate` (campos não exigidos). `frontend/src/features/financeiro/types/api.ts`: `CobrancaBaixaRequest.formaPagamento` opcional, alinhando ao request body de `POST /cobrancas/{cobrancaId}/baixa` (`required: [recebidoEm]`). Ajustes de compatibilidade: `formatDate` aceita `undefined` onde campos opcionais podem ser exibidos.
+4. **Observações menores de QA anterior** — `AlunosPage` usa `getApiErrorMessage`; e2e financeiro renomeado e com caso dedicado de cancelamento.
+
+### 2.3 Divergência de contrato registrada (não alterada)
+
+- **Achado recebido:** “`CobrancaApi` declara `situacao` como opcional, embora o schema `Cobranca` a exija”.
+- **Verificação no OpenAPI (`docs/api/openapi.yaml`, schema `Cobranca`)**: `required` contém `[id, alunoId, planoId, aulaId, valor, periodoInicio, periodoFim, vencimentoEm, status, recebidoEm, formaPagamento]` e **não inclui `situacao`**. A propriedade `situacao` existe no schema, mas não é obrigatória.
+- **Ação:** tipos mantidos com `situacao?` (alinhados ao OpenAPI atual). Nenhum contrato/schema foi alterado. Se o backend real exigir `situacao` ou houver decisão de tornar obrigatório, isso exige atualização contratual/decisão explícita.
+
+### 2.4 Validação executada
+
+| Comando | Resultado | Observações |
+|---|---|---|
+| `git status`, `git branch --show-current`, `git rev-parse HEAD`, `git worktree list`, `git branch -vv`, `git remote -v`, `git fetch origin` | PASS | Worktree `compasso-bootstrap-frente-b`, branch `feature/frontend-frente-b`, SHA inicial `6378a31`, árvore limpa antes das correções, up to date com origin. |
+| `npm run typecheck` | PASS | Executado após correções de tipos/hook. |
+| `npm run lint` | PASS com avisos preexistentes | 2 warnings preexistentes: `src/features/agenda/components/LessonCreatePanel.tsx` (`react-hooks/exhaustive-deps`) e `src/pages/professor/ProfilePage.tsx` (`react-hooks/exhaustive-deps`). Sem erros. |
+| `npm run test:run` | PASS | 25 arquivos, 167 testes aprovados. Inclui teste de regressão de troca de `:alunoId`. |
+| `npm run build` | PASS | Build de produção concluído. |
+| `npm run test:e2e -- --reporter=list` | PASS | 22 testes aprovados. Inclui Alunos, Financeiro (consulta/baixa, cancelamento, exportação CSV) e regressões Frente A/admin layout/smoke. |
+| `npx vitest run tests/alunos.test.tsx -t "não vaza dados do aluno anterior"` | PASS | 1 teste aprovado, 6 pulados (seleção por filtro). |
+
+### 2.5 Testes não executados / limitações
+
+- **Integração real com Backend/Docker/Gate 2:** não executada (fora do escopo; Gate 1 usa mocks/fixtures).
+- **CI remota:** não executada nesta sessão local; resultados locais equivalentes aos scripts foram registrados acima.
+- **Acessibilidade manual completa:** não executada (Gate 2/QA manual).
+
+### 2.6 Situação de P28, P32 e Gates
+
+- **P28:** permanece **bloqueado**. Não existe endpoint agregado/contrato/índice composto no backend; a UI não inventa indicador, soma de páginas, prévia financeira ou fixture como contrato.
+- **P32:** confirmação **N3 com senha** preservada para exportação CSV de cobranças; usa `apiDownload` e só reporta sucesso após download válido.
+- **Gate 1:** **não aprovado**. Implementação e validações locais existem, mas falta aprovação explícita do QA/usuário e o fechamento formal do gate.
+- **Gate 2:** **pendente**. Sem integração real com backend, sessão/CSRF/CORS/HTTPS reais, persistência/autorização real ou E2E integrado.
+
+## 3. Baseline da auditoria
+
+### 3.1 Git e referência
 
 A referência remota consultada para esta auditoria foi:
 
@@ -38,7 +92,7 @@ A comparação com a referência anterior `e10df8d` indicou dez commits de avan�
 
 **Limitação de ambiente:** a auditoria consultou refs e arquivos remotos pelo GitHub. Não executou `git fetch`, `git status`, `git worktree list` nem testes no clone local. Antes da implementação, esses comandos devem ser executados no ambiente de trabalho para verificar alterações locais, worktrees e branches. Não assumir que o estado local corresponde à referência remota.
 
-### 2.2 Arquitetura existente
+### 3.2 Arquitetura existente
 
 A estrutura atual já oferece:
 
@@ -53,7 +107,7 @@ A estrutura atual já oferece:
 
 Não foram encontradas features implementadas de Alunos ou Financeiro em `frontend/src/features`. São módulos novos, não uma implementação parcial a ser substituída.
 
-### 2.3 Reutilização recomendada
+### 3.3 Reutilização recomendada
 
 Reutilizar, após confirmar as assinaturas e o comportamento no checkout local:
 
@@ -65,7 +119,7 @@ Reutilizar, após confirmar as assinaturas e o comportamento no checkout local:
 
 O cliente HTTP já trata cookies de sessão, CSRF, `application/problem+json`, HTTP 204 e downloads com `Content-Disposition`. Não criar um segundo cliente nem modificar a infraestrutura compartilhada sem evidência concreta de uma lacuna.
 
-### 2.4 Protótipo da Lise
+### 3.4 Protótipo da Lise
 
 A branch `Front-end-Prototipo` é somente referência visual e de jornadas. As auditorias documental e adversarial concluem que não está aprovada para merge integral e que nenhum componente visual foi aprovado para cópia direta neste momento.
 
@@ -78,9 +132,9 @@ Não importar nem portar diretamente:
 
 Não fazer merge ou cherry-pick integral da branch. Reimplementar as jornadas na arquitetura da `main`, consultando o protótipo apenas como referência de composição, hierarquia de informação e experiência.
 
-## 3. Arquitetura-alvo
+## 4. Arquitetura-alvo
 
-### 3.1 Responsabilidades
+### 4.1 Responsabilidades
 
 **Shell existente:** roteamento, layouts, sidebar, navegação global, composição da aplicação e títulos das rotas.
 
@@ -92,7 +146,7 @@ Não fazer merge ou cherry-pick integral da branch. Reimplementar as jornadas na
 
 A Frente B não deve substituir o shell nem duplicar a Agenda ou seus indicadores.
 
-### 3.2 Rotas propostas
+### 4.2 Rotas propostas
 
 | Rota | Responsabilidade | Etapa |
 |---|---|---|
@@ -103,7 +157,7 @@ A Frente B não deve substituir o shell nem duplicar a Agenda ou seus indicadore
 
 As rotas são compatíveis conceitualmente com o roteador administrativo existente, mas a configuração exata e a ordem entre rota estática e dinâmica devem ser confirmadas no checkout. A inclusão no roteador, sidebar e títulos globais deve ser coordenada com a implementação atual do shell e concentrada em B5, salvo necessidade mínima indispensável e previamente aprovada.
 
-### 3.3 Estrutura sugerida para B1
+### 4.3 Estrutura sugerida para B1
 
 A estrutura é uma proposta, não uma exigência de criar todos os arquivos de uma vez. Ajustar nomes e convenções após inspeção do padrão real da Agenda.
 
@@ -129,7 +183,7 @@ frontend/src/features/alunos/
 
 Evitar Context Provider, Redux/Zustand, abstrações genéricas de repositório e novos clientes HTTP sem necessidade comprovada. Estado local e hooks da feature são suficientes para B1.
 
-## 4. Contratos e critérios de B1
+## 5. Contratos e critérios de B1
 
 O arquivo `docs/api/openapi.yaml` da referência auditada é a fonte de verdade. Antes de codificar cada operação, reler no checkout atual o path, método, parâmetros, schema, nulabilidade, códigos HTTP e exemplos. Não inferir payloads a partir apenas dos nomes das rotas.
 
@@ -140,7 +194,7 @@ O arquivo `docs/api/openapi.yaml` da referência auditada é a fonte de verdade.
 | P13 — Consulta | `GET /alunos/{alunoId}` | Consulta estrita por ID; 404/erro sem fallback para outro aluno |
 | P16 — Edição | `PATCH /alunos/{alunoId}` | JSON Merge Patch; omissão preserva; `null` limpa apenas quando permitido |
 
-### 4.1 Listagem
+### 5.1 Listagem
 
 - Usar os parâmetros documentados, incluindo paginação, busca e situação.
 - Respeitar metadados retornados (`page`, `size`, `totalElements`, `totalPages`, `first`, `last`, conforme schema real).
@@ -150,7 +204,7 @@ O arquivo `docs/api/openapi.yaml` da referência auditada é a fonte de verdade.
 - Separar estado inicial vazio de busca sem resultados.
 - Implementar loading, erro, retry e paginação acessível.
 
-### 4.2 Cadastro
+### 5.2 Cadastro
 
 - Não exigir plano no cadastro.
 - Tratar `dataNascimento` como data civil `YYYY-MM-DD`; evitar conversões UTC que mudem o dia.
@@ -158,7 +212,7 @@ O arquivo `docs/api/openapi.yaml` da referência auditada é a fonte de verdade.
 - Não presumir que a validação condicional está integralmente expressa no OpenAPI.
 - Mostrar erros de validação associados aos campos.
 
-### 4.3 Consulta e edição
+### 5.3 Consulta e edição
 
 - Não utilizar fallback para primeiro item, cache de outro ID ou dado fictício como substituto de falha.
 - PATCH deve preservar a semântica de JSON Merge Patch.
@@ -167,7 +221,7 @@ O arquivo `docs/api/openapi.yaml` da referência auditada é a fonte de verdade.
 - Testar explicitamente limpeza de campos opcionais e atualização de responsável legal.
 - Tratar 400, 401, 403, 404, 409 e falhas de rede sem anunciar sucesso antecipado.
 
-### 4.4 Serviços mínimos propostos
+### 5.4 Serviços mínimos propostos
 
 Nomes ilustrativos; adequar ao padrão de nomenclatura existente:
 
@@ -180,7 +234,7 @@ patchAluno(alunoId, payload)
 
 Os serviços devem chamar o cliente compartilhado e utilizar tipos derivados/conferidos contra o OpenAPI. Não duplicar tratamento de sessão, CSRF ou parsing de erro na feature.
 
-## 5. Fatiamento da implementação
+## 6. Fatiamento da implementação
 
 ### B1 — Núcleo de Alunos
 
@@ -265,15 +319,15 @@ Entregas:
 
 A Home atual é preparatória, não um dashboard financeiro completo. A composição futura deve considerar a prévia da Agenda e os indicadores da Frente C, sem recriá-los na Frente B.
 
-## 6. Estratégia de testes
+## 7. Estratégia de testes
 
-### 6.1 Infraestrutura encontrada
+### 7.1 Infraestrutura encontrada
 
 A configuração existente inclui Vitest, React Testing Library, user-event, JSDOM, Playwright e Chromium. A CI do Frontend executa typecheck, lint, testes unitários/componentes, build e E2E.
 
 Os testes atuais ficam sob `frontend/tests`; seguir a convenção de descoberta configurada, em vez de criar uma segunda estrutura paralela.
 
-### 6.2 Matriz B1
+### 7.2 Matriz B1
 
 | Camada | Cenários |
 |---|---|
@@ -285,7 +339,7 @@ Os testes atuais ficam sob `frontend/tests`; seguir a convenção de descoberta 
 | Acessibilidade | Labels, mensagens associadas, foco, teclado e semântica |
 | E2E | Listar, buscar, paginar, cadastrar, abrir ficha e editar |
 
-### 6.3 Regressão
+### 7.3 Regressão
 
 Executar e preservar testes de:
 - Autenticação e proteção de rotas;
@@ -296,7 +350,7 @@ Executar e preservar testes de:
 
 Não alterar a Agenda para acomodar Alunos ou Financeiro. Falhas preexistentes devem ser registradas e classificadas antes de atribuir regressão à Frente B.
 
-### 6.4 Comandos e evidências
+### 7.4 Comandos e evidências
 
 Usar scripts definidos no `frontend/package.json` e registrar comandos exatos e resultados. A CI atual contempla:
 
@@ -310,24 +364,28 @@ Usar scripts definidos no `frontend/package.json` e registrar comandos exatos e 
 
 Não declarar execução bem-sucedida sem logs/resultados observados. Testes locais com fixtures não comprovam integração real.
 
-## 7. Gates de conclusão
+## 8. Gates de conclusão
 
 ### Gate 1 — Frente B concluída no escopo Frontend
 
-Obrigatório:
-- Telas e jornadas B1–B5 implementadas, exceto P28 enquanto não houver contrato;
-- Serviços alinhados ao OpenAPI;
-- Hooks e estados de interface;
-- Fixtures/mocks fiéis aos contratos existentes;
-- Testes unitários, de componentes e E2E locais;
-- Responsividade e acessibilidade proporcional;
-- Typecheck, lint e build aprovados;
-- CI aprovada;
-- Regressão da Frente A e Agenda aprovada ou divergências preexistentes claramente documentadas.
+**Status: NÃO APROVADO.** Revisão explícita do usuário pendente. CI remota não confirmada nesta correção.
 
-O Gate 1 não exige Backend real e não pode usar mocks para alegar persistência, autorização ou operações reais.
+Obrigatório:
+- [x] Telas e jornadas B1–B5 implementadas no código, exceto P28 enquanto não houver contrato;
+- [x] Serviços alinhados ao OpenAPI (com divergência `Cobranca.situacao` registrada em 2.3);
+- [x] Hooks e estados de interface;
+- [x] Fixtures/mocks fiéis aos contratos existentes;
+- [x] Testes unitários, de componentes e E2E locais executados (ver 2.4);
+- [x] Responsividade e acessibilidade proporcional (conforme implementação atual; acessibilidade manual completa fica para Gate 2);
+- [x] Typecheck, lint e build aprovados localmente;
+- [ ] CI remota aprovada — não verificada nesta sessão;
+- [x] Regressão da Frente A e Agenda executada localmente; warnings de lint preexistentes documentados.
+
+O Gate 1 não exige Backend real e não pode usar mocks para alegar persistência, autorização ou operações reais. **Não declarar Gate 1 aprovado antes da revisão do usuário.**
 
 ### Gate 2 — Estabilização integrada (etapa posterior)
+
+**Status: PENDENTE.** Não iniciado. Sem integração real presumida.
 
 Inclui:
 - Sessão real, cookies e CSRF;
@@ -343,7 +401,7 @@ Inclui:
 
 Não declarar Gate 2 concluído com testes unitários, fixtures ou mocks.
 
-## 8. Git e fluxo de trabalho
+## 9. Git e fluxo de trabalho
 
 Antes de implementar cada etapa:
 
@@ -372,24 +430,29 @@ Após cada fatia, apresentar:
 - Dependências restantes;
 - SHA e estado Git.
 
-## 9. Sequência operacional
+## 10. Sequência operacional
 
-1. Confirmar estado local, fetch, SHA e baseline;
-2. Implementar B1;
-3. Parar e aguardar aprovação explícita do QA adversarial B1; corrigir e repetir QA se reprovado;
-4. Implementar B2;
-5. Parar e aguardar aprovação explícita do QA B2; corrigir e repetir QA se reprovado;
-6. Implementar B3;
-7. Parar e aguardar aprovação explícita do QA B3; corrigir e repetir QA se reprovado;
-8. Implementar B4, mantendo P28 bloqueada;
-9. Parar e aguardar aprovação explícita do QA B4; corrigir e repetir QA se reprovado;
-10. Implementar B5;
-11. Executar regressão abrangente e aguardar QA final do usuário;
-12. Revisar diff, documentação, CI e apresentar relatório final do Gate 1.
+### Histórico executado (resumo)
 
-Não começar a fatia seguinte enquanto a anterior não tiver relatório de QA e pendências explicitadas.
+1. Baseline/planejamento documental consolidado.
+2. B1 implementado, revisado e commitado.
+3. B2 implementado, revisado e commitado.
+4. B3 implementado, revisado e commitado.
+5. B4 implementado, revisado e commitado (P28 bloqueada).
+6. B5 implementado, revisado e commitado.
+7. Revisão de QA técnica pelo agente realizada; **aprovação explícita do usuário por etapa/Gate 1 ainda pendente**.
+8. Correções pós-QA aplicadas nesta atividade: vazamento por troca de `:alunoId`, teste de regressão de rota, alinhamento de tipos ao OpenAPI, documentação e validação local.
 
-## 10. Riscos e decisões registradas
+### Próximos passos (aguardando usuário)
+
+1. Revisão de QA do usuário sobre B1–B5 e correções pós-QA.
+2. Confirmar decisão sobre divergência `Cobranca.situacao` (OpenAPI x achado) se necessário.
+3. Verificar CI remota da branch.
+4. Somente após aprovação explícita: declarar Gate 1 aprovado e seguir para abertura de PR final conforme política já definida.
+
+Não começar nova etapa funcional enquanto a revisão de QA/correções pós-QA não for concluída.
+
+## 11. Riscos e decisões registradas
 
 | Risco | Severidade | Mitigação |
 |---|---|---|
@@ -403,6 +466,8 @@ Não começar a fatia seguinte enquanto a anterior não tiver relatório de QA e
 | P32 rebaixada para N2 | Alta | Exigir senha N3 |
 | Regressão na Agenda/Frente A | Alta | Baseline e regressão contínua |
 | Mock confundido com integração | Crítica | Separar Gate 1 e Gate 2 |
+| Vazamento de dados ao trocar `:alunoId` na mesma rota | Alta | `useAluno` expõe apenas aluno do ID atual; `isLoading` até settle do ID atual; teste de regressão de rota real |
+| Divergência de contrato `Cobranca.situacao` (achado x OpenAPI) | Média | Tipo mantido alinhado ao OpenAPI atual; divergência registrada; sem alteração contratual unilateral |
 
 ### Decisões do plano
 
@@ -412,13 +477,3 @@ Não começar a fatia seguinte enquanto a anterior não tiver relatório de QA e
 4. Manter P28 bloqueada até existir contrato agregado publicado e revisado.
 5. Preservar P32 em N3 com senha.
 
-## 11. Estado inicial e próximos passos
-
-- Esta branch contém apenas o plano documental.
-- Nenhuma implementação da Frente B foi iniciada.
-- Nenhum teste foi executado como parte desta documentação.
-- Nenhum Docker ou Backend real foi iniciado.
-- Nenhuma alteração foi feita na `main`.
-- Nenhum PR ou merge foi criado.
-
-**Próxima atividade após aprovação:** preparação Git no ambiente de trabalho, confirmação do estado local e baseline. Depois disso, iniciar somente B1.
