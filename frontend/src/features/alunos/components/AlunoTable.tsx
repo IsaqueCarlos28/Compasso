@@ -1,5 +1,6 @@
 ﻿import { Link } from 'react-router-dom'
 import { Table, TableBody, TableHead, TableRow, Td, Th } from '../../../components/ui'
+import { isAlunoAnonimizado } from '../utils/aluno'
 import type { AlunoApi } from '../types'
 import { AlunoStatusBadge } from './AlunoStatusBadge'
 
@@ -26,7 +27,7 @@ export function AlunoTable({ alunos }: AlunoTableProps) {
             <Td>{aluno.telefone ?? '—'}</Td>
             <Td>{aluno.email ?? '—'}</Td>
             <Td>
-              <AlunoStatusBadge ativo={aluno.ativo} />
+              <AlunoStatusBadge ativo={aluno.ativo} anonimizado={isAlunoAnonimizado(aluno)} />
             </Td>
             <Td>
               <Link className="font-bold text-[var(--link)] underline" to={`/app/alunos/${aluno.id}`}>

@@ -1,10 +1,13 @@
-﻿import { apiRequest } from '../../../services/api'
+﻿import { apiDownload, apiRequest } from '../../../services/api'
 import type {
   AlunoApi,
   AlunoCreateApi,
   AlunoPatchApi,
+  AnonimizacaoPreviaApi,
   AulaHistoricoApi,
   CobrancaApi,
+  InativacaoPreviaApi,
+  InativacaoResultadoApi,
   ListAlunosParams,
   PageResponse,
   PlanoApi,
@@ -96,4 +99,38 @@ export async function listCobrancasAluno(
 ): Promise<PageResponse<CobrancaApi>> {
   const query = buildQuery({ page: params.page, size: params.size, alunoId })
   return apiRequest<PageResponse<CobrancaApi>>(`/cobrancas${query}`)
+}
+
+export async function previewInativacaoAluno(alunoId: string): Promise<InativacaoPreviaApi> {
+  return apiRequest<InativacaoPreviaApi>(`/alunos/${encodeURIComponent(alunoId)}/inativacao/previa`)
+}
+
+export async function inativarAluno(alunoId: string): Promise<InativacaoResultadoApi> {
+  return apiRequest<InativacaoResultadoApi>(`/alunos/${encodeURIComponent(alunoId)}/inativacao`, {
+    method: 'POST',
+  })
+}
+
+export async function reativarAluno(alunoId: string): Promise<void> {
+  await apiRequest<void>(`/alunos/${encodeURIComponent(alunoId)}/reativacao`, {
+    method: 'POST',
+  })
+}
+
+export async function exportarAlunoCsv(alunoId: string, senha: string): Promise<{ blob: Blob; filename: string | null }> {
+  return apiDownload(`/alunos/${encodeURIComponent(alunoId)}/exportacao`, {
+    method: 'POST',
+    body: JSON.stringify({ senha }),
+  })
+}
+
+export async function previewAnonimizacaoAluno(alunoId: string): Promise<AnonimizacaoPreviaApi> {
+  return apiRequest<AnonimizacaoPreviaApi>(`/alunos/${encodeURIComponent(alunoId)}/anonimizacao/previa`)
+}
+
+export async function anonimizarAluno(alunoId: string, senha: string): Promise<void> {
+  await apiRequest<void>(`/alunos/${encodeURIComponent(alunoId)}/anonimizacao`, {
+    method: 'POST',
+    body: JSON.stringify({ senha, confirmar: true }),
+  })
 }

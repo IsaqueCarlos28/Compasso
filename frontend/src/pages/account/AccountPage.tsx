@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button, Card, Input, Notice } from '../../components/ui'
 import { exportAccount } from '../../services/api/account'
 import type { ApiError } from '../../types/api'
+import { triggerDownload } from '../../utils/download'
 
 function getExportError(error: unknown) {
   const apiError = error as ApiError
@@ -10,18 +11,6 @@ function getExportError(error: unknown) {
   if (apiError?.status === 403) return 'Você não tem permissão para exportar esta conta.'
   if (apiError?.status === 400) return apiError.problem?.detail ?? 'Verifique os dados informados.'
   return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível exportar os dados.'
-}
-
-function triggerDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.rel = 'noopener'
-  document.body.append(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
 }
 
 export function AccountPage() {

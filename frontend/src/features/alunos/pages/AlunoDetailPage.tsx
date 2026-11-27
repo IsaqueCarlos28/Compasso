@@ -1,14 +1,16 @@
-﻿import { useEffect, useState } from 'react'
+﻿import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Button, Card, Notice } from '../../../components/ui'
 import { AlunoCobrancasSection } from '../components/AlunoCobrancasSection'
 import { AlunoForm } from '../components/AlunoForm'
 import { AlunoHistoricoSection } from '../components/AlunoHistoricoSection'
+import { AlunoLifecycleSection } from '../components/AlunoLifecycleSection'
 import { AlunoPlanosSection } from '../components/AlunoPlanosSection'
 import { AlunoStatusBadge } from '../components/AlunoStatusBadge'
 import { useAluno } from '../hooks/useAluno'
 import { patchAluno } from '../services/alunosApi'
 import type { AlunoPatchApi } from '../types'
+import { isAlunoAnonimizado } from '../utils/aluno'
 import { getAlunoFieldErrors, getApiErrorMessage } from '../utils/errors'
 
 type TabId = 'dados' | 'historico' | 'cobrancas' | 'planos'
@@ -50,6 +52,14 @@ export function AlunoDetailPage() {
     }
   }, [location.state])
 
+  useEffect(() => {
+    if (aluno && isAlunoAnonimizado(aluno) && isEditing) {
+      setIsEditing(false)
+      setServerError(null)
+      setServerFieldErrors({})
+    }
+  }, [aluno, isEditing])
+
   async function handleSubmit(payload: AlunoPatchApi) {
     if (!alunoId) return
     if (Object.keys(payload).length === 0) {
@@ -74,7 +84,7 @@ export function AlunoDetailPage() {
     }
   }
 
-  if (isLoading) return <p className="text-sm text-[var(--muted)]">Carregando ficha do aluno...</p>
+  if (isLoading && !aluno) return <p className="text-sm text-[var(--muted)]">Carregando ficha do aluno...</p>
 
   if (error || !aluno) {
     const loadError = error ? getLoadError(error) : { title: 'Aluno não encontrado', message: 'O aluno informado não foi encontrado.' }
@@ -96,22 +106,53 @@ export function AlunoDetailPage() {
     { id: 'planos', label: 'Planos' },
   ]
 
+  function handleTabChange(nextTab: TabId) {
+    if (nextTab === tab) return
+    setTab(nextTab)
+    if (isEditing) {
+      setIsEditing(false)
+      setServerError(null)
+      setServerFieldErrors({})
+    }
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const { key } = event
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(key)) return
+    event.preventDefault()
+    const last = tabs.length - 1
+    let nextIndex = index
+    if (key === 'ArrowRight') nextIndex = index === last ? 0 : index + 1
+    if (key === 'ArrowLeft') nextIndex = index === 0 ? last : index - 1
+    if (key === 'Home') nextIndex = 0
+    if (key === 'End') nextIndex = last
+    const next = tabs[nextIndex]
+    if (!next) return
+    handleTabChange(next.id)
+    document.getElementById(`aluno-tab-${next.id}`)?.focus()
+  }
+
   return (
     <div className="space-y-6">
       <p><Link className="text-sm font-bold text-[var(--link)] underline" to="/app/alunos">Voltar para alunos</Link></p>
 
       {notice ? <Notice variant="success" live="polite" title="Sucesso">{notice}</Notice> : null}
+      {isLoading && aluno ? <p className="text-sm text-[var(--muted)]" role="status">Atualizando dados do aluno...</p> : null}
 
-      <Card title={aluno.nome} description="Ficha do aluno." actions={<AlunoStatusBadge ativo={aluno.ativo} />}>
+      <Card title={aluno.nome} description="Ficha do aluno." actions={<AlunoStatusBadge ativo={aluno.ativo} anonimizado={isAlunoAnonimizado(aluno)} />}>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Seções da ficha do aluno">
-          {tabs.map((t) => (
+          {tabs.map((t, index) => (
             <button
               key={t.id}
+              id={`aluno-tab-${t.id}`}
               type="button"
               role="tab"
               aria-selected={tab === t.id}
+              aria-controls={`aluno-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
               className={`btn ${tab === t.id ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setTab(t.id)}
+              onClick={() => handleTabChange(t.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
             >
               {t.label}
             </button>
@@ -119,38 +160,49 @@ export function AlunoDetailPage() {
         </div>
       </Card>
 
-      {tab === 'dados' ? (
-        <Card
-          title="Dados cadastrais"
-          description="Informações cadastrais do aluno."
-          actions={!isEditing ? <Button variant="secondary" onClick={() => { setIsEditing(true); setNotice(null); setServerError(null); setServerFieldErrors({}) }}>Editar</Button> : undefined}
-        >
-          {isEditing ? (
-            <AlunoForm
-              mode="edit"
-              initialValue={aluno}
-              isSubmitting={isSubmitting}
-              onCancel={() => { setIsEditing(false); setServerError(null); setServerFieldErrors({}) }}
-              onSubmit={handleSubmit}
-              serverError={serverError}
-              serverFieldErrors={serverFieldErrors}
-            />
-          ) : (
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div><dt className="text-sm font-semibold text-[var(--muted)]">Situação</dt><dd className="mt-1"><AlunoStatusBadge ativo={aluno.ativo} /></dd></div>
-              <div><dt className="text-sm font-semibold text-[var(--muted)]">Telefone/WhatsApp</dt><dd className="mt-1 text-sm text-[var(--ink)]">{aluno.telefone ?? '—'}</dd></div>
-              <div><dt className="text-sm font-semibold text-[var(--muted)]">Data de nascimento</dt><dd className="mt-1 text-sm text-[var(--ink)]">{formatDate(aluno.dataNascimento)}</dd></div>
-              <div><dt className="text-sm font-semibold text-[var(--muted)]">E-mail</dt><dd className="mt-1 text-sm text-[var(--ink)]">{aluno.email ?? '—'}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-sm font-semibold text-[var(--muted)]">Observações</dt><dd className="mt-1 text-sm text-[var(--ink)] whitespace-pre-wrap">{aluno.observacoes ?? '—'}</dd></div>
-              <div><dt className="text-sm font-semibold text-[var(--muted)]">Responsável legal</dt><dd className="mt-1 text-sm text-[var(--ink)]">{aluno.responsavelLegal ? `${aluno.responsavelLegal.nome} (${aluno.responsavelLegal.contato})` : '—'}</dd></div>
-            </dl>
-          )}
-        </Card>
-      ) : null}
+      <div
+        role="tabpanel"
+        id={`aluno-panel-${tab}`}
+        aria-labelledby={`aluno-tab-${tab}`}
+        tabIndex={0}
+        className="space-y-6 focus:outline-none"
+      >
+        {tab === 'dados' ? (
+          <>
+          <Card
+            title="Dados cadastrais"
+            description="Informações cadastrais do aluno."
+            actions={!isEditing && aluno.nome !== 'Aluno anonimizado' ? <Button variant="secondary" onClick={() => { setIsEditing(true); setNotice(null); setServerError(null); setServerFieldErrors({}) }}>Editar</Button> : undefined}
+          >
+            {isEditing ? (
+              <AlunoForm
+                mode="edit"
+                initialValue={aluno}
+                isSubmitting={isSubmitting}
+                onCancel={() => { setIsEditing(false); setServerError(null); setServerFieldErrors({}) }}
+                onSubmit={handleSubmit}
+                serverError={serverError}
+                serverFieldErrors={serverFieldErrors}
+              />
+            ) : (
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <div><dt className="text-sm font-semibold text-[var(--muted)]">Situação</dt><dd className="mt-1"><AlunoStatusBadge ativo={aluno.ativo} anonimizado={isAlunoAnonimizado(aluno)} /></dd></div>
+                <div><dt className="text-sm font-semibold text-[var(--muted)]">Telefone/WhatsApp</dt><dd className="mt-1 text-sm text-[var(--ink)]">{aluno.telefone ?? '—'}</dd></div>
+                <div><dt className="text-sm font-semibold text-[var(--muted)]">Data de nascimento</dt><dd className="mt-1 text-sm text-[var(--ink)]">{formatDate(aluno.dataNascimento)}</dd></div>
+                <div><dt className="text-sm font-semibold text-[var(--muted)]">E-mail</dt><dd className="mt-1 text-sm text-[var(--ink)]">{aluno.email ?? '—'}</dd></div>
+                <div className="sm:col-span-2"><dt className="text-sm font-semibold text-[var(--muted)]">Observações</dt><dd className="mt-1 text-sm text-[var(--ink)] whitespace-pre-wrap">{aluno.observacoes ?? '—'}</dd></div>
+                <div><dt className="text-sm font-semibold text-[var(--muted)]">Responsável legal</dt><dd className="mt-1 text-sm text-[var(--ink)]">{aluno.responsavelLegal ? `${aluno.responsavelLegal.nome} (${aluno.responsavelLegal.contato})` : '—'}</dd></div>
+              </dl>
+            )}
+          </Card>
+          <AlunoLifecycleSection aluno={aluno} onRefresh={refetch} />
+          </>
+        ) : null}
 
-      {tab === 'historico' && alunoId ? <AlunoHistoricoSection alunoId={alunoId} /> : null}
-      {tab === 'cobrancas' && alunoId ? <AlunoCobrancasSection alunoId={alunoId} /> : null}
-      {tab === 'planos' && alunoId ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo} /> : null}
+        {tab === 'historico' && alunoId ? <AlunoHistoricoSection alunoId={alunoId} /> : null}
+        {tab === 'cobrancas' && alunoId ? <AlunoCobrancasSection alunoId={alunoId} /> : null}
+        {tab === 'planos' && alunoId ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo} /> : null}
+      </div>
     </div>
   )
 }

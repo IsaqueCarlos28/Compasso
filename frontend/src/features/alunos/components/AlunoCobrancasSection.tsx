@@ -9,6 +9,13 @@ const statusLabel: Record<StatusCobranca, string> = {
   CANCELADO: 'Cancelado',
 }
 
+const situacaoLabel: Record<string, string> = {
+  PENDENTE: 'Pendente',
+  EM_ATRASO: 'Em atraso',
+  PAGO: 'Pago',
+  CANCELADO: 'Cancelado',
+}
+
 function formatDate(value: string | null): string {
   if (!value) return '—'
   const [y, m, d] = value.split('-')
@@ -55,7 +62,7 @@ export function AlunoCobrancasSection({ alunoId }: { alunoId: string }) {
               <Td>{formatDate(c.vencimentoEm)}</Td>
               <Td>{formatCurrency(c.valor)}</Td>
               <Td>{statusLabel[c.status]}</Td>
-              <Td>{c.situacao ?? c.status}</Td>
+              <Td>{c.situacao ? (situacaoLabel[c.situacao] ?? c.situacao) : statusLabel[c.status]}</Td>
               <Td>{formatDate(c.recebidoEm)}</Td>
             </TableRow>
           ))}

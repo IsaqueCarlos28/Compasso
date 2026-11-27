@@ -124,4 +124,75 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar plano' }))
     expect(await screen.findByText('Plano não pode ser alterado após primeira cobrança.')).toBeInTheDocument()
   })
+
+  it('encerra plano com confirmação acessível', async () => {
+    const user = userEvent.setup()
+    let closed = false
+    const planos = [{ id: 'p1', periodicidade: 'MENSAL', valor: 100, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
+      if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve(closed ? [{ ...planos[0], status: 'ENCERRADO', encerradoEm: '2026-05-20' }] : planos)
+      if (path === `/planos/p1/encerramento` && init?.method === 'POST') {
+        closed = true
+        return Promise.resolve(undefined)
+      }
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderDetail()
+    await screen.findByText('Ana Souza')
+    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(await screen.findByRole('button', { name: 'Encerrar' }))
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirmar encerramento' }))
+
+    expect(await screen.findByText('Plano encerrado com sucesso.')).toBeInTheDocument()
+    expect(closed).toBe(true)
+  })
+
+  it('traduz situação EM_ATRASO na lista de cobranças', async () => {
+    const user = userEvent.setup()
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
+      if (path.startsWith('/cobrancas?')) {
+        return Promise.resolve({
+          content: [{ id: 'c1', alunoId, planoId: 'p1', aulaId: null, valor: 100, periodoInicio: '2026-05-01', periodoFim: '2026-05-31', vencimentoEm: '2026-05-10', status: 'PENDENTE', situacao: 'EM_ATRASO', recebidoEm: null, formaPagamento: null }],
+          page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true,
+        })
+      }
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderDetail()
+    await screen.findByText('Ana Souza')
+    await user.click(screen.getByRole('tab', { name: 'Cobranças' }))
+    expect(await screen.findByText('Em atraso')).toBeInTheDocument()
+  })
+
+  it('usa ARIA de tabs e reseta edição ao trocar aba', async () => {
+    const user = userEvent.setup()
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
+      if (path.startsWith(`/alunos/${alunoId}/historico-aulas`)) {
+        return Promise.resolve({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true })
+      }
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderDetail()
+    await screen.findByText('Ana Souza')
+    const dadosTab = screen.getByRole('tab', { name: 'Dados cadastrais' })
+    expect(dadosTab).toHaveAttribute('aria-selected', 'true')
+    expect(dadosTab).toHaveAttribute('aria-controls', 'aluno-panel-dados')
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'aluno-tab-dados')
+
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Histórico de aulas' }))
+    await screen.findByText('Sem histórico')
+    await user.click(screen.getByRole('tab', { name: 'Dados cadastrais' }))
+    expect(screen.queryByRole('button', { name: 'Salvar alterações' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+  })
 })

@@ -112,3 +112,22 @@ export interface CobrancaApi {
   recebidoEm: string | null
   formaPagamento: string | null
 }
+
+export interface InativacaoPreviaApi {
+  aulasFuturas: number
+  cobrancasPendentesCancelaveis: number
+  cobrancasPagasRelacionadas: number
+}
+
+export interface InativacaoResultadoApi {
+  alunoId: string
+  aulasCanceladas: number
+  cobrancasCanceladas: number
+}
+
+export interface AnonimizacaoPreviaApi {
+  dadosPessoais: string[]
+  registrosPreservados: string[]
+  totalAulas: number
+  totalCobrancas: number
+}

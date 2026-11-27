@@ -99,6 +99,7 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [confirmingCloseId, setConfirmingCloseId] = useState<string | null>(null)
 
   const activePlano = planos?.find((p) => p.status === 'ATIVO') ?? null
 
@@ -135,11 +136,11 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
   }
 
   async function handleClose(plano: PlanoApi) {
-    if (!window.confirm('Encerrar este plano? O plano encerrado será mantido no histórico.')) return
     setIsSubmitting(true)
     setActionError(null)
     try {
       await closePlano(plano.id)
+      setConfirmingCloseId(null)
       setNotice('Plano encerrado com sucesso.')
       refetch()
     } catch (err) {
@@ -185,11 +186,21 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
                   </div>
                   {plano.status === 'ATIVO' && mode === 'idle' ? (
                     <div className="flex gap-2">
-                      <Button variant="secondary" onClick={() => { setEditing(plano); setMode('edit'); setActionError(null); setNotice(null) }}>Editar</Button>
-                      <Button variant="danger" onClick={() => void handleClose(plano)} disabled={isSubmitting}>Encerrar</Button>
+                      <Button variant="secondary" onClick={() => { setEditing(plano); setMode('edit'); setActionError(null); setNotice(null); setConfirmingCloseId(null) }}>Editar</Button>
+                      <Button variant="danger" onClick={() => { setConfirmingCloseId(plano.id); setActionError(null); setNotice(null) }} disabled={isSubmitting}>Encerrar</Button>
                     </div>
                   ) : null}
                 </div>
+                {confirmingCloseId === plano.id && mode === 'idle' ? (
+                  <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-2,var(--surface))] p-4" role="alertdialog" aria-labelledby={`confirm-close-title-${plano.id}`} aria-describedby={`confirm-close-desc-${plano.id}`}>
+                    <p id={`confirm-close-title-${plano.id}`} className="font-semibold text-[var(--ink)]">Confirmar encerramento</p>
+                    <p id={`confirm-close-desc-${plano.id}`} className="mt-1 text-sm text-[var(--muted)]">Encerrar este plano? O plano encerrado será mantido no histórico.</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button variant="danger" onClick={() => void handleClose(plano)} loading={isSubmitting}>Confirmar encerramento</Button>
+                      <Button variant="secondary" onClick={() => setConfirmingCloseId(null)} disabled={isSubmitting}>Cancelar</Button>
+                    </div>
+                  </div>
+                ) : null}
                 {mode === 'edit' && editing?.id === plano.id ? (
                   <div className="mt-4">
                     <PlanoForm initial={plano} alunoAtivo={alunoAtivo} isSubmitting={isSubmitting} onCancel={() => { setMode('idle'); setEditing(null) }} onSubmit={handleEdit} />

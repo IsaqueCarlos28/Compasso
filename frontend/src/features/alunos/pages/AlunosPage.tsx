@@ -3,12 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button, Card, Input, Notice } from '../../../components/ui'
 import { AlunoTable } from '../components/AlunoTable'
 import { useAlunos } from '../hooks/useAlunos'
-
-function getErrorMessage(error: unknown): string {
-  const message = (error as { message?: string } | null)?.message
-  if (typeof message === 'string' && message.trim()) return message
-  return 'Não foi possível carregar os alunos. Tente novamente.'
-}
+import { getApiErrorMessage } from '../utils/errors'
 
 export function AlunosPage() {
   const [page, setPage] = useState(0)
@@ -93,7 +88,7 @@ export function AlunosPage() {
 
       {error ? (
         <Notice variant="error" live="polite" title="Erro ao carregar alunos">
-          <p>{getErrorMessage(error)}</p>
+          <p>{getApiErrorMessage(error, 'Não foi possível carregar os alunos. Tente novamente.')}</p>
           <div className="mt-3">
             <Button variant="secondary" onClick={refetch}>
               Tentar novamente

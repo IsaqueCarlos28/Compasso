@@ -1,20 +1,28 @@
 ﻿import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  anonimizarAluno,
   closePlano,
   createAluno,
   createPlano,
+  exportarAlunoCsv,
   getAluno,
+  inativarAluno,
   listAlunos,
   listCobrancasAluno,
   listHistoricoAulas,
   listPlanosAluno,
   patchAluno,
   patchPlano,
+  previewAnonimizacaoAluno,
+  previewInativacaoAluno,
+  reativarAluno,
 } from '../src/features/alunos/services/alunosApi'
 
 const mockApiRequest = vi.fn()
+const mockApiDownload = vi.fn()
 vi.mock('../src/services/api', () => ({
   apiRequest: (...args: unknown[]) => mockApiRequest(...args),
+  apiDownload: (...args: unknown[]) => mockApiDownload(...args),
 }))
 
 afterEach(() => {
@@ -80,5 +88,44 @@ describe('alunosApi', () => {
     mockApiRequest.mockResolvedValue(undefined)
     await closePlano('p1')
     expect(mockApiRequest).toHaveBeenCalledWith('/planos/p1/encerramento', { method: 'POST' })
+  })
+
+  it('chama prévia e inativação do aluno', async () => {
+    mockApiRequest.mockResolvedValueOnce({ aulasFuturas: 2, cobrancasPendentesCancelaveis: 1, cobrancasPagasRelacionadas: 0 })
+    await previewInativacaoAluno('a1')
+    expect(mockApiRequest).toHaveBeenCalledWith('/alunos/a1/inativacao/previa')
+
+    mockApiRequest.mockResolvedValueOnce({ alunoId: 'a1', aulasCanceladas: 2, cobrancasCanceladas: 1 })
+    await inativarAluno('a1')
+    expect(mockApiRequest).toHaveBeenCalledWith('/alunos/a1/inativacao', { method: 'POST' })
+  })
+
+  it('reativa aluno', async () => {
+    mockApiRequest.mockResolvedValueOnce(undefined)
+    await reativarAluno('a1')
+    expect(mockApiRequest).toHaveBeenCalledWith('/alunos/a1/reativacao', { method: 'POST' })
+  })
+
+  it('exporta CSV do aluno com senha', async () => {
+    mockApiDownload.mockResolvedValueOnce({ blob: new Blob(['csv']), filename: 'aluno.csv' })
+    const result = await exportarAlunoCsv('a1', 'senha-segura')
+    expect(mockApiDownload).toHaveBeenCalledWith('/alunos/a1/exportacao', {
+      method: 'POST',
+      body: JSON.stringify({ senha: 'senha-segura' }),
+    })
+    expect(result.filename).toBe('aluno.csv')
+  })
+
+  it('chama prévia e anonimização do aluno com confirmação explícita', async () => {
+    mockApiRequest.mockResolvedValueOnce({ dadosPessoais: ['nome'], registrosPreservados: ['AULA'], totalAulas: 1, totalCobrancas: 2 })
+    await previewAnonimizacaoAluno('a1')
+    expect(mockApiRequest).toHaveBeenCalledWith('/alunos/a1/anonimizacao/previa')
+
+    mockApiRequest.mockResolvedValueOnce(undefined)
+    await anonimizarAluno('a1', 'senha-segura')
+    expect(mockApiRequest).toHaveBeenCalledWith('/alunos/a1/anonimizacao', {
+      method: 'POST',
+      body: JSON.stringify({ senha: 'senha-segura', confirmar: true }),
+    })
   })
 })
