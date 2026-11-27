@@ -2,7 +2,7 @@
 
 > **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1–B5) implementada na branch `feature/frontend-frente-b` e em revisão final de QA. **A Frente B ainda não foi integrada à `main`; Gate 1 não está aprovado.**  
 > **Data de atualização:** 27/11/2026.  
-> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; correções A→B e StrictMode/mountedRef validadas localmente sobre base `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04` (correção StrictMode ainda não commitada/pushada nesta rodada). Gate 1 segue não aprovado; Gate 2 permanece futuro. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
+> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; correções A→B, StrictMode/mountedRef e reforço de testes (unmount observável, PATCH StrictMode exato, restauração segura de spies) validadas localmente sobre baseline `5b818a2f9f6bea8a0e19c931e3e5e46063ed4970` (commit/push desta rodada pendentes). Gate 1 segue não aprovado; Gate 2 permanece futuro. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
@@ -115,9 +115,9 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 15.6 Estado da implementação e revisão de QA (27/11/2026)
 
-- **Branch/commit validado:** `feature/frontend-frente-b`. Base remota validada no início da rodada StrictMode: `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04` (`origin/feature/frontend-frente-b`). Correção StrictMode aplicada localmente, validada e ainda não commitada/pushada nesta rodada.
+- **Branch/commit baseline desta rodada:** `feature/frontend-frente-b` em `5b818a2f9f6bea8a0e19c931e3e5e46063ed4970` (`origin/feature/frontend-frente-b`).
 - **Implementação:** B1–B5 presentes na branch. P28 permanece bloqueado por contrato/backend.
-- **Correção A→B (commits `46fe73a`, `b748c52`, `e69181b`):** remount por `key={alunoId}`, hooks filtrados por settled identity, guards `mountedRef + alunoIdRef + actionAlunoId` em mutações, regressões A→B.
-- **Correção StrictMode (local, não commitada):** `mountedRef.current = true` no setup do efeito em `AlunoDetailPage`, `AlunoLifecycleSection` e `AlunoPlanosSection`; testes explícitos sob `<React.StrictMode>` (PATCH aluno, inativação, criação plano, A→B) e regressões (unmount real, anonimização tardia A→B, mutação tardia plano A→B, exportação CSV A→B sem download indevido).
-- **Validação local executada (rodada StrictMode):** typecheck PASS; lint PASS com 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `npm run test:run` 25 files/182 PASS; build PASS; `npm run test:e2e -- --reporter=list` 22 PASS. Flakiness anterior de `AgendaPage.c4`/`guards` não observada nesta execução.
+- **Correções anteriores:** A→B (`46fe73a`, `b748c52`, `e69181b`) e StrictMode/mountedRef (`5b818a2`).
+- **Reforço de testes (rodada atual):** unmount real com asserção observável (`onRefresh` não chamado após inativação tardia em componente desmontado); PATCH StrictMode com contagem explícita de 1 chamada PATCH; restauração segura de spies/mocks de exportação CSV via `try/finally`.
+- **Validação local executada:** typecheck PASS; lint PASS (2 warnings preexistentes `LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `test:run` 1ª execução 181/182 com timeout em `AgendaPage.test.tsx` (rerun isolado 11/11 PASS); `test:run` 2ª execução completa 181/182 com falha em `guards.test.tsx` pending-acceptance (rerun 1: 4/5 mesmo sintoma; rerun 2: erro infra Vitest worker timeout; rerun 3: 5/5 PASS); build PASS; E2E 22 PASS.
 - **CI remota:** não verificada nesta rodada. **Gate 1:** não aprovado (aguarda revisão independente de QA/CI). **Gate 2:** pendente.

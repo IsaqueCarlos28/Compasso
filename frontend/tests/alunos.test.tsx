@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlunoCreatePage, AlunoDetailPage, AlunosPage } from '../src/features/alunos'
+import { AlunoLifecycleSection } from '../src/features/alunos/components/AlunoLifecycleSection'
 import { useAluno } from '../src/features/alunos/hooks/useAluno'
 
 const mockApiRequest = vi.fn()
@@ -703,8 +704,12 @@ describe('Frente B - StrictMode e lifecycle', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
 
     await waitFor(() => {
-      expect(patchBodies.length).toBeGreaterThan(0)
+      expect(patchBodies).toHaveLength(1)
     })
+    const patchCalls = mockApiRequest.mock.calls.filter(
+      ([p, i]) => p === `/alunos/${alunoId}` && (i as RequestInit | undefined)?.method === 'PATCH',
+    )
+    expect(patchCalls).toHaveLength(1)
     expect(await screen.findByText('Aluno atualizado com sucesso.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Salvar alterações' })).not.toBeInTheDocument()
     expect(screen.getByText('11888880000')).toBeInTheDocument()
@@ -834,34 +839,37 @@ describe('Frente B - StrictMode e lifecycle', () => {
 
   it('unmount real continua protegido após correção de StrictMode', async () => {
     const user = userEvent.setup()
-    let resolvePatch: ((v: unknown) => void) | undefined
+    const onRefresh = vi.fn()
+    let resolveInativar: ((v: unknown) => void) | undefined
+
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === `/alunos/${alunoId}` && !init) return Promise.resolve(aluno)
-      if (path === `/alunos/${alunoId}` && init?.method === 'PATCH') {
-        return new Promise((resolve) => { resolvePatch = resolve })
+      if (path === `/alunos/${alunoId}/inativacao/previa`) {
+        return Promise.resolve({ aulasFuturas: 1, cobrancasPendentesCancelaveis: 0, cobrancasPagasRelacionadas: 0 })
+      }
+      if (path === `/alunos/${alunoId}/inativacao` && init?.method === 'POST') {
+        return new Promise((resolve) => { resolveInativar = resolve })
       }
       return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
     })
 
-    const { unmount } = render(
-      <MemoryRouter initialEntries={[`/app/alunos/${alunoId}`]}>
-        <Routes>
-          <Route path="/app/alunos/:alunoId" element={<AlunoDetailPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
+    const { unmount } = render(<AlunoLifecycleSection aluno={aluno} onRefresh={onRefresh} />)
 
-    expect(await screen.findByRole('heading', { name: 'Ana Souza', level: 2 })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Editar' }))
-    await user.clear(screen.getByLabelText('Telefone/WhatsApp'))
-    await user.type(screen.getByLabelText('Telefone/WhatsApp'), '11888880000')
-    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
-    await waitFor(() => { expect(resolvePatch).toBeDefined() })
+    await user.click(screen.getByRole('button', { name: 'Inativar aluno' }))
+    expect(await screen.findByText('Prévia de inativação')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirmar inativação' }))
+
+    await waitFor(() => { expect(resolveInativar).toBeDefined() })
+    const inativarCallsBeforeResolve = mockApiRequest.mock.calls.filter(
+      ([p, i]) => p === `/alunos/${alunoId}/inativacao` && (i as RequestInit | undefined)?.method === 'POST',
+    )
+    expect(inativarCallsBeforeResolve).toHaveLength(1)
 
     unmount()
-    resolvePatch?.({ ...aluno, telefone: '11888880000' })
-    // No assertion of rendered state after unmount; test passes if no React state-update warning/error is thrown.
-    await Promise.resolve()
+    resolveInativar?.({ alunoId, aulasCanceladas: 1, cobrancasCanceladas: 0 })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { await Promise.resolve() })
+
+    expect(onRefresh).not.toHaveBeenCalled()
   })
 
   it('anonimização: prévia tardia de A não contamina B e não dispara ação em B', async () => {
@@ -962,47 +970,51 @@ describe('Frente B - StrictMode e lifecycle', () => {
     const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 
-    mockApiRequest.mockImplementation((path: string) => {
-      if (path === `/alunos/${alunoA.id}`) return Promise.resolve(alunoA)
-      if (path === `/alunos/${alunoB.id}`) return Promise.resolve(alunoB)
-      return Promise.reject(new Error(`unexpected GET ${path}`))
-    })
-    mockApiDownload.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === `/alunos/${alunoA.id}/exportacao` && init?.method === 'POST') {
-        return new Promise((resolve) => { resolveExportA = resolve })
-      }
-      return Promise.reject(new Error(`unexpected download ${String(init?.method ?? 'GET')} ${path}`))
-    })
+    try {
+      mockApiRequest.mockImplementation((path: string) => {
+        if (path === `/alunos/${alunoA.id}`) return Promise.resolve(alunoA)
+        if (path === `/alunos/${alunoB.id}`) return Promise.resolve(alunoB)
+        return Promise.reject(new Error(`unexpected GET ${path}`))
+      })
+      mockApiDownload.mockImplementation((path: string, init?: RequestInit) => {
+        if (path === `/alunos/${alunoA.id}/exportacao` && init?.method === 'POST') {
+          return new Promise((resolve) => { resolveExportA = resolve })
+        }
+        return Promise.reject(new Error(`unexpected download ${String(init?.method ?? 'GET')} ${path}`))
+      })
 
-    render(
-      <StrictMode>
-        <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
-          <Routes>
-            <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
-          </Routes>
-        </MemoryRouter>
-      </StrictMode>,
-    )
+      render(
+        <StrictMode>
+          <MemoryRouter initialEntries={[`/app/alunos/${alunoA.id}`]}>
+            <Routes>
+              <Route path="/app/alunos/:alunoId" element={<><AlunoDetailPage /><Link to={`/app/alunos/${alunoB.id}`}>Ir para B</Link></>} />
+            </Routes>
+          </MemoryRouter>
+        </StrictMode>,
+      )
 
-    expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Exportar dados' }))
-    await user.type(screen.getByLabelText('Senha atual'), 'senha123')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
-    await waitFor(() => { expect(resolveExportA).toBeDefined() })
+      expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Exportar dados' }))
+      await user.type(screen.getByLabelText('Senha atual'), 'senha123')
+      await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+      await waitFor(() => { expect(resolveExportA).toBeDefined() })
 
-    await user.click(screen.getByRole('link', { name: 'Ir para B' }))
-    expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
+      await user.click(screen.getByRole('link', { name: 'Ir para B' }))
+      expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
 
-    resolveExportA?.({ blob: new Blob(['csv']), filename: 'aluno-a.csv' })
-    await waitFor(() => {
-      expect(clickSpy).not.toHaveBeenCalled()
-    })
-    expect(screen.queryByText('Exportação concluída. Verifique o arquivo baixado.')).not.toBeInTheDocument()
-
-    clickSpy.mockRestore()
-    createObjectURLSpy.mockRestore()
-    revokeSpy.mockRestore()
-    if (originalCreateObjectURL) URL.createObjectURL = originalCreateObjectURL
-    if (originalRevokeObjectURL) URL.revokeObjectURL = originalRevokeObjectURL
+      resolveExportA?.({ blob: new Blob(['csv']), filename: 'aluno-a.csv' })
+      await waitFor(() => {
+        expect(clickSpy).not.toHaveBeenCalled()
+      })
+      expect(screen.queryByText('Exportação concluída. Verifique o arquivo baixado.')).not.toBeInTheDocument()
+    } finally {
+      clickSpy.mockRestore()
+      createObjectURLSpy.mockRestore()
+      revokeSpy.mockRestore()
+      if (originalCreateObjectURL) URL.createObjectURL = originalCreateObjectURL
+      else delete (URL as { createObjectURL?: unknown }).createObjectURL
+      if (originalRevokeObjectURL) URL.revokeObjectURL = originalRevokeObjectURL
+      else delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL
+    }
   })
 })

@@ -5,7 +5,7 @@
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
 > **SHA remoto/base validado antes desta rodada:** `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04` (`origin/feature/frontend-frente-b`, sincronizado no início da correção).  
-> **Correção desta rodada:** `mountedRef` reativado no setup dos efeitos em `AlunoDetailPage`, `AlunoLifecycleSection` e `AlunoPlanosSection`; testes explícitos sob `React.StrictMode` e regressões A→B/lifecycle adicionados. Alterações locais validadas; commit/push pendentes nesta rodada.  
+> **Correção desta rodada:** reforço de testes StrictMode/unmount na Frente B sobre baseline `5b818a2f9f6bea8a0e19c931e3e5e46063ed4970`: teste de unmount com asserção observável (`onRefresh` não chamado), PATCH StrictMode com contagem explícita de 1 chamada PATCH, restauração segura de spies/mocks de exportação via `try/finally`. Validação local executada; commit/push pendentes nesta rodada.  
 > **Escopo:** implementação frontend B1–B5, revisão estática de QA, correções e atualização documental. Sem integração real, PR ou merge.
 
 ## 1. Objetivo e princípios
@@ -570,5 +570,37 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ### Limitações
 
-- Alterações locais não commitadas/pushadas nesta rodada; CI remota não verificada.
+- CI remota não verificada.
 - Gate 1 permanece não aprovado.
+
+## 2.9 Reforço de testes StrictMode/unmount — 27/11/2026
+
+**Baseline:** `5b818a2f9f6bea8a0e19c931e3e5e46063ed4970` (`origin/feature/frontend-frente-b`).
+
+### Alterações
+
+- **Unmount observável:** teste reformulado para renderizar `AlunoLifecycleSection` com `onRefresh` spy, iniciar inativação real (POST enviado), desmontar antes da resolução, resolver a Promise e verificar `onRefresh` não chamado. O teste falharia se o guard `mountedRef/alunoIdRef` fosse removido, pois `onRefresh()` seria chamado após a resolução tardia.
+- **PATCH StrictMode com contagem explícita:** teste de PATCH sob `<React.StrictMode>` passou a afirmar `patchBodies.toHaveLength(1)` e `mockApiRequest` PATCH calls `toHaveLength(1)`, filtrando apenas chamadas PATCH para `/alunos/:id`.
+- **Restauração segura de spies/mocks de exportação:** teste de exportação CSV A→B usa `try/finally` para restaurar `HTMLAnchorElement.prototype.click`, `URL.createObjectURL` e `URL.revokeObjectURL`, inclusive em falha de asserção.
+
+### Validação (rodada local)
+
+| Comando | Resultado | Observações |
+|---|---|---|
+| `npm run typecheck` | PASS | Sem erros. |
+| `npm run lint` | PASS | 0 erros; 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`, `react-hooks/exhaustive-deps`). |
+| `npx vitest run tests/alunos.test.tsx` | PASS | 22 passed. |
+| `npm run test:run` (1ª execução) | FAIL | 25 arquivos, 181 passed, 1 failed: `tests/AgendaPage.test.tsx > AgendaPage - C1 > renderiza a página...` timeout 5000ms. Não relacionado às alterações da Frente B. |
+| `npx vitest run tests/AgendaPage.test.tsx --reporter=verbose` (rerun) | PASS | 11/11 passed. |
+| `npm run test:run` (2ª execução completa) | FAIL | 25 arquivos, 181 passed, 1 failed: `tests/guards.test.tsx > redirects authenticated pending-acceptance user from /app to aceite legal` (renderizou `/login` em vez de `/app/conta/aceite-legal`). Não relacionado às alterações da Frente B. |
+| `npx vitest run tests/guards.test.tsx --reporter=verbose` (rerun 1) | FAIL | 4 passed, 1 failed: mesmo sintoma. |
+| `npx vitest run tests/guards.test.tsx --reporter=verbose` (rerun 2) | ERROR | Falha de infra do Vitest pool: `Timeout waiting for worker to respond`. |
+| `npx vitest run tests/guards.test.tsx --reporter=verbose` (rerun 3) | PASS | 5/5 passed. |
+| `npm run build` | PASS | Build concluído. |
+| `npm run test:e2e -- --reporter=list` | PASS | 22 passed. |
+
+### Limitações
+
+- Flakiness/instabilidade observada em `AgendaPage.test.tsx` e `guards.test.tsx` em execuções completas/isoladas não é atribuída às alterações desta rodada, mas impede afirmar suite unitária verde em execução única limpa; reruns direcionados passaram. Não foram removidos testes nem ajustados timeouts.
+- CI remota não verificada nesta rodada.
+- Gate 1 permanece **NÃO aprovado**. P28 bloqueado. Gate 2 não iniciado.
