@@ -10,7 +10,7 @@
 ## 1. Resultado executivo
 
 **Resultado original (27/11/2026): APROVAÇÃO CONDICIONAL.**  
-**Estado atual (atualização):** AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows. A Infra CI e os demais checks da PR #65 executaram com sucesso no SHA `82f2bb2501dd7366ffa89ab8a772281b2a88be7f` (runs registrados na seção 6). A validação pós-merge do Backend CD, as configurações externas de proteção do GitHub/GHCR e os testes de runtime hospedado continuam pendentes. Portanto, a Fase 4 tem seus checks de PR validados, mas o ciclo de publicação e as proteções externas ainda não estão integralmente comprovados.
+**Estado atual (atualização pós-merge PR #65, 27/11/2026):** AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows. A Infra CI e os demais checks da PR #65 executaram com sucesso no SHA `82f2bb2501dd7366ffa89ab8a772281b2a88be7f` (seção 6). Após merge por squash em `main` (`0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), o Backend CD executou com sucesso e publicou a imagem Backend no GHCR por digest imutável (`sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`, tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Uma validação operacional manual complementar (seção 8) confirmou pull por digest, Compose fullstack com Supabase de desenvolvimento, readiness `UP` e frontend `/healthz` `ok`. Permanecem pendentes: proteções externas GitHub/GHCR, runtime hospedado Vercel/Render, integração funcional Frontend–Backend/proxy `/api/`, e operações reais de negócio no Supabase.
 
 A direção geral é válida: aproveitar Docker Backend, GHCR, Compose inicial e preparação Render já integrados; desenvolver Docker Frontend e Compose full-stack local; consolidar CI/CD e preparar variáveis/topologia sem executar deploy.
 
@@ -19,7 +19,7 @@ A direção geral é válida: aproveitar Docker Backend, GHCR, Compose inicial e
 ### AUD-INF-01 — Backend CD manual pode publicar sem CI verde para o mesmo SHA
 
 **Severidade original: Alta**  
-**Status atual: Corrigido em código/workflow. Backend CI e Infra CI da PR #65 passaram no SHA `82f2bb2`. A execução real do Backend CD após merge em `main` permanece pendente.**
+**Status atual: Corrigido em código/workflow e validado pós-merge.** Backend CI e Infra CI da PR #65 passaram no SHA `82f2bb2`; após merge por squash em `main` (`0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), o Backend CD executou com sucesso e publicou a imagem por digest (`sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`). Proteções externas de branch/tags GHCR permanecem pendentes.
 
 Evidência original (auditoria inicial):
 - `.github/workflows/backend-cd.yml` permitia `workflow_dispatch`.
@@ -33,9 +33,9 @@ Correção implementada:
 - Publicação apenas da tag rastreável `sha-<commit>`; digest registrado no step summary; sem tag mutável `:main`.
 
 Pendências externas / não comprovadas:
-- Execução real do `workflow_run` no GitHub Actions após merge em `main`.
 - Proteção de branch/checks obrigatórios no GitHub.
-- Política de imutabilidade/proteção de tags no GHCR.
+- Política de imutabilidade/proteção/retenção de tags no GHCR e permissões do pacote.
+- Monitoramento contínuo/operacional do ciclo de publicação (execução pós-merge inicial já observada).
 
 ### AUD-INF-02 — Mudanças de infraestrutura não têm cobertura de CI suficiente
 
@@ -198,16 +198,16 @@ Recomendação:
 ### Pendências dependentes de configuração externa
 - Proteção da branch `main`, required checks e regras de aprovação no GitHub.
 - Política de imutabilidade/proteção/retenção de tags no GHCR e permissões do pacote.
-- Validação real do Backend CD em `workflow_run` pós-merge em `main` e comprovação de publicação/pull por digest em ambiente limpo/CI.
+- Monitoramento contínuo do ciclo Backend CD/publicação GHCR (execução pós-merge inicial observada; ver seções 5 e 8).
 
 ### Validações ainda não realizadas/comprovadas
 - Smoke/runtime integrado completo com proxy hospedado real (Vercel/Render).
 - Integração funcional Frontend–Backend através do proxy `/api/*` (chamadas reais de negócio, autenticação, CSRF ponta a ponta).
-- Operações reais de leitura/escrita no Supabase validadas por teste funcional (além de readiness/inicialização).
+- Operações reais de leitura/escrita de negócio no Supabase (além de readiness/inicialização). Pull por digest e execução Compose fullstack com Supabase de desenvolvimento foram validados manualmente em 27/11/2026 (seção 8), sem cobrir esses itens.
 
 ## 5. Gate / status para revisão
 
-- **AUD-INF-01:** correção do Backend CD e checks de CI da PR validados; execução real do gatilho `workflow_run` e publicação após merge em `main` ainda pendentes.
+- **AUD-INF-01:** correção do Backend CD e checks de CI da PR validados; execução pós-merge do `workflow_run` observada com sucesso e imagem publicada no GHCR por digest (ver seções 1 e 8). Proteções externas de branch/tags GHCR permanecem pendentes.
 - **AUD-INF-02:** corrigido e validado pela Infra CI no run `46030893420`, incluindo os builds Docker Backend/Frontend sem push e validação Compose.
 - **AUD-INF-03 (doc Vercel/Render):** permanece pendente de artefato/decisão consolidada.
 - **AUD-INF-04 (proxy/sessão/CSRF/CORS):** permanece dependente de validação integrada.
@@ -224,7 +224,7 @@ Os seguintes runs foram concluídos com sucesso para o commit `82f2bb2501dd7366f
 
 Links: [Infra CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893420) · [Backend CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893240) · [Frontend CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893167).
 
-A execução anterior da Infra CI (`46028108868`) falhou devido ao SHA inválido do Buildx; a execução posterior acima comprova que os dois jobs Docker passaram após a correção. O Backend CD não foi executado e nenhuma imagem foi publicada.
+A execução anterior da Infra CI (`46028108868`) falhou devido ao SHA inválido do Buildx; a execução posterior acima comprova que os dois jobs Docker passaram após a correção. Para esse SHA de PR (`82f2bb2`), o Backend CD não foi executado. Após o merge por squash da PR #65 em `main` (`0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), o Backend CD executou com sucesso e publicou a imagem no GHCR por digest (`sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`, tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), conforme evidência operacional reportada.
 
 ## 8. Validação operacional manual — Backend GHCR + Frontend Docker + Supabase
 
@@ -314,4 +314,4 @@ ok
 
 A implementação das Fases 1–4 avançou substancialmente. Os achados originais de alta severidade AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows; a Infra CI, Backend CI e Frontend CI passaram no SHA registrado na seção 6. Isso valida os checks de PR e a construção das imagens sem publicação. A seção 8 registra validação operacional manual complementar (Backend GHCR por digest + Frontend Docker local + Supabase de desenvolvimento) com readiness/healthz positivos.
 
-**Não declarar as Fases 1–5 integralmente validadas ainda.** Permanecem pendentes a execução real do Backend CD após merge em `main`, a verificação de branch protection/required checks, as políticas e permissões do GHCR, testes integrados de proxy/sessão/CSRF/CORS e hospedagem Vercel/Render, integração funcional Frontend–Backend e validações funcionais/negócio contra Supabase.
+**Não declarar as Fases 1–5 integralmente validadas ainda.** Permanecem pendentes a verificação de branch protection/required checks, as políticas e permissões do GHCR, os testes integrados de proxy/sessão/CSRF/CORS e hospedagem Vercel/Render, a integração funcional Frontend–Backend e operações reais de negócio no Supabase. A execução pós-merge do Backend CD e a validação manual pull/digest + Compose fullstack com Supabase de desenvolvimento (seção 8) já foram registradas.

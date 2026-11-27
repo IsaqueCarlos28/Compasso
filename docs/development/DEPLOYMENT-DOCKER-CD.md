@@ -1,10 +1,10 @@
 # Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
 
-**Status:** Fases 1, 2 e 3 validadas tecnicamente no escopo desta branch (Fase 1 documental; Fase 2 Docker Frontend; Fase 3 Compose full-stack local com proxy `/api/*`). Nenhuma fase integrada à `main`; sem PR/merge. Execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
-**Data de referência:** 27/11/2026.  
-**Branch de planejamento:** `docs/infrastructure-preparation-phases-1-5`.  
-**Base auditada:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).  
-**Limite explícito:** esta iniciativa prepara código, artefatos, pipelines e configuração para futura hospedagem. **Não inclui criar/ativar serviços hospedados, publicar a aplicação, executar migrations em banco compartilhado nem realizar deploy.** Qualquer deploy dependerá de autorização explícita posterior.
+**Status:** Fases 1–5 integradas à `main` por squash na PR #65 (commit `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`, 27/11/2026). Backend CD executado com sucesso após o merge e imagem Backend publicada no GHCR por digest. Validação manual fullstack complementar (GHCR + Frontend Docker local + Supabase de desenvolvimento) registrada em 27/11/2026. **Deploy hospedado (Render/Vercel) não realizado.** Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).
+**Data de referência:** 27/11/2026 (atualização pós-merge PR #65 e validação manual).
+**Branch de planejamento original:** `docs/infrastructure-preparation-phases-1-5` (histórico de implementação).
+**Base auditada inicial:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).
+**Limite explícito:** esta iniciativa prepara código, artefatos, pipelines e configuração para futura hospedagem. **Não inclui criar/ativar serviços hospedados, publicar a aplicação, executar migrations em banco compartilhado nem realizar deploy.** Integração funcional Frontend–Backend e prontidão de produção permanecem pendentes.
 
 ## 1. Objetivo e contexto
 
@@ -43,14 +43,14 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 | Área | Estado observado | Evidência / limite |
 |---|---|---|
 | Docker Backend | Implementado e integrado | PR #50; `backend/Dockerfile` multi-stage, runtime Java 21 JRE, usuário não-root e `.dockerignore`. Build e execução local foram validados. |
-| Imagem Backend no GHCR | Implementada (evoluída Fase 4) | `.github/workflows/backend-cd.yml` publica apenas `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` após Backend CI bem-sucedida em push para `main`, com checkout do `head_sha` validado. Sem tag mutável `:main`. Digest do registry é identificador imutável do artefato. |
+| Imagem Backend no GHCR | Implementada e publicada pós-merge PR #65 | `.github/workflows/backend-cd.yml` publica apenas `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` após Backend CI bem-sucedida em push para `main`, com checkout do `head_sha` validado. Após merge da PR #65, Backend CD executou com sucesso e publicou `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205` (tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Sem tag mutável `:main`. |
 | Docker Compose inicial | Implementado e validado localmente | PR #54; `compose.yaml` executa somente Backend e usa Supabase externo por `backend/.env`. Não contém Frontend, banco local, volumes ou serviço de migrations. |
 | Preparação Backend para Render | Integrada | PR #64 / commit-base desta auditoria; propriedades configuráveis de cookies `Secure`/ `SameSite`, forwarded headers, graceful shutdown e testes HTTP reais de cookies. Isso não configura um serviço Render. |
 | Frontend CI | Implementada | `.github/workflows/frontend-ci.yml` executa npm ci, typecheck, lint, Vitest, build e Playwright E2E. |
 | Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
 | Integração Vercel → Render | Decisão ainda não consolidada em artefato verificável | O caminho `docs/development/VERCEL-RENDER-INTEGRATION.md` citado inicialmente não foi localizado na branch auditada; não há `vercel.json`, projeto Vercel ou rewrite implementado. A estratégia de proxy precisa ser especificada e testada antes de ser tratada como documentada. |
-| Docker Frontend | Implementado e validado tecnicamente nesta branch (não integrado à `main`) | `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e `/healthz`. Build, container, rotas/assets/headers/usuário não-root validados; Trivy 0.69.3: 0 HIGH/CRITICAL/MEDIUM/LOW após upgrade de `libxml2`, `libexpat`, `zlib`. Sem publicação GHCR, sem PR/merge. |
-| Compose full-stack | Implementado e validado tecnicamente nesta branch (não integrado à `main`) | `compose.yaml` preserva backend-only; `compose.fullstack.yaml` adiciona override full-stack com frontend perfil `fullstack`, proxy `/api/*`, rede padrão do Compose (DNS), healthchecks e `FLYWAY_ENABLED=false`; backend sem porta host no full-stack, sem `internal: true`. Validado localmente: backend-only, full-stack, proxy, 502 sem SPA quando backend indisponível, query string/POST+CSRF encaminhados. Sem deploy/publicação. |
+| Docker Frontend | Integrado à `main` (PR #65); validado tecnicamente | `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e `/healthz`. Build, container, rotas/assets/headers/usuário não-root validados; Trivy 0.69.3: 0 HIGH/CRITICAL/MEDIUM/LOW após upgrade de `libxml2`, `libexpat`, `zlib` (validação 27/11/2026). Sem publicação GHCR, sem deploy hospedado. |
+| Compose full-stack | Integrado à `main` (PR #65); validado localmente | `compose.yaml` preserva backend-only; `compose.fullstack.yaml` adiciona override full-stack com frontend perfil `fullstack`, proxy `/api/*`, rede padrão do Compose (DNS), healthchecks e `FLYWAY_ENABLED=false`; backend sem porta host no full-stack, sem `internal: true`. Validações locais 27/11/2026: backend-only, full-stack, proxy, 502 sem SPA quando backend indisponível, query string/POST+CSRF encaminhados. Validação manual complementar 27/11/2026: Backend GHCR por digest + Frontend local + Supabase de desenvolvimento, readiness `UP` e `/healthz` `ok`; integração funcional Frontend–Backend/chamadas reais `/api/`/operações de negócio no Supabase não testadas. Sem deploy/publicação. |
 | CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
 | Deploy hospedado | Fora do escopo desta iniciativa | Não realizar nesta branch/plano. |
 
@@ -92,7 +92,7 @@ Critérios de aceite:
 
 **Objetivo:** construir e executar localmente uma imagem de produção do Frontend, sem alterar a forma hospedada de distribuição.
 
-**Estado:** implementada e validada tecnicamente nesta branch em 27/11/2026 (correções pós-auditoria QA aplicadas). Não houve publicação de imagem, deploy, alteração de backend, OpenAPI, CI/CD, Vercel/Render ou Compose. **A Fase 2 não está integrada à `main` e não possui PR/merge.**
+**Estado:** integrada à `main` pela PR #65 (squash, `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Implementada e validada tecnicamente na branch de planejamento em 27/11/2026 (correções pós-auditoria QA aplicadas). Sem publicação de imagem Frontend no GHCR, sem deploy hospedado.
 
 #### Artefatos
 
@@ -162,7 +162,7 @@ Docker pós-auditoria (raiz do repositório, código validado no working tree de
 
 **Objetivo:** permitir executar Frontend e Backend juntos localmente, mantendo Supabase como banco externo.
 
-**Estado:** implementada e validada tecnicamente nesta branch em 27/11/2026. Sem publicação GHCR, sem deploy, sem migrations, sem alteração no Supabase, sem alteração de CI/CD. **Não integrada à `main`; sem PR/merge.**
+**Estado:** integrada à `main` pela PR #65 (squash, `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Implementada e validada tecnicamente na branch de planejamento em 27/11/2026. Validação manual complementar 27/11/2026 registrada com Backend GHCR por digest + Frontend Docker local + Supabase de desenvolvimento (readiness/healthz OK; integração funcional não testada). Sem deploy hospedado.
 
 #### Arquitetura implementada
 
@@ -255,7 +255,7 @@ Evidência operacional manual reportada (não é deploy, não altera o escopo da
 
 **Objetivo:** deixar os pipelines coerentes, rastreáveis e prontos para uma futura publicação, sem disparar deploy hospedado.
 
-**Estado:** implementada e validada localmente nesta branch (27/11/2026). Não integrada à `main`, sem PR/merge, sem deploy, sem publicação Frontend GHCR, sem alterações no Supabase/migrations. Validação real no GitHub Actions permanece pendente.
+**Estado:** integrada à `main` pela PR #65 (squash, `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Implementada e validada na branch de planejamento em 27/11/2026; checks de PR executados no GitHub Actions. Após merge, Backend CD executou com sucesso e publicou imagem Backend no GHCR por digest. Proteção de branch/tags GHCR e políticas externas permanecem pendentes. Sem deploy hospedado, sem publicação Frontend GHCR, sem alterações no Supabase/migrations.
 
 #### Implementação
 
@@ -283,7 +283,7 @@ Evidência operacional manual reportada (não é deploy, não altera o escopo da
 
 #### Limitações
 
-- Comportamento completo de `workflow_run`/publicação GHCR só é observável no GitHub Actions.
+- Execução pós-merge do Backend CD e publicação GHCR foram observadas após a PR #65 (imagem por digest registrada neste documento/auditoria). Monitoramento contínuo, retenção e comportamento operacional de longo prazo permanecem dependentes do ambiente GitHub/GHCR.
 - Imutabilidade efetiva de tag no GHCR depende de configuração externa não comprovada aqui.
 - Obrigatoriedade de checks por branch protection depende de configuração no GitHub.
 - Compose validation é estrutural; não prova runtime/Supabase/migrations.
