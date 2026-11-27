@@ -1,55 +1,61 @@
 # Auditoria crítica do plano de infraestrutura — Fases 1–5
 
-**Data:** 27/11/2026  
+**Data da auditoria inicial:** 27/11/2026  
+**Atualização deste documento:** 27/11/2026 (pós-implementação Fases 1–4 e correções de revisão da PR #65; SHA de referência da branch no momento da atualização: `57ea502d0ca4216ab26ebe570481ce666924601e`)  
 **Branch auditada:** `docs/infrastructure-preparation-phases-1-5`  
 **Base da comparação:** `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`  
 **Escopo:** consistência do plano com arquivos/workflows existentes, riscos arquiteturais, gates de CI/CD e critérios de aceite.  
-**Limite:** revisão documental e estática do repositório. Não foram executados Docker builds, Compose, testes de runtime, Render ou Vercel nesta auditoria.
+**Limite:** auditoria documental/estática original; as correções de código/workflow posteriores foram implementadas no repositório, mas **validações reais no GitHub Actions, proteção de branch/tags GHCR e deploy permanecem pendentes** quando não houver evidência externa.
 
 ## 1. Resultado executivo
 
-**Resultado: APROVAÇÃO CONDICIONAL — o plano ainda não deve ser considerado pronto para implementação sem incorporar as correções abaixo.**
+**Resultado original (27/11/2026): APROVAÇÃO CONDICIONAL.**  
+**Estado atual (atualização):** os achados AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows nesta branch; demais achados permanecem como documentais, pendências externas ou itens de validação ainda não comprovada. A Fase 4 **não está completamente encerrada** até validação real no GitHub Actions e configurações externas de proteção.
 
 A direção geral é válida: aproveitar Docker Backend, GHCR, Compose inicial e preparação Render já integrados; desenvolver Docker Frontend e Compose full-stack local; consolidar CI/CD e preparar variáveis/topologia sem executar deploy.
-
-A auditoria encontrou um bypass no gate manual do Backend CD, lacunas de acionamento/validação da CI para artefatos de infraestrutura, uma referência documental inexistente no caminho citado e decisões de proxy/cookies/CORS que precisam de critérios de teste explícitos.
 
 ## 2. Achados
 
 ### AUD-INF-01 — Backend CD manual pode publicar sem CI verde para o mesmo SHA
 
-**Severidade: Alta**
+**Severidade original: Alta**  
+**Status atual: Corrigido em código/workflow (Fase 4, esta branch). Validação real no GitHub Actions pendente.**
 
-Evidência:
-- `.github/workflows/backend-cd.yml` permite `workflow_dispatch`.
-- A condição do job aceita execução manual quando `github.ref == refs/heads/main`.
-- Nesse caminho, o workflow faz checkout de `github.sha`, mas não consulta nem exige uma execução bem-sucedida de Backend CI para esse mesmo SHA.
-- O caminho automático `workflow_run` exige Backend CI concluída com sucesso, evento `push` e branch `main`; o caminho manual não tem o mesmo gate.
+Evidência original (auditoria inicial):
+- `.github/workflows/backend-cd.yml` permitia `workflow_dispatch`.
+- A condição do job aceitava execução manual quando `github.ref == refs/heads/main`.
+- Nesse caminho, o workflow fazia checkout de `github.sha`, mas não consultava nem exigia uma execução bem-sucedida de Backend CI para esse mesmo SHA.
 
-Risco: uma execução manual na `main` pode publicar imagem mesmo que o SHA atual não tenha passado pela CI (ou se a CI não tiver sido executada).
+Correção implementada:
+- `workflow_dispatch` removido de `.github/workflows/backend-cd.yml`.
+- Publicação somente em `workflow_run` do Backend CI com `event=push`, `head_branch=main`, `conclusion=success`.
+- Checkout do `github.event.workflow_run.head_sha`.
+- Publicação apenas da tag rastreável `sha-<commit>`; digest registrado no step summary; sem tag mutável `:main`.
 
-Recomendação para Fase 4:
-- Preferencialmente remover `workflow_dispatch` se não houver necessidade operacional real; ou
-- exigir uma execução CI bem-sucedida e associada ao SHA exato que será publicado, validando evento, branch, conclusão e `head_sha`.
-- Adicionar teste/revisão estática do gate. Não descrever o CD manual como protegido pela CI até essa correção.
+Pendências externas / não comprovadas:
+- Execução real do `workflow_run` no GitHub Actions após merge em `main`.
+- Proteção de branch/checks obrigatórios no GitHub.
+- Política de imutabilidade/proteção de tags no GHCR.
 
 ### AUD-INF-02 — Mudanças de infraestrutura não têm cobertura de CI suficiente
 
-**Severidade: Alta**
+**Severidade original: Alta**  
+**Status atual: Corrigido em código/workflows (Fase 4, esta branch). Validação real no GitHub Actions pendente.**
 
-Evidência:
-- `.github/workflows/backend-ci.yml` filtra `backend/**`, `docs/api/**` e os próprios workflows Backend. Alterações em `backend/Dockerfile` acionam o workflow, mas o job executa lint OpenAPI e Maven `verify`; não executa `docker build` em Pull Request.
-- `.github/workflows/frontend-ci.yml` filtra `frontend/**` e alguns documentos/workflows. Uma futura alteração em Dockerfile do Frontend acionará a CI existente, mas ela não constrói a imagem.
-- `compose.yaml` na raiz não aparece nos filtros dos workflows atuais. Uma alteração apenas no Compose não aciona Backend CI nem Frontend CI.
-- O plano de infraestrutura e documentação correlata também não estão cobertos de forma geral pelos filtros atuais.
+Evidência original (auditoria inicial):
+- Backend CI não executava `docker build` em PR.
+- Frontend CI não construía imagem Docker.
+- `compose.yaml` não aparecia nos filtros dos workflows.
+- Mudanças de infra podiam passar sem validação de artefato/Compose.
 
-Risco: PR pode alterar Compose, Dockerfiles ou proxy sem validar a construção/semântica do artefato correspondente; alterações isoladas em `compose.yaml` podem não iniciar nenhum workflow relevante.
+Correção implementada:
+- Adicionado `.github/workflows/infra-ci.yml` (PR/push `main` + `workflow_dispatch` seguro) com: actionlint (digest fixado), validação de formato de referência de imagem (`scripts/validate-backend-image-ref.*`), Docker build Backend e Frontend sem push, e `docker compose config --quiet` para base e full-stack com placeholders seguros.
+- Path filters cobrem `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.env.example`, `scripts/**`, `.github/workflows/**`.
+- Backend CI e Frontend CI receberam paths adicionais para `compose.yaml`/`compose.fullstack.yaml`.
 
-Recomendação para Fase 4:
-- Criar validação explícita de Docker build para Backend e Frontend em PR, sem publicar imagens.
-- Validar Compose com `docker compose config` usando valores fictícios/placeholders seguros e sem exigir credenciais reais.
-- Garantir que mudanças em `compose.yaml`, Dockerfiles, `.dockerignore`, scripts de infraestrutura, proxy e workflows acionem os checks corretos.
-- Não depender apenas de filtros de paths estreitos; revisar também o comportamento quando workflows são ignorados para que PR não fique sem checks relevantes.
+Pendências externas / não comprovadas:
+- Execução real da Infra CI no GitHub Actions para o SHA atual (run anterior `46028108868` falhou por SHA inválido do Buildx; correção aplicada nesta rodada, aguardando nova execução).
+- Configuração de checks obrigatórios/branch protection no GitHub.
 
 ### AUD-INF-03 — Referência a documento Vercel/Render não foi confirmada
 
@@ -118,7 +124,8 @@ Recomendação para Fase 1:
 
 ### AUD-INF-07 — Compose atual depende de arquivo local obrigatório e usa tag mutável
 
-**Severidade: Média**
+**Severidade original: Média**  
+**Status atual: Parcialmente endereçado em código/doc (Fase 3/4, esta branch).** Compose não usa mais `:main`; exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (sem fallback), com validação por `scripts/validate-backend-image-ref.*`. O pré-requisito de `backend/.env` permanece e está documentado. Healthcheck/readiness já estavam presentes no compose.
 
 Evidência:
 - `compose.yaml` usa `ghcr.io/isaquecarlos28/compasso-backend:main`.
@@ -137,7 +144,8 @@ Recomendação para Fase 3:
 
 ### AUD-INF-08 — Docker build atual não valida testes; isso precisa ser separado claramente
 
-**Severidade: Média**
+**Severidade original: Média**  
+**Status atual: Endereçado (Fase 4).** Backend CI continua executando `mvn verify` completo; Infra CI constrói imagens Docker backend/frontend em PR/push sem publicar; `backend/Dockerfile` mantém `-DskipTests` no empacotamento (decisão documentada).
 
 Evidência:
 - `backend/Dockerfile` usa `-DskipTests` nas etapas de dependências e empacotamento.
@@ -152,7 +160,8 @@ Recomendação:
 
 ### AUD-INF-09 — Estratégia de imagem Frontend precisa ser proporcional à Vercel
 
-**Severidade: Baixa/Média**
+**Severidade original: Baixa/Média**  
+**Status atual: Alinhado (Fase 4).** Infra CI valida build Docker do Frontend sem push; nenhuma publicação de imagem Frontend no GHCR. Deploy Vercel permanece fora de escopo.
 
 Evidência:
 - A hospedagem planejada para o Frontend é Vercel, cujo fluxo natural é build do repositório e publicação de artefatos estáticos.
@@ -175,27 +184,37 @@ Recomendação:
 - O cliente HTTP usa base relativa `/api/v1` por padrão, envia cookies com `credentials: include`, lê o cookie CSRF e trata downloads via `Content-Disposition`.
 - O plano não autoriza criar serviços, publicar aplicação ou executar migrations em banco compartilhado.
 
-## 4. Correções documentais realizadas nesta branch
+## 4. Correções realizadas nesta branch (atualização)
 
-- Corrigida a referência à integração Vercel/Render: o caminho citado não foi confirmado como arquivo existente.
-- Registrado o bypass do gate no `workflow_dispatch` do Backend CD.
-- Registradas as lacunas de filtros de paths e de validação de Docker build em PR.
-- Incluídas as credenciais `FLYWAY_USERNAME` / `FLYWAY_PASSWORD` na matriz Fase 5.
-- Acrescentadas exigências de teste para `Origin`, cookies, CSRF, forwarded headers e downloads no proxy.
+### Corrigidas em código/workflows
+- **AUD-INF-01:** `backend-cd.yml` sem `workflow_dispatch`; publicação somente após Backend CI verde para o mesmo SHA (`workflow_run`), checkout de `head_sha`, tag `sha-<commit>` e digest no summary; sem tag mutável `:main`.
+- **AUD-INF-02:** `infra-ci.yml` adicionada com actionlint, validação de ref de imagem, Docker build backend/frontend sem push e compose config base/fullstack com placeholders; path filters ampliados.
+- **Correção PR #65 (Buildx SHA):** `docker/setup-buildx-action` atualizado de `e468171a9de216ec0890500328b0a0e1d4f1ba35b` (inválido) para `e468171a9de216ec08956ac3ada2f0791b6bd435` (v3.11.1, tag oficial verificada) nos 3 usos (infra-ci backend, infra-ci frontend, backend-cd).
 
-Essas correções são documentais. Não alteram os workflows, Dockerfiles, Compose, código Backend/Frontend ou configuração de provedores.
+### Corrigidas apenas documentalmente
+- Referência Vercel/Render não confirmada marcada como pendente (AUD-INF-03).
+- Matriz Fase 5 inclui `FLYWAY_USERNAME`/`FLYWAY_PASSWORD`.
+- Exigências de teste de proxy/cookies/CSRF/forwarded headers/downloads registradas (AUD-INF-04).
+- Terminologia tag rastreável vs digest imutável alinhada; docs de CI/CD/Compose atualizadas.
 
-## 5. Gate para iniciar implementação
+### Pendências dependentes de configuração externa
+- Proteção da branch `main`, required checks e regras de aprovação no GitHub.
+- Política de imutabilidade/proteção/retenção de tags no GHCR e permissões do pacote.
+- Validação real de pull/execução por digest publicado no GHCR.
 
-Antes de considerar a Fase 1 concluída:
-1. Atualizar `IMPLEMENTATION-STATUS.md` para o SHA atual da `main` e registrar a PR #64 com escopo correto.
-2. Revisar a correção de documentação do plano e confirmar o limite explícito sem deploy.
-3. Decidir se o `workflow_dispatch` do Backend CD será removido ou corrigido na Fase 4; não é necessário alterar isso antes da fase de CI/CD, mas não pode permanecer descrito como gate seguro.
-4. Manter a arquitetura de proxy como decisão pendente até haver teste integrado de sessão/CSRF/download.
-5. Obter CI aplicável verde e revisão humana antes de merge da documentação.
+### Validações ainda não realizadas/comprovadas
+- Execução bem-sucedida da Infra CI no GitHub Actions para o SHA com correção do Buildx.
+- Execução real do Backend CD em `workflow_run` pós-merge em `main`.
+- Smoke/runtime integrado completo com proxy hospedado real.
+
+## 5. Gate / status para revisão
+
+- **AUD-INF-01 e AUD-INF-02:** corrigidos em código/workflows nesta branch; aguardam evidência de execução verde no GitHub Actions.
+- **AUD-INF-03 (doc Vercel/Render):** permanece pendente de artefato/decisão consolidada.
+- **AUD-INF-04 (proxy/sessão/CSRF/CORS):** permanece dependente de validação integrada.
+- **AUD-INF-07 (Compose tag mutável):** superado pelo modelo atual com `BACKEND_IMAGE_DIGEST` obrigatório e sem fallback `:main`; rastreabilidade por `sha-<commit>` e digest.
+- **Proteção de branch/required checks GHCR:** pendência externa, não comprovada por código.
 
 ## 6. Conclusão
 
-O plano é uma boa base de execução, mas a auditoria não recomenda tratá-lo como “aprovado sem ressalvas”. Os riscos mais importantes são o bypass de CI no disparo manual do CD, a falta de validação de Docker/Compose em PR e a necessidade de provar o comportamento de sessão/CSRF/CORS através do proxy.
-
-Com as correções acima e a atualização do documento de status, a Fase 1 poderá ser encerrada. As Fases 2–5 podem então avançar em branches/worktrees de implementação dedicadas, sem deploy hospedado.
+A implementação das Fases 1–4 avançou substancialmente e os dois achados de alta severidade originais (AUD-INF-01, AUD-INF-02) foram corrigidos no repositório. A correção do SHA do Buildx remove a causa conhecida da falha da Infra CI run `46028108868`, mas **a aprovação da correção depende de nova execução bem-sucedida no GitHub Actions**. Não declarar Fases 1–5 totalmente validadas enquanto houver validações externas/real-GHA pendentes.
