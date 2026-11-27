@@ -2,7 +2,7 @@
 
 > **Status:** planejamento aprovado para detalhamento; implementação ainda não iniciada.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
-> **Branch documental:** `docs/frontend-frente-b-development-plan`  
+> **Branch única de implementação:** `feature/frontend-frente-b`  
 > **Base da auditoria:** `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (`main`, 2026-11-26)  
 > **Escopo desta etapa:** conclusão da Frente B no Frontend (Gate 1). A integração operacional com o Backend real pertence ao Gate 2.
 
@@ -18,8 +18,10 @@ Princípios obrigatórios:
 - Mocks e fixtures devem reproduzir contratos reais; não podem simular sucesso de operações que não ocorreram.
 - Não implementar agregações, endpoints ou comportamentos inexistentes no contrato.
 - Não iniciar Docker nem depender do Backend real durante o Gate 1.
-- Implementação incremental: uma fatia por vez, com QA antes de avançar.
-- Não fazer merge, abrir PR ou alterar a `main` sem autorização explícita.
+- Implementação incremental: uma fatia por vez, com QA obrigatório antes de avançar.
+- A IA local deve parar ao concluir cada etapa B1–B5 e aguardar aprovação explícita do QA pelo usuário antes de iniciar a etapa seguinte. Correções da etapa reprovada permanecem na mesma etapa; é proibido avançar enquanto houver reprovação ou pendência bloqueante.
+- Não alterar a `main` nem fazer merge sem autorização explícita.
+- A IA local está autorizada a abrir um único PR final da branch `feature/frontend-frente-b` para `main` somente após B1–B5, QAs intermediários aprovados, regressão final, revisão do diff e CI concluídos. Não abrir PR antecipadamente.
 
 ## 2. Baseline da auditoria
 
@@ -349,7 +351,7 @@ Antes de implementar cada etapa:
 2. Confirmar SHA atual de `origin/main`;
 3. Verificar `git status`, branches e worktrees;
 4. Preservar alterações locais e arquivos não rastreados;
-5. Criar worktree exclusiva e branch de implementação a partir da `origin/main` atual;
+5. Criar uma worktree exclusiva para a branch `feature/frontend-frente-b`, baseada na branch documental consolidada que contém este plano e as duas auditorias da Lise; preservar a worktree principal em `main`;
 6. Registrar baseline de testes antes de alterações.
 
 Restrições:
@@ -374,15 +376,15 @@ Após cada fatia, apresentar:
 
 1. Confirmar estado local, fetch, SHA e baseline;
 2. Implementar B1;
-3. Executar QA adversarial B1 e corrigir;
+3. Parar e aguardar aprovação explícita do QA adversarial B1; corrigir e repetir QA se reprovado;
 4. Implementar B2;
-5. Executar QA B2 e corrigir;
+5. Parar e aguardar aprovação explícita do QA B2; corrigir e repetir QA se reprovado;
 6. Implementar B3;
-7. Executar QA B3 e corrigir;
+7. Parar e aguardar aprovação explícita do QA B3; corrigir e repetir QA se reprovado;
 8. Implementar B4, mantendo P28 bloqueada;
-9. Executar QA B4 e corrigir;
+9. Parar e aguardar aprovação explícita do QA B4; corrigir e repetir QA se reprovado;
 10. Implementar B5;
-11. Executar regressão abrangente;
+11. Executar regressão abrangente e aguardar QA final do usuário;
 12. Revisar diff, documentação, CI e apresentar relatório final do Gate 1.
 
 Não começar a fatia seguinte enquanto a anterior não tiver relatório de QA e pendências explicitadas.
