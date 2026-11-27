@@ -1,100 +1,271 @@
-# Docker, entrega contínua e deploy — Compasso
+# Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
 
-**Status:** Docker Backend 3.2 e publicação GHCR integrados e validados; Compose inicial para Backend + Supabase externo adicionado nesta etapa, com validação operacional local pendente. Frontend no Compose e deploy hospedado permanecem pendentes.
-**Decisão vigente (SDA-010):** a primeira implantação hospedada do Backend pode ocorrer assim que estiver implementado, testado e preparado, independentemente da conclusão do Frontend. A apresentação final exige o sistema integrado implantado e validado.
+**Status:** planejamento operacional aprovado; execução limitada às Fases 1–5.  
+**Data de referência:** 26/11/2026.  
+**Branch de planejamento:** `docs/infrastructure-preparation-phases-1-5`.  
+**Base auditada:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).  
+**Limite explícito:** esta iniciativa prepara código, artefatos, pipelines e configuração para futura hospedagem. **Não inclui criar/ativar serviços hospedados, publicar a aplicação, executar migrations em banco compartilhado nem realizar deploy.** Qualquer deploy dependerá de autorização explícita posterior.
 
-## Objetivo
+## 1. Objetivo e contexto
 
-Preparar uma forma reproduzível de construir, testar, empacotar e entregar o Compasso. A primeira implantação hospedada do Backend poderá apoiar testes e integração antes da conclusão do Frontend; isso não define a infraestrutura permanente nem elimina a validação integrada exigida para a apresentação final.
+Adiantar a infraestrutura em paralelo à integração da Frente B (Alunos e Financeiro), para que, após a conclusão funcional e as correções do Frontend, reste principalmente a validação integrada e a decisão de publicar.
 
-## Docker
+A infraestrutura deve continuar simples e proporcional ao MVP acadêmico. Não introduzir Kubernetes, múltiplas instâncias, banco local obrigatório, ferramentas pagas adicionais ou camadas de abstração sem necessidade comprovada.
 
-### Entregue — Backend 3.2 (PR #50)
+### Topologia-alvo planejada
 
-- Dockerfile multi-stage do Backend e `.dockerignore` integrados à `main`.
-- Build da imagem e execução local do container validados; inicialização Spring Boot, conexão PostgreSQL e endpoints Actuator health/liveness/readiness confirmados UP.
-- Instruções de build, execução, variáveis, logs, health checks, limpeza e limitações registradas em [backend/README.md](../../backend/README.md).
-- A imagem não inclui `.env`, credenciais, tokens, chaves nem arquivos de ambiente criptografados.
-- A imagem publicada no GHCR também foi baixada e executada localmente com sucesso, usando as variáveis do ambiente de desenvolvimento.
+| Camada | Tecnologia/provedor | Papel |
+|---|---|---|
+| Frontend hospedado | Vercel | Distribuir a aplicação React/Vite |
+| Backend hospedado | Render | Executar a API Spring Boot a partir de imagem Docker |
+| Banco de dados | Supabase PostgreSQL | Persistência externa, separada por ambiente |
+| Imagem Backend | GitHub Container Registry (GHCR) | Armazenar imagens identificadas por SHA |
+| CI/CD | GitHub Actions + integração Git da Vercel, se adotada | Validar código e preparar/publicar artefatos conforme gates aprovados |
 
-### Compose inicial — Backend + Supabase externo
+A topologia é uma decisão de planejamento, não uma declaração de que serviços Render/Vercel já foram criados ou configurados.
 
-O arquivo `compose.yaml`, na raiz do repositório, inicia somente o Backend a partir da imagem publicada `ghcr.io/isaquecarlos28/compasso-backend:main`.
+### Princípios obrigatórios
 
-- O arquivo `backend/.env` é carregado em tempo de execução pelo Compose; ele precisa existir localmente e não pode ser versionado.
-- O banco continua externo (Supabase de desenvolvimento), configurado por `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
-- A porta local `8080` é publicada para a porta `8080` do container.
-- `FLYWAY_ENABLED=false` é imposto pelo Compose. Não há serviço de migration, banco local, volume ou dependência de inicialização.
-- O pacote GHCR exige autenticação no ambiente validado; faça `docker login ghcr.io` com um token que tenha `read:packages` antes do pull.
-- A tag `:main` é mutável. Execute `docker compose pull backend` para atualizar a imagem antes de recriar o container.
+1. **Sem deploy nesta iniciativa:** nenhuma publicação de aplicação em Render/Vercel e nenhuma alteração de infraestrutura hospedada.
+2. **Sem impacto na Frente B:** mudanças de infraestrutura em branch/worktree dedicada; coordenar alterações que toquem configuração compartilhada do Frontend.
+3. **Reprodutibilidade:** builds baseados em lockfiles e imagens identificadas por commit sempre que possível.
+4. **Segredos fora do Git e das imagens:** nunca inserir credenciais em Docker build args, variáveis `VITE_*`, logs ou arquivos versionados.
+5. **Migrations sob controle humano:** Flyway desabilitado por padrão; nenhuma migration em Supabase compartilhado sem revisão e autorização explícita.
+6. **Não presumir produção:** ambientes de desenvolvimento, validação e eventual hospedagem devem ter credenciais e bancos separados.
+7. **Evidência por SHA:** registrar comandos, resultados, imagens/digests, workflows e PRs usados para declarar cada etapa concluída.
 
-Esta configuração inicial ainda precisa ser executada e validada localmente com `docker compose`. O Frontend será adicionado em etapa posterior, quando sua imagem/Dockerfile e a integração entre os serviços estiverem prontas. PostgreSQL local permanece uma alternativa futura, não parte deste Compose.
+## 2. Auditoria do estado inicial
 
-### Fora do escopo atual / ainda pendente
+A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`. O estado observado é:
 
-- Avaliar automação de migrations em contêiner; Flyway permanece desabilitado por padrão e não deve ser executado contra banco compartilhado sem autorização.
-- Conteinerizar e adicionar o Frontend quando a implementação e a configuração de comunicação estiverem prontas.
-- Adicionar PostgreSQL local ao Compose somente se houver necessidade concreta, com volume persistente, healthcheck e configuração própria.
-- Manter alternativas documentadas para execução local sem Docker quando viáveis; Docker é necessário para Testcontainers e para executar a imagem.
+### 2.1 Entregas existentes
 
-## CD — publicação de imagem Backend (GHCR)
+| Área | Estado observado | Evidência / limite |
+|---|---|---|
+| Docker Backend | Implementado e integrado | PR #50; `backend/Dockerfile` multi-stage, runtime Java 21 JRE, usuário não-root e `.dockerignore`. Build e execução local foram validados. |
+| Imagem Backend no GHCR | Implementada | PR #52; `.github/workflows/backend-cd.yml` publica `ghcr.io/isaquecarlos28/compasso-backend` com tag imutável `sha-<commit>` e alias mutável `:main`, após Backend CI bem-sucedida em push para `main`. |
+| Docker Compose inicial | Implementado e validado localmente | PR #54; `compose.yaml` executa somente Backend e usa Supabase externo por `backend/.env`. Não contém Frontend, banco local, volumes ou serviço de migrations. |
+| Preparação Backend para Render | Integrada | PR #64 / commit-base desta auditoria; propriedades configuráveis de cookies `Secure`/ `SameSite`, forwarded headers, graceful shutdown e testes HTTP reais de cookies. Isso não configura um serviço Render. |
+| Frontend CI | Implementada | `.github/workflows/frontend-ci.yml` executa npm ci, typecheck, lint, Vitest, build e Playwright E2E. |
+| Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
+| Integração Vercel → Render | Apenas documentada | `docs/development/VERCEL-RENDER-INTEGRATION.md` descreve requisitos de proxy same-origin; não há `vercel.json`, projeto Vercel ou rewrite implementado. |
+| Docker Frontend | Pendente | Não foi identificado Dockerfile de produção para o Frontend. |
+| Compose full-stack | Pendente | O Compose atual não inclui o Frontend nem proxy local. |
+| CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
+| Deploy hospedado | Fora do escopo desta iniciativa | Não realizar nesta branch/plano. |
 
-O workflow `.github/workflows/backend-cd.yml` implementa a primeira etapa da CD e está integrado à `main` pela PR #52:
+### 2.2 Observações e riscos identificados
 
-- **Registry:** GitHub Container Registry (GHCR).
-- **Imagem:** `ghcr.io/isaquecarlos28/compasso-backend`.
-- **Gatilho automático:** conclusão bem-sucedida do Backend CI em um push na `main`. A CD usa o SHA exato do push validado.
-- **Gatilho manual:** `workflow_dispatch` na branch `main`, para publicar novamente uma versão validada.
-- **Tags:** `sha-<commit>` identifica imutavelmente o código publicado; `:main` é um alias mutável para a publicação mais recente.
-- **Autenticação:** `GITHUB_TOKEN` com `packages: write`, sem PAT adicional no workflow.
-- **Build:** Dockerfile existente em `backend/Dockerfile`, Buildx e cache do GitHub Actions.
-- **Segurança:** actions externas fixadas em SHAs; nenhuma credencial de aplicação é inserida na imagem.
+- A documentação existente `docs/development/CI-SETUP.md` estava desatualizada em relação às PRs #52 e #54: ainda declarava CD não implementada e Compose pendente. Deve ser alinhada ao estado real.
+- O `compose.yaml` atual usa a tag mutável `:main`. Para validações reproduzíveis, avaliar parâmetro de imagem/tag imutável sem quebrar o uso local atual.
+- O workflow Backend CD depende de conclusão bem-sucedida do Backend CI em push para `main`; o gatilho manual também é restrito à branch `main`. Preservar esse gate e revisar a associação exata entre SHA validado e SHA publicado.
+- A configuração de cookies/forwarded headers da PR #64 é preparatória. Os valores finais dependem de como Vercel encaminhará as chamadas e de quais origens serão efetivamente usadas.
+- Sessões e limitadores do Backend são mantidos em memória. O MVP deve permanecer em uma única instância até existir uma decisão arquitetural e suporte para estado compartilhado.
+- O projeto Supabase de desenvolvimento não deve ser reutilizado como banco de produção/hospedagem.
+- O Backend tem pendências de validação funcional/E2E registradas nos relatórios de auditoria. Preparar infraestrutura não equivale a aprovar a prontidão funcional para publicação.
 
-### Primeira publicação — validada
+## 3. Fases e sequência de execução
 
-- PR #52 integrada à `main`; commit de merge: `319baee7b7525454d761d00ca34de1f7f43234f8`.
-- Backend CI e Frontend CI executados após o merge, ambos com conclusão bem-sucedida.
-- Primeira execução automática do Backend CD: [run 45728149856](https://github.com/IsaqueCarlos28/Compasso/actions/runs/45728149856), concluída com sucesso.
-- Jobs de checkout, configuração do Buildx, autenticação no GHCR e build/publicação da imagem concluídos com sucesso.
-- Download da tag `:main` confirmado em máquina local com `docker pull`; digest recebido: `sha256:b18b6629bd77afaf1c640b69a48e358a8fbce01ce6ce7852a6cada29baaad16c`.
-- Execução local do container criado a partir da imagem publicada validada pelo usuário.
+As fases abaixo são o escopo autorizado desta iniciativa. A conclusão de uma fase exige evidência e revisão antes de avançar.
 
-O pacote exige autenticação para o pull no teste realizado; portanto, clientes devem usar credenciais GHCR com permissão `read:packages`. Não presumir acesso anônimo/público. A visibilidade e as permissões do pacote devem ser administradas nas configurações do GHCR, sem torná-lo público sem decisão explícita.
+### Fase 1 — Auditoria e consolidação
 
-Essa etapa apenas constrói e publica a imagem. Não faz deploy, não altera infraestrutura, não executa migrations e não acessa o Supabase de desenvolvimento.
+**Objetivo:** manter uma fonte de verdade atualizada sobre o que já existe e o que falta.
 
-### Próximas etapas de CD ainda pendentes
+Atividades:
+- Conferir `origin/main`, PRs recentes, SHAs e workflows antes de iniciar cada etapa.
+- Revisar Dockerfile, `.dockerignore`, Compose, GHCR, CI/CD e documentação.
+- Confirmar que exemplos/configurações não incluem segredos.
+- Alinhar `README.md`, `docs/development/CI-SETUP.md`, `docs/development/IMPLEMENTATION-STATUS.md` e este plano quando houver divergência material.
+- Registrar decisões em aberto e dependências da Frente B.
 
-- Validar localmente a configuração inicial do Docker Compose.
-- Definir provedor e ambiente de hospedagem, variáveis/secrets, topologia e estratégia de deploy.
-- Implementar deploy em ambiente não produtivo, caso adotado, com health checks e smoke tests.
-- Projetar publicação em produção como etapa manual protegida por aprovação explícita.
-- Documentar rollback e política de retenção/limpeza de imagens.
+Critérios de aceite:
+- Estado descrito corresponde ao código e workflows integrados na `main`.
+- Cada entrega declarada como concluída possui PR/commit e validação rastreável.
+- Pendências e limites não são descritos como implementados.
 
-## Política de deploy
+### Fase 2 — Docker de produção do Frontend
 
-A **primeira implantação hospedada do Backend** pode ocorrer assim que o Backend estiver implementado, testado e preparado, sem aguardar a conclusão do Frontend. Ela pode ser temporária/migrável e serve a testes, integração, validação e apresentação. Exige configuração segura de secrets/variáveis, banco/migrations revisados, artefato validado e aprovação explícita.
+**Objetivo:** construir e executar localmente uma imagem de produção do Frontend, sem alterar a forma hospedada de distribuição.
 
-A **apresentação final** exige Backend e Frontend integrados, implantados e validados como sistema completo. Nessa etapa, verificar health/readiness, smoke tests e fluxos críticos; registrar a versão implantada e o procedimento de rollback.
+Atividades previstas:
+- Inspecionar rotas, fallback SPA, assets, build Vite e comportamento do cliente HTTP antes de escolher servidor estático.
+- Criar Dockerfile multi-stage compatível com Node.js 22.23.5 / npm 10.x, instalando dependências com `npm ci` e gerando build de produção.
+- Escolher e configurar servidor HTTP estático leve, com fallback de rotas SPA, headers de segurança coerentes e execução não-root quando suportado.
+- Criar `.dockerignore` do Frontend; excluir `node_modules`, artefatos, arquivos locais e ambientes/segredos.
+- Definir claramente que variáveis `VITE_*` são incorporadas ao bundle no build e são públicas. Nenhum segredo pode ser exposto nelas.
+- Preservar a base relativa `/api/v1` para permitir proxy same-origin; não fixar URL de produção antes da decisão final de hospedagem.
+- Validar build, inicialização, rotas profundas, refresh, assets, comportamento HTTP e ausência de arquivos/segredos indevidos na imagem.
 
-## Decisões ainda abertas
+Critérios de aceite:
+- Build Docker reproduzível a partir da raiz com contexto documentado.
+- Container inicia e serve corretamente as rotas do Frontend.
+- Refresh em rotas SPA não retorna 404 indevido.
+- Imagem executa com usuário não-root, quando tecnicamente suportado pelo servidor escolhido.
+- Nenhum segredo é copiado para imagem ou bundle.
+- Evidência de tamanho, logs, healthcheck/endpoint de disponibilidade e comandos de limpeza documentada.
 
-- Provedor de hospedagem e topologia final de frontend, backend e banco.
-- Se será necessário ambiente de homologação separado.
-- Manutenção das permissões/visibilidade do pacote GHCR; o pull autenticado foi validado.
-- Estratégia de backup/rollback adequada ao ambiente selecionado.
+**Não faz parte desta fase:** publicar imagem Frontend no GHCR ou fazer deploy Vercel.
 
-## Critérios de conclusão
+### Fase 3 — Docker Compose full-stack local
 
-- Build da imagem Docker do Backend reproduzível e validado (concluído na entrega 3.2).
-- Execução local da imagem do Backend documentada e validada (concluído na entrega 3.2).
-- Pipeline de publicação GHCR implementado e protegido por Backend CI verde (concluído pela PR #52).
-- Primeira publicação real no GHCR concluída com sucesso e registrada (concluído; run 45728149856).
-- Tags por commit e `:main` publicadas; pull da tag `:main` e execução local da imagem publicada validados.
-- Compose inicial para Backend + Supabase externo documentado; execução local ainda precisa ser validada.
-- Se necessário, adicionar Frontend e/ou PostgreSQL local em etapas posteriores, com testes próprios.
-- Nenhum segredo embutido nas imagens.
-- A primeira implantação hospedada do Backend é feita com autorização explícita e não depende do Frontend.
-- A apresentação final ocorre com o sistema integrado implantado e validado.
-- Publicações de produção permanecem protegidas por aprovação/acionamento manual.
-- Procedimento de publicação, health checks, smoke tests e rollback documentado.
+**Objetivo:** permitir executar Frontend e Backend juntos localmente, mantendo Supabase como banco externo.
+
+Topologia local prevista:
+
+- Serviço Frontend com imagem/build local da Fase 2.
+- Serviço Backend usando imagem GHCR já publicada ou build local controlado, conforme decisão documentada.
+- Proxy/reverse proxy local para expor uma origem única e encaminhar `/api/*` ao Backend, se essa for a estratégia confirmada após validar a integração.
+- Supabase externo configurado por arquivo local não versionado.
+- Sem serviço PostgreSQL local obrigatório e sem serviço de migrations automático.
+
+Atividades:
+- Evoluir o `compose.yaml` sem quebrar o fluxo Backend-only já validado.
+- Configurar rede interna e nomes de serviço; não expor portas internas desnecessariamente.
+- Configurar healthchecks e dependências somente quando o endpoint/semântica forem confirmados.
+- Definir como selecionar tag imutável do Backend e como atualizar imagens.
+- Documentar arquivos `.env` necessários, placeholders e validação de configuração.
+- Manter `FLYWAY_ENABLED=false` por padrão.
+- Validar inicialização, comunicação Frontend → proxy → Backend, sessão, CSRF, downloads e erros HTTP usando ambiente de teste autorizado.
+- Garantir que `docker compose down` não apague dados externos; não criar volumes de banco sem decisão.
+
+Critérios de aceite:
+- Stack local sobe e encerra de forma previsível.
+- Frontend consegue alcançar Backend pelo caminho documentado.
+- Healthchecks refletem disponibilidade real, sem mascarar falhas.
+- Backend mantém acesso ao Supabase externo sem expor credenciais.
+- Migrations não são executadas automaticamente.
+- Fluxo Backend-only anterior continua documentado ou possui migração explícita e testada.
+
+### Fase 4 — Consolidação de CI/CD e artefatos
+
+**Objetivo:** deixar os pipelines coerentes, rastreáveis e prontos para uma futura publicação, sem disparar deploy hospedado.
+
+Estado existente a preservar:
+- Backend CI executa lint OpenAPI e `./mvnw verify` com PostgreSQL efêmero.
+- Frontend CI executa `npm ci`, typecheck, lint, testes, build e Playwright.
+- Backend CD publica no GHCR somente após Backend CI bem-sucedida em push para `main`, identificando a imagem pelo SHA e mantendo `:main` como alias.
+
+Atividades:
+- Revisar filtros `paths` dos workflows para que mudanças em Dockerfiles, Compose, configuração de proxy, scripts e workflows acionem as validações pertinentes.
+- Garantir que mudanças de infraestrutura não fiquem sem validação apenas porque os filtros atuais não as incluem.
+- Avaliar build de imagem Frontend em CI como validação de artefato. Publicação GHCR da imagem Frontend é decisão separada e só deve ser adotada se houver consumidor real para ela.
+- Preservar permissões mínimas, Actions fixadas em SHA, concorrência adequada e ausência de `pull_request_target` para executar código não confiável.
+- Manter o vínculo entre commit validado e artefato produzido; não publicar artefato de SHA diferente do validado.
+- Definir política de tags, retenção, rastreabilidade e tratamento de falhas.
+- Documentar o modelo de integração Git da Vercel como alternativa nativa futura, sem conectar projeto nem autorizar publicação nesta fase.
+- Se for necessário workflow manual futuro, documentar gates e aprovação; não criar gatilho que faça deploy automaticamente.
+
+Critérios de aceite:
+- CI executa as validações correspondentes às mudanças de infraestrutura.
+- Build de imagens relevantes é reproduzível e validado.
+- Artefatos são rastreáveis por SHA.
+- Nenhuma pipeline desta fase publica aplicação em Render/Vercel.
+- CD Backend existente permanece protegida pelo CI e sem credenciais de aplicação no build.
+
+### Fase 5 — Preparação de configuração Render + Vercel + Supabase
+
+**Objetivo:** deixar inventariadas e documentadas as configurações necessárias para futura hospedagem, sem provisionar ou publicar serviços.
+
+#### Backend / Render
+
+Preparar matriz de variáveis e origem dos valores:
+
+| Variável | Preparação esperada | Observação |
+|---|---|---|
+| `DB_URL` | Secret/configuração privada do ambiente | URL JDBC do banco do ambiente de hospedagem; não reutilizar automaticamente Supabase Dev. |
+| `DB_USERNAME` / `DB_PASSWORD` | Secrets | Usuário de runtime com privilégios mínimos; não usar credencial administrativa. |
+| `EMAIL_PROVIDER` | Configuração | `noop` apenas em testes; envio real exige provedor aprovado e configuração válida. |
+| `EMAIL_FROM` / `RESEND_API_KEY` | Remetente e secret, se Resend for adotado | Entrega real depende de domínio/remetente verificados e credenciais. |
+| `APP_PUBLIC_URL` | Origem pública HTTPS do Frontend | Usada em links enviados por e-mail; preencher somente quando a origem estiver definida. |
+| `CORS_ALLOWED_ORIGINS` | Lista explícita de origens canônicas | Com proxy same-origin pode não ser necessário CORS do navegador para o fluxo normal; não usar wildcard com credenciais. |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`, sujeito à validação do proxy | Preparação já introduzida pela PR #64. |
+| `SESSION_COOKIE_SECURE` | `true` em HTTPS | Preparação já introduzida pela PR #64. |
+| `SESSION_COOKIE_SAME_SITE` | `lax` como hipótese para same-origin | Confirmar com proxy real e testes; não adotar `None` sem necessidade. |
+| `FLYWAY_ENABLED` | `false` por padrão | Migrations seguem procedimento separado, revisado e autorizado. |
+| `PORT` | Fornecida pela plataforma | Não fixar porta pública; aplicação já lê `PORT`. |
+
+Também preparar:
+- Serviço Render baseado na imagem GHCR e método de autenticação de registry, se o pacote permanecer privado.
+- Política de instância única enquanto sessão/limitadores forem em memória.
+- Health endpoint de referência: `/actuator/health` e readiness conforme suporte da plataforma.
+- Comportamento de graceful shutdown e timeout de 30s, já preparado no Backend.
+- Política de logs sem dados pessoais, tokens ou segredos.
+
+#### Frontend / Vercel
+
+Preparar:
+- Root Directory: `frontend`.
+- Build command: `npm run build` (confirmar compatibilidade com build configurado no projeto).
+- Output Directory: `dist`.
+- Node.js: linha 22, versão recomendada registrada em `frontend/.nvmrc`.
+- `VITE_API_BASE_URL=/api/v1` para a estratégia same-origin; variável pública, nunca segredo.
+- Rewrite/proxy futuro de `/api/:path*` para o serviço Render, preservando métodos, query, body, cookies, `Set-Cookie`, `X-XSRF-TOKEN`, status e headers relevantes.
+- Sem cache indevido de respostas autenticadas/API.
+- Headers de segurança e CSP em modo Report-Only inicialmente, após inventário real de recursos; não aplicar política bloqueante sem teste.
+- Não comprar domínio próprio para o MVP; usar origens fornecidas pelos provedores inicialmente.
+
+#### Supabase
+
+- Definir banco/projeto separado para hospedagem, sem assumir que o projeto Dev será promovido.
+- Inventariar versão/schema e estado de migrations antes de qualquer futura aplicação.
+- Definir credenciais de runtime com privilégio mínimo e credenciais de migration separadas.
+- Não executar SQL, migrations, alterações de schema, backup/restore ou operações destrutivas nesta iniciativa.
+
+#### Critérios de aceite da Fase 5
+
+- Matriz de variáveis, secrets, origem, responsável e ambiente documentada sem valores secretos.
+- Topologia e fluxo de proxy descritos com limites e riscos.
+- Configurações de Render/Vercel preparadas em documentação e arquivos versionáveis apenas quando não causarem provisionamento/publicação.
+- Estratégia de sessão, CSRF, cookies, CORS, e-mail e migrations revisada.
+- Nenhum serviço hospedado criado/ativado e nenhum deploy executado.
+
+## 4. Dependências e coordenação com a Frente B
+
+A Frente B segue seu próprio plano e branch. A infraestrutura não deve bloquear sua implementação local.
+
+Pontos de coordenação:
+- A variável `VITE_API_BASE_URL` e o caminho relativo `/api/v1` são compartilhados; evitar alterações concorrentes no cliente HTTP.
+- A estratégia de proxy depende do comportamento final do cliente HTTP, cookies, CSRF e downloads; validar com fluxos reais quando a Frente B estiver integrada.
+- Dockerfile/Compose podem ser desenvolvidos sem aguardar todas as telas, mas a validação full-stack final dependerá de rotas e fluxos existentes.
+- Alterações de API/contrato ou CORS devem ser tratadas com o Backend e refletidas no OpenAPI/testes quando aplicável.
+- Não usar mocks como evidência de conectividade real entre serviços; distinguir testes locais isolados, integração com Backend e deploy hospedado.
+
+## 5. Fora do escopo — Fase 6 ou iniciativa posterior
+
+Os itens abaixo **não estão autorizados nesta iniciativa**:
+
+- Criar/conectar projetos Render ou Vercel.
+- Publicar ou atualizar serviços hospedados.
+- Fazer deploy de Backend, Frontend ou sistema integrado.
+- Configurar domínio/DNS próprio ou comprar domínio.
+- Aplicar migrations ou alterar banco Supabase compartilhado.
+- Executar smoke tests em ambiente hospedado.
+- Realizar validação operacional de e-mail com credenciais reais.
+- Configurar backup/restore ou executar rollback em ambiente remoto.
+- Declarar prontidão de produção ou apresentação final.
+
+Uma etapa futura deverá ser planejada separadamente e autorizada explicitamente. Ela deverá incluir revisão funcional/E2E, segurança, secrets, banco/migrations, deploy, smoke tests, observabilidade e rollback.
+
+## 6. Governança de Git e QA
+
+- Antes de cada etapa: atualizar referências remotas e conferir `origin/main`; não trabalhar sobre uma base presumida.
+- Usar branch/worktree dedicada para infraestrutura; não misturar commits da Frente B.
+- Não executar `reset`, `clean`, rebase, merge ou exclusão destrutiva sem autorização explícita.
+- Preservar arquivos locais não versionados e artefatos de ferramentas.
+- PR pequena por fase/entrega, com escopo e evidências explícitas.
+- Exigir CI aplicável verde e revisão humana antes do merge.
+- Revisar o diff, permissões de Actions, secrets, conteúdo de imagens, tags e documentação.
+- Não considerar documentação como prova de execução; registrar separadamente planejado, implementado e validado.
+
+## 7. Critério de encerramento desta iniciativa
+
+A iniciativa de preparação estará concluída quando as Fases 1–5 estiverem implementadas e revisadas, com:
+- Docker Frontend validado localmente.
+- Compose full-stack local validado, com Supabase externo e migrations desabilitadas.
+- CI/CD coerente, com artefatos rastreáveis e sem deploy automático não autorizado.
+- Configurações de Render/Vercel/Supabase documentadas e revisadas.
+- Documentação central e status do repositório alinhados ao estado real.
+- Nenhum deploy hospedado realizado.
+
+**Conclusão das Fases 1–5 não significa que o Compasso foi implantado, que a integração E2E funcional está aprovada ou que o sistema está pronto para produção.**
