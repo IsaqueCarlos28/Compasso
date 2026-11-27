@@ -99,4 +99,23 @@ Observações:
 
 - O build usa `npm ci` e Node 22.23.5 (Alpine). Variáveis `VITE_*` são embutidas no build e são públicas; não passar segredos.
 - `VITE_API_BASE_URL` não é definida na imagem de produção; o cliente mantém a base relativa padrão `/api/v1`.
-- Esta fase não publica imagem no GHCR, não configura proxy backend e não altera deploy/Compose full-stack.
+- Fase 2 não publica imagem no GHCR e não configura deploy hospedado.
+
+## Docker Compose full-stack (Fase 3)
+
+O modo full-stack local usa `compose.yaml` + `compose.fullstack.yaml` para expor uma única origem em `http://localhost:8080`. O Nginx do frontend serve a SPA e encaminha `/api/*` ao backend pela rede interna Docker.
+
+Comandos (raiz do repositório):
+
+```bash
+# Backend-only (preservado)
+docker compose -f compose.yaml up -d
+
+# Full-stack
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build
+
+# Encerramento
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
+```
+
+Pré-requisitos: `backend/.env` local configurado (não versionado), Docker acessível e Supabase externo disponível. `FLYWAY_ENABLED=false` é mantido pelo Compose. Sem proxy `/api/*` não há fallback SPA para API no modo full-stack; chamadas `/api/*` devem chegar ao backend ou retornar erro HTTP do proxy.

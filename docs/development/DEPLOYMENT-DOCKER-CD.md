@@ -1,6 +1,6 @@
 # Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
 
-**Status:** Fases 1 e 2 validadas tecnicamente no escopo desta branch (Fase 1 documental; Fase 2 Docker Frontend implementado, corrigido pós-auditoria QA e revalidado localmente). Nenhuma fase integrada à `main`; sem PR/merge. Execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
+**Status:** Fases 1, 2 e 3 validadas tecnicamente no escopo desta branch (Fase 1 documental; Fase 2 Docker Frontend; Fase 3 Compose full-stack local com proxy `/api/*`). Nenhuma fase integrada à `main`; sem PR/merge. Execução limitada às Fases 1–5. Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).  
 **Data de referência:** 27/11/2026.  
 **Branch de planejamento:** `docs/infrastructure-preparation-phases-1-5`.  
 **Base auditada:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).  
@@ -50,7 +50,7 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 | Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
 | Integração Vercel → Render | Decisão ainda não consolidada em artefato verificável | O caminho `docs/development/VERCEL-RENDER-INTEGRATION.md` citado inicialmente não foi localizado na branch auditada; não há `vercel.json`, projeto Vercel ou rewrite implementado. A estratégia de proxy precisa ser especificada e testada antes de ser tratada como documentada. |
 | Docker Frontend | Implementado e validado tecnicamente nesta branch (não integrado à `main`) | `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e `/healthz`. Build, container, rotas/assets/headers/usuário não-root validados; Trivy 0.69.3: 0 HIGH/CRITICAL/MEDIUM/LOW após upgrade de `libxml2`, `libexpat`, `zlib`. Sem publicação GHCR, sem PR/merge. |
-| Compose full-stack | Pendente | O Compose atual não inclui o Frontend nem proxy local. |
+| Compose full-stack | Implementado e validado tecnicamente nesta branch (não integrado à `main`) | `compose.yaml` preserva backend-only; `compose.fullstack.yaml` adiciona override full-stack com frontend perfil `fullstack`, proxy `/api/*`, rede interna, healthchecks e `FLYWAY_ENABLED=false`. Validado localmente: backend-only, full-stack, proxy, 502 sem SPA quando backend indisponível, query string/POST+CSRF encaminhados. Sem deploy/publicação. |
 | CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
 | Deploy hospedado | Fora do escopo desta iniciativa | Não realizar nesta branch/plano. |
 
@@ -162,31 +162,83 @@ Docker pós-auditoria (raiz do repositório, código validado no working tree de
 
 **Objetivo:** permitir executar Frontend e Backend juntos localmente, mantendo Supabase como banco externo.
 
-Topologia local prevista:
+**Estado:** implementada e validada tecnicamente nesta branch em 27/11/2026. Sem publicação GHCR, sem deploy, sem migrations, sem alteração no Supabase, sem alteração de CI/CD. **Não integrada à `main`; sem PR/merge.**
 
-- Serviço Frontend com imagem/build local da Fase 2.
-- Serviço Backend usando imagem GHCR já publicada ou build local controlado, conforme decisão documentada.
-- Proxy/reverse proxy local para expor uma origem única e encaminhar `/api/*` ao Backend, se essa for a estratégia confirmada após validar a integração.
-- Supabase externo configurado por arquivo local não versionado.
-- Sem serviço PostgreSQL local obrigatório e sem serviço de migrations automático.
+#### Arquitetura implementada
 
-Atividades:
-- Evoluir o `compose.yaml` sem quebrar o fluxo Backend-only já validado.
-- Configurar rede interna e nomes de serviço; não expor portas internas desnecessariamente.
-- Configurar healthchecks e dependências somente quando o endpoint/semântica forem confirmados.
-- Definir como selecionar tag imutável do Backend e como atualizar imagens.
-- Documentar arquivos `.env` necessários, placeholders e validação de configuração.
-- Manter `FLYWAY_ENABLED=false` por padrão.
-- Validar inicialização, comunicação Frontend → proxy → Backend, sessão, CSRF, downloads e erros HTTP usando ambiente de teste autorizado.
-- Garantir que `docker compose down` não apague dados externos; não criar volumes de banco sem decisão.
+```text
+Navegador
+   |
+   | http://localhost:8080 (origem única)
+   v
+Frontend (Nginx unprivileged + React SPA, serviço compose `frontend`)
+   |
+   | /api/* (rede interna Docker, http://backend:8080)
+   v
+Backend (Spring Boot, serviço compose `backend`, :8080 interno)
+   |
+   v
+Supabase PostgreSQL externo (configurado por backend/.env)
+```
 
-Critérios de aceite:
-- Stack local sobe e encerra de forma previsível.
-- Frontend consegue alcançar Backend pelo caminho documentado.
-- Healthchecks refletem disponibilidade real, sem mascarar falhas.
-- Backend mantém acesso ao Supabase externo sem expor credenciais.
-- Migrations não são executadas automaticamente.
-- Fluxo Backend-only anterior continua documentado ou possui migração explícita e testada.
+- **Rede:** rede default do projeto Compose (`compasso-bootstrap_default`); resolução por nome de serviço.
+- **Frontend:** build local `./frontend/Dockerfile`, imagem `compasso-frontend:fullstack-local`, perfil `fullstack`.
+- **Backend:** `ghcr.io/isaquecarlos28/compasso-backend:main` (tag mutável já usada pelo fluxo validado; seleção por tag imutável/digest permanece recomendada para reprodutibilidade quando houver necessidade operacional).
+- **Banco:** Supabase externo via `backend/.env`; sem PostgreSQL local, sem volumes, sem migrations automáticas.
+
+#### Modos de execução
+
+| Modo | Comando | Portas host | Observação |
+|---|---|---:|---|
+| Backend-only (preservado) | `docker compose -f compose.yaml up -d` | Backend `8080:8080` | Fluxo existente; não depende do frontend. |
+| Full-stack | `docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build` | Frontend `8080:8080` | Origem única; backend sem porta host publicada (`ports: !reset []` no override). |
+
+**Decisão de composição:** foi usado `compose.fullstack.yaml` como override. Isso preserva `docker compose up` (backend-only) sem alteração de comportamento e evita conflito de porta 8080. A preferência inicial de `docker compose --profile fullstack up` sem arquivo extra não foi adotada porque o backend publica 8080 no modo default; remover essa porta no fullstack requer override explícito. O comando full-stack documentado é o caminho suportado.
+
+#### Configuração e segurança
+
+- **Env/secrets:** backend usa `backend/.env` (local, não versionado, já ignorado por `.gitignore`). Não foram criadas credenciais. Compose exibe variáveis resolvidas em `config`; evidências foram coletadas com `--quiet`/filtros para evitar exposição de segredos.
+- **Migrations:** `FLYWAY_ENABLED=false` no compose base e no override full-stack.
+- **CORS/origem:** override full-stack define `CORS_ALLOWED_ORIGINS=http://localhost:8080` e `APP_PUBLIC_URL=http://localhost:8080` para a origem única local. `Origin` não é reescrito pelo Nginx.
+- **Forwarded headers:** `SERVER_FORWARD_HEADERS_STRATEGY=framework` no override full-stack; Nginx encaminha `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-Port`.
+- **Cookies/CSRF:** `SESSION_COOKIE_SECURE=false`, `SESSION_COOKIE_SAME_SITE=lax` no full-stack local HTTP. `Set-Cookie` e `X-XSRF-TOKEN`/`XSRF-TOKEN` foram preservados nas respostas proxied observadas. Não foi declarada aprovação integral de sessão/CSRF ponta a ponta com escrita persistente.
+- **Proxy `/api/*`:** `location /api/` com `proxy_pass` para `backend:8080`; DNS Docker resolvido em request time (`resolver 127.0.0.11`, variável). `/api/*` não cai no fallback SPA; backend indisponível retorna 502 do Nginx, não `index.html` 200.
+- **SPA fallback:** preservado para rotas React (`/`, `/login`, `/agenda`, `/p/:slug`, etc.). `/healthz` continua sendo respondido pelo frontend.
+
+#### Healthchecks e dependências
+
+- **Backend:** `curl -fsS http://localhost:8080/actuator/health/readiness` (curl presente na imagem GHCR atual). `start_period 30s`, `interval 10s`, `timeout 5s`, `retries 12`.
+- **Frontend:** HEALTHCHECK do Dockerfile (`wget` busybox em `/healthz`).
+- **Dependência:** frontend `depends_on: backend: condition: service_healthy` no full-stack.
+- **Limitação:** `depends_on` saudável não garante prontidão funcional de domínio; frontend `/healthz` permanece saudável mesmo com backend indisponível (semântica do frontend). A saúde full-stack deve ser interpretada pelos dois containers.
+
+#### Testes executados (27/11/2026)
+
+| Teste | Comando/ação | Resultado | Evidência |
+|---|---|---|---|
+| Config base | `docker compose -f compose.yaml config --quiet` | OK | exit 0 |
+| Config full-stack | `docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet` | OK | exit 0; inspeção filtrada confirmou portas/env/profile/depends_on |
+| Backend-only up | `docker compose -f compose.yaml up -d` | OK | container `compasso-bootstrap-backend-1` healthy, `0.0.0.0:8080->8080/tcp` |
+| Backend-only health | `curl http://localhost:8080/actuator/health` e `/readiness` | OK | 200 / `{"status":"UP"}` |
+| Backend-only Flyway | inspeção env + logs | OK | `FLYWAY_ENABLED=false`; sem logs Flyway |
+| Backend-only down | `docker compose -f compose.yaml down` | OK | container e rede removidos |
+| Full-stack up | `docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build` | OK | frontend built, backend healthy, frontend healthy |
+| SPA/health frontend | GET `/`, `/login`, `/agenda`, `/p/algum-slug`, `/healthz` | OK | todos 200 |
+| Proxy API real segura | GET `/api/v1/auth/me` | OK | 401 `application/problem+json` do backend, não SPA |
+| API inexistente | GET `/api/v1/nao-existe` | OK | 401 do backend (rota não pública/autenticada), sem HTML SPA |
+| Query string | GET `/api/v1/publico/nao-existe?foo=bar&x=1` | OK | 404 Problem Details; log nginx mostrou query preservada |
+| Método/corpo/CSRF | POST `/api/v1/auth/login` com cookie XSRF-TOKEN e header `X-XSRF-TOKEN` | OK | 400 Problem Details do backend (`MALFORMED_JSON` por payload de teste), comprovando encaminhamento método/corpo/headers |
+| Backend indisponível | `stop backend` + GET `/api/v1/auth/me` | OK | 502 Bad Gateway do Nginx; `/healthz` 200; `/login` 200 |
+| Encerramento full-stack | `... down` | OK | containers e rede removidos; sem containers órfãos do projeto |
+
+#### Limitações
+
+- Validação local com Docker Desktop/WSL2 e credenciais locais existentes; não valida hospedagem Vercel/Render.
+- Não foram executados testes de escrita persistente, autenticação com conta real, downloads CSV autenticados ou fluxos completos de sessão/CSRF autenticada. Isso fica para estabilização/Fase 5 conforme autorização e ambiente.
+- Backend healthcheck depende de `curl` presente na imagem GHCR atual; se a imagem mudar, revisar healthcheck.
+- `CORS_ALLOWED_ORIGINS` no override full-stack é fixado para `http://localhost:8080`; cenários com múltiplas origens locais exigem ajuste consciente.
+- `X-Forwarded-Port` usa `$server_port` (8080 no container); adequado ao mapeamento 8080:8080 documentado.
+- Tag backend `:main` é mutável; para reprodutibilidade estrita, preferir tag imutável/digest.
 
 ### Fase 4 — Consolidação de CI/CD e artefatos
 

@@ -9,3 +9,23 @@ services:
       FLYWAY_ENABLED: "false"
     ports:
       - "8080:8080"
+    healthcheck:
+      # A imagem GHCR atual inclui curl; readiness exposta pelo Actuator.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  frontend:
+    profiles: ["fullstack"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: compasso-frontend:fullstack-local
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Portas/overrides de full-stack ficam em compose.fullstack.yaml para evitar
+    # conflito com a porta 8080 publicada pelo backend-only. Use:
+    # docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up
