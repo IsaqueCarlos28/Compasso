@@ -4,7 +4,7 @@
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHAs publicados:** `0b89056` (anterior), `cdafa07` (corretiva), `03c4f1f` (investigação residual). SHA final desta rodada documental: 17fd7afe7111fd8d1954b26e4dccbc03dcb0a7e3.  
+> **SHAs publicados:** `0b89056` (anterior), `cdafa07` (corretiva), `03c4f1f` (investigação residual); sincronização documental revisada publicada em `e39c45232e33b90b2eef42afb2a22e76d4028368`. O SHA de novas atualizações documentais deve ser consultado no histórico Git/HEAD da branch, não armazenado no conteúdo do próprio commit.  
 > **Escopo:** testes/documentação da Frente B; sem alteração de Backend/OpenAPI, sem P28, sem Gate 2, sem integração real, sem PR/merge.
 
 ## 1. Objetivo e princípios

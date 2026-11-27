@@ -115,7 +115,7 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 15.6 Estado da implementação e revisão de QA (27/11/2026)
 
-- **SHAs publicados:** rodada anterior `0b89056fead86b1f1d22a1d6926baab1890ada81`; rodada corretiva `cdafa07d4397830c4adfd60a8a50f7eb5f316994`; investigação residual `03c4f1f75d7d4d89ae64ef578773d855041e1588` (`origin/feature/frontend-frente-b`). SHA final desta rodada documental: 17fd7afe7111fd8d1954b26e4dccbc03dcb0a7e3.
+- **SHAs publicados:** rodada anterior `0b89056fead86b1f1d22a1d6926baab1890ada81`; rodada corretiva `cdafa07d4397830c4adfd60a8a50f7eb5f316994`; investigação residual `03c4f1f75d7d4d89ae64ef578773d855041e1588`; sincronização documental revisada publicada em `e39c45232e33b90b2eef42afb2a22e76d4028368` (`origin/feature/frontend-frente-b`). O SHA de novas atualizações documentais deve ser consultado no histórico Git/HEAD da branch, não armazenado no conteúdo do próprio commit.
 - **Implementação:** B1–B5 presentes na branch. P28 permanece bloqueado por contrato/backend.
 - **Correções anteriores:** A→B (`46fe73a`, `b748c52`, `e69181b`), StrictMode/mountedRef (`5b818a2`), reforço de testes (`0b89056`), rodada corretiva (`cdafa07`).
 - **Rodada corretiva publicada (`cdafa07`, baseline `0b89056`):** correção documental; `guards.test.tsx`/`App.test.tsx` com `cleanup()` e mock `/auth/me` fresco por chamada; `AgendaPage.test.tsx` primeiro teste com timeout direcionado 15000ms (sem alterar asserções).
