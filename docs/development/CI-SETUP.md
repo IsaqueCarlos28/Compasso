@@ -1,18 +1,19 @@
 # Plano de CI/CD
 
-**Data de referência:** 27/11/2026.  
-**Branch de trabalho:** `docs/infrastructure-preparation-phases-1-5` (Fases 1-4 documentadas/implementadas nesta branch; sem integração à `main`, sem PR/merge, sem deploy).  
+**Data de referência:** 27/11/2026 (pós-merge da PR #65).  
+**Branch de referência:** `main`, commit `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`.  
+**Histórico de implementação:** `docs/infrastructure-preparation-phases-1-5`; Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
 **Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. A auditoria crítica do plano está em [INFRASTRUCTURE-PLAN-AUDIT.md](INFRASTRUCTURE-PLAN-AUDIT.md).
 
 ## Estado atual
 
 - **Backend CI:** implementada em `.github/workflows/backend-ci.yml`; valida OpenAPI e executa `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 efêmero via Testcontainers. Não usa `-DskipTests`.
 - **Frontend CI:** implementada em `.github/workflows/frontend-ci.yml`; executa `npm ci`, typecheck, lint, testes Vitest, build e Playwright E2E.
-- **Infra CI (Fase 4, esta branch):** implementada em `.github/workflows/infra-ci.yml`; em PRs/pushes relevantes executa `actionlint` (digest fixado) nos workflows, build Docker do Backend e Frontend sem push/GHCR/secrets, e valida `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack` com `docker compose config --quiet` usando placeholders seguros (`backend/.env.example`). Não inicia containers, não executa migrations e não conecta ao Supabase.
+- **Infra CI (Fase 4, integrada à `main` pela PR #65):** implementada em `.github/workflows/infra-ci.yml`; em PRs/pushes relevantes executa `actionlint` (digest fixado) nos workflows, build Docker do Backend e Frontend sem push/GHCR/secrets, e valida `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack` com `docker compose config --quiet` usando placeholders seguros (`backend/.env.example`). Não inicia containers, não executa migrations e não conecta ao Supabase.
 - **Backend CD / GHCR:** implementada em `.github/workflows/backend-cd.yml`; publica `ghcr.io/isaquecarlos28/compasso-backend` **apenas** com tag rastreável `sha-<commit>` (sem alias mutável `:main`) após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout do `head_sha` validado. O digest do registry é registrado como identificador imutável do artefato. **AUD-INF-01:** `workflow_dispatch` removido por não comprovar CI verde para o mesmo SHA. Não há caminho manual de publicação nesta fase.
 - **Docker Backend:** Dockerfile multi-stage integrado na `main`; build validado também pela Infra CI.
-- **Docker Frontend:** Dockerfile/nginx implementados na Fase 2 (branch); build validado pela Infra CI, sem publicação GHCR.
-- **Docker Compose:** base backend-only na `main`; full-stack Fase 3 na branch. Validação estrutural por `config --quiet` coberta pela Infra CI.
+- **Docker Frontend:** Dockerfile/nginx implementados na Fase 2 e integrados à `main` pela PR #65; build validado pela Infra CI e tecnicamente/localmente, sem publicação GHCR.
+- **Docker Compose:** base backend-only e overlay full-stack da Fase 3 integrados à `main` pela PR #65. Validação estrutural por `config --quiet` coberta pela Infra CI; validações operacionais locais complementares estão registradas em `DEPLOYMENT-DOCKER-CD.md` e `INFRASTRUCTURE-PLAN-AUDIT.md`.
 - **Futuro (fora da Fase 4):** deploy Render/Vercel, publicação Frontend GHCR, migrations remotas e Supabase hospedado permanecem fora de escopo.
 
 ## Workflows
@@ -56,9 +57,9 @@ docker compose -f compose.yaml config --quiet
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
 ```
 
-## Operação GHCR/Compose (sem publicação nesta tarefa)
+## Operação GHCR/Compose (imagem publicada; sem novo deploy nesta documentação)
 
-- **Referência operacional:** `ghcr.io/isaquecarlos28/compasso-backend@sha256:<digest>` (digest imutável do artefato). A tag `sha-<commit>` é rastreável e identifica o commit de origem.
+- **Referência operacional validada:** `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205` (digest imutável da imagem publicada após a PR #65). A tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53` é rastreável e identifica o commit de origem.
 - **Recuperar digest:** no GitHub Actions, ver o step summary "Backend image published" do job Backend CD; localmente/operacionalmente: `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
 - **Validar referência:** `pwsh -File scripts/validate-backend-image-ref.ps1` ou `bash scripts/validate-backend-image-ref.sh`. Rejeita ausente/vazio/formato inválido/`latest`/`main`.
 - **Executar Compose:** definir `BACKEND_IMAGE_DIGEST=sha256:<64hex>` no shell ou `.env` raiz (modelo `.env.example`), validar, depois `docker compose -f compose.yaml up -d` ou overlay full-stack. Sem fallback para `:main`.

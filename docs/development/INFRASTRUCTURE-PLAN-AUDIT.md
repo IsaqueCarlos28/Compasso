@@ -1,25 +1,25 @@
 # Auditoria crítica do plano de infraestrutura — Fases 1–5
 
 **Data da auditoria inicial:** 27/11/2026  
-**Atualização deste documento:** 27/11/2026 (pós-implementação Fases 1–4 e correções de revisão da PR #65; SHA validado nos runs citados: `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`; esta revisão documental ocorre em commit posterior)  
+**Atualização deste documento:** 27/11/2026 (pós-merge da PR #65 e validação operacional manual; checks da PR validados no SHA `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`; Backend CD pós-merge e imagem GHCR por digest confirmados). Revisão documental complementar na branch `docs/infra-fullstack-supabase-validation-evidence`.
 **Branch auditada:** `docs/infrastructure-preparation-phases-1-5`  
 **Base da comparação:** `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`  
 **Escopo:** consistência do plano com arquivos/workflows existentes, riscos arquiteturais, gates de CI/CD e critérios de aceite.  
-**Limite:** auditoria documental/estática original; as correções posteriores foram implementadas. Os resultados de CI citados comprovam os jobs executados para o SHA indicado; não comprovam configuração externa do GitHub/GHCR, execução pós-merge do Backend CD, publicação/pull de imagem em GHCR ou deploy hospedado.
+**Limite:** a auditoria inicial foi documental/estática. As atualizações posteriores incorporam evidências específicas: checks da PR #65, execução pós-merge do Backend CD, publicação da imagem GHCR por digest e validação manual de pull/Compose full-stack com Supabase de desenvolvimento. Essas evidências não comprovam configuração externa de proteção do GitHub/GHCR, runtime hospedado, integração funcional Frontend–Backend, operações de negócio no Supabase ou deploy.
 
 ## 1. Resultado executivo
 
 **Resultado original (27/11/2026): APROVAÇÃO CONDICIONAL.**  
-**Estado atual (atualização):** AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows. A Infra CI e os demais checks da PR #65 executaram com sucesso no SHA `82f2bb2501dd7366ffa89ab8a772281b2a88be7f` (runs registrados na seção 6). A validação pós-merge do Backend CD, as configurações externas de proteção do GitHub/GHCR e os testes de runtime hospedado continuam pendentes. Portanto, a Fase 4 tem seus checks de PR validados, mas o ciclo de publicação e as proteções externas ainda não estão integralmente comprovados.
+**Estado atual (atualização pós-merge PR #65, 27/11/2026):** AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows. A Infra CI e os demais checks da PR #65 executaram com sucesso no SHA `82f2bb2501dd7366ffa89ab8a772281b2a88be7f` (seção 6). Após merge por squash em `main` (`0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), o Backend CD executou com sucesso e publicou a imagem Backend no GHCR por digest imutável (`sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`, tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Uma validação operacional manual complementar (seção 8) confirmou pull por digest, Compose fullstack com Supabase de desenvolvimento, readiness `UP` e frontend `/healthz` `ok`. Permanecem pendentes: proteções externas GitHub/GHCR, runtime hospedado Vercel/Render, integração funcional Frontend–Backend/proxy `/api/`, e operações reais de negócio no Supabase.
 
-A direção geral é válida: aproveitar Docker Backend, GHCR, Compose inicial e preparação Render já integrados; desenvolver Docker Frontend e Compose full-stack local; consolidar CI/CD e preparar variáveis/topologia sem executar deploy.
+A direção planejada foi implementada nas Fases 1–5 e integrada pela PR #65: Docker Backend/Frontend, Compose backend-only/full-stack, CI/CD e documentação de preparação Render/Vercel/Supabase. A implementação não inclui provisionamento nem deploy hospedado; a validação operacional manual posterior está limitada aos itens explicitados na seção 8.
 
 ## 2. Achados
 
 ### AUD-INF-01 — Backend CD manual pode publicar sem CI verde para o mesmo SHA
 
 **Severidade original: Alta**  
-**Status atual: Corrigido em código/workflow. Backend CI e Infra CI da PR #65 passaram no SHA `82f2bb2`. A execução real do Backend CD após merge em `main` permanece pendente.**
+**Status atual: Corrigido em código/workflow e validado pós-merge.** Backend CI e Infra CI da PR #65 passaram no SHA `82f2bb2`; após merge por squash em `main` (`0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), o Backend CD executou com sucesso e publicou a imagem por digest (`sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`). Proteções externas de branch/tags GHCR permanecem pendentes.
 
 Evidência original (auditoria inicial):
 - `.github/workflows/backend-cd.yml` permitia `workflow_dispatch`.
@@ -33,9 +33,9 @@ Correção implementada:
 - Publicação apenas da tag rastreável `sha-<commit>`; digest registrado no step summary; sem tag mutável `:main`.
 
 Pendências externas / não comprovadas:
-- Execução real do `workflow_run` no GitHub Actions após merge em `main`.
 - Proteção de branch/checks obrigatórios no GitHub.
-- Política de imutabilidade/proteção de tags no GHCR.
+- Política de imutabilidade/proteção/retenção de tags no GHCR e permissões do pacote.
+- Monitoramento contínuo/operacional do ciclo de publicação (execução pós-merge inicial já observada).
 
 ### AUD-INF-02 — Mudanças de infraestrutura não têm cobertura de CI suficiente
 
@@ -58,17 +58,18 @@ Pendências externas / não comprovadas:
 
 ### AUD-INF-03 — Referência a documento Vercel/Render não foi confirmada
 
-**Severidade: Média**
+**Severidade: Média**  
+**Status atual: Parcialmente endereçado em documentação; integração hospedada continua pendente.** O plano `DEPLOYMENT-DOCKER-CD.md`, seção Fase 5, agora descreve a topologia pretendida e os riscos/itens de validação do proxy. Não existe, porém, um artefato independente `VERCEL-RENDER-INTEGRATION.md`, configuração Vercel (`vercel.json`) ou integração hospedada implementada.
 
-Evidência:
+Evidência original:
 - O plano inicial apontava `docs/development/VERCEL-RENDER-INTEGRATION.md` como documentação existente.
 - O arquivo não foi localizado nesse caminho na branch auditada. Também não foi encontrado nos caminhos alternativos consultados (`docs/deployment/` e nome `VERCEL-RENDER.md`).
 
 Risco: a auditoria inicial atribui evidência documental que não foi comprovada.
 
-Recomendação:
-- Não declarar integração Vercel → Render como “documentada” até existir um artefato real e revisado.
-- Especificar a arquitetura/proxy na Fase 5 e manter o estado como decisão pendente até então.
+Recomendação / limite atual:
+- Tratar a Fase 5 como preparação documental, não como configuração ou integração operacional Vercel → Render.
+- Manter a implementação do rewrite/proxy hospedado e seus testes de ponta a ponta como pendência de uma etapa futura autorizada.
 
 ### AUD-INF-04 — Proxy same-origin, CORS e cookies exigem teste de ponta a ponta
 
@@ -90,14 +91,15 @@ Recomendação para Fases 3 e 5:
 
 ### AUD-INF-05 — Matriz de variáveis precisava incluir credenciais de migration
 
-**Severidade: Média**
+**Severidade: Média**  
+**Status atual: Corrigido documentalmente na PR #65.** A matriz da Fase 5 inclui credenciais Flyway separadas das credenciais de runtime e restritas ao perfil `migration`.
 
-Evidência:
+Evidência original:
 - `backend/src/main/resources/application.properties` usa `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `EMAIL_PROVIDER`, `EMAIL_FROM`, `APP_PUBLIC_URL`, `CORS_ALLOWED_ORIGINS`, `SERVER_FORWARD_HEADERS_STRATEGY`, `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAME_SITE`, `FLYWAY_ENABLED` e `PORT`.
 - `backend/src/main/resources/application-migration.properties` habilita Flyway e usa `FLYWAY_USERNAME` e `FLYWAY_PASSWORD`.
 - O README do Backend identifica `RESEND_API_KEY` como necessária quando o provider é `resend`, e `EMAIL_FROM` obrigatório com esse provider.
 
-Correção aplicada ao plano nesta branch:
+Correção aplicada ao plano na branch de planejamento (integrada via PR #65):
 - A matriz Fase 5 agora inclui `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` como secrets separados das credenciais de runtime e restritos ao perfil `migration`.
 
 Recomendação:
@@ -105,18 +107,19 @@ Recomendação:
 - Nunca configurar secrets de migration no serviço web de runtime.
 - Documentar procedimento futuro separado, com revisão, backup/restore definido e autorização humana; esta iniciativa não executa migration.
 
-### AUD-INF-06 — Estado da documentação de implementação está desatualizado
+### AUD-INF-06 — Estado da documentação de implementação estava desatualizado
 
-**Severidade: Média**
+**Severidade: Média**  
+**Status atual: Corrigido documentalmente na PR #65.** `IMPLEMENTATION-STATUS.md` agora usa o SHA integrado `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`, registra a PR #64 e distingue preparação para Render de provisionamento/deploy.
 
-Evidência:
-- `docs/development/IMPLEMENTATION-STATUS.md` declara como commit de referência da `main` o SHA `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7` (PR #62).
+Evidência original (antes da correção documental):
+- `docs/development/IMPLEMENTATION-STATUS.md` declarava como commit de referência da `main` o SHA `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7` (PR #62).
 - A comparação atual da branch de planejamento contra `main` identifica a base `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`, posterior à integração da preparação Backend para Render (PR #64).
-- O documento de status ainda precisa incorporar explicitamente a evidência/escopo da PR #64 e alinhar sua fotografia de referência.
+- O documento de status precisava incorporar explicitamente a evidência/escopo da PR #64 e alinhar sua fotografia de referência; essa correção foi integrada na PR #65.
 
 Risco: documentos de status contraditórios podem levar a repetir trabalho ou tratar preparação Render como inexistente.
 
-Recomendação para Fase 1:
+Recomendação original (executada na Fase 1):
 - Atualizar o SHA de referência e registrar a PR #64 como preparação de código, sem sugerir que Render foi provisionado ou que houve deploy.
 - Atualizar a sequência de próximas entregas para refletir a iniciativa de infraestrutura Fases 1–5 e a Frente B em paralelo.
 - Manter a distinção entre GHCR (publicação de artefato), preparação de hospedagem e deploy efetivo.
@@ -124,7 +127,7 @@ Recomendação para Fase 1:
 ### AUD-INF-07 — Compose atual depende de arquivo local obrigatório e usa tag mutável
 
 **Severidade original: Média**  
-**Status atual: Parcialmente endereçado em código/doc (Fase 3/4, esta branch).** O Compose atual não usa mais `:main`; exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` sem fallback, valida a referência por `scripts/validate-backend-image-ref.*` e mantém o pré-requisito de `backend/.env` documentado. Healthcheck/readiness estão presentes. As evidências abaixo descrevem o estado original que motivou o achado, não o estado atual.
+**Status atual: Parcialmente endereçado em código/doc (Fases 3/4, integradas à `main` pela PR #65).** O Compose atual não usa mais `:main`; exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` sem fallback, valida a referência por `scripts/validate-backend-image-ref.*` e mantém o pré-requisito de `backend/.env` documentado. Healthcheck/readiness estão presentes. As evidências abaixo descrevem o estado original que motivou o achado, não o estado atual.
 
 Evidência:
 - `compose.yaml` usa `ghcr.io/isaquecarlos28/compasso-backend:main`.
@@ -132,13 +135,15 @@ Evidência:
 - O serviço define `FLYWAY_ENABLED=false`, mas não declara healthcheck, rede explícita ou política de restart.
 - O README do Backend orienta criar `backend/.env` localmente; o arquivo não deve ser versionado.
 
-Risco original: setup dependia do arquivo local e da tag mutável; a ausência de healthcheck dificultava distinguir container iniciado de API pronta. A parte da tag mutável e da ausência de healthcheck foi superada pelas alterações desta branch; permanece o pré-requisito de `backend/.env`.
+Risco original: setup dependia do arquivo local e da tag mutável; a ausência de healthcheck dificultava distinguir container iniciado de API pronta. A parte da tag mutável e da ausência de healthcheck foi superada pelas alterações integradas à `main` pela PR #65; permanece o pré-requisito de `backend/.env`.
 
 Recomendação para Fase 3:
 - A recomendação de abandonar a tag mutável foi implementada: o Compose exige digest e aceita tag SHA opcional apenas para rastreabilidade.
 - O pré-requisito de `backend/.env` permanece documentado; secrets não são inseridos em defaults.
 - Healthcheck/readiness estão presentes na configuração atual.
-- Não inferir validação de pull/execução por digest real: isso depende de um digest efetivamente publicado e permanece pendente.
+- **Estado original (auditoria inicial, antes da publicação efetiva):** não inferir validação de pull/execução por digest real enquanto não houvesse digest efetivamente publicado.
+- **Estado posterior (27/11/2026, seção 8):** pull por digest e execução do Compose full-stack com a imagem publicada foram validados manualmente em ambiente local com Supabase de desenvolvimento.
+- **Limite que permanece:** essa validação não comprova integração funcional Frontend–Backend, chamadas reais de negócio/proxy `/api/*`, operações reais de negócio no Supabase nem deploy hospedado.
 
 ### AUD-INF-08 — Docker build atual não valida testes; isso precisa ser separado claramente
 
@@ -147,7 +152,7 @@ Recomendação para Fase 3:
 
 Evidência:
 - `backend/Dockerfile` usa `-DskipTests` nas etapas de dependências e empacotamento.
-- No estado original auditado, Backend CI executava Maven `verify`, mas não construía a imagem Docker em PR; a Infra CI adicionada nesta branch passou a validar o build Docker sem push.
+- No estado original auditado, Backend CI executava Maven `verify`, mas não construía a imagem Docker em PR; a Infra CI adicionada na Fase 4 (PR #65, integrada à `main`) passou a validar o build Docker sem push.
 - O fluxo de publicação GHCR constrói imagem após CI no push para `main`.
 
 Risco: o Dockerfile pode quebrar em PR mesmo com Maven CI verde, e a falha só aparecer no fluxo de publicação após merge.
@@ -182,7 +187,7 @@ Recomendação:
 - O cliente HTTP usa base relativa `/api/v1` por padrão, envia cookies com `credentials: include`, lê o cookie CSRF e trata downloads via `Content-Disposition`.
 - O plano não autoriza criar serviços, publicar aplicação ou executar migrations em banco compartilhado.
 
-## 4. Correções realizadas nesta branch (atualização)
+## 4. Correções realizadas nesta iniciativa / PR #65 (atualização)
 
 ### Corrigidas em código/workflows
 - **AUD-INF-01:** `backend-cd.yml` sem `workflow_dispatch`; publicação somente após Backend CI verde para o mesmo SHA (`workflow_run`), checkout de `head_sha`, tag `sha-<commit>` e digest no summary; sem tag mutável `:main`.
@@ -198,15 +203,16 @@ Recomendação:
 ### Pendências dependentes de configuração externa
 - Proteção da branch `main`, required checks e regras de aprovação no GitHub.
 - Política de imutabilidade/proteção/retenção de tags no GHCR e permissões do pacote.
-- Validação real de pull/execução por digest publicado no GHCR.
+- Monitoramento contínuo do ciclo Backend CD/publicação GHCR (execução pós-merge inicial observada; ver seções 5 e 8).
 
 ### Validações ainda não realizadas/comprovadas
-- Execução real do Backend CD em `workflow_run` pós-merge em `main`.
-- Smoke/runtime integrado completo com proxy hospedado real.
+- Smoke/runtime integrado completo com proxy hospedado real (Vercel/Render).
+- Integração funcional Frontend–Backend através do proxy `/api/*` (chamadas reais de negócio, autenticação, CSRF ponta a ponta).
+- Operações reais de leitura/escrita de negócio no Supabase (além de readiness/inicialização). Pull por digest e execução Compose fullstack com Supabase de desenvolvimento foram validados manualmente em 27/11/2026 (seção 8), sem cobrir esses itens.
 
 ## 5. Gate / status para revisão
 
-- **AUD-INF-01:** correção do Backend CD e checks de CI da PR validados; execução real do gatilho `workflow_run` e publicação após merge em `main` ainda pendentes.
+- **AUD-INF-01:** correção do Backend CD e checks de CI da PR validados; execução pós-merge do `workflow_run` observada com sucesso e imagem publicada no GHCR por digest (ver seções 1 e 8). Proteções externas de branch/tags GHCR permanecem pendentes.
 - **AUD-INF-02:** corrigido e validado pela Infra CI no run `46030893420`, incluindo os builds Docker Backend/Frontend sem push e validação Compose.
 - **AUD-INF-03 (doc Vercel/Render):** permanece pendente de artefato/decisão consolidada.
 - **AUD-INF-04 (proxy/sessão/CSRF/CORS):** permanece dependente de validação integrada.
@@ -223,10 +229,94 @@ Os seguintes runs foram concluídos com sucesso para o commit `82f2bb2501dd7366f
 
 Links: [Infra CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893420) · [Backend CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893240) · [Frontend CI](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893167).
 
-A execução anterior da Infra CI (`46028108868`) falhou devido ao SHA inválido do Buildx; a execução posterior acima comprova que os dois jobs Docker passaram após a correção. O Backend CD não foi executado e nenhuma imagem foi publicada.
+A execução anterior da Infra CI (`46028108868`) falhou devido ao SHA inválido do Buildx; a execução posterior acima comprova que os dois jobs Docker passaram após a correção. Para esse SHA de PR (`82f2bb2`), o Backend CD não foi executado. Após o merge por squash da PR #65 em `main` (`0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), o Backend CD executou com sucesso e publicou a imagem no GHCR por digest (`sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`, tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`), conforme evidência operacional reportada.
 
-## 7. Conclusão
+## 8. Validação operacional manual — Backend GHCR + Frontend Docker + Supabase
 
-A implementação das Fases 1–4 avançou substancialmente. Os achados originais de alta severidade AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows; a Infra CI, Backend CI e Frontend CI passaram no SHA registrado acima. Isso valida os checks de PR e a construção das imagens sem publicação.
+**Data da execução:** 27/11/2026
+**Tipo:** validação operacional manual reportada (evidência complementar; não substitui validação automatizada/CI pós-merge nem deploy).
 
-**Não declarar as Fases 1–5 integralmente validadas ainda.** Permanecem pendentes a execução real do Backend CD após merge em `main`, a verificação de branch protection/required checks, as políticas e permissões do GHCR, o pull/execução por digest publicado e os testes integrados de proxy/sessão/CSRF/CORS e hospedagem Vercel/Render.
+### Contexto
+- **Commit de referência da infraestrutura:** `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53` (PR #65 integrada à `main`).
+- **Imagem Backend (digest imutável):** `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`
+- **Worktree de execução:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\Compasso-Bootstrap`
+- **Compose files:** `compose.yaml` + `compose.fullstack.yaml`
+- **Profile:** `fullstack`
+
+### Comandos / evidências reportadas
+
+Inicialização (após pull do Backend por digest e build separado do Frontend; `--no-build` na subida):
+
+```powershell
+docker compose -p compasso-supabase-test -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --no-build backend frontend
+```
+
+Resultado reportado:
+
+```text
+Network compasso-supabase-test_default Created
+Container compasso-supabase-test-backend-1 Healthy
+Container compasso-supabase-test-frontend-1 Started
+```
+
+**Backend**
+- Imagem efetiva: `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`
+- Configuração efetiva de conexão: apontando para Supabase de desenvolvimento (destino verificado no ambiente do container; credenciais/URL JDBC/secrets não registrados).
+- Estado observado: `Up 2 minutes (healthy)`
+- Health check (dentro do container):
+
+```powershell
+docker compose -p compasso-supabase-test -f compose.yaml -f compose.fullstack.yaml --profile fullstack exec backend curl -fsS http://localhost:8080/actuator/health/readiness
+```
+
+Resposta:
+
+```json
+{"status":"UP"}
+```
+
+**Frontend**
+- Imagem local: `compasso-frontend:fullstack-local`
+- Estado observado: `Up About a minute (healthy)`
+- Porta publicada: `0.0.0.0:8080->8080/tcp`
+- Health check:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/healthz
+```
+
+Resposta:
+
+```text
+ok
+```
+
+### Classificação das evidências
+
+| Item | Resultado |
+|---|---|
+| Pull da imagem Backend por digest | PASS |
+| Uso do digest no Compose | PASS |
+| Ausência de build local do Backend | PASS |
+| Configuração efetiva apontando para Supabase | PASS |
+| Inicialização do Backend | PASS |
+| Health check Backend | PASS |
+| Build local do Frontend | PASS |
+| Inicialização do Frontend | PASS |
+| Health check Frontend | PASS |
+| Execução simultânea dos dois containers | PASS |
+| Integração funcional Frontend–Backend | NÃO TESTADA |
+| Chamadas reais ao proxy `/api/` | NÃO TESTADAS |
+| Operações reais de leitura/escrita no Supabase | NÃO TESTADAS |
+
+### Limitações e interpretação
+
+- **Supabase:** comprovou-se que a configuração efetiva do container aponta para o Supabase de desenvolvimento e que o Backend inicializou com readiness `UP`. **Não** foi realizado teste independente de leitura/escrita SQL ou operação de negócio no banco nesta rodada; o health check de readiness **não** é evidência de consulta SQL de negócio bem-sucedida.
+- **Frontend:** comprovou-se build local, inicialização e `healthz`. O Frontend ainda está em desenvolvimento e a integração real com o contrato da API será realizada posteriormente. **Não** classificar integração Frontend–Backend como concluída; **não** classificar ausência de chamadas à API como falha desta validação; **não** declarar autenticação/operações de negócio testadas. A existência de configuração/proxy Nginx não equivale a integração funcional comprovada.
+- **Escopo:** esta evidência não conclui deploy Render/Vercel, configuração de produção, integração funcional Frontend–Backend, nem testes de operações de negócio contra Supabase. Fases 1–5 permanecem com pendências externas/validações integradas.
+
+## 9. Conclusão
+
+As Fases 1–5 foram integradas à `main` pela PR #65. Os achados originais de alta severidade AUD-INF-01 e AUD-INF-02 foram corrigidos em código/workflows; a Infra CI, Backend CI e Frontend CI passaram no SHA registrado na seção 6. Isso valida os checks de PR e a construção das imagens sem publicação nesse fluxo. A seção 8 registra validação operacional manual complementar (Backend GHCR por digest + Frontend Docker local + Supabase de desenvolvimento) com readiness/healthz positivos.
+
+**Não declarar as Fases 1–5 integralmente validadas ainda.** Permanecem pendentes a verificação de branch protection/required checks, as políticas e permissões do GHCR, os testes integrados de proxy/sessão/CSRF/CORS e hospedagem Vercel/Render, a integração funcional Frontend–Backend e operações reais de negócio no Supabase. A execução pós-merge do Backend CD e a validação manual pull/digest + Compose fullstack com Supabase de desenvolvimento (seção 8) já foram registradas.
