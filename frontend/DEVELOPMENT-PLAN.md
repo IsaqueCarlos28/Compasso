@@ -2,7 +2,7 @@
 
 > **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1–B5) implementada na branch `feature/frontend-frente-b` e em revisão final de QA. **A Frente B ainda não foi integrada à `main`; Gate 1 não está aprovado.**  
 > **Data de atualização:** 27/11/2026.  
-> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; SHA anterior `0b89056fead86b1f1d22a1d6926baab1890ada81`; rodada corretiva publicada em `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (`origin/feature/frontend-frente-b`) com correção documental, endurecimento de `guards.test.tsx`/`App.test.tsx` (cleanup + mock `/auth/me` fresco) e timeout direcionado no teste pesado de `AgendaPage.test.tsx`. Validação local dessa rodada: typecheck/lint/build/E2E PASS; `test:run` completa 181/182 com 1 flake residual em `guards` (rerun isolado 5/5). CI remota sem execução observada na auditoria anterior. Gate 1 segue não aprovado; Gate 2 permanece futuro. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
+> **Estado integrado à `main`:** Frente A concluída pela PR #62 (merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); Frente C concluída pelas PRs #36-#40, #59 e #60. Frente B permanece apenas na branch `feature/frontend-frente-b`; histórico de SHAs da frente: `0b89056fead86b1f1d22a1d6926baab1890ada81` (reforço de testes), `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (rodada corretiva publicada), `03c4f1f75d7d4d89ae64ef578773d855041e1588` (investigação residual e registro documental). Suíte completa: 181/182 FAIL, 180/182 FAIL, 182/182 PASS (intermitência residual; causa raiz inconclusiva). CI remota sem execução observada. Gate 1 segue não aprovado; P28 bloqueado; Gate 2 não iniciado. Plano detalhado: `../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
@@ -115,10 +115,20 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 15.6 Estado da implementação e revisão de QA (27/11/2026)
 
-- **SHAs publicados:** rodada anterior `0b89056fead86b1f1d22a1d6926baab1890ada81`; rodada corretiva `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (`origin/feature/frontend-frente-b`).
+- **SHAs publicados:** rodada anterior `0b89056fead86b1f1d22a1d6926baab1890ada81`; rodada corretiva `cdafa07d4397830c4adfd60a8a50f7eb5f316994`; investigação residual `03c4f1f75d7d4d89ae64ef578773d855041e1588` (`origin/feature/frontend-frente-b`). SHA final desta rodada documental: 17fd7afe7111fd8d1954b26e4dccbc03dcb0a7e3.
 - **Implementação:** B1–B5 presentes na branch. P28 permanece bloqueado por contrato/backend.
 - **Correções anteriores:** A→B (`46fe73a`, `b748c52`, `e69181b`), StrictMode/mountedRef (`5b818a2`), reforço de testes (`0b89056`), rodada corretiva (`cdafa07`).
 - **Rodada corretiva publicada (`cdafa07`, baseline `0b89056`):** correção documental; `guards.test.tsx`/`App.test.tsx` com `cleanup()` e mock `/auth/me` fresco por chamada; `AgendaPage.test.tsx` primeiro teste com timeout direcionado 15000ms (sem alterar asserções).
 - **Validação local (rodada `cdafa07`):** typecheck PASS; lint PASS (2 warnings preexistentes `LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `tests/AgendaPage.test.tsx` 11 PASS; `tests/guards.test.tsx` 5 PASS; ambos juntos 16 PASS; repetições isoladas guards 3x5/5 e AgendaPage 3x11/11; `test:run` completa 25 arquivos/181 passed/1 failed (`guards.test.tsx` pending-acceptance renderizou `/app` Visão geral; rerun isolado 5/5 PASS); build PASS; E2E 22 PASS.
-- **Investigação residual (baseline `cdafa07`, sem mudança de código):** `guards.test.tsx` isolado 10/10x 5/5; `guards+App` 7/7; `guards+AgendaPage` 16/16; `test:run` completa 3 execuções: 181/182 FAIL, 180/182 FAIL, 182/182 PASS. Causa raiz residual inconclusiva; sem correção especulativa.
-- **CI remota:** sem execução observada (check-runs/workflow runs ausentes para SHAs consultados). **Gate 1:** não aprovado (suíte completa sem confiabilidade verde em execução única; auditoria independente e aprovação explícita pendentes). **Gate 2:** pendente.
+- **Investigação residual publicada (`03c4f1f`, baseline `cdafa07`, sem mudança de código):** sem alteração de código/teste; causa raiz residual inconclusiva. CI remota sem execução observada.
+
+  | Verificação | Resultado |
+  |---|---|
+  | `guards.test.tsx` isolado (10 execuções) | 5/5 em todas |
+  | `App.test.tsx` | 2/2 PASS |
+  | `guards + App` | 7/7 PASS |
+  | `guards + AgendaPage` | 16/16 PASS |
+  | Suíte completa — Execução 1 | FAIL — 181/182 |
+  | Suíte completa — Execução 2 | FAIL — 180/182 |
+  | Suíte completa — Execução 3 | PASS — 182/182 |
+- **CI remota:** sem execução observada (check-runs/workflow runs ausentes para SHAs consultados). **Gate 1:** NÃO APROVADO. **P28:** bloqueado. **Gate 2:** não iniciado.

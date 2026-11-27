@@ -1,11 +1,10 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; reforços de StrictMode/unmount publicados em `0b89056fead86b1f1d22a1d6926baab1890ada81`; rodada corretiva publicada em `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (documentação, endurecimento de guards/App, timeout direcionado AgendaPage). Suíte completa ainda sem execução única totalmente verde (flake residual em `guards.test.tsx`). **Gate 1 NÃO aprovado** (aguarda revisão independente de QA/CI).  
+> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; histórico publicado: `0b89056fead86b1f1d22a1d6926baab1890ada81` (reforço de testes), `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (rodada corretiva), `03c4f1f75d7d4d89ae64ef578773d855041e1588` (investigação residual/registro documental). Suíte completa: 181/182 FAIL, 180/182 FAIL, 182/182 PASS (intermitência residual; causa raiz inconclusiva). **Gate 1 NÃO aprovado**.  
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHA anterior:** `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`).  
-> **SHA da rodada corretiva publicada:** `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (`origin/feature/frontend-frente-b`).  
+> **SHAs publicados:** `0b89056` (anterior), `cdafa07` (corretiva), `03c4f1f` (investigação residual). SHA final desta rodada documental: 17fd7afe7111fd8d1954b26e4dccbc03dcb0a7e3.  
 > **Escopo:** testes/documentação da Frente B; sem alteração de Backend/OpenAPI, sem P28, sem Gate 2, sem integração real, sem PR/merge.
 
 ## 1. Objetivo e princípios
@@ -529,7 +528,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 ### Status
 
 - **Achado bloqueante de isolamento A→B:** corrigido em código e coberto por regressões locais; **pendente revisão independente de QA**.
-- **Correção StrictMode `mountedRef`:** aplicada localmente e validada (typecheck/lint/testes/build/E2E); commit/push pendentes.
+- **Correção StrictMode `mountedRef`:** aplicada e publicada em `5b818a2` (validada localmente com typecheck/lint/testes/build/E2E).
 - **P28:** bloqueado.
 - **Gate 1:** **NÃO aprovado**.
 - **Gate 2:** pendente.
@@ -656,7 +655,8 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ## 2.11 Rodada final QA — investigação residual e consistência documental — 27/11/2026
 
-**Baseline:** `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (`origin/feature/frontend-frente-b`).
+**Baseline:** `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (`origin/feature/frontend-frente-b`).  
+**SHA publicado:** `03c4f1f75d7d4d89ae64ef578773d855041e1588` (`origin/feature/frontend-frente-b`).
 
 ### Correções documentais
 
