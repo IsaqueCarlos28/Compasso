@@ -1,74 +1,63 @@
 # Plano de CI/CD
 
-**Data de referência:** 26/11/2026.  
+**Data de referência:** 27/11/2026.  
+**Branch de trabalho:** `docs/infrastructure-preparation-phases-1-5` (Fases 1-4 documentadas/implementadas nesta branch; sem integração à `main`, sem PR/merge, sem deploy).  
 **Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. A auditoria crítica do plano está em [INFRASTRUCTURE-PLAN-AUDIT.md](INFRASTRUCTURE-PLAN-AUDIT.md).
 
-## Estado integrado
+## Estado atual
 
-- **Backend CI:** implementada em `.github/workflows/backend-ci.yml`; valida OpenAPI e executa `./mvnw --batch-mode --no-transfer-progress verify` com PostgreSQL 17.11 efêmero via Testcontainers.
+- **Backend CI:** implementada em `.github/workflows/backend-ci.yml`; valida OpenAPI e executa `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 efêmero via Testcontainers. Não usa `-DskipTests`.
 - **Frontend CI:** implementada em `.github/workflows/frontend-ci.yml`; executa `npm ci`, typecheck, lint, testes Vitest, build e Playwright E2E.
-- **Backend Docker:** Dockerfile multi-stage integrado pela PR #50 e validado em execução local.
-- **Backend CD / GHCR:** implementada pela PR #52 em `.github/workflows/backend-cd.yml`; publica `ghcr.io/isaquecarlos28/compasso-backend` com tag `sha-<commit>` e alias `:main`, após Backend CI bem-sucedida em push para `main`. Há também acionamento manual restrito à branch `main`.
-- **Docker Compose inicial:** integrado pela PR #54; Backend + Supabase externo, sem Frontend, PostgreSQL local ou migrations automáticas. Validação local concluída e registrada em `docs/development/IMPLEMENTATION-STATUS.md`.
-- **Preparação do Backend para Render:** PR #64; cookies configuráveis, forwarded headers e graceful shutdown preparados no código. Não representa serviço Render criado ou deploy executado.
-- **Frontend Docker, Compose full-stack e preparação completa Vercel/Render:** pendentes e planejados nas Fases 2–5 de `DEPLOYMENT-DOCKER-CD.md`.
-- **Deploy hospedado:** fora do escopo atual; exige iniciativa e autorização explícitas posteriores.
+- **Infra CI (Fase 4, esta branch):** implementada em `.github/workflows/infra-ci.yml`; em PRs/pushes relevantes faz build Docker do Backend e Frontend sem push/GHCR/secrets, e valida `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack` com `docker compose config --quiet` usando placeholders seguros (`backend/.env.example`). Não inicia containers, não executa migrations e não conecta ao Supabase.
+- **Backend CD / GHCR:** implementada em `.github/workflows/backend-cd.yml`; publica `ghcr.io/isaquecarlos28/compasso-backend` com tag `sha-<commit>` e alias `:main` somente após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout do `head_sha` validado. **AUD-INF-01:** `workflow_dispatch` removido por não comprovar CI verde para o mesmo SHA. Não há caminho manual de publicação nesta fase.
+- **Docker Backend:** Dockerfile multi-stage integrado na `main`; build validado também pela Infra CI.
+- **Docker Frontend:** Dockerfile/nginx implementados na Fase 2 (branch); build validado pela Infra CI, sem publicação GHCR.
+- **Docker Compose:** base backend-only na `main`; full-stack Fase 3 na branch. Validação estrutural por `config --quiet` coberta pela Infra CI.
+- **Futuro (fora da Fase 4):** deploy Render/Vercel, publicação Frontend GHCR, migrations remotas e Supabase hospedado permanecem fora de escopo.
 
-## Backend — `backend-ci.yml`
+## Workflows
 
-O workflow possui duas verificações independentes:
+| Workflow | Arquivo | Triggers | Validações | Publica artefato |
+|---|---|---|---|---|
+| Backend CI | `.github/workflows/backend-ci.yml` | PR/push `main`: `backend/**`, `docs/api/**`, `compose.yaml`, `compose.fullstack.yaml`, `backend-ci.yml`, `backend-cd.yml` | Redocly lint OpenAPI; `mvnw verify` (Java 21, PostgreSQL 17.11 Testcontainers) | Não |
+| Frontend CI | `.github/workflows/frontend-ci.yml` | PR/push `main`: `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, docs/workflow frontend específicos | `npm ci`, typecheck, lint, Vitest, build, Playwright E2E | Não |
+| Infra CI | `.github/workflows/infra-ci.yml` | PR/push `main`: `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.github/workflows/**` | Docker build backend/frontend (no push); Compose config base+fullstack com placeholders | Não |
+| Backend CD | `.github/workflows/backend-cd.yml` | `workflow_run` Backend CI `completed` em `main` (push, success) | Gate por SHA validado; build+push GHCR | Sim: `ghcr.io/isaquecarlos28/compasso-backend` (`sha-<commit>`, `main`) |
 
-1. **Validate OpenAPI contract:** `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml`.
-2. **Build and test backend (PostgreSQL 17.11):** Java 21 (Temurin), Maven Wrapper, `./mvnw --batch-mode --no-transfer-progress verify` em `backend`, com `POSTGRES_TEST_IMAGE=postgres:17.11-alpine`.
+## Gates e rastreabilidade
 
-Características:
-- Pull Requests para `main` e pushes para `main`, com filtros de caminho declarados no workflow.
-- Não acessa Supabase compartilhado e não executa migrations em banco compartilhado.
-- Permissões mínimas de leitura (`contents: read`) e concorrência por referência.
-- PostgreSQL 17.11 efêmero; não declarar outras versões como verificadas sem matriz específica.
+- **PR:** nenhuma imagem é publicada no GHCR. Docker builds e Compose validation rodam na Infra CI; testes/lints rodam nas CIs específicas.
+- **Backend CD:** só executa quando Backend CI conclui com sucesso para um `push` na `main` e publica exatamente `github.event.workflow_run.head_sha`.
+- **SHA:** tag `sha-<commit>` é rastreável; tag `main` é mutável/conveniência. O artefato publicado deve corresponder ao SHA validado pela CI.
+- **Permissões:** `contents: read` por padrão; `packages: write` apenas no job de publicação do Backend CD. Actions fixadas por SHA.
+- **Segredos:** nenhum segredo no build Docker/Compose validation; GHCR usa `GITHUB_TOKEN` no CD.
 
-## Frontend — `frontend-ci.yml`
+## Comandos locais equivalentes
 
-O workflow utiliza:
-- Node.js 22 pela versão fixada em `frontend/.nvmrc`.
-- npm 10.x e `frontend/package-lock.json`.
-- `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test:run`, `npm run build`.
-- Instalação do Chromium via Playwright e `npm run test:e2e`.
-- Permissões de leitura e Actions de terceiros fixadas em SHA.
+Executar a partir da raiz do repositório, salvo indicação:
 
-## Backend CD — `backend-cd.yml`
+```bash
+# Backend CI (a partir de backend/)
+cd backend && ./mvnw --batch-mode --no-transfer-progress verify
 
-- Gatilho automático por conclusão de Backend CI em push para `main), somente quando o resultado é `success`.
-- Faz checkout do SHA exato validado pelo evento `workflow_run`.
-- Publica no GHCR com `GITHUB_TOKEN` e permissão `packages: write`.
-- Tags: `sha-<commit>` (identificação imutável) e `:main` (alias mutável).
-- Gatilho manual restrito à branch `main`; **atenção:** no estado auditado, esse caminho não exige Backend CI verde para o mesmo SHA. A correção/remoção está pendente na Fase 4; não usar o acionamento manual como prova de gate CI.
-- Não executa deploy, não altera infraestrutura hospedada, não executa migrations e não acessa Supabase.
+# Frontend CI (a partir de frontend/)
+cd frontend && npm ci && npm run typecheck && npm run lint && npm run test:run && npm run build && npm run test:e2e
 
-A publicação de imagem é CD de artefato, não deploy de aplicação.
+# Docker builds (sem push)
+docker build -f backend/Dockerfile backend
+docker build -f frontend/Dockerfile frontend
 
-## Requisitos de segurança
+# Compose validation (placeholders seguros; não cria .env real com segredos)
+cp backend/.env.example backend/.env  # se backend/.env não existir
+docker compose -f compose.yaml config --quiet
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
+```
 
-- Manter permissões mínimas por workflow e fixar Actions de terceiros em SHA completo.
-- Não utilizar `write-all` nem `pull_request_target` para executar código não confiável.
-- Não imprimir secrets, tokens, cookies ou connection strings.
-- Não inserir segredos em imagens, build args ou variáveis `VITE_*`.
-- Usar somente dados fictícios em CI e bancos efêmeros nos testes.
-- Preservar associação entre SHA validado e artefato publicado.
-- Alterações em Dockerfiles, Compose, proxy, scripts ou workflows devem acionar validações pertinentes; se filtros de caminho impedirem a CI, registrar e executar validação equivalente antes do merge.
+## Limitações conhecidas
 
-## Próximas entregas de infraestrutura
-
-Conforme o plano `DEPLOYMENT-DOCKER-CD.md`:
-
-1. Fase 1 — auditoria e consolidação documental.
-2. Fase 2 — Docker de produção do Frontend.
-3. Fase 3 — Docker Compose full-stack local.
-4. Fase 4 — consolidação de CI/CD e artefatos, sem deploy hospedado.
-5. Fase 5 — preparação de configuração Render, Vercel e Supabase, sem provisionar serviços.
-
-A Fase 6 (deploy hospedado, smoke tests remotos e rollback operacional) está expressamente fora do escopo atual.
-
-## GitHub Free / repositório privado
-
-A proteção técnica de `main` pode não estar disponível no plano atual. Até eventual mudança de plano, o processo depende de revisão humana, CI verde e disciplina de não fazer push direto.
+- A publicação automática do Backend depende do `workflow_run` do Backend CI em push para `main`; a observação completa desse comportamento ocorre no GitHub Actions.
+- Não há gatilho manual de publicação no Backend CD (AUD-INF-01). Qualquer reintrodução futura deve comprovar CI verde para o mesmo SHA.
+- O Dockerfile do Backend usa `-DskipTests` no empacotamento da imagem; isso é aceitável porque Backend CI executa testes completos separadamente e Infra CI valida o build Docker.
+- Compose validation usa placeholders e não prova conectividade com Supabase, migrations ou runtime completo.
+- Frontend não é publicado no GHCR nesta fase.
+- A obrigatoriedade de checks por proteção de branch depende de configuração no GitHub, não do repositório.

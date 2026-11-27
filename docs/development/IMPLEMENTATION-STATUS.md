@@ -24,7 +24,7 @@
 | Frontend | Frentes A e C concluídas no escopo Frontend e integradas; Frente B pendente | PR #56 (shell), PRs #36–#40 e #59–#60 (Agenda/Analytics), PR #62 (Frente A; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`). A main contém autenticação, perfil, página pública, Agenda e Analytics; ainda não contém páginas/serviços frontend de Alunos e Financeiro. A `AppHomePage` da Frente A é estrutura preparatória para a composição inicial G01/P21, a ser completada transversalmente pela Frente B (dados financeiros) e Frente C (Agenda/Analytics), sem constituir dashboard independente. Integração real com Backend, E2E global e a11y manual complementar permanecem na estabilização futura. Plano B: `frontend/FRONTEND-FRENTE-B-PLAN.md`. |
 | Docker | Backend implementado na `main`; Frontend Fase 2 implementado e validado tecnicamente nesta branch (não integrado à `main`) | Backend: Dockerfile multi-stage, `.dockerignore`, build/execução local validados, imagem GHCR publicada. Frontend: `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com SPA fallback, `/healthz`, cache e headers de segurança; imagem `compasso-frontend:phase2` (~88.7 MiB) reconstruída e validada localmente em 27/11/2026 após correção pós-auditoria QA; Trivy 0.69.3 sem vulnerabilidades HIGH/CRITICAL/MEDIUM/LOW conhecidas no resultado final. Sem publicação GHCR, sem PR/merge. |
 | Docker Compose | Backend-only validado na `main`; full-stack Fase 3 implementado e validado tecnicamente nesta branch (não integrado à `main`) | Base: `compose.yaml` preserva backend-only (Backend GHCR, `backend/.env`, `FLYWAY_ENABLED=false`). Fase 3: `compose.fullstack.yaml` adiciona frontend perfil `fullstack`, proxy Nginx `/api/*`, rede padrão do Compose (DNS), healthchecks e overrides de origem/forwarded headers; backend sem porta host no full-stack, com conectividade de saída preservada. Validação local 27/11/2026: backend-only, full-stack, rotas SPA, proxy API, 502 sem SPA com backend indisponível, query string e POST+CSRF encaminhados. Sem PostgreSQL local, sem migrations automáticas, sem deploy. |
-| CD / deploy | Publicação GHCR implementada; preparação para Render parcialmente integrada; deploy hospedado pendente | Backend CD publica tags `sha-<commit>` e `:main` após Backend CI. PR #64 preparou cookies configuráveis, forwarded headers e graceful shutdown; não criou serviço Render nem realizou deploy. Smoke tests hospedados e rollback continuam pendentes. |
+| CD / deploy | Publicação GHCR implementada; gate AUD-INF-01 corrigido na Fase 4 desta branch; deploy hospedado pendente | Backend CD publica tags `sha-<commit>` e `:main` após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout do `head_sha` validado. `workflow_dispatch` removido na Fase 4 (branch) por não comprovar CI verde para o mesmo SHA. Infra CI (branch) valida Docker builds e Compose sem publicar imagens. PR #64 preparou cookies configuráveis, forwarded headers e graceful shutdown; não criou serviço Render nem realizou deploy. Smoke tests hospedados e rollback continuam pendentes. |
 
 ## 2. Fechamento técnico Backend 2.8.x e entrega Docker
 
@@ -58,11 +58,13 @@
 
 ## 5. CI e validações
 
-### CI integrada (`.github/workflows/backend-ci.yml`)
+### CI/CD integrada
 
-- **Validate OpenAPI contract:** `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml`.
-- **Build and test backend (PostgreSQL 17.11):** `./mvnw --batch-mode --no-transfer-progress verify` em `backend`, Java 21 Temurin, `POSTGRES_TEST_IMAGE=postgres:17.11-alpine`.
-- **Política:** permissões mínimas, concorrência por ref, sem Supabase compartilhado, sem deploy, sem migrations em banco compartilhado.
+- **Backend CI (`backend-ci.yml`):** lint OpenAPI (`redocly/cli@1.34.5`) e `./mvnw --batch-mode --no-transfer-progress verify` em `backend`, Java 21 Temurin, `POSTGRES_TEST_IMAGE=postgres:17.11-alpine`.
+- **Frontend CI (`frontend-ci.yml`):** `npm ci`, typecheck, lint, Vitest, build e Playwright E2E.
+- **Infra CI (`infra-ci.yml`, Fase 4 nesta branch):** builds Docker Backend/Frontend sem push/GHCR/secrets e `docker compose config --quiet` para `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack`, com placeholder seguro `backend/.env.example`.
+- **Backend CD (`backend-cd.yml`):** publicação GHCR após Backend CI verde em `workflow_run` de push para `main`, checkout do `head_sha` validado; tags `sha-<commit>` e `main`. `workflow_dispatch` removido na Fase 4 (AUD-INF-01).
+- **Política:** permissões mínimas, Actions SHA-pinned, concorrência por ref, sem `pull_request_target`, sem Supabase compartilhado, sem deploy, sem migrations em banco compartilhado.
 
 ### Validações documentadas
 
@@ -74,6 +76,7 @@
 - **Preparação Render — PR #64:** merge commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`; `.\mvnw.cmd verify` reportado na PR com 508 testes, 0 falhas, 0 erros e 0 ignorados; testes focados de cookies/binding (14) e autenticação/CORS/headers (40) aprovados. A PR não realizou deploy nem alterou Supabase.
 - **Auditoria E2E 25/11/2026:** 48/48 operações do OpenAPI chamadas; resultado global NÃO APROVADO integralmente. Ver [E2E-AUDIT-2026-11-25.md](../testing/E2E-AUDIT-2026-11-25.md).
 - **Auditoria E2E 26/11/2026 (follow-up):** revalidação parcial em runtime com conta de teste controlada; recuperação de senha real, matriz temporal/financeira parcial e encerramento de conta E2E com plano futuro executados. Achados AUD-E2E26-01 (415 em PATCH com `application/json`, tratado na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno, alinhado à SPEC; sem alteração). IDOR cross-tenant e rate limiting volumétrico permanecem pendentes. Ver [E2E-AUDIT-2026-11-26.md](../testing/E2E-AUDIT-2026-11-26.md).
+- **Fase 4 CI/CD (esta branch, 27/11/2026):** `backend-ci.yml`/`frontend-ci.yml` preservados; `infra-ci.yml` criado; `backend-cd.yml` sem `workflow_dispatch` (AUD-INF-01). Validações locais: `./mvnw --batch-mode --no-transfer-progress verify` (backend), `docker build` backend/frontend, `docker compose config --quiet` base e full-stack com placeholders. Execução completa no GitHub Actions pendente de observação após push; não houve deploy/publicação Frontend GHCR/migrations/Supabase.
 
 ## 6. Pendências reais
 
@@ -107,7 +110,7 @@ Os achados corrigidos nas PRs #55 e na PR dedicada de PATCH devem continuar vinc
 1. **Fase 1 — Auditoria e consolidação:** concluída documentalmente nesta branch, com as correções de consistência registradas e a arquitetura/proxy mantidos como decisão sujeita a validação integrada.
 2. **Fase 2 — Docker Frontend:** implementada e validada tecnicamente nesta branch em 27/11/2026 (não integrada à `main`, sem PR/merge). Imagem-base corrigida para `nginx/nginx-unprivileged:1.30.8-alpine` (digest verificado), container reconstruído/revalidado, e varredura Trivy 0.69.3 sem vulnerabilidades HIGH/CRITICAL/MEDIUM/LOW conhecidas no resultado final. Sem publicação GHCR, sem deploy e sem alteração de Compose/CI/CD hospedado.
 3. **Fase 3 — Compose full-stack:** implementada e validada tecnicamente nesta branch em 27/11/2026 (não integrada à `main`, sem PR/merge). `compose.yaml` preserva backend-only; `compose.fullstack.yaml` + proxy `/api/*` no frontend viabilizam origem única local com Supabase externo e `FLYWAY_ENABLED=false`. Sem deploy/publicação.
-4. **Fase 4 — CI/CD:** validar builds de infraestrutura em PR e corrigir gates/filtros, sem deploy hospedado.
+4. **Fase 4 — CI/CD:** implementada e validada localmente nesta branch em 27/11/2026 (não integrada à `main`, sem PR/merge). `infra-ci.yml` adiciona builds Docker Backend/Frontend em PR/push (sem push GHCR) e validação `docker compose config --quiet` para base e full-stack com placeholders seguros. `backend-cd.yml` teve `workflow_dispatch` removido (AUD-INF-01); publicação automática preservada somente após Backend CI verde para o mesmo SHA via `workflow_run`. Backend CI mantém `mvnw verify` completo; Dockerfile Backend mantém `-DskipTests` no empacotamento (AUD-INF-08). Sem deploy, sem Frontend GHCR, sem migrations/Supabase. Observação de execução completa no GitHub Actions permanece pendente após push.
 5. **Fase 5 — Preparação de hospedagem:** documentar variáveis, secrets e topologia Render/Vercel/Supabase, sem provisionar ou publicar serviços.
 
 **Deploy hospedado permanece fora do escopo** e dependerá de iniciativa e autorização humana explícitas posteriores.

@@ -58,8 +58,8 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 
 - A documentação `docs/development/CI-SETUP.md` foi alinhada nesta branch ao estado das PRs #52 e #54; a atualização ainda precisa passar por revisão e merge.
 - O `compose.yaml` atual usa a tag mutável `:main`. Para validações reproduzíveis, avaliar parâmetro de imagem/tag imutável sem quebrar o uso local atual.
-- O workflow Backend CD depende de conclusão bem-sucedida do Backend CI em push para `main` e faz checkout do SHA validado. **A execução manual (`workflow_dispatch`) não verifica uma execução CI verde para o mesmo SHA**; estar restrita à branch `main` não equivale a passar pelo gate. Corrigir ou remover esse caminho manual na Fase 4.
-- Os filtros atuais de Backend CI não incluem `compose.yaml` nem toda a documentação de infraestrutura; Frontend CI não inclui mudanças em `compose.yaml`/documentação geral e não constrói a imagem Docker do Frontend. Além disso, Backend CI não executa `docker build` do Backend em PR. Mapear os caminhos e validações necessários na Fase 4.
+- **AUD-INF-01 (Fase 4, esta branch):** `workflow_dispatch` foi removido do `backend-cd.yml`. A publicação automática permanece após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout de `github.event.workflow_run.head_sha`.
+- **AUD-INF-02 (Fase 4, esta branch):** `infra-ci.yml` adiciona builds Docker de Backend/Frontend (PR/push, sem push GHCR) e validação `docker compose config --quiet` para base e full-stack com placeholders seguros. Os path filters cobrem `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml` e `.github/workflows/**`.
 - A configuração de cookies/forwarded headers da PR #64 é preparatória. Os valores finais dependem de como Vercel encaminhará as chamadas e de quais origens serão efetivamente usadas.
 - Sessões e limitadores do Backend são mantidos em memória. O MVP deve permanecer em uma única instância até existir uma decisão arquitetural e suporte para estado compartilhado.
 - O projeto Supabase de desenvolvimento não deve ser reutilizado como banco de produção/hospedagem.
@@ -244,27 +244,30 @@ Supabase PostgreSQL externo (configurado por backend/.env)
 
 **Objetivo:** deixar os pipelines coerentes, rastreáveis e prontos para uma futura publicação, sem disparar deploy hospedado.
 
-Estado existente a preservar:
-- Backend CI executa lint OpenAPI e `./mvnw verify` com PostgreSQL efêmero.
-- Frontend CI executa `npm ci`, typecheck, lint, testes, build e Playwright.
-- Backend CD publica no GHCR somente após Backend CI bem-sucedida em push para `main`, identificando a imagem pelo SHA e mantendo `:main` como alias.
+**Estado:** implementada e validada localmente nesta branch (27/11/2026, SHA final registrado em `IMPLEMENTATION-STATUS.md` após commit). Não integrada à `main`, sem PR/merge, sem deploy, sem publicação Frontend GHCR, sem alterações no Supabase/migrations.
 
-Atividades:
-- Revisar filtros `paths` dos workflows para que mudanças em Dockerfiles, Compose, configuração de proxy, scripts e workflows acionem as validações pertinentes.
-- Garantir que mudanças de infraestrutura não fiquem sem validação apenas porque os filtros atuais não as incluem.
-- Avaliar build de imagem Frontend em CI como validação de artefato. Publicação GHCR da imagem Frontend é decisão separada e só deve ser adotada se houver consumidor real para ela.
-- Preservar permissões mínimas, Actions fixadas em SHA, concorrência adequada e ausência de `pull_request_target` para executar código não confiável.
-- Manter o vínculo entre commit validado e artefato produzido; não publicar artefato de SHA diferente do validado.
-- Definir política de tags, retenção, rastreabilidade e tratamento de falhas.
-- Documentar o modelo de integração Git da Vercel como alternativa nativa futura, sem conectar projeto nem autorizar publicação nesta fase.
-- Se for necessário workflow manual futuro, documentar gates e aprovação; não criar gatilho que faça deploy automaticamente.
+#### Implementação
 
-Critérios de aceite:
-- CI executa as validações correspondentes às mudanças de infraestrutura.
-- Build de imagens relevantes é reproduzível e validado.
-- Artefatos são rastreáveis por SHA.
-- Nenhuma pipeline desta fase publica aplicação em Render/Vercel.
-- CD Backend existente permanece protegida pelo CI e sem credenciais de aplicação no build.
+- **`backend-ci.yml` (preservado):** mantém lint OpenAPI e `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 via Testcontainers. Nenhum `-DskipTests`/`-Dmaven.test.skip` na validação.
+- **`infra-ci.yml` (novo):** PR/push `main` para `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.github/workflows/**`. Jobs: build Docker Backend (`backend/Dockerfile`, sem push), build Docker Frontend (`frontend/Dockerfile`, sem push, sem secrets `VITE_*`), e validação Compose (`docker compose config --quiet`) para `compose.yaml` e `compose.yaml + compose.fullstack.yaml --profile fullstack`. Compose validation cria `backend/.env` a partir de `backend/.env.example` apenas quando ausente (placeholders seguros), não inicia containers, não executa migrations e não conecta ao Supabase.
+- **`backend-cd.yml` (AUD-INF-01 corrigido):** removido `workflow_dispatch`. Publicação automática preservada apenas em `workflow_run` do Backend CI com `event=push`, `head_branch=main`, `conclusion=success`, checkout em `github.event.workflow_run.head_sha`. Tags publicadas: `sha-<commit>` (rastreável) e `main` (mutável/conveniência). Sem caminho manual de publicação.
+- **`frontend-ci.yml` (preservado):** validações existentes mantidas. Docker Frontend build coberto pela Infra CI.
+- **AUD-INF-08:** `backend/Dockerfile` mantém `-DskipTests` no empacotamento da imagem; Backend CI executa testes completos separadamente e Infra CI valida o build Docker. Decisão não alterada cegamente.
+
+#### Permissões, segurança e rastreabilidade
+
+- Permissões mínimas (`contents: read`; `packages: write` apenas no job de publicação Backend CD).
+- Actions fixadas por SHA; sem `pull_request_target`.
+- PRs não publicam imagens GHCR. Frontend não é publicado no GHCR.
+- Artefato Backend publicado é rastreável por `sha-<commit>` e corresponde ao SHA validado pelo Backend CI.
+- Compose validation exige Docker Compose v2.24.4+ por `!reset` em `compose.fullstack.yaml`.
+
+#### Limitações
+
+- Comportamento completo de `workflow_run`/publicação GHCR só é observável no GitHub Actions.
+- Obrigatoriedade de checks por branch protection depende de configuração no GitHub (não ativada pelo repositório).
+- Compose validation é estrutural (`config --quiet`); não prova runtime, conectividade Supabase ou migrations.
+- Reintrodução de publicação manual exigiria gate explícito que comprove CI verde para o mesmo SHA.
 
 ### Fase 5 — Preparação de configuração Render + Vercel + Supabase
 
