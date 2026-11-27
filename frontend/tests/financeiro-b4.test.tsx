@@ -437,4 +437,158 @@ describe('B4 Financeiro', () => {
     expect(await screen.findByText('Total recebido no mês')).toBeInTheDocument()
   })
 
+
+  it('baixa bem-sucedida atualiza listagem e resumo do mês selecionado', async () => {
+    const user = userEvent.setup()
+    let cobrancasCalls = 0
+    const resumoMeses: string[] = []
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
+        const mes = path.split('mes=')[1]?.split('&')[0] ?? ''
+        resumoMeses.push(mes)
+        return Promise.resolve(resumoResponse(mes || '2026-05'))
+      }
+      if (path.startsWith('/cobrancas?') && !init) {
+        cobrancasCalls += 1
+        return Promise.resolve(pageResponse(cobrancasCalls === 1 ? [cobrancaPendente] : [{ ...cobrancaPendente, status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-05-12', formaPagamento: 'PIX' }]))
+      }
+      if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') {
+        return Promise.resolve({ ...cobrancaPendente, status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-05-12', formaPagamento: 'PIX' })
+      }
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderPage()
+    await screen.findAllByText('R$ 150,50')
+    fireEvent.change(screen.getByLabelText('Mês do resumo'), { target: { value: '2026-06' } })
+    await waitFor(() => expect(resumoMeses).toContain('2026-06'))
+    const resumoAntes = resumoMeses.length
+
+    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
+    await user.type(screen.getByLabelText('Data de recebimento'), '2026-05-12')
+    await user.click(screen.getByRole('button', { name: 'Confirmar baixa' }))
+
+    expect(await screen.findByText('Baixa registrada com sucesso.')).toBeInTheDocument()
+    await waitFor(() => expect(resumoMeses.length).toBe(resumoAntes + 1))
+    expect(resumoMeses[resumoMeses.length - 1]).toBe('2026-06')
+    expect(cobrancasCalls).toBeGreaterThanOrEqual(2)
+  })
+
+  it('cancelamento bem-sucedido atualiza listagem e resumo', async () => {
+    const user = userEvent.setup()
+    let resumoCalls = 0
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
+        resumoCalls += 1
+        return Promise.resolve(resumoResponse(path.split('mes=')[1]?.split('&')[0] ?? '2026-05'))
+      }
+      if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
+      if (path === '/cobrancas/cobranca-1/cancelamento' && init?.method === 'POST') return Promise.resolve(undefined)
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderPage()
+    await screen.findAllByText('R$ 150,50')
+    const resumoAntes = resumoCalls
+    await user.click(screen.getByRole('button', { name: 'Cancelar cobrança cobranca-1' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }))
+
+    expect(await screen.findByText('Cobrança cancelada com sucesso.')).toBeInTheDocument()
+    await waitFor(() => expect(resumoCalls).toBeGreaterThan(resumoAntes))
+  })
+
+  it('falha na baixa não atualiza resumo', async () => {
+    const user = userEvent.setup()
+    let resumoCalls = 0
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
+        resumoCalls += 1
+        return Promise.resolve(resumoResponse(path.split('mes=')[1]?.split('&')[0] ?? '2026-05'))
+      }
+      if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
+      if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') {
+        return Promise.reject(Object.assign(new Error('Conflict'), { status: 409, problem: { title: 'Conflict', detail: 'Cobrança não está pendente.' } }))
+      }
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderPage()
+    await screen.findAllByText('R$ 150,50')
+    await waitFor(() => expect(resumoCalls).toBeGreaterThan(0))
+    const resumoAntes = resumoCalls
+    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
+    await user.type(screen.getByLabelText('Data de recebimento'), '2026-05-12')
+    await user.click(screen.getByRole('button', { name: 'Confirmar baixa' }))
+
+    expect(await screen.findByText('Cobrança não está pendente.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Baixa registrada com sucesso.')).not.toBeInTheDocument())
+    expect(resumoCalls).toBe(resumoAntes)
+  })
+
+  it('falha no cancelamento não atualiza resumo', async () => {
+    const user = userEvent.setup()
+    let resumoCalls = 0
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
+        resumoCalls += 1
+        return Promise.resolve(resumoResponse(path.split('mes=')[1]?.split('&')[0] ?? '2026-05'))
+      }
+      if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
+      if (path === '/cobrancas/cobranca-1/cancelamento' && init?.method === 'POST') {
+        return Promise.reject(Object.assign(new Error('Conflict'), { status: 409, problem: { title: 'Conflict', detail: 'Cobrança não pode ser cancelada.' } }))
+      }
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderPage()
+    await screen.findAllByText('R$ 150,50')
+    await waitFor(() => expect(resumoCalls).toBeGreaterThan(0))
+    const resumoAntes = resumoCalls
+    await user.click(screen.getByRole('button', { name: 'Cancelar cobrança cobranca-1' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }))
+
+    expect(await screen.findByText('Cobrança não pode ser cancelada.')).toBeInTheDocument()
+    expect(resumoCalls).toBe(resumoAntes)
+  })
+
+  it('erro durante atualização preserva resumo anterior e mostra aviso', async () => {
+    const user = userEvent.setup()
+    let resumoCalls = 0
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
+        resumoCalls += 1
+        const mes = path.split('mes=')[1]?.split('&')[0] ?? '2026-05'
+        if (resumoCalls === 1) return Promise.resolve(resumoResponse(mes))
+        if (resumoCalls === 2) return Promise.reject(Object.assign(new Error('err'), { status: 500, problem: { title: 'Erro', detail: 'Falha ao atualizar.' } }))
+        return Promise.resolve({
+          mes,
+          totalRecebido: 999,
+          distribuicaoVencimento: { pago: { quantidade: 1, valorTotal: 999 }, pendente: { quantidade: 0, valorTotal: 0 }, emAtraso: { quantidade: 0, valorTotal: 0 } },
+          quantidadeCobrancasEmAtraso: 0,
+        })
+      }
+      if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
+      if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') {
+        return Promise.resolve({ ...cobrancaPendente, status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-05-12', formaPagamento: 'PIX' })
+      }
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Resumo mensal' })).toBeInTheDocument()
+    expect(screen.getAllByText('R$ 200,00').length).toBeGreaterThan(0)
+    await screen.findByRole('button', { name: 'Baixar cobrança cobranca-1' })
+
+    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
+    await user.type(screen.getByLabelText('Data de recebimento'), '2026-05-12')
+    await user.click(screen.getByRole('button', { name: 'Confirmar baixa' }))
+    expect(await screen.findByText('Baixa registrada com sucesso.')).toBeInTheDocument()
+
+    expect(await screen.findByText('Não foi possível atualizar o resumo')).toBeInTheDocument()
+    expect(screen.getByText('Falha ao atualizar.')).toBeInTheDocument()
+    expect(screen.getAllByText('R$ 200,00').length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect((await screen.findAllByText('R$ 999,00')).length).toBeGreaterThan(0)
+  })
 })
