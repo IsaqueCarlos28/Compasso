@@ -1,4 +1,5 @@
 # Override para modo full-stack local.
+# Requer Docker Compose v2.24.4+ (usa `!reset`). Verifique: docker compose version
 # Uso:
 #   docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up --build
 #

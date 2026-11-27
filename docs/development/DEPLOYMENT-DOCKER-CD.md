@@ -50,7 +50,7 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 | Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
 | Integração Vercel → Render | Decisão ainda não consolidada em artefato verificável | O caminho `docs/development/VERCEL-RENDER-INTEGRATION.md` citado inicialmente não foi localizado na branch auditada; não há `vercel.json`, projeto Vercel ou rewrite implementado. A estratégia de proxy precisa ser especificada e testada antes de ser tratada como documentada. |
 | Docker Frontend | Implementado e validado tecnicamente nesta branch (não integrado à `main`) | `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e `/healthz`. Build, container, rotas/assets/headers/usuário não-root validados; Trivy 0.69.3: 0 HIGH/CRITICAL/MEDIUM/LOW após upgrade de `libxml2`, `libexpat`, `zlib`. Sem publicação GHCR, sem PR/merge. |
-| Compose full-stack | Implementado e validado tecnicamente nesta branch (não integrado à `main`) | `compose.yaml` preserva backend-only; `compose.fullstack.yaml` adiciona override full-stack com frontend perfil `fullstack`, proxy `/api/*`, rede interna, healthchecks e `FLYWAY_ENABLED=false`. Validado localmente: backend-only, full-stack, proxy, 502 sem SPA quando backend indisponível, query string/POST+CSRF encaminhados. Sem deploy/publicação. |
+| Compose full-stack | Implementado e validado tecnicamente nesta branch (não integrado à `main`) | `compose.yaml` preserva backend-only; `compose.fullstack.yaml` adiciona override full-stack com frontend perfil `fullstack`, proxy `/api/*`, rede padrão do Compose (DNS), healthchecks e `FLYWAY_ENABLED=false`; backend sem porta host no full-stack, sem `internal: true`. Validado localmente: backend-only, full-stack, proxy, 502 sem SPA quando backend indisponível, query string/POST+CSRF encaminhados. Sem deploy/publicação. |
 | CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
 | Deploy hospedado | Fora do escopo desta iniciativa | Não realizar nesta branch/plano. |
 
@@ -173,7 +173,7 @@ Navegador
    v
 Frontend (Nginx unprivileged + React SPA, serviço compose `frontend`)
    |
-   | /api/* (rede interna Docker, http://backend:8080)
+   | /api/* (rede padrão do Compose, DNS: http://backend:8080)
    v
 Backend (Spring Boot, serviço compose `backend`, :8080 interno)
    |
@@ -181,7 +181,7 @@ Backend (Spring Boot, serviço compose `backend`, :8080 interno)
 Supabase PostgreSQL externo (configurado por backend/.env)
 ```
 
-- **Rede:** rede default do projeto Compose (`compasso-bootstrap_default`); resolução por nome de serviço.
+- **Rede:** rede padrão do Compose (`compasso-bootstrap_default`), com resolução por DNS de nome de serviço. O backend não publica porta no host no modo full-stack, mas mantém conectividade de saída necessária ao Supabase. Ausência de publicação de porta no host não significa isolamento completo de rede; `internal: true` não foi usado para não prejudicar essa conectividade.
 - **Frontend:** build local `./frontend/Dockerfile`, imagem `compasso-frontend:fullstack-local`, perfil `fullstack`.
 - **Backend:** `ghcr.io/isaquecarlos28/compasso-backend:main` (tag mutável já usada pelo fluxo validado; seleção por tag imutável/digest permanece recomendada para reprodutibilidade quando houver necessidade operacional).
 - **Banco:** Supabase externo via `backend/.env`; sem PostgreSQL local, sem volumes, sem migrations automáticas.
@@ -193,7 +193,7 @@ Supabase PostgreSQL externo (configurado por backend/.env)
 | Backend-only (preservado) | `docker compose -f compose.yaml up -d` | Backend `8080:8080` | Fluxo existente; não depende do frontend. |
 | Full-stack | `docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build` | Frontend `8080:8080` | Origem única; backend sem porta host publicada (`ports: !reset []` no override). |
 
-**Decisão de composição:** foi usado `compose.fullstack.yaml` como override. Isso preserva `docker compose up` (backend-only) sem alteração de comportamento e evita conflito de porta 8080. A preferência inicial de `docker compose --profile fullstack up` sem arquivo extra não foi adotada porque o backend publica 8080 no modo default; remover essa porta no fullstack requer override explícito. O comando full-stack documentado é o caminho suportado.
+**Decisão de composição:** foi usado `compose.fullstack.yaml` como override. Isso preserva `docker compose up` (backend-only) sem alteração de comportamento e evita conflito de porta 8080. A preferência inicial de `docker compose --profile fullstack up` sem arquivo extra não foi adotada porque o backend publica 8080 no modo default; remover essa porta no fullstack requer override explícito. O comando full-stack documentado é o caminho suportado. **Versão mínima:** Docker Compose v2.24.4+ (recomendado), pois o override usa `ports: !reset []`; verificar com `docker compose version`.
 
 #### Configuração e segurança
 

@@ -122,7 +122,7 @@ A raiz do repositório contém Compose para executar o Backend publicado (GHCR) 
 
 ### Pré-requisitos
 
-- Docker Desktop (ou Docker Engine) com Docker Compose v2.
+- Docker Desktop (ou Docker Engine) com Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`). Verifique: `docker compose version`.
 - Arquivo local `backend/.env` preenchido com as variáveis de runtime descritas acima. O Compose não lê `.env.enc`; não versione nem compartilhe o arquivo em texto puro.
 - Acesso de leitura ao pacote GHCR. Como o pacote exige autenticação no ambiente validado, faça login uma vez:
 
@@ -159,7 +159,7 @@ docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack ps
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
 ```
 
-O frontend fica em `http://localhost:8080` e encaminha `/api/*` ao backend pela rede interna Docker. O backend não publica porta host nesse modo. Use `backend/.env` local; `FLYWAY_ENABLED=false` é mantido.
+O frontend fica em `http://localhost:8080` e encaminha `/api/*` ao backend pela rede padrão do Compose (DNS por nome de serviço). O backend não publica porta host nesse modo, mas mantém conectividade de saída necessária (ex.: Supabase); ausência de publicação de porta no host não significa isolamento completo de rede. Use `backend/.env` local; `FLYWAY_ENABLED=false` é mantido.
 
 Esse Compose não cria nem remove banco de dados, não possui volumes e não executa migrations. O Backend conecta ao banco indicado por `DB_URL` no arquivo `backend/.env`. Não use credenciais de produção.
 

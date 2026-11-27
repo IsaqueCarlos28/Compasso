@@ -103,7 +103,7 @@ Observações:
 
 ## Docker Compose full-stack (Fase 3)
 
-O modo full-stack local usa `compose.yaml` + `compose.fullstack.yaml` para expor uma única origem em `http://localhost:8080`. O Nginx do frontend serve a SPA e encaminha `/api/*` ao backend pela rede interna Docker.
+O modo full-stack local usa `compose.yaml` + `compose.fullstack.yaml` para expor uma única origem em `http://localhost:8080`. O Nginx do frontend serve a SPA e encaminha `/api/*` ao backend pela rede padrão do Compose (DNS por nome de serviço). O backend não publica porta no host no modo full-stack, mas mantém conectividade de saída necessária (ex.: Supabase); ausência de publicação de porta no host não significa isolamento completo de rede.
 
 Comandos (raiz do repositório):
 
@@ -118,4 +118,4 @@ docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up 
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
 ```
 
-Pré-requisitos: `backend/.env` local configurado (não versionado), Docker acessível e Supabase externo disponível. `FLYWAY_ENABLED=false` é mantido pelo Compose. Sem proxy `/api/*` não há fallback SPA para API no modo full-stack; chamadas `/api/*` devem chegar ao backend ou retornar erro HTTP do proxy.
+Pré-requisitos: Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`, verifique com `docker compose version`), `backend/.env` local configurado (não versionado), Docker acessível e Supabase externo disponível. `FLYWAY_ENABLED=false` é mantido pelo Compose. Sem proxy `/api/*` não há fallback SPA para API no modo full-stack; chamadas `/api/*` devem chegar ao backend ou retornar erro HTTP do proxy.
