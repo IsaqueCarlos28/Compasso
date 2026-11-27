@@ -15,7 +15,7 @@ import { getAlunoFieldErrors, getApiErrorMessage } from '../utils/errors'
 
 type TabId = 'dados' | 'historico' | 'cobrancas' | 'planos'
 
-function formatDate(date: string | null): string {
+function formatDate(date: string | null | undefined): string {
   if (!date) return '—'
   const [year, month, day] = date.split('-')
   if (!year || !month || !day) return date

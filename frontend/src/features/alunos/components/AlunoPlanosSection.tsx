@@ -5,7 +5,7 @@ import { usePlanosAluno } from '../hooks/usePlanosAluno'
 import type { PeriodicidadePlano, PlanoApi, PlanoCreateApi, PlanoPatchApi } from '../types'
 import { getApiErrorMessage } from '../utils/errors'
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
   const [y, m, d] = value.split('-')
   if (!y || !m || !d) return value

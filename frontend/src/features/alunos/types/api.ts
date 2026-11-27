@@ -11,11 +11,11 @@ export interface ResponsavelLegalPatchApi {
 export interface AlunoApi {
   id: string
   nome: string
-  telefone: string | null
-  email: string | null
-  dataNascimento: string | null
-  observacoes: string | null
-  responsavelLegal: ResponsavelLegalApi | null
+  telefone?: string | null
+  email?: string | null
+  dataNascimento?: string | null
+  observacoes?: string | null
+  responsavelLegal?: ResponsavelLegalApi | null
   ativo: boolean
 }
 
@@ -74,10 +74,10 @@ export interface PlanoApi {
   periodicidade: PeriodicidadePlano
   valor: number
   inicioEm: string
-  diaVencimento: number | null
-  prazoVencimentoDias: number | null
+  diaVencimento?: number | null
+  prazoVencimentoDias?: number | null
   status: StatusPlano
-  encerradoEm: string | null
+  encerradoEm?: string | null
 }
 
 export interface PlanoCreateApi {

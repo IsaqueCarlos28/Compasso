@@ -37,7 +37,7 @@ export interface ListCobrancasParams {
 
 export interface CobrancaBaixaRequest {
   recebidoEm: string
-  formaPagamento: string | null
+  formaPagamento?: string | null
 }
 
 export interface CobrancaExportacaoRequest {

@@ -16,7 +16,7 @@ const situacaoLabel: Record<string, string> = {
   CANCELADO: 'Cancelado',
 }
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
   const [y, m, d] = value.split('-')
   if (!y || !m || !d) return value
