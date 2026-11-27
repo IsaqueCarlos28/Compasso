@@ -4,6 +4,7 @@ import {
   cancelarCobranca,
   exportarCobrancasCsv,
   getCobranca,
+  getCobrancaResumoMensal,
   listCobrancas,
 } from '../src/features/financeiro/services/financeiroApi'
 
@@ -61,5 +62,22 @@ describe('financeiroApi', () => {
       body: JSON.stringify({ mes: '2026-05', senha: 'senha-segura' }),
     })
     expect(result.filename).toBe('cobrancas-2026-05.csv')
+  })
+
+  it('consulta resumo mensal com mes no formato YYYY-MM', async () => {
+    const resumo = {
+      mes: '2026-05',
+      totalRecebido: 300,
+      distribuicaoVencimento: {
+        pago: { quantidade: 2, valorTotal: 300 },
+        pendente: { quantidade: 1, valorTotal: 100 },
+        emAtraso: { quantidade: 1, valorTotal: 50 },
+      },
+      quantidadeCobrancasEmAtraso: 7,
+    }
+    mockApiRequest.mockResolvedValueOnce(resumo)
+    const result = await getCobrancaResumoMensal('2026-05')
+    expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas/resumo?mes=2026-05')
+    expect(result).toEqual(resumo)
   })
 })

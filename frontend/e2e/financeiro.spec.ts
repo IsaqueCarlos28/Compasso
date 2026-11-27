@@ -22,6 +22,19 @@ const COBRANCA_PENDENTE = {
   formaPagamento: null,
 }
 
+function resumo(mes = '2026-05') {
+  return {
+    mes,
+    totalRecebido: 200,
+    distribuicaoVencimento: {
+      pago: { quantidade: 1, valorTotal: 200 },
+      pendente: { quantidade: 1, valorTotal: 150.5 },
+      emAtraso: { quantidade: 0, valorTotal: 0 },
+    },
+    quantidadeCobrancasEmAtraso: 2,
+  }
+}
+
 test.describe('B4 Financeiro', () => {
   test('consulta e registra baixa de cobrança', async ({ page }) => {
     let cobranca = { ...COBRANCA_PENDENTE }
@@ -34,6 +47,10 @@ test.describe('B4 Financeiro', () => {
 
       if (path === '/auth/me') {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(USER) })
+      }
+
+      if (path === '/cobrancas/resumo' && method === 'GET') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resumo(url.searchParams.get('mes') ?? '2026-05')) })
       }
 
       if (path === '/cobrancas' && method === 'GET') {
@@ -77,8 +94,10 @@ test.describe('B4 Financeiro', () => {
 
     await page.goto('/app/financeiro')
     await expect(page.getByRole('heading', { name: 'Financeiro', level: 1 })).toBeVisible()
-    await expect(page.getByText(/Indicadores financeiros agregados ainda não estão disponíveis nesta versão/)).toBeVisible()
-    await expect(page.getByText('R$ 150,50')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Resumo mensal', level: 2 })).toBeVisible()
+    await expect(page.getByText('Total recebido no mês')).toBeVisible()
+    await expect(page.getByText('Cobranças em atraso (geral)')).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'R$ 150,50' })).toBeVisible()
 
     await page.getByRole('button', { name: `Baixar cobrança ${COBRANCA_PENDENTE.id}` }).click()
     await page.getByLabel('Data de recebimento').fill('2026-05-12')
@@ -99,6 +118,9 @@ test.describe('B4 Financeiro', () => {
       if (path === '/auth/me') {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(USER) })
       }
+      if (path === '/cobrancas/resumo' && method === 'GET') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resumo(url.searchParams.get('mes') ?? '2026-05')) })
+      }
       if (path === '/cobrancas' && method === 'GET') {
         return route.fulfill({
           status: 200,
@@ -114,7 +136,7 @@ test.describe('B4 Financeiro', () => {
     })
 
     await page.goto('/app/financeiro')
-    await expect(page.getByText('R$ 150,50')).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'R$ 150,50' })).toBeVisible()
     await page.getByRole('button', { name: `Cancelar cobrança ${COBRANCA_PENDENTE.id}` }).click()
     await page.getByRole('button', { name: 'Confirmar cancelamento' }).click()
     await expect(page.getByText('Cobrança cancelada com sucesso.')).toBeVisible()
@@ -127,6 +149,9 @@ test.describe('B4 Financeiro', () => {
       const path = url.pathname.replace('/api/v1', '')
       const method = req.method()
       if (path === '/auth/me') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(USER) })
+      if (path === '/cobrancas/resumo' && method === 'GET') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resumo(url.searchParams.get('mes') ?? '2026-05')) })
+      }
       if (path === '/cobrancas' && method === 'GET') {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true }) })
       }
@@ -138,7 +163,8 @@ test.describe('B4 Financeiro', () => {
 
     await page.goto('/app/financeiro')
     await page.getByRole('button', { name: 'Exportar CSV mensal' }).click()
-    await page.getByLabel('Mês de referência').fill('2026-05')
+    const exportForm = page.locator('form').filter({ has: page.getByLabel('Senha atual') })
+    await exportForm.getByLabel('Mês de referência').fill('2026-05')
     await page.getByLabel('Senha atual').fill('senha-segura')
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Exportar CSV', exact: true }).click()
