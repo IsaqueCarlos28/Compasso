@@ -37,15 +37,7 @@ export interface AlunoPatchApi {
   responsavelLegal?: ResponsavelLegalPatchApi | null
 }
 
-export interface PageResponse<T> {
-  content: T[]
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
-  first: boolean
-  last: boolean
-}
+export type { PageResponse } from '../../../types/api'
 
 export interface ListAlunosParams {
   page?: number
@@ -96,22 +88,7 @@ export interface PlanoPatchApi {
   prazoVencimentoDias?: number | null
 }
 
-export type StatusCobranca = 'PENDENTE' | 'PAGO' | 'CANCELADO'
-
-export interface CobrancaApi {
-  id: string
-  alunoId: string
-  planoId: string
-  aulaId: string | null
-  valor: number
-  periodoInicio: string | null
-  periodoFim: string | null
-  vencimentoEm: string
-  status: StatusCobranca
-  situacao?: 'PENDENTE' | 'EM_ATRASO' | 'PAGO' | 'CANCELADO'
-  recebidoEm: string | null
-  formaPagamento: string | null
-}
+export type { CobrancaApi, SituacaoCobranca, StatusCobranca } from '../../../types/api'
 
 export interface InativacaoPreviaApi {
   aulasFuturas: number

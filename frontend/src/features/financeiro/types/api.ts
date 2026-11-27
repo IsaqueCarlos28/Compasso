@@ -1,30 +1,6 @@
-export type StatusCobranca = 'PENDENTE' | 'PAGO' | 'CANCELADO'
-export type SituacaoCobranca = 'PENDENTE' | 'EM_ATRASO' | 'PAGO' | 'CANCELADO'
+import type { CobrancaApi, PageResponse, SituacaoCobranca, StatusCobranca } from '../../../types/api'
 
-export interface CobrancaApi {
-  id: string
-  alunoId: string
-  planoId: string
-  aulaId: string | null
-  valor: number
-  periodoInicio: string | null
-  periodoFim: string | null
-  vencimentoEm: string
-  status: StatusCobranca
-  situacao?: SituacaoCobranca
-  recebidoEm: string | null
-  formaPagamento: string | null
-}
-
-export interface PageResponse<T> {
-  content: T[]
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
-  first: boolean
-  last: boolean
-}
+export type { CobrancaApi, PageResponse, SituacaoCobranca, StatusCobranca }
 
 export interface ListCobrancasParams {
   mes?: string

@@ -1,4 +1,5 @@
 ﻿import type { ApiError } from '../../../types/api'
+import { getApiErrorMessage } from '../../../services/api/errors'
 
 export interface AlunoFieldErrors {
   nome?: string
@@ -22,12 +23,7 @@ const fieldMap: Record<string, keyof AlunoFieldErrors> = {
   responsavelContato: 'responsavelContato',
 }
 
-export function getApiErrorMessage(error: unknown, fallback: string): string {
-  const apiError = error as Partial<ApiError> | null
-  const message = apiError?.problem?.detail ?? apiError?.problem?.title ?? apiError?.message
-  if (typeof message === 'string' && message.trim()) return message
-  return fallback
-}
+export { getApiErrorMessage }
 
 export function getAlunoFieldErrors(error: unknown): AlunoFieldErrors {
   const apiError = error as Partial<ApiError> | null
