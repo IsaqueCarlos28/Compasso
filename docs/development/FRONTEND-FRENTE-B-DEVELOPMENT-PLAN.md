@@ -1,11 +1,11 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; reforços de StrictMode/unmount publicados em `0b89056fead86b1f1d22a1d6926baab1890ada81`. Rodada corretiva final em andamento sobre baseline `0b89056` para consistência documental e investigação de flakiness. **Gate 1 NÃO aprovado** (aguarda revisão independente de QA/CI).  
+> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; reforços de StrictMode/unmount publicados em `0b89056fead86b1f1d22a1d6926baab1890ada81`; rodada corretiva publicada em `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (documentação, endurecimento de guards/App, timeout direcionado AgendaPage). Suíte completa ainda sem execução única totalmente verde (flake residual em `guards.test.tsx`). **Gate 1 NÃO aprovado** (aguarda revisão independente de QA/CI).  
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHA publicado (rodada anterior):** `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`).  
-> **Rodada atual:** correção documental, investigação/correção de flakiness (`guards.test.tsx`, `AgendaPage.test.tsx`) e validações completas. Commit/push desta rodada pendentes até conclusão das validações.  
+> **SHA anterior:** `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`).  
+> **SHA da rodada corretiva publicada:** `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (`origin/feature/frontend-frente-b`).  
 > **Escopo:** testes/documentação da Frente B; sem alteração de Backend/OpenAPI, sem P28, sem Gate 2, sem integração real, sem PR/merge.
 
 ## 1. Objetivo e princípios
@@ -607,7 +607,8 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ## 2.10 Rodada corretiva final — documentação, flakiness e CI — 27/11/2026
 
-**Baseline:** `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`).
+**Baseline:** `0b89056fead86b1f1d22a1d6926baab1890ada81` (`origin/feature/frontend-frente-b`).  
+**SHA publicado:** `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (`origin/feature/frontend-frente-b`).
 
 ### Correções documentais
 
@@ -651,4 +652,50 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **Gate 1:** NÃO aprovado.
 - **P28:** bloqueado.
 - **Gate 2:** não iniciado.
-- **CI remota:** não confirmada nesta rodada (ver seção G do relatório).
+- **CI remota:** sem execução observada (check-runs/workflow runs ausentes para os SHAs consultados).
+
+## 2.11 Rodada final QA — investigação residual e consistência documental — 27/11/2026
+
+**Baseline:** `cdafa07d4397830c4adfd60a8a50f7eb5f316994` (`origin/feature/frontend-frente-b`).
+
+### Correções documentais
+
+- Cabeçalhos e seções de status em `frontend/DEVELOPMENT-PLAN.md` e `docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md` atualizados para refletir SHAs publicados (`0b89056`, `cdafa07`), resultados reais, flake residual e ausência de CI observada.
+
+### Investigação guards.test.tsx (aprofundada)
+
+- **Hipóteses examinadas:** vazamento de DOM entre testes (mitigado por `cleanup()` já presente); reuso de `Response`/mock amplo (mitigado por Response fresca e filtro `/auth/me`); poluição cross-file (improvável em forks); ordem/contenda em suíte completa; respostas 404 para chamadas não-auth/me influenciando fluxo.
+- **Evidências:** isolado pós-cdafa07 passou 10/10 execuções; `guards + App` e `guards + AgendaPage` passaram; falha residual só observada em execuções completas, de forma intermitente e não determinística.
+- **Resultado:** investigação **inconclusiva** quanto à causa raiz residual. Nenhuma correção especulativa aplicada em produção/teste além das já publicadas; sem retries/sleeps/enfraquecimento de asserções.
+
+### Validações executadas (baseline cdafa07, sem novas mudanças de código)
+
+| Comando | Resultado | Observações |
+|---|---|---|
+| `npm run typecheck` | PASS | Sem erros. |
+| `npm run lint` | PASS | 0 erros; 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`). |
+| `npx vitest run tests/alunos.test.tsx` | PASS | 22 passed. |
+| `npx vitest run tests/AgendaPage.test.tsx --reporter=verbose` | PASS | 11 passed. |
+| `npx vitest run tests/guards.test.tsx --reporter=verbose` | PASS | 5 passed. |
+| `npx vitest run tests/App.test.tsx --reporter=verbose` | PASS | 2 passed. |
+| `npx vitest run tests/guards.test.tsx tests/App.test.tsx --reporter=verbose` | PASS | 7 passed. |
+| `npx vitest run tests/guards.test.tsx tests/AgendaPage.test.tsx --reporter=verbose` | PASS | 16 passed. |
+| `guards.test.tsx` isolado repetido 10x | PASS | 10/10 execuções com 5/5. |
+| `npm run test:run` (completa, execução 1) | FAIL | 25 files, 181 passed, 1 failed (`guards.test.tsx` pending-acceptance renderizou `/app` Visão geral). |
+| `npm run test:run` (completa, execução 2) | FAIL | 25 files, 180 passed, 2 failed (falhas intermitentes em suíte completa; não reproduzidas em rerun isolado direcionado nesta rodada). |
+| `npm run test:run` (completa, execução 3) | PASS | 25 files, 182 passed, 0 failed. |
+| `npm run build` | PASS | Build ok; warning preexistente de chunk > 500kB. |
+| `npm run test:e2e -- --reporter=list` | PASS | 22 passed. |
+
+### CI
+
+- `gh api repos/IsaqueCarlos28/Compasso/commits/0b89056.../check-runs`: `total_count: 0`.
+- `gh api repos/IsaqueCarlos28/Compasso/commits/cdafa07.../check-runs`: `total_count: 0`.
+- `gh run list --branch feature/frontend-frente-b --limit 5`: sem execuções retornadas.
+- **Status:** sem execução observada; não equivale a sucesso/falha.
+
+### Status
+
+- **Gate 1:** NÃO aprovado (suíte completa sem confiabilidade verde em execução única; auditoria independente e aprovação explícita pendentes).
+- **P28:** bloqueado.
+- **Gate 2:** não iniciado.
