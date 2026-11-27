@@ -58,17 +58,18 @@ Pendências externas / não comprovadas:
 
 ### AUD-INF-03 — Referência a documento Vercel/Render não foi confirmada
 
-**Severidade: Média**
+**Severidade: Média**  
+**Status atual: Parcialmente endereçado em documentação; integração hospedada continua pendente.** O plano `DEPLOYMENT-DOCKER-CD.md`, seção Fase 5, agora descreve a topologia pretendida e os riscos/itens de validação do proxy. Não existe, porém, um artefato independente `VERCEL-RENDER-INTEGRATION.md`, configuração Vercel (`vercel.json`) ou integração hospedada implementada.
 
-Evidência:
+Evidência original:
 - O plano inicial apontava `docs/development/VERCEL-RENDER-INTEGRATION.md` como documentação existente.
 - O arquivo não foi localizado nesse caminho na branch auditada. Também não foi encontrado nos caminhos alternativos consultados (`docs/deployment/` e nome `VERCEL-RENDER.md`).
 
 Risco: a auditoria inicial atribui evidência documental que não foi comprovada.
 
-Recomendação:
-- Não declarar integração Vercel → Render como “documentada” até existir um artefato real e revisado.
-- Especificar a arquitetura/proxy na Fase 5 e manter o estado como decisão pendente até então.
+Recomendação / limite atual:
+- Tratar a Fase 5 como preparação documental, não como configuração ou integração operacional Vercel → Render.
+- Manter a implementação do rewrite/proxy hospedado e seus testes de ponta a ponta como pendência de uma etapa futura autorizada.
 
 ### AUD-INF-04 — Proxy same-origin, CORS e cookies exigem teste de ponta a ponta
 
@@ -90,9 +91,10 @@ Recomendação para Fases 3 e 5:
 
 ### AUD-INF-05 — Matriz de variáveis precisava incluir credenciais de migration
 
-**Severidade: Média**
+**Severidade: Média**  
+**Status atual: Corrigido documentalmente na PR #65.** A matriz da Fase 5 inclui credenciais Flyway separadas das credenciais de runtime e restritas ao perfil `migration`.
 
-Evidência:
+Evidência original:
 - `backend/src/main/resources/application.properties` usa `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `EMAIL_PROVIDER`, `EMAIL_FROM`, `APP_PUBLIC_URL`, `CORS_ALLOWED_ORIGINS`, `SERVER_FORWARD_HEADERS_STRATEGY`, `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAME_SITE`, `FLYWAY_ENABLED` e `PORT`.
 - `backend/src/main/resources/application-migration.properties` habilita Flyway e usa `FLYWAY_USERNAME` e `FLYWAY_PASSWORD`.
 - O README do Backend identifica `RESEND_API_KEY` como necessária quando o provider é `resend`, e `EMAIL_FROM` obrigatório com esse provider.
@@ -105,14 +107,15 @@ Recomendação:
 - Nunca configurar secrets de migration no serviço web de runtime.
 - Documentar procedimento futuro separado, com revisão, backup/restore definido e autorização humana; esta iniciativa não executa migration.
 
-### AUD-INF-06 — Estado da documentação de implementação está desatualizado
+### AUD-INF-06 — Estado da documentação de implementação estava desatualizado
 
-**Severidade: Média**
+**Severidade: Média**  
+**Status atual: Corrigido documentalmente na PR #65.** `IMPLEMENTATION-STATUS.md` agora usa o SHA integrado `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`, registra a PR #64 e distingue preparação para Render de provisionamento/deploy.
 
-Evidência:
-- `docs/development/IMPLEMENTATION-STATUS.md` declara como commit de referência da `main` o SHA `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7` (PR #62).
+Evidência original (antes da correção documental):
+- `docs/development/IMPLEMENTATION-STATUS.md` declarava como commit de referência da `main` o SHA `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7` (PR #62).
 - A comparação atual da branch de planejamento contra `main` identifica a base `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`, posterior à integração da preparação Backend para Render (PR #64).
-- O documento de status ainda precisa incorporar explicitamente a evidência/escopo da PR #64 e alinhar sua fotografia de referência.
+- O documento de status precisava incorporar explicitamente a evidência/escopo da PR #64 e alinhar sua fotografia de referência; essa correção foi integrada na PR #65.
 
 Risco: documentos de status contraditórios podem levar a repetir trabalho ou tratar preparação Render como inexistente.
 
