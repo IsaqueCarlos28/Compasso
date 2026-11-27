@@ -1,10 +1,10 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; correções da auditoria aplicadas em commits locais (F-001 hardening, F-004, F-002, F-003, F-005, F-006). Suíte completa nesta rodada: 184/184 PASS, 182/184 FAIL (2 falhas, detalhes não capturados no log), 184/184 PASS, 184/184 PASS, 184/184 PASS. **Flakiness residual ainda não resolvida conclusivamente; Gate 1 NÃO aprovado**.  
+> **Status:** implementação B1-B5 presente na branch `feature/frontend-frente-b`; correções pós-auditoria aplicadas, com rodada residual de investigação/validação. Suíte completa com captura íntegra (5 execuções): 184/184 PASS (EXIT 0) em todas. F-001 permanece **inconclusivo** (causa raiz não reproduzida; evidência anterior de falha intermitente permanece registrada). **Gate 1 NÃO aprovado**.  
 > **Data de atualização:** 27/11/2026.  
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
-> **SHAs publicados anteriores:** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`. Correções locais desta rodada: `129d61a`, `a7e18c3`, `e4103d2`, `ed5a75c`, `dc650c9`, `af97f4f` (HEAD local no momento da validação; sem push). O SHA de novas atualizações documentais deve ser consultado no histórico Git/HEAD da branch, não armazenado no conteúdo do próprio commit.  
+> **SHAs publicados anteriores:** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`. Correções locais: `129d61a`, `a7e18c3`, `e4103d2`, `ed5a75c`, `dc650c9`, `af97f4f`, `8013dd3`, `f3f1730` (HEAD local no momento da validação; sem push). O SHA de novas atualizações documentais deve ser consultado no histórico Git/HEAD da branch, não armazenado no conteúdo do próprio commit.  
 > **Escopo:** correções frontend/testes/docs da Frente B; sem alteração de Backend/OpenAPI, sem P28, sem Gate 2, sem integração real, sem PR/merge/push.
 
 ## 1. Objetivo e princípios
@@ -775,3 +775,49 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **Gate 1:** NÃO APROVADO.
 - **Gate 2:** NÃO INICIADO.
 - **Push/PR/merge:** não realizados.
+
+
+## 2.13 Rodada residual — investigação F-001, revisão F-004 e cobertura F-003 — 27/11/2026
+
+**Baseline:** `8013dd3fd8b15fdebd59cf3819b89471323d9b0b` (HEAD local, árvore limpa, sem push).
+
+### F-001
+
+- **Captura:** suíte completa executada com `npm run test:run *> log; EXIT:$LASTEXITCODE`, preservando stdout/stderr e código de saída.
+- **Vitest:** `unstubGlobals: true` confirmado em `frontend/vite.config.ts`.
+- **Resultado (5 execuções completas, captura íntegra):**
+  | Execução | Resultado | Exit |
+  |---:|---|---:|
+  | 1 | 25 files, 184/184 PASS | 0 |
+  | 2 | 25 files, 184/184 PASS | 0 |
+  | 3 | 25 files, 184/184 PASS | 0 |
+  | 4 | 25 files, 184/184 PASS | 0 |
+  | 5 | 25 files, 184/184 PASS | 0 |
+- **Conclusão:** causa raiz da flakiness histórica **não reproduzida** nesta rodada. A falha anterior (182/184, run 2 da rodada 2.12) permanece registrada com detalhes não capturados. **F-001 não declarado resolvido** por ausência de causa raiz identificada; evidência atual melhora confiança, mas não é prova.
+
+### F-004
+
+- Revisado `AlunoPlanosSection.tsx`: `role="alertdialog"`, `aria-modal="false"`, `aria-labelledby`, `aria-describedby`, foco inicial no container do diálogo, retorno ao gatilho no cancelar, fallback para seção quando gatilho deixa de existir após confirmação, foco mantido no diálogo em erro. Interação inline não modal, sem bloqueio de fundo — consistente com `aria-modal="false"`. Comparado com padrões de Lifecycle/Financeiro. Sem defeito semântico/comportamental concreto identificado; sem alteração de código.
+
+### F-003
+
+- Adicionado `frontend/tests/useCobrancas.test.tsx` cobrindo: primeira carga, refresh com dados existentes/`isRefreshing`, preservação de dados em erro de refresh, resposta tardia não sobrescrevendo filtro mais recente, troca rápida de filtros, desmontagem sem atualização tardia.
+- `useCobrancas` mantém `hasDataRef` por instância do hook; sem mudança de código necessária.
+
+### Validação
+
+| Comando | Resultado |
+|---|---|
+| `npm run typecheck` | PASS |
+| `npm run lint` | PASS (0 erros, 2 warnings preexistentes) |
+| `npm run test:run` (5 execuções, captura íntegra) | 184/184 PASS, EXIT 0 em todas |
+| `npm run build` | PASS (warning preexistente de chunk) |
+| `npm run test:e2e -- --reporter=list` | PASS — 22/22 |
+
+### Situação
+
+- **F-001:** inconclusivo (não reproduzido; causa raiz desconhecida).
+- **F-004:** revisado, sem defeito concreto identificado.
+- **F-003:** cobertura focada adicionada.
+- **Gate 1:** NÃO APROVADO (F-001 inconclusivo; CI sem execução observada; sem push).
+- **Gate 2:** NÃO INICIADO. **P28:** BLOQUEADO.
