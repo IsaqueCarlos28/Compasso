@@ -1,8 +1,8 @@
 # Estado da implementação — Compasso
 
-**Data de referência:** 26/11/2026  
+**Data de referência:** 27/11/2026  
 **Branch de referência:** `main`  
-**Commit de referência:** `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7` (merge da PR #62 — conclusão frontend da Frente A). As informações de Backend abaixo mantêm as evidências e datas específicas de cada entrega; esta atualização não representa nova auditoria integral do Backend.  
+**Commit de referência:** `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (merge da PR #64 — preparação do Backend para hospedagem no Render). As informações abaixo refletem o código integrado até esse SHA e preservam as evidências/datas específicas de cada entrega; esta atualização documental não representa nova auditoria integral do Backend.  
 **Escopo:** fotografia técnica do código integrado à `main` e das validações documentadas. Requisitos, MVP e decisões de produto continuam no Notion.
 
 > Este documento é um retrato datado. Atualize-o quando mudanças forem integradas à `main`. Não confunda decisão documentada ou rota descrita no OpenAPI com funcionalidade implementada.
@@ -24,7 +24,7 @@
 | Frontend | Frentes A e C concluídas no escopo Frontend e integradas; Frente B pendente | PR #56 (shell), PRs #36–#40 e #59–#60 (Agenda/Analytics), PR #62 (Frente A; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`). A main contém autenticação, perfil, página pública, Agenda e Analytics; ainda não contém páginas/serviços frontend de Alunos e Financeiro. A `AppHomePage` da Frente A é estrutura preparatória para a composição inicial G01/P21, a ser completada transversalmente pela Frente B (dados financeiros) e Frente C (Agenda/Analytics), sem constituir dashboard independente. Integração real com Backend, E2E global e a11y manual complementar permanecem na estabilização futura. Plano B: `frontend/FRONTEND-FRENTE-B-PLAN.md`. |
 | Docker | Implementado para o Backend | Dockerfile multi-stage, `.dockerignore`, build e execução local validados; imagem publicada no GHCR e execução local da imagem publicada confirmada pelo usuário. |
 | Docker Compose | Validado localmente | `compose.yaml` executa somente o Backend pela imagem GHCR e usa Supabase externo via `backend/.env`. Validação local concluída pelo responsável do projeto. Não inclui Frontend, PostgreSQL local, volumes ou migrations automáticas. |
-| CD / deploy | Publicação GHCR implementada; deploy hospedado pendente | Workflow Backend CD publica tags `sha-<commit>` e `:main` após Backend CI. Deploy hospedado, smoke tests de ambiente e rollback ainda precisam ser definidos/implementados. |
+| CD / deploy | Publicação GHCR implementada; preparação para Render parcialmente integrada; deploy hospedado pendente | Backend CD publica tags `sha-<commit>` e `:main` após Backend CI. PR #64 preparou cookies configuráveis, forwarded headers e graceful shutdown; não criou serviço Render nem realizou deploy. Smoke tests hospedados e rollback continuam pendentes. |
 
 ## 2. Fechamento técnico Backend 2.8.x e entrega Docker
 
@@ -39,6 +39,7 @@
 | 2.8.7 | Documentação e CI final | — | Integrada antes da entrega Docker |
 | 3.2 | Dockerização do Backend (Dockerfile, `.dockerignore`, README) | #50 | Integrada; container local validado |
 | 3.3 | Compose inicial (Backend + Supabase externo) | #54 | Integrada na `main`; validação local concluída pelo responsável do projeto |
+| 3.4 | Preparação do Backend para hospedagem no Render (cookies, proxy headers, graceful shutdown e testes HTTP de cookies) | #64 | Integrada; preparação de código/configuração, sem criação de serviço ou deploy |
 
 ## 3. Estado funcional integrado (síntese)
 
@@ -70,6 +71,7 @@
 - **Docker PR #50:** CI Backend concluída com sucesso no commit `63dc8d917e7a6a555e61c711c9ccda7c0fea471a`; PR integrada em `main` pelo commit `237093a210f3865729ff4917f7281899cb2a2d71`.
 - **GHCR PR #52:** publicação automática da imagem validada no run `45728149856`; pull e execução local da imagem `ghcr.io/isaquecarlos28/compasso-backend:main` confirmados pelo usuário. Digest registrado na documentação de Docker/CD.
 - **Compose:** `compose.yaml` validado localmente pelo responsável do projeto (Backend + Supabase externo, sem PostgreSQL local, sem Frontend, sem migrations automáticas).
+- **Preparação Render — PR #64:** merge commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`; `.\mvnw.cmd verify` reportado na PR com 508 testes, 0 falhas, 0 erros e 0 ignorados; testes focados de cookies/binding (14) e autenticação/CORS/headers (40) aprovados. A PR não realizou deploy nem alterou Supabase.
 - **Auditoria E2E 25/11/2026:** 48/48 operações do OpenAPI chamadas; resultado global NÃO APROVADO integralmente. Ver [E2E-AUDIT-2026-11-25.md](../testing/E2E-AUDIT-2026-11-25.md).
 - **Auditoria E2E 26/11/2026 (follow-up):** revalidação parcial em runtime com conta de teste controlada; recuperação de senha real, matriz temporal/financeira parcial e encerramento de conta E2E com plano futuro executados. Achados AUD-E2E26-01 (415 em PATCH com `application/json`, tratado na PR dedicada) e AUD-E2E26-02 (BOM ausente no CSV de aluno, alinhado à SPEC; sem alteração). IDOR cross-tenant e rate limiting volumétrico permanecem pendentes. Ver [E2E-AUDIT-2026-11-26.md](../testing/E2E-AUDIT-2026-11-26.md).
 
@@ -82,20 +84,20 @@
 | Autenticação E2E | Concluir verificação de e-mail e recuperação de senha com tokens reais em ambiente de teste. | Testes/ambiente |
 | Regressão E2E | Completar matriz temporal de status de aula e inspeção segura do conteúdo CSV; repetir auditoria após correções. | Qualidade |
 | E-mail | Configurar/validar entrega real em ambiente hospedado (domínio verificado, remetente, secrets, observabilidade operacional). | Ambiente/operação |
-| Hospedagem | HTTPS/proxy, domínios reais, política final de cookies `Secure`/`SameSite`/`Domain`, CORS por ambiente. | Infra |
+| Hospedagem | Criar/configurar ambiente Render/Vercel, HTTPS/proxy efetivo, origens permitidas, secrets, política final de cookies `Secure`/`SameSite`/`Domain` e smoke tests integrados. A PR #64 preparou parte do Backend, mas não configura os provedores. | Infra |
 | Escalabilidade MVP | Sessões e limitadores em memória assumem instância única; revisar antes de múltiplas instâncias. | Arquitetura/infra |
-| CD/deploy | Publicação de imagem no GHCR concluída; definir hospedagem, deploy, smoke tests e rollback. | Infra/entrega |
+| CD/deploy | Publicação de imagem no GHCR concluída; preparação de código do Backend para Render integrada pela PR #64; definir/configurar hospedagem, deploy, smoke tests e rollback em etapa autorizada. | Infra/entrega |
 | Docker Compose | Validar localmente o Compose inicial; adicionar Frontend e/ou PostgreSQL local somente quando necessário. | Infra/validação |
 | Frontend | Implementar jornadas funcionais e validar integração ponta a ponta. | Produto/desenvolvimento |
 
 ## 7. Próxima sequência de execução
 
-Após a auditoria local de 25/11/2026, Docker 3.2, publicação da imagem no GHCR e validação local do Compose inicial foram concluídos. A sequência imediata passa a ser:
+Após Docker 3.2, publicação da imagem no GHCR, validação local do Compose inicial e preparação do Backend para hospedagem pela PR #64, a sequência de trabalho inclui a Frente B do Frontend e a preparação de infraestrutura em paralelo. A sequência de infraestrutura permanece limitada às Fases 1–5 do plano; não implica deploy:
 
 1. **Correções da auditoria — PR #55:** AUD-01 e AUD-03 corrigidos e validados; a regressão E2E abrangente e as demais pendências de cobertura continuam em seguida.
 2. **Regressão E2E completa:** repetir os fluxos afetados e a auditoria transversal após as correções, com contas/dados de teste próprios.
-3. **Conteinerização do Frontend:** quando o Dockerfile/imagem do Frontend estiverem prontos, adicioná-lo ao Compose e validar a comunicação entre os serviços.
-4. **Deploy hospedado:** definir provedor/topologia, secrets, smoke tests e rollback. O deploy depende da regressão funcional, revisão de segurança e autorização humana explícita; não realizar publicação em produção sem essa autorização.
+3. **Preparação de infraestrutura — Fases 1–5:** concluir Docker Frontend, Compose full-stack, cobertura de CI/CD e configuração/documentação de variáveis e topologia, sem publicar aplicação nem criar/ativar serviços hospedados.
+4. **Deploy hospedado (fora do escopo desta sequência):** somente em etapa posterior, após validação integrada, revisão de segurança, definição de smoke tests/rollback e autorização humana explícita.
 
 Essa ordem é uma priorização de execução após a auditoria, não uma declaração de que os defeitos foram aceitos ou resolvidos. AUD-01 e AUD-03 só devem ser considerados encerrados após validação completa, merge e evidência de regressão.
 
