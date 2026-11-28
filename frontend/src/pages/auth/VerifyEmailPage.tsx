@@ -49,7 +49,12 @@ export function VerifyEmailPage() {
   }
 
   useEffect(() => {
-    if (!tokenFromUrl) return
+    if (!tokenFromUrl) {
+      setVerifying(false)
+      setVerified(false)
+      setVerifyError(null)
+      return
+    }
 
     let active = true
     const currentOperation = autoVerifyOperation.current
@@ -63,6 +68,7 @@ export function VerifyEmailPage() {
     }
 
     setVerifying(true)
+    setVerified(false)
     setVerifyError(null)
 
     void promise.then(

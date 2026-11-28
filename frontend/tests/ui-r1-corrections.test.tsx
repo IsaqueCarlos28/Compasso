@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, createMemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, createMemoryRouter, useSearchParams } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { routes } from '../src/app/router'
@@ -465,6 +465,192 @@ describe('UI-R1-04: VerifyEmail sob React.StrictMode', () => {
 
     expect(await screen.findByText(/verificação não concluída/i)).toBeInTheDocument()
     expect(screen.queryByText(/e-mail confirmado/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('UI-R1-04: transição de token sem desmontagem', () => {
+  function createDeferredResponse() {
+    let resolve!: (response: Response) => void
+    let reject!: (error: unknown) => void
+    const promise = new Promise<Response>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  function TokenTransitionHarness() {
+    const [, setSearchParams] = useSearchParams()
+    return (
+      <>
+        <VerifyEmailPage />
+        <button type="button" onClick={() => setSearchParams({})}>
+          clear-token
+        </button>
+        <button type="button" onClick={() => setSearchParams({ token: 'B' })}>
+          set-token-b
+        </button>
+      </>
+    )
+  }
+
+  function renderHarness(initialEntry: string) {
+    return render(
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route path="/verificar-email" element={<TokenTransitionHarness />} />
+        </Routes>
+      </MemoryRouter>
+    )
+  }
+
+  it('A -> ausência de token: encerra verifying, libera manual e ignora resposta tardia', async () => {
+    const user = userEvent.setup()
+    const calls: Array<{ body: unknown; deferred: ReturnType<typeof createDeferredResponse> }> = []
+    mockFetch((url, init) => {
+      if (url.includes('/auth/verify-email')) {
+        const deferred = createDeferredResponse()
+        let body: unknown = null
+        try {
+          body = init?.body ? JSON.parse(String(init.body)) : null
+        } catch {
+          body = null
+        }
+        calls.push({ body, deferred })
+        return deferred.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderHarness('/verificar-email?token=A')
+
+    expect(await screen.findByText(/validando o link de verificação/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(calls).toHaveLength(1)
+    })
+    expect((calls[0]!.body as { token?: string } | null)?.token).toBe('A')
+
+    await user.click(screen.getByRole('button', { name: 'clear-token' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+    })
+    expect(screen.getByLabelText(/token de verificação/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirmar e-mail/i })).toBeEnabled()
+    expect(calls).toHaveLength(1)
+
+    calls[0]!.deferred.resolve(new Response(null, { status: 204 }))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(screen.queryByText(/e-mail confirmado/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('A -> ausência de token: permite nova tentativa manual após transição', async () => {
+    const user = userEvent.setup()
+    const calls: Array<{ body: unknown; deferred: ReturnType<typeof createDeferredResponse> }> = []
+    mockFetch((url, init) => {
+      if (url.includes('/auth/verify-email')) {
+        const deferred = createDeferredResponse()
+        let body: unknown = null
+        try {
+          body = init?.body ? JSON.parse(String(init.body)) : null
+        } catch {
+          body = null
+        }
+        calls.push({ body, deferred })
+        return deferred.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderHarness('/verificar-email?token=A')
+    await waitFor(() => {
+      expect(calls).toHaveLength(1)
+    })
+
+    await user.click(screen.getByRole('button', { name: 'clear-token' }))
+    await waitFor(() => {
+      expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+    })
+
+    calls[0]!.deferred.resolve(new Response(null, { status: 204 }))
+    await Promise.resolve()
+
+    const tokenInput = screen.getByLabelText(/token de verificação/i)
+    await user.clear(tokenInput)
+    await user.type(tokenInput, 'manual-token')
+    await user.click(screen.getByRole('button', { name: /confirmar e-mail/i }))
+
+    await waitFor(() => {
+      expect(calls).toHaveLength(2)
+    })
+    expect((calls[1]!.body as { token?: string } | null)?.token).toBe('manual-token')
+
+    calls[1]!.deferred.resolve(new Response(null, { status: 204 }))
+    expect(await screen.findByText(/e-mail confirmado/i)).toBeInTheDocument()
+    expect(calls).toHaveLength(2)
+  })
+
+  it('A -> B sem desmontagem: resposta de A não sobrescreve B e B controla resultado', async () => {
+    const user = userEvent.setup()
+    const calls: Array<{ body: unknown; deferred: ReturnType<typeof createDeferredResponse> }> = []
+    mockFetch((url, init) => {
+      if (url.includes('/auth/verify-email')) {
+        const deferred = createDeferredResponse()
+        let body: unknown = null
+        try {
+          body = init?.body ? JSON.parse(String(init.body)) : null
+        } catch {
+          body = null
+        }
+        calls.push({ body, deferred })
+        return deferred.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/verificar-email?token=A']}>
+          <Routes>
+            <Route path="/verificar-email" element={<TokenTransitionHarness />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    await waitFor(() => {
+      expect(calls).toHaveLength(1)
+    })
+    expect((calls[0]!.body as { token?: string } | null)?.token).toBe('A')
+
+    await user.click(screen.getByRole('button', { name: 'set-token-b' }))
+
+    await waitFor(() => {
+      expect(calls).toHaveLength(2)
+    })
+    expect((calls[1]!.body as { token?: string } | null)?.token).toBe('B')
+
+    calls[0]!.deferred.resolve(new Response(null, { status: 204 }))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(screen.queryByText(/e-mail confirmado/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/validando o link de verificação/i)).toBeInTheDocument()
+
+    calls[1]!.deferred.resolve(
+      new Response(JSON.stringify({ title: 'Bad Request', status: 400, detail: 'Token B inválido.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    )
+
+    expect(await screen.findByText(/verificação não concluída/i)).toBeInTheDocument()
+    expect(screen.queryByText(/e-mail confirmado/i)).not.toBeInTheDocument()
+    expect(calls).toHaveLength(2)
   })
 })
 
