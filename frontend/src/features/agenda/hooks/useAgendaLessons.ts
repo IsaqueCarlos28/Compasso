@@ -205,8 +205,10 @@ export async function fetchLessonDetails(
     try {
       const aluno = await getAlunoNome(aula.alunoId)
       if (aluno) alunos.set(aluno.id, aluno.nome)
-    } catch {
-      // keep fallback
+    } catch (error) {
+      const status = (error as { status?: number } | null)?.status
+      // 404 é ausência contratual; demais falhas não devem ser mascaradas.
+      if (status !== 404) throw error
     }
   }
 

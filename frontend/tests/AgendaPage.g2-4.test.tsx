@@ -48,7 +48,7 @@ beforeEach(() => {
     { id: 'aluno-1', nome: 'Aluno Um' },
     { id: 'aluno-2', nome: 'Aluno Dois' },
   ])
-  mockedApi.listAlunos.mockResolvedValue(page([{ id: 'aluno-1', nome: 'Aluno Um' }, { id: 'aluno-2', nome: 'Aluno Dois' }]))
+  mockedApi.listAlunos.mockResolvedValue(page([]))
   mockedApi.listModalidadesResumo.mockResolvedValue([{ id: 'mod-1', nome: 'Violão' }, { id: 'mod-2', nome: 'Piano' }])
   mockedApi.getAlunoNome.mockResolvedValue({ id: 'aluno-1', nome: 'Aluno Um' })
   mockedApi.getAula.mockResolvedValue(AULA_1)
@@ -62,14 +62,78 @@ afterEach(() => {
 })
 
 describe('Agenda G2.4 - filtros, paginação, ordenação e erros', () => {
-  it('filtra por aluno e envia alunoId na consulta', async () => {
+  it('busca aluno por nome, permite selecionar ativo/inativo e envia alunoId', async () => {
     const user = userEvent.setup()
+    mockedApi.listAlunos.mockImplementation(async (params) => {
+      if (params?.ativo === true) return page([{ id: 'aluno-a', nome: 'Ana Ativa', ativo: true }])
+      if (params?.ativo === false) return page([{ id: 'aluno-i', nome: 'Ana Inativa', ativo: false }])
+      return page([])
+    })
     renderAgenda()
-    await waitFor(() => expect(screen.getAllByText('Aluno Um').length).toBeGreaterThanOrEqual(1))
-    await user.selectOptions(screen.getByLabelText('Filtrar por aluno'), 'aluno-1')
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalled())
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByRole('button', { name: /Ana Ativa/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Ana Inativa/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Ana Inativa/ }))
     await waitFor(() =>
-      expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ alunoId: 'aluno-1', page: 0 })),
+      expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ alunoId: 'aluno-i', page: 0 })),
     )
+    expect(screen.getByText(/Aluno selecionado:/)).toBeInTheDocument()
+  })
+
+  it('carrega mais resultados de alunos quando há paginação e não limita a 100 no init', async () => {
+    const user = userEvent.setup()
+    mockedApi.listAlunos.mockImplementation(async (params) => {
+      if (params?.ativo === true && params?.page === 0) return page([{ id: 'a1', nome: 'Aluno 1', ativo: true }], { page: 0, last: false, totalPages: 2 })
+      if (params?.ativo === true && params?.page === 1) return page([{ id: 'a2', nome: 'Aluno 2', ativo: true }], { page: 1, last: true, totalPages: 2 })
+      if (params?.ativo === false) return page([], { last: true })
+      return page([])
+    })
+    renderAgenda()
+    expect(mockedApi.listAlunos).not.toHaveBeenCalled() // no bulk load on init
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Aluno')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByRole('button', { name: /Aluno 1/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Carregar mais alunos' }))
+    expect(await screen.findByRole('button', { name: /Aluno 2/ })).toBeInTheDocument()
+  })
+
+  it('mostra nenhum resultado, erro e retry na busca de alunos sem mascarar como vazio', async () => {
+    const user = userEvent.setup()
+    mockedApi.listAlunos
+      .mockRejectedValueOnce(Object.assign(new Error('falha'), { status: 500 }))
+      .mockRejectedValueOnce(Object.assign(new Error('falha'), { status: 500 }))
+      .mockResolvedValueOnce(page([]))
+      .mockResolvedValueOnce(page([]))
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Xyz')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByText('Erro ao carregar filtro de alunos')).toBeInTheDocument()
+    expect(screen.queryByText('Nenhum aluno encontrado para a busca informada.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByText('Nenhum aluno encontrado para a busca informada.')).toBeInTheDocument()
+  })
+
+  it('remove filtro de aluno e reinicia página', async () => {
+    const user = userEvent.setup()
+    mockedApi.listAlunos.mockImplementation(async (params) => {
+      if (params?.ativo === true) return page([{ id: 'aluno-1', nome: 'Aluno Um', ativo: true }])
+      return page([])
+    })
+    mockedApi.listAulas
+      .mockResolvedValueOnce(page([AULA_1], { page: 0, totalPages: 2, totalElements: 21, last: false }))
+      .mockResolvedValue(page([AULA_1]))
+    renderAgenda()
+    await waitFor(() => expect(screen.getByText(/Página 1 de 2/)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Próxima' }))
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })))
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Aluno')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await user.click(await screen.findByRole('button', { name: /Aluno Um\s*Ativo/i }))
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ alunoId: 'aluno-1', page: 0 })))
+    await user.click(screen.getByRole('button', { name: 'Remover filtro' }))
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ alunoId: undefined, page: 0 })))
   })
 
   it('filtra por status AGENDADA/DADA/FALTA e remove filtro', async () => {
@@ -83,22 +147,6 @@ describe('Agenda G2.4 - filtros, paginação, ordenação e erros', () => {
     await user.selectOptions(screen.getByLabelText('Status'), '')
     await waitFor(() =>
       expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined })),
-    )
-  })
-
-  it('combina filtros com período e reinicia página ao mudar filtro', async () => {
-    const user = userEvent.setup()
-    mockedApi.listAulas
-      .mockResolvedValueOnce(page([AULA_1], { page: 0, totalPages: 2, totalElements: 21, last: false }))
-      .mockResolvedValueOnce(page([AULA_2], { page: 1, totalPages: 2, totalElements: 21, first: false, last: true }))
-      .mockResolvedValue(page([AULA_1]))
-    renderAgenda()
-    await waitFor(() => expect(screen.getByText(/Página 1 de 2/)).toBeInTheDocument())
-    await user.click(screen.getByRole('button', { name: 'Próxima' }))
-    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })))
-    await user.selectOptions(screen.getByLabelText('Status'), 'AGENDADA')
-    await waitFor(() =>
-      expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'AGENDADA', page: 0 })),
     )
   })
 
@@ -124,19 +172,6 @@ describe('Agenda G2.4 - filtros, paginação, ordenação e erros', () => {
     expect(screen.getByRole('button', { name: 'Última' })).toBeDisabled()
   })
 
-  it('mostra erro ao carregar filtro de alunos e permite tentar novamente sem mascarar como vazio', async () => {
-    const user = userEvent.setup()
-    mockedApi.listAlunosResumo
-      .mockRejectedValueOnce(Object.assign(new Error('falha'), { status: 500 }))
-      .mockResolvedValueOnce([{ id: 'aluno-1', nome: 'Aluno Um' }])
-    renderAgenda()
-    expect(await screen.findByText('Erro ao carregar filtro de alunos')).toBeInTheDocument()
-    expect(screen.queryByText('Nenhum aluno ativo encontrado.')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    await waitFor(() => expect(mockedApi.listAlunosResumo.mock.calls.length).toBeGreaterThanOrEqual(2))
-    await waitFor(() => expect(screen.queryByText('Erro ao carregar filtro de alunos')).not.toBeInTheDocument())
-  })
-
   it('mostra erro 422/429/5xx/rede na carga da agenda', async () => {
     mockedApi.listAulas.mockRejectedValueOnce(Object.assign(new Error('rate'), { status: 429, problem: { detail: 'Aguarde' }, retryAfterSeconds: 30 }))
     const { unmount } = renderAgenda()
@@ -158,5 +193,69 @@ describe('Agenda G2.4 - filtros, paginação, ordenação e erros', () => {
     const r4 = render(<AgendaPage initialDate="2026-11-26" today="2026-11-23" initialView="day" />)
     expect(await r4.findByText('Falha de conexão')).toBeInTheDocument()
     r4.unmount()
+  })
+})
+describe('Agenda G2.4 follow-up - lookups e filtro alunos', () => {
+  it('não mascara falha de rede/401/403/5xx no lookup como ausência de aluno', async () => {
+    mockedApi.listAulas.mockResolvedValue(page([AULA_1]))
+    mockedApi.listAlunosResumo.mockRejectedValueOnce(Object.assign(new Error('rede'), { status: 0 }))
+    mockedApi.getAlunoNome.mockRejectedValueOnce(Object.assign(new Error('rede'), { status: 0 }))
+    renderAgenda()
+    expect(await screen.findByText('Alguns dados auxiliares não puderam ser atualizados')).toBeInTheDocument()
+  })
+
+  it('trata 404 de aluno como ausência contratual sem lookupError', async () => {
+    mockedApi.listAulas.mockResolvedValue(page([AULA_1]))
+    mockedApi.listAlunosResumo.mockResolvedValue([])
+    mockedApi.getAlunoNome.mockReset()
+    mockedApi.getAlunoNome.mockResolvedValue(null) // ausência contratual (agendaApi normaliza 404->null)
+    renderAgenda()
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByText('Carregando aulas da agenda...')).not.toBeInTheDocument())
+    // 404 é ausência contratual: não deve ser tratado como falha de dependência.
+    expect(screen.queryByText('Alguns dados auxiliares não puderam ser atualizados')).not.toBeInTheDocument()
+    expect(screen.queryByText('Erro ao carregar agenda')).not.toBeInTheDocument()
+  })
+
+  it('propaga falha real ao abrir detalhe quando lookup de aluno falha', async () => {
+    const user = userEvent.setup()
+    const aulaDesconhecida = { ...AULA_1, alunoId: 'aluno-x' }
+    mockedApi.listAulas.mockResolvedValue(page([aulaDesconhecida]))
+    mockedApi.listAlunosResumo.mockResolvedValue([]) // aluno-x ausente do cache
+    // Carga inicial: ausência contratual (404->null) não é falha; detalhe: falha real deve propagar.
+    mockedApi.getAlunoNome
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(Object.assign(new Error('srv'), { status: 500 }))
+    mockedApi.getAula.mockResolvedValue(aulaDesconhecida)
+    renderAgenda()
+    await waitFor(() => expect(screen.queryByText('Carregando aulas da agenda...')).not.toBeInTheDocument())
+    expect(screen.queryByText('Alguns dados auxiliares não puderam ser atualizados')).not.toBeInTheDocument()
+    const detailBtn = await screen.findByRole('button', { name: /Abrir detalhes/i })
+    await user.click(detailBtn)
+    expect(await screen.findByRole('heading', { name: 'Detalhes da aula' })).toBeInTheDocument()
+    expect(await screen.findByText('Serviço indisponível')).toBeInTheDocument()
+  })
+
+  it('ignora respostas antigas de busca de alunos fora de ordem', async () => {
+    const user = userEvent.setup()
+    const resolvers: Record<string, (v: Awaited<ReturnType<typeof mockedApi.listAlunos>>) => void> = {}
+    mockedApi.listAlunos.mockImplementation((params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      const key = `${params?.nome}:${params?.ativo}:${params?.page}`
+      if (params?.nome === 'Antigo' && params?.ativo === true) return new Promise((r) => { resolvers[key] = r })
+      if (params?.nome === 'Novo' && params?.ativo === true) return new Promise((r) => { resolvers[key] = r })
+      return Promise.resolve(page([]))
+    })
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Antigo')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await waitFor(() => expect(resolvers['Antigo:true:0']).toBeDefined())
+    await user.clear(screen.getByLabelText('Filtrar por aluno'))
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Novo')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await waitFor(() => expect(resolvers['Novo:true:0']).toBeDefined())
+    resolvers['Novo:true:0']!(page([{ id: 'novo', nome: 'Aluno Novo', ativo: true }]))
+    expect(await screen.findByRole('button', { name: /Aluno Novo/ })).toBeInTheDocument()
+    resolvers['Antigo:true:0']!(page([{ id: 'antigo', nome: 'Aluno Antigo', ativo: true }]))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Aluno Antigo/ })).not.toBeInTheDocument())
   })
 })

@@ -145,7 +145,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
 
     await user.clear(screen.getByLabelText('Buscar aluno ativo'))
     await user.type(screen.getByLabelText('Buscar aluno ativo'), 'Aluno Página 2')
-    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await user.click(within(screen.getByRole('heading', { name: 'Criar aula ou série semanal' }).closest('section')!).getByRole('button', { name: 'Buscar' }))
     await waitFor(() =>
       expect(mockedApi.listAlunos).toHaveBeenLastCalledWith(
         expect.objectContaining({ nome: 'Aluno Página 2', page: 0, ativo: true }),
@@ -410,11 +410,11 @@ describe('AgendaPage - C3 criação e recorrência', () => {
 
     await user.clear(screen.getByLabelText('Buscar aluno ativo'))
     await user.type(screen.getByLabelText('Buscar aluno ativo'), 'Maria')
-    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await user.click(within(screen.getByRole('heading', { name: 'Criar aula ou série semanal' }).closest('section')!).getByRole('button', { name: 'Buscar' }))
 
     await user.clear(screen.getByLabelText('Buscar aluno ativo'))
     await user.type(screen.getByLabelText('Buscar aluno ativo'), 'João')
-    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await user.click(within(screen.getByRole('heading', { name: 'Criar aula ou série semanal' }).closest('section')!).getByRole('button', { name: 'Buscar' }))
 
     resolveJoao(page([{ id: 'aluno-joao', nome: 'João Silva' }]))
     await waitFor(() =>
@@ -460,7 +460,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
 
     await user.clear(screen.getByLabelText('Buscar aluno ativo'))
     await user.type(screen.getByLabelText('Buscar aluno ativo'), 'João')
-    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await user.click(within(screen.getByRole('heading', { name: 'Criar aula ou série semanal' }).closest('section')!).getByRole('button', { name: 'Buscar' }))
 
     resolveJoao(page([{ id: 'aluno-joao-1', nome: 'João 1' }]))
     await waitFor(() => expect(screen.getByRole('option', { name: 'João 1' })).toBeInTheDocument())
@@ -505,11 +505,11 @@ describe('AgendaPage - C3 criação e recorrência', () => {
 
     await user.clear(screen.getByLabelText('Buscar aluno ativo'))
     await user.type(screen.getByLabelText('Buscar aluno ativo'), 'Maria')
-    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await user.click(within(screen.getByRole('heading', { name: 'Criar aula ou série semanal' }).closest('section')!).getByRole('button', { name: 'Buscar' }))
 
     await user.clear(screen.getByLabelText('Buscar aluno ativo'))
     await user.type(screen.getByLabelText('Buscar aluno ativo'), 'João')
-    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await user.click(within(screen.getByRole('heading', { name: 'Criar aula ou série semanal' }).closest('section')!).getByRole('button', { name: 'Buscar' }))
 
     resolveJoao(page([{ id: 'aluno-joao', nome: 'João Silva' }]))
     await waitFor(() =>

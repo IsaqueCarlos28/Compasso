@@ -10,7 +10,7 @@ import { LessonDetailsPanel } from './components/LessonDetailsPanel'
 import { WeekView } from './components/WeekView'
 import { useAgendaLessons } from './hooks/useAgendaLessons'
 import { usePublicIndicators } from './hooks/usePublicIndicators'
-import { listAlunosResumo } from './services/agendaApi'
+import { listAlunos } from './services/agendaApi'
 import type { AgendaIndicator, AgendaLesson, AgendaLessonStatus, AgendaViewMode } from './types'
 import type { AlunoResumoApi } from './types/api'
 import { formatDayLabel, getTodayISODate, getWeekDays, isSameISODate, movePeriod } from './utils/date'
@@ -128,33 +128,136 @@ export function AgendaPage({
 
   // Filters / pagination / sorting
   const [alunoFilter, setAlunoFilter] = useState('')
+  const [alunoFilterLabel, setAlunoFilterLabel] = useState('')
   const [statusFilter, setStatusFilter] = useState<AgendaLessonStatus | ''>('')
   const [sort, setSort] = useState(DEFAULT_SORT)
   const [page, setPage] = useState(0)
 
-  // Student options for filter
-  const [alunoOptions, setAlunoOptions] = useState<AlunoResumoApi[]>([])
-  const [alunosLoading, setAlunosLoading] = useState(false)
-  const [alunosError, setAlunosError] = useState<string | null>(null)
+  // Student filter search (incremental, active+inactive, no bulk load on init)
+  const [alunoSearchInput, setAlunoSearchInput] = useState('')
+  const [alunoSearchResults, setAlunoSearchResults] = useState<AlunoResumoApi[]>([])
+  const [alunoSearchLoading, setAlunoSearchLoading] = useState(false)
+  const [alunoSearchError, setAlunoSearchError] = useState<string | null>(null)
+  const [alunoSearchApplied, setAlunoSearchApplied] = useState('')
+  const [alunoSearchLastActive, setAlunoSearchLastActive] = useState(true)
+  const [alunoSearchLastInactive, setAlunoSearchLastInactive] = useState(true)
+  const alunoSearchRequestId = useRef(0)
+  const alunoSearchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const alunoSearchStateRef = useRef({
+    results: [] as AlunoResumoApi[],
+    pageActive: 0,
+    pageInactive: 0,
+    lastActive: true,
+    lastInactive: true,
+    applied: '',
+  })
 
-  const loadAlunoOptions = useCallback(async () => {
-    setAlunosLoading(true)
-    setAlunosError(null)
-    try {
-      const alunos = await listAlunosResumo()
-      setAlunoOptions(alunos ?? [])
-    } catch {
-      setAlunoOptions([])
-      setAlunosError('Não foi possível carregar os alunos para o filtro.')
-    } finally {
-      setAlunosLoading(false)
-    }
-  }, [])
+  function mergeAlunoResults(current: AlunoResumoApi[], incoming: AlunoResumoApi[]) {
+    const byId = new Map(current.map((a) => [a.id, a]))
+    for (const aluno of incoming) byId.set(aluno.id, aluno)
+    return Array.from(byId.values()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  }
 
-  useEffect(() => {
-    if (lessons) return
-    void loadAlunoOptions()
-  }, [lessons, loadAlunoOptions])
+  const loadAlunoSearch = useCallback(
+    async (nome: string, pageActive: number, pageInactive: number, append: boolean) => {
+      const requestId = ++alunoSearchRequestId.current
+      setAlunoSearchLoading(true)
+      setAlunoSearchError(null)
+      try {
+        const queries: Array<Promise<{ kind: 'active' | 'inactive'; response: Awaited<ReturnType<typeof listAlunos>> }>> = []
+        if (pageActive >= 0) {
+          queries.push(
+            listAlunos({ nome: nome || undefined, ativo: true, page: pageActive, size: 20 }).then((response) => ({
+              kind: 'active' as const,
+              response,
+            })),
+          )
+        }
+        if (pageInactive >= 0) {
+          queries.push(
+            listAlunos({ nome: nome || undefined, ativo: false, page: pageInactive, size: 20 }).then((response) => ({
+              kind: 'inactive' as const,
+              response,
+            })),
+          )
+        }
+        const results = await Promise.all(queries)
+        if (requestId !== alunoSearchRequestId.current) return
+
+        const prev = alunoSearchStateRef.current
+        let next = append ? prev.results : []
+        let nextLastActive = append ? prev.lastActive : true
+        let nextLastInactive = append ? prev.lastInactive : true
+        let nextPageActive = append ? prev.pageActive : 0
+        let nextPageInactive = append ? prev.pageInactive : 0
+
+        for (const { kind, response } of results) {
+          next = mergeAlunoResults(next, response.content ?? [])
+          if (kind === 'active') {
+            nextLastActive = response.last
+            nextPageActive = response.page
+          } else {
+            nextLastInactive = response.last
+            nextPageInactive = response.page
+          }
+        }
+
+        alunoSearchStateRef.current = {
+          results: next,
+          pageActive: nextPageActive,
+          pageInactive: nextPageInactive,
+          lastActive: nextLastActive,
+          lastInactive: nextLastInactive,
+          applied: nome,
+        }
+        setAlunoSearchResults(next)
+        setAlunoSearchLastActive(nextLastActive)
+        setAlunoSearchLastInactive(nextLastInactive)
+        setAlunoSearchApplied(nome)
+      } catch (err) {
+        if (requestId !== alunoSearchRequestId.current) return
+        if (!append) {
+          alunoSearchStateRef.current = { ...alunoSearchStateRef.current, results: [], applied: nome }
+          setAlunoSearchResults([])
+        }
+        setAlunoSearchError(err instanceof Error ? err.message : 'Não foi possível buscar alunos.')
+      } finally {
+        if (requestId === alunoSearchRequestId.current) setAlunoSearchLoading(false)
+      }
+    },
+    [],
+  )
+
+  function handleAlunoSearchChange(value: string) {
+    setAlunoSearchInput(value)
+    if (alunoSearchDebounce.current) clearTimeout(alunoSearchDebounce.current)
+    alunoSearchDebounce.current = setTimeout(() => {
+      void loadAlunoSearch(value.trim(), 0, 0, false)
+    }, 350)
+  }
+
+  function handleAlunoSearchSubmit() {
+    if (alunoSearchDebounce.current) clearTimeout(alunoSearchDebounce.current)
+    void loadAlunoSearch(alunoSearchInput.trim(), 0, 0, false)
+  }
+
+  function handleAlunoSearchLoadMore() {
+    const prev = alunoSearchStateRef.current
+    const nextActive = prev.lastActive ? -1 : prev.pageActive + 1
+    const nextInactive = prev.lastInactive ? -1 : prev.pageInactive + 1
+    if (nextActive < 0 && nextInactive < 0) return
+    void loadAlunoSearch(prev.applied, nextActive, nextInactive, true)
+  }
+
+  function handleSelectAlunoFilter(aluno: AlunoResumoApi) {
+    setAlunoFilter(aluno.id)
+    setAlunoFilterLabel(aluno.nome)
+  }
+
+  function handleClearAlunoFilter() {
+    setAlunoFilter('')
+    setAlunoFilterLabel('')
+  }
 
   // Reset page on period/filter/sort changes
   useEffect(() => {
@@ -250,11 +353,8 @@ export function AgendaPage({
     setCreateOpen(true)
   }
 
-  function handleRetryAlunos() {
-    void loadAlunoOptions()
-  }
-
   const hasActiveFilters = !!alunoFilter || !!statusFilter || sort !== DEFAULT_SORT
+  const alunoSearchHasMore = !alunoSearchLastActive || !alunoSearchLastInactive
 
   return (
     <div className="space-y-6" ref={layoutRef} data-testid="agenda-page">
@@ -274,27 +374,93 @@ export function AgendaPage({
       />
 
       <section aria-labelledby="agenda-filtros-titulo" className="card p-4 sm:p-5">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[220px] flex-1">
-              <label className="field-label" htmlFor="agenda-filtro-aluno">
+        <div className="flex flex-col gap-4">
+          <h3 id="agenda-filtros-titulo" className="text-base font-semibold">Filtros e ordenação</h3>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_180px_220px]">
+            <div className="space-y-2">
+              <label className="field-label" htmlFor="agenda-filtro-aluno-busca">
                 Filtrar por aluno
               </label>
-              <select
-                id="agenda-filtro-aluno"
-                className="field-input"
-                value={alunoFilter}
-                onChange={(e) => setAlunoFilter(e.target.value)}
-                disabled={!!lessons || alunosLoading}
-                aria-describedby={alunosError ? 'agenda-filtro-aluno-erro' : undefined}
-              >
-                <option value="">Todos os alunos</option>
-                {alunoOptions.map((aluno) => (
-                  <option key={aluno.id} value={aluno.id}>
-                    {aluno.nome}
-                  </option>
-                ))}
-              </select>
+              {alunoFilter ? (
+                <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm">
+                  <span>Aluno selecionado: <strong>{alunoFilterLabel || alunoFilter}</strong></span>
+                  <Button variant="secondary" onClick={handleClearAlunoFilter} disabled={!!lessons}>
+                    Remover filtro
+                  </Button>
+                </div>
+              ) : null}
+              <div className="flex gap-2">
+                <input
+                  id="agenda-filtro-aluno-busca"
+                  className="field-input"
+                  type="search"
+                  value={alunoSearchInput}
+                  onChange={(e) => handleAlunoSearchChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleAlunoSearchSubmit()
+                    }
+                  }}
+                  placeholder="Buscar aluno por nome (ativos e inativos)"
+                  disabled={!!lessons}
+                  aria-describedby="agenda-filtro-aluno-ajuda"
+                />
+                <Button variant="secondary" onClick={handleAlunoSearchSubmit} disabled={!!lessons || alunoSearchLoading}>
+                  Buscar
+                </Button>
+              </div>
+              <p id="agenda-filtro-aluno-ajuda" className="text-xs text-[var(--muted)]">
+                Busque por nome para localizar alunos ativos ou inativos com aulas no histórico.
+              </p>
+
+              {alunoSearchLoading ? (
+                <p className="text-sm text-[var(--muted)]" role="status" aria-live="polite">Buscando alunos...</p>
+              ) : null}
+
+              {alunoSearchError ? (
+                <div className="space-y-2" role="status">
+                  <Notice variant="error" title="Erro ao carregar filtro de alunos">
+                    {alunoSearchError}{' '}
+                    <button
+                      type="button"
+                      className="link-inline font-semibold"
+                      onClick={() => void loadAlunoSearch(alunoSearchApplied || alunoSearchInput.trim(), 0, 0, false)}
+                    >
+                      Tentar novamente
+                    </button>
+                  </Notice>
+                </div>
+              ) : null}
+
+              {!alunoSearchLoading && !alunoSearchError && alunoSearchApplied !== '' ? (
+                alunoSearchResults.length > 0 ? (
+                  <div className="space-y-2">
+                    <ul className="max-h-48 overflow-auto rounded-[var(--radius-md)] border border-[var(--border)]">
+                      {alunoSearchResults.map((aluno) => (
+                        <li key={aluno.id} className="border-b border-[var(--border)] last:border-b-0">
+                          <button
+                            type="button"
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-[var(--surface-muted)]"
+                            onClick={() => handleSelectAlunoFilter(aluno)}
+                            disabled={!!lessons}
+                          >
+                            <span>{aluno.nome}</span>
+                            <span className="text-xs text-[var(--muted)]">{aluno.ativo === false ? 'Inativo' : 'Ativo'}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {alunoSearchHasMore ? (
+                      <Button variant="secondary" onClick={handleAlunoSearchLoadMore} disabled={alunoSearchLoading}>
+                        Carregar mais alunos
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[var(--muted)]" role="status">Nenhum aluno encontrado para a busca informada.</p>
+                )
+              ) : null}
             </div>
 
             <div className="min-w-[180px]">
@@ -334,29 +500,21 @@ export function AgendaPage({
                 ))}
               </select>
             </div>
+          </div>
 
-            {hasActiveFilters ? (
+          {hasActiveFilters ? (
+            <div>
               <Button
                 variant="secondary"
                 onClick={() => {
                   setAlunoFilter('')
+                  setAlunoFilterLabel('')
                   setStatusFilter('')
                   setSort(DEFAULT_SORT)
                 }}
               >
                 Limpar filtros
               </Button>
-            ) : null}
-          </div>
-
-          {alunosError ? (
-            <div id="agenda-filtro-aluno-erro" className="space-y-2" role="status">
-              <Notice variant="error" title="Erro ao carregar filtro de alunos">
-                {alunosError}{' '}
-                <button type="button" className="link-inline font-semibold" onClick={handleRetryAlunos}>
-                  Tentar novamente
-                </button>
-              </Notice>
             </div>
           ) : null}
         </div>

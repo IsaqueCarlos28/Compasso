@@ -1104,3 +1104,42 @@ Justificativa: o frontend da Agenda já está amplamente conectado ao cliente ce
 
 - Homologação integrada real Vite↔Backend↔Supabase: sessão/CSRF/cookies cross-origin, CORS, aluno→plano→aula→cobrança ponta a ponta, concorrência, 409 reais, 429/Retry-After real, isolamento por professor, validação `/publico/perfil` como fonte de modalidades no contexto autenticado.
 - E2E integrado Agenda↔Backend real. Sem mutações no Supabase nesta etapa.
+
+##### Follow-up G2.4 (mesma branch, antes de PR)
+
+**Data:** 28/11/2026. **Branch:** `feat/gate-2-g2-4-agenda` (mesma branch, sem nova worktree/branch). **SHA base antes do follow-up:** `1c2bf6da67602eb1687afcad5cad1fa9dffca20e` (`feat(gate-2): implementar G2.4 agenda filtros paginacao ordenacao`), já publicado e sincronizado em `origin/feat/gate-2-g2-4-agenda`. **Correção de registro:** este é o SHA real do commit de implementação G2.4; qualquer referência anterior inconsistente deve considerar este SHA. **Git inicial do follow-up:** branch/upstream/HEAD sincronizados em `1c2bf6d`, working tree clean; `git fetch origin` executado; sem operações destrutivas.
+
+###### Problemas identificados na revisão
+
+1. **Lookup de aluno mascarando falha como ausência:** `agendaApi.getAlunoNome()` convertia qualquer erro em `null`; `useAgendaLessons.fetchLessonDetails()` tinha fallback semelhante. Com `Promise.allSettled()` no carregamento, falhas reais (rede/401/403/5xx/inesperado) podiam ser interpretadas como aluno inexistente, e `lookupError` podia não refletir a falha real.
+2. **Filtro de aluno incompleto:** `listAlunosResumo()` consultava apenas `GET /alunos?page=0&size=100&ativo=true`, limitando silenciosamente o filtro aos primeiros 100 alunos ativos e excluindo alunos inativos com aulas históricas relevantes.
+
+###### Correções aplicadas
+
+- **`frontend/src/features/agenda/services/agendaApi.ts`:** `getAlunoNome()` agora retorna `null` somente quando o status contratual é `404` (ausência no escopo/contrato). Demais falhas (rede, 401, 403, 5xx, inesperadas) são propagadas sem conversão em ausência.
+- **`frontend/src/features/agenda/hooks/useAgendaLessons.ts`:** `fetchLessonDetails()` propaga falhas reais de lookup de aluno; apenas 404 é tratado como ausência contratual. `resolveAlunoNomes()` já diferenciava rejeições; com a correção no serviço, falhas reais passam a preencher `lookupError` sem mascarar como dado válido. Nomes já carregados em cache são preservados.
+- **`frontend/src/features/agenda/AgendaPage.tsx`:** filtro de aluno substituído por busca incremental por nome, sem carga em massa na inicialização. A busca consulta ativos e inativos via chamadas paralelas a `GET /alunos` com `ativo=true` e `ativo=false` (limitação de contrato/backend: omitir `ativo`/`null` retorna apenas ativos; não há modo único "ativos+inativos" no endpoint atual). Suporta busca por nome, paginação incremental por "Carregar mais alunos" quando houver página não-final em ativos ou inativos, debounce de 350ms, proteção contra respostas fora de ordem por `requestId`, estado de carregamento, nenhum resultado, erro com retry, seleção/remoção de filtro e reset da página da Agenda para 0 ao selecionar/remover aluno. Acessibilidade preservada com label, ajuda textual, `role="status"`/`aria-live` para carregamento, botões e navegação por teclado.
+- **`frontend/src/features/agenda/types/api.ts`:** `AlunoResumoApi.ativo?: boolean` adicionado para exibir situação cadastral no resultado da busca sem confundir com status da aula.
+
+###### Decisão de busca de alunos (contrato/limitação)
+
+- **Contrato inspecionado:** OpenAPI `GET /alunos` aceita `page`, `size`, `nome`, `ativo` (default `true` quando omitido). Backend `AlunoService.listar` confirma: `somenteAtivos = ativo == null || ativo`; `false` retorna inativos. Não existe parâmetro para ativos+inativos em uma única consulta.
+- **Decisão:** busca incremental com duas consultas paralelas por termo/página (`ativo=true` e `ativo=false`), merge por `id`, ordenação local por nome para apresentação, paginação independente por status cadastral. Não carrega indiscriminadamente; não usa lista fixa de 100. Limitação conhecida/documentada: duas consultas por busca/página; comportamento depende do contrato atual. Sem alteração de Backend/OpenAPI/DB.
+
+###### Testes executados (follow-up)
+
+- `npm run test:run -- tests/AgendaPage.test.tsx tests/AgendaPage.c2.test.tsx tests/AgendaPage.c2.fixes.test.tsx tests/AgendaPage.c3.test.tsx tests/AgendaPage.c4.test.tsx tests/AgendaPage.c5.test.tsx tests/AgendaPage.c6.test.tsx tests/AgendaPage.g2-4.test.tsx tests/agenda-route.contract.test.tsx` — **88 passed (9 files)**, exit 0.
+- `npm run test:run` (suíte completa frontend) — **284 passed (32 files)**, 0 failed. Vitest finalizou com todos os testes aprovados; o wrapper PowerShell retornou exit 1 por stderr preexistente `Not implemented: navigation to another Document`/warning jsdom, sem falhas de teste.
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0 (2 warnings preexistentes, 0 errors: `ProfilePage.tsx` `react-hooks/exhaustive-deps`; warning preexistente de `LessonCreatePanel.tsx` conforme baseline G2.4).
+- `npm run build` — exit 0 (warning preexistente: chunk > 500 kB).
+- `git diff --check` — exit 0 (apenas warnings CRLF/LF informativos do Git).
+
+**Cobertura adicionada/ajustada:** busca de aluno por nome; resultado ativo/inativo; paginação além da primeira página; nenhum resultado; erro de consulta com retry; respostas fora de ordem ignoradas; seleção/remoção de filtro; reset de página da Agenda; não carregar alunos no init. Lookup: 404 como ausência contratual sem `lookupError`; falha real 5xx/rede no detalhe propaga erro; falha real de lookup não é mascarada como ausência. Regressão: C3 atualizado para escopo do botão "Buscar" no painel de criação (evita ambiguidade com novo botão de busca do filtro da Agenda).
+
+###### Pendências restantes para G2.7
+
+- Homologação integrada real Vite↔Backend↔Supabase para filtros/paginação/ordenação da Agenda, busca incremental de alunos (ativos/inativos), sessão/CSRF/cookies cross-origin, CORS, 409/429/422/5xx reais e fluxo aluno↔plano↔aula↔cobrança.
+- E2E integrado Agenda↔Backend real.
+- Avaliar, se necessário e com evidência, endpoint/contrato para consulta única de alunos ativos+inativos; workaround atual usa duas consultas paralelas compatíveis com contrato vigente.
+- Sem mutações no Supabase, sem PR e sem merge nesta etapa.

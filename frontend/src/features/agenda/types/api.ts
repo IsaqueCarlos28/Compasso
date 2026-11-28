@@ -28,6 +28,7 @@ export interface ListAulasParams {
 export interface AlunoResumoApi {
   id: string
   nome: string
+  ativo?: boolean
 }
 
 export interface ModalidadeResumoApi {
