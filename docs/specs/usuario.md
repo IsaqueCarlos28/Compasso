@@ -1,6 +1,6 @@
 # SPEC — Usuário e autenticação
 
-**Status:** primeira versão consolidada.  
+**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
 **Módulo:** `usuario`  
 **Rastreabilidade:** RF01–RF03, RF35–RF36, RF44, RF47; D-012; D-013; D-014; SDA-006; A10; A14.
 
@@ -224,7 +224,7 @@ O encerramento é uma operação transversal, iniciada após a exportação CSV 
 
 ## 4. Modelo e persistência
 
-Referência A14 v3.4:
+Referência A14 v3.5:
 - `USUARIO`: credenciais e estado da conta, `email_verificado_em`, tentativas/bloqueio e datas de encerramento.
 - `TOKEN_CONTA`: tokens de verificação e recuperação.
 - `VERSAO_DOCUMENTO_LEGAL` e `ACEITE_DOCUMENTO_LEGAL`: versões e aceites.
@@ -295,7 +295,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 
 ## 10. Pendências
 
-- Provedor de e-mail e templates finais.
+- Templates definitivos dos e-mails transacionais: `EmailsDeConta` ainda fornece mensagens mínimas em texto puro. Os adaptadores NoOp, Resend e SMTP estão implementados; a entrega real por Gmail/SMTP com credenciais do ambiente ainda precisa de validação operacional.
 - Política final de SameSite/origens quando a topologia de hospedagem for definida.
 - Detalhe de UX para token inválido/expirado, sem alterar a segurança definida.
 - Expiração por 30 minutos de inatividade ainda não tem teste automatizado de tempo; validar quando houver estratégia de teste com relógio controlado.
