@@ -45,7 +45,7 @@ O projeto utiliza React, TypeScript, Vite e Tailwind CSS. As frentes A, B e C es
 - A imagem Backend é publicada no GHCR por tag rastreável `sha-<commit>` e digest.
 - **Deploy hospedado em Render/Vercel não realizado.** Provisionamento, secrets, topologia final, smoke tests e rollback devem ser tratados em etapa própria, com autorização explícita.
 
-Consulte o [plano de Docker, Compose, CD e hospedagem](docs/development/DEPLOYMENT-DOCKER-CD.md) para estado, evidências e limites. O [setup de CI](docs/development/CI-SETUP.md) descreve os workflows.
+Consulte o [runbook de Docker, Compose e hospedagem](docs/development/DEPLOYMENT-DOCKER-CD.md) para estado, evidências e limites. O [setup de CI](docs/development/CI-SETUP.md) descreve os workflows.
 
 ## Banco de dados
 
@@ -65,6 +65,6 @@ Não aplicar migrations no banco compartilhado sem revisão e autorização expl
 - [Especificações dos módulos](docs/specs/README.md)
 - [Contrato OpenAPI](docs/api/openapi.yaml)
 - [Segurança](docs/security/SECURITY-CHECKLIST.md)
-- [Plano de infraestrutura](docs/development/DEPLOYMENT-DOCKER-CD.md)
+- [Runbook de infraestrutura](docs/development/DEPLOYMENT-DOCKER-CD.md)
 
 O Notion mantém requisitos, decisões funcionais e acompanhamento. As SDAs permanecem registradas no Notion e também são mantidas como documentos versionados no repositório.
