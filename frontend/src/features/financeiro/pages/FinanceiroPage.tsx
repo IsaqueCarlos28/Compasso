@@ -272,7 +272,8 @@ export function FinanceiroPage() {
 
           {resumoError && resumo ? (
             <Notice variant="error" live="polite" title="Não foi possível atualizar o resumo">
-              <p>{getApiErrorMessage(resumoError, 'Não foi possível atualizar o resumo mensal. Os dados exibidos podem estar desatualizados.')}</p>
+              <p>{getApiErrorMessage(resumoError, 'Não foi possível atualizar o resumo mensal.')}</p>
+              <p className="mt-1">Os dados exibidos podem estar desatualizados.</p>
               <div className="mt-3"><Button variant="secondary" onClick={refetchResumo}>Tentar novamente</Button></div>
             </Notice>
           ) : null}

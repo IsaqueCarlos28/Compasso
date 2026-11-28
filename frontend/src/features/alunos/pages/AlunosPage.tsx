@@ -86,9 +86,21 @@ export function AlunosPage() {
 
       {isLoading ? <p className="text-sm text-[var(--muted)]">Carregando alunos...</p> : null}
 
-      {error ? (
+      {error && !data ? (
         <Notice variant="error" live="polite" title="Erro ao carregar alunos">
           <p>{getApiErrorMessage(error, 'Não foi possível carregar os alunos. Tente novamente.')}</p>
+          <div className="mt-3">
+            <Button variant="secondary" onClick={refetch}>
+              Tentar novamente
+            </Button>
+          </div>
+        </Notice>
+      ) : null}
+
+      {error && data ? (
+        <Notice variant="error" live="polite" title="Não foi possível atualizar a lista de alunos">
+          <p>{getApiErrorMessage(error, 'Não foi possível atualizar a lista de alunos.')}</p>
+          <p className="mt-1">Os dados exibidos podem estar desatualizados.</p>
           <div className="mt-3">
             <Button variant="secondary" onClick={refetch}>
               Tentar novamente
