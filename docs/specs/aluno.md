@@ -100,5 +100,5 @@ A14 v3.5:
 
 ## 10. Pendências
 
-- **Divergência a resolver — contato do responsável legal:** A14 v3.5 e migration V1 definem `responsavel_contato` como `VARCHAR(254)`, mas `ResponsavelLegalRequest.contato` limita a entrada a 30 caracteres. Confirmar se o campo deve aceitar somente telefone (limite 30) ou também e-mail/outro contato (até 254). Não alterar A14 nem código por inferência; alinhar a regra aprovada, OpenAPI, DTO e SPEC após decisão.
+- **Contato do responsável legal:** o campo representa exclusivamente telefone, com limite funcional de 30 caracteres, conforme `ResponsavelLegalRequest.contato` e OpenAPI. A coluna `ALUNO.responsavel_contato VARCHAR(254)` mantém capacidade física maior no banco, mas isso não amplia o contrato nem autoriza armazenar e-mail ou outros tipos de contato. A diferença entre capacidade da coluna e limite de entrada é intencional; não exige alteração da A14 ou da migration V1.
 - A revisão legal final permanece pendente antes do lançamento público.
