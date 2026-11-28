@@ -8,16 +8,13 @@ import { SessionContext, type SessionStatus } from './sessionContext'
 
 function isUnauthorized(error: unknown) {
   const apiError = error as Partial<ApiError> | null
-  if (!apiError || typeof apiError.status !== 'number') return false
-  if (apiError.status !== 401) return false
-  if (!apiError.problem) return true
-  return apiError.problem.code === 'UNAUTHORIZED' || apiError.problem.code == null
+  return apiError?.status === 401 && apiError.problem?.code === 'UNAUTHORIZED'
 }
 
 function getErrorMessage(error: unknown) {
   if (error && typeof error === 'object' && 'status' in error) {
     const apiError = error as ApiError
-    if (apiError.status === 401) return null
+    if (apiError.status === 401 && apiError.problem?.code === 'UNAUTHORIZED') return null
     return apiError.problem?.detail ?? apiError.problem?.title ?? apiError.message
   }
   if (error instanceof Error) return error.message

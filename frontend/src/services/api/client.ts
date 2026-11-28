@@ -76,14 +76,6 @@ function isSessionExpiredNotificationTarget(path: string, init: ApiRequestInit |
   ) {
     return false
   }
-  if (
-    normalizedPath.includes('/publico/') ||
-    normalizedPath.includes('exportacao') ||
-    normalizedPath.includes('anonimizacao') ||
-    normalizedPath.includes('encerramento')
-  ) {
-    return false
-  }
   return true
 }
 

@@ -10,6 +10,14 @@ function mockMe(status: number, body?: unknown) {
     vi.fn().mockImplementation((url: string | URL | Request) => {
       const urlStr = String(url)
       if (urlStr.includes('/auth/me')) {
+        if (status === 401 && !body) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }),
+              { status: 401, headers: { 'Content-Type': 'application/problem+json' } },
+            ),
+          )
+        }
         return Promise.resolve(
           new Response(body ? JSON.stringify(body) : null, {
             status,

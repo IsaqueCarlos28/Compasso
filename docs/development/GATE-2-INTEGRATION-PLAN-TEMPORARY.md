@@ -482,3 +482,61 @@ Não alterar arquivos de outras funcionalidades nesta correção G2.0.
 - [ ] Testes unitários/componentes e checks existentes passam; nenhuma fixture de mocks é removida.
 - [ ] Bootstrap CSRF é confirmado por evidência HTTP/browser antes de alterar documentação.
 - [ ] Nenhuma chamada real ao Supabase, operação destrutiva, deploy, PR ou merge ocorre sem autorização específica.
+
+### 12.6 Correção complementar — classificação estrita de sessão expirada
+
+**Data:** 28/11/2026.  
+**Base revisada:** `d1c489c60b88455da82bac1f258e50cf661ef94c` (`fix/gate-2-g2-0-session-communication`).
+
+#### Problema encontrado na revisão
+
+1. `SessionProvider.isUnauthorized()` tratava como sessão inválida qualquer 401 sem Problem Details ou com `problem.code` ausente, além de `UNAUTHORIZED`. Isso podia classificar indevidamente como sessão expirada respostas 401 ambíguas.
+2. `isSessionExpiredNotificationTarget()` no cliente HTTP excluía genericamente caminhos contendo `/publico/`, `exportacao`, `anonimizacao` e `encerramento`, impedindo notificação global legítima de `401 UNAUTHORIZED` nesses endpoints.
+
+#### Regra estrita aplicada
+
+- Sessão considerada comprovadamente inválida somente quando **HTTP 401 e `problem.code === "UNAUTHORIZED"`**.
+- 401 sem Problem Details, 401 com `problem.code` ausente, 401 com `INVALID_CREDENTIALS`, 401 com qualquer outro código, 403, 429, 5xx e falhas de rede **não** limpam usuário nem transitam para `anonymous`.
+- Para falhas de verificação de sessão no `refresh()`, o estado permanece/torna `unavailable`.
+- A regra foi aplicada no `refresh()` e no `logout()` do `SessionProvider`.
+
+#### Notificação global
+
+- Removidas as exclusões genéricas por `/publico/`, `exportacao`, `anonimizacao` e `encerramento`.
+- Exceções específicas mantidas apenas para `/auth/me`, `/auth/login` e `/auth/logout`, além de `skipSessionExpiredHandling` quando explicitamente solicitado.
+- Notificação global continua condicionada a: HTTP 401 + `problem.code === "UNAUTHORIZED"` + endpoint não excluído pelas exceções específicas.
+
+#### Testes adicionados
+
+Arquivo: `frontend/tests/session-g2-0.test.tsx`.
+
+Cobertura adicionada:
+- 401 + `UNAUTHORIZED` em endpoint autenticado: notificação global e transição para `anonymous`.
+- 401 + `INVALID_CREDENTIALS`: sem notificação e sem limpar sessão.
+- 401 sem Problem Details: sem notificação e sem limpar sessão.
+- 401 com código ausente: sem notificação e sem limpar sessão.
+- 401 em `/publico/indicadores` + `UNAUTHORIZED`: notificação global.
+- 401 em `/publico/perfil` + `UNAUTHORIZED`: notificação global.
+- 401 em endpoint de exportação + `UNAUTHORIZED`: notificação global.
+- 401 em endpoint de encerramento + `UNAUTHORIZED`: notificação global.
+- Logout com 401 + `UNAUTHORIZED`: limpa estado local e converge para anônimo.
+- Logout com 401 sem código reconhecido: preserva estado local e apresenta erro.
+- Logout com 401 `INVALID_CREDENTIALS`: preserva estado local e apresenta erro.
+- Logout com 403, 5xx ou falha de rede: preserva estado local e permite nova tentativa.
+- Refresh com 401 sem Problem Details/código ausente/`INVALID_CREDENTIALS`: permanece `unavailable`.
+- Notificações repetidas: cobertura de chamadas sequenciais respeitando o mecanismo atual.
+
+Ajustes de contrato em testes preexistentes: `frontend/tests/guards.test.tsx`, `frontend/tests/auth-pages.test.tsx` e `frontend/tests/agenda-route.contract.test.tsx` passaram a representar `/auth/me` 401 anônimo como Problem Details `UNAUTHORIZED`, alinhando os mocks ao contrato.
+
+#### Resultado das validações
+
+- `npm run test:run` (frontend): **29 arquivos, 249 testes passaram**.
+- `npm run typecheck`: sucesso.
+- `npm run lint`: 0 erros (2 warnings preexistentes).
+- `npm run build`: sucesso.
+
+#### Pendências restantes
+
+- Validação HTTP/browser real de CORS, cookies e bootstrap CSRF continua pendente.
+- Homologação integrada real contra Supabase não executada.
+- G2.0 **não** está totalmente homologada.
