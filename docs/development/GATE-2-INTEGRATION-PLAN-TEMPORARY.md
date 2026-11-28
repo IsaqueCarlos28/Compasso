@@ -116,7 +116,7 @@ Pontos a validar durante a fundação:
 
 A inspeção do código confirmou que SessionProvider.refresh() trata 401 como anônimo, mas também define status='anonymous' para qualquer outro erro, guardando a mensagem em error. O cliente HTTP central (sendApiRequest) apenas lança ApiError; ele não notifica o SessionProvider quando uma chamada posterior recebe 401. Assim, falhas de rede/5xx podem levar o estado de sessão a ser representado como anônimo durante a inicialização, e um 401 ocorrido depois da inicialização não possui sincronização global comprovada. Corrigir isso sem confundir indisponibilidade da API com logout real.
 
-O download CSV utiliza Content-Disposition para obter o nome do arquivo. A inspeção de SecurityConfig confirmou que esse header não está em exposedHeaders (somente X-Request-Id está exposto). Em chamadas cross-origin, o navegador impede sua leitura pelo JavaScript mesmo que o download do conteúdo funcione; em same-origin via Nginx essa restrição CORS não se aplica. A decisão de expor o header só será necessária se o modo cross-origin for escolhido.
+O download CSV utiliza Content-Disposition para obter o nome do arquivo. A configuração atual de SecurityConfig expõe `X-Request-Id`, `Content-Disposition` e `Retry-After` em CORS. Portanto, a leitura do nome do arquivo não depende de uma alteração adicional de exposedHeaders para o modo Vite cross-origin planejado. Ainda é necessário validar em navegador real, durante G2.7, o fluxo completo de preflight, cookies, sessão/CSRF e download.
 
 ### 3.4 Topologia e modos de execução
 
@@ -147,7 +147,7 @@ A preparação de deploy ocorrerá logo após a integração local funcional e v
 | G2-07 | Timeout, cancelamento e retry centralizados não foram identificados no cliente HTTP | Melhoria a avaliar, não bloqueador geral | Avaliar por caso; não adicionar retry indiscriminado em operações mutáveis |
 | G2-08 | FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md ainda descreve PR #68 como aberta/sem merge, enquanto frontend/DEVELOPMENT-PLAN.md registra a integração; há trechos históricos que apresentam etapas já concluídas como futuras | Pendência documental confirmada | Atualizar status atual e marcar etapas antigas como histórico, preservando evidências |
 | G2-09 | SessionProvider.refresh() representa qualquer falha não-401 como anonymous; chamadas posteriores com 401 não atualizam globalmente o contexto de sessão | Risco confirmado de estado de autenticação incorreto/inconsistente | Definir política central de sessão e erro, com testes de 401, rede e 5xx |
-| G2-10 | SecurityConfig expõe apenas X-Request-Id em CORS, não Content-Disposition; o cliente depende desse header para recuperar o nome do CSV | Incompatibilidade confirmada para leitura do nome do arquivo em chamadas cross-origin | Se o modo Vite cross-origin for homologado, decidir alteração de exposedHeaders; same-origin via proxy evita essa restrição CORS |
+| G2-10 | O diagnóstico inicial registrou ausência de Content-Disposition em exposedHeaders, mas a configuração atual de SecurityConfig expõe X-Request-Id, Content-Disposition e Retry-After | Achado histórico superado pela configuração atual; validar o comportamento integrado | Não é necessária nova alteração de exposedHeaders para esse header; confirmar leitura real no navegador durante G2.7 |
 | G2-11 | O Backend CsrfCookieFilter resolve o token em toda requisição, mas docs/api/README.md orienta clientes anônimos a obter o cookie por GET público e autenticados por /auth/me | Questão de comportamento/documentação a reconciliar | Testar se GET anônimo /auth/me (401) também emite cookie; manter a orientação pública até haver evidência e atualizar docs somente após confirmação |
 | G2-12 | O ambiente local e o Compose full-stack utilizam o projeto Supabase já definido como banco de desenvolvimento e testes | Decisão de arquitetura confirmada; exige disciplina com dados compartilhados | Reutilizar o Supabase existente, sem criar outro projeto ou PostgreSQL local; usar contas/registros fictícios, controlar a massa de teste e restringir operações irreversíveis a contas descartáveis |
 
@@ -173,7 +173,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 ### Gate 2.0 — Fundação de comunicação e segurança
 
 **Escopo**
-- Escolher o modo local de integração: Vite cross-origin com VITE_API_BASE_URL e CORS, ou Compose full-stack same-origin via Nginx. Para testes integrados, preparar ambiente separado do Compose de apresentação/Supabase compartilhado.
+- Homologar o modo local já escolhido: Vite cross-origin com VITE_API_BASE_URL e Backend direto, incluindo CORS e cookies. O Compose full-stack same-origin via Nginx permanece como modo adicional, não como alternativa ainda pendente de decisão. Para testes integrados, preparar ambiente controlado e contas descartáveis, preservando o Supabase de desenvolvimento existente.
 - Revisar configuração de ambiente e base URL em ambos os modos.
 - Homologar cliente HTTP, cookies, credenciais e CSRF, incluindo o bootstrap anônimo e a emissão do cookie em respostas 401.
 - Validar CORS/preflight local; se cross-origin, validar exposição de Content-Disposition para nome de CSV.
@@ -816,3 +816,156 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 - Nenhum contrato OpenAPI, SPEC, backend, migration, deploy, PR ou merge foi alterado.
 - Nenhum teste real HTTP/Supabase foi executado; nenhum dado real foi criado/alterado/exportado/anonimizado.
 - Diagnóstico e implementação registrados no documento temporário existente, sem documento paralelo.
+
+### 12.9 G2.3 — Financeiro (diagnóstico read-only)
+
+**Data:** 28/11/2026.  
+**Worktree de auditoria:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.  
+**Branch:** `audit/gate-2-g2-3-finance-diagnosis` (tracking `origin/docs/gate-2-frontend-backend-integration-plan`).  
+**SHA auditado:** `e646d693f44a79864b80e92918c5bbf09d244a55` (merge PR #76 em `docs/gate-2-frontend-backend-integration-plan`, confirmado em `origin`).  
+**Estado Git inicial/final:** `git fetch origin` executado; `git status --short` limpo no início e no final, exceto este registro documental em `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`. Nenhum código, contrato, SPEC, migration, configuração, teste real, deploy, PR, merge ou push foi realizado.
+
+#### Fontes e arquivos inspecionados
+
+- **Contrato/SPEC:** `docs/api/openapi.yaml` (paths `/cobrancas`, `/cobrancas/resumo`, `/cobrancas/{cobrancaId}`, `/cobrancas/{cobrancaId}/baixa`, `/cobrancas/{cobrancaId}/cancelamento`, `/cobrancas/exportacao`; schemas `StatusCobranca`, `Cobranca`, `CobrancaResumoMensal*`), `docs/specs/financeiro.md`.
+- **Frontend financeiro:** `frontend/src/features/financeiro/index.ts`, `pages/FinanceiroPage.tsx`, `services/financeiroApi.ts`, `hooks/useCobrancas.ts`, `hooks/useCobrancaResumo.ts`, `types/api.ts`, `types/index.ts`, `utils/errors.ts`, `utils/format.ts`.
+- **Frontend compartilhado:** `frontend/src/services/api/client.ts`, `frontend/src/services/api/index.ts`, `frontend/src/utils/download.ts`, `frontend/src/types/api.ts`.
+- **Backend financeiro:** `controller/FinanceiroController.java`, `service/FinanceiroService.java`, `repository/CobrancaRepository.java`, `entity/Cobranca.java`, `entity/CobrancaStatus.java`, `dto/CobrancaResponse.java`, `dto/CobrancaResumoMensalResponse.java`, `dto/CobrancaBaixaRequest.java`, `dto/CobrancaExportacaoRequest.java`, `dto/CobrancaCsv.java`, `dto/CobrancaExportacaoDados.java`.
+- **CORS/segurança:** `backend/src/main/java/br/com/compasso/application/security/SecurityConfig.java` (exposed headers).
+- **Testes:** `frontend/tests/financeiro-api.test.ts`, `frontend/tests/financeiro-b4.test.tsx`; `backend/src/test/java/br/com/compasso/financeiro/FinanceiroApiTest.java`, `FinanceiroResumoApiTest.java`, `FinanceiroRegrasIntegrationTest.java`, referências em `AgendaFinanceiroIntegrationTest.java` e `EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest.java`.
+
+#### Arquitetura financeira encontrada
+
+- **Frontend:** feature `financeiro` com página única `FinanceiroPage` (resumo mensal, filtros, tabela paginada, diálogos de baixa/cancelamento, exportação CSV). Hooks `useCobrancas`/`useCobrancaResumo` fazem fetch com `apiRequest`, controlam loading/refreshing/erro/stale data e expõem `refetch`. `financeiroApi.ts` usa `apiRequest`/`apiDownload` do cliente central; exportação delega download ao `triggerDownload`. Erros exibidos via `getApiErrorMessage`/`getApiFieldErrors`.
+- **Backend:** `FinanceiroController` expõe endpoints sob `/api/v1/cobrancas*`, valida `mes`/`sort`, aplica allowlist de sort (`id,vencimentoEm,periodoInicio,periodoFim,valor,status`), direção `asc|desc`, desempate por `id` quando ausente. `FinanceiroService` resolve professor pela sessão, aplica escopo por `professorId`, usa `Specification` para filtros, calcula resumo por queries agregadas (`somarRecebidoPorMes`, `resumirDistribuicaoVencimentoPorMes`, `contarEmAtrasoAtuais`), executa baixa/cancelamento com locks pessimistas e ordem de bloqueio conta→plano→aula→cobrança, exporta CSV com senha confirmada, BOM UTF-8, CRLF, escape RFC 4180 e neutralização de fórmula.
+- **Contrato:** OpenAPI descreve paginação `page/size/sort`, filtro `mes` YYYY-MM America/Sao_Paulo, `status` enum, `alunoId` UUID, resumo com `totalRecebido`, `distribuicaoVencimento` por vencimento/situação atual (exclui CANCELADO) e `quantidadeCobrancasEmAtraso` global; baixa recebe `recebidoEm` + `formaPagamento?`; cancelamento sem body e 204; exportação exige `mes`+`senha`, retorna `text/csv`, 200/400/401/403/429.
+
+#### Matriz comparativa Frontend × OpenAPI × Backend
+
+| Aspecto | Frontend | OpenAPI | Backend/Testes | Conclusão |
+|---|---|---|---|---|
+| Listagem `GET /cobrancas` | `financeiroApi.listCobrancas` envia `mes,status,alunoId,page,size,sort`; `FinanceiroPage` usa filtros mes/status/alunoId e paginação, sem controle de sort UI. | Query `mes,status,alunoId,page,size,sort`; sort permitido `id,vencimentoEm,periodoInicio,periodoFim,valor,status`, padrão `id,asc`, desempate por id. | `FinanceiroController.listarCobrancas` valida sort allowlist/direção; `FinanceiroService.listarCobrancas` filtra por `professorId`, status, alunoId e vencimento no mês. `FinanceiroApiTest` cobre filtros, ordenação permitida/rejeitada, padrão/desempate, 404 inexistente/outro professor. | **Compatível com lacuna funcional comprovada de UI:** ordenação suportada por contrato/backend, mas UI não expõe controle de sort. |
+| Resumo `GET /cobrancas/resumo` | `getCobrancaResumoMensal(mes)`; `useCobrancaResumo` refetch por mês/refreshKey; UI mostra total recebido, distribuição pago/pendente/em atraso e indicador global de atraso. | `mes` obrigatório YYYY-MM; campos `mes,totalRecebido,distribuicaoVencimento,quantidadeCobrancasEmAtraso`; atraso global sem recorte mensal; distribuição por vencimento no mês, exclui canceladas. | `resumirMes` usa `somarRecebidoPorMes` (PAGO por `dataPagamento` no mês), `resumirDistribuicaoVencimentoPorMes` (vencimento no mês, status<>cancelado, situação atual por hoje), `contarEmAtrasoAtuais` global. `FinanceiroResumoApiTest` cobre regras, zeros, timezone/clock, isolamento, mês sem pagamentos. | **Compatível.** |
+| Baixa `POST /cobrancas/{id}/baixa` | Envia `recebidoEm`, `formaPagamento` (vazio→null). Diálogo com confirmação, busy, disabled, refetch lista+resumo em sucesso; erro 409/validação sem sucesso. | Body `recebidoEm` date obrigatório, `formaPagamento` string|null max 30. 200 com Cobranca; 400/401/403/404/409. | `baixar` exige conta ativa, lock plano/aula/cobrança, rejeita não-PENDENTE (409), rejeita `recebidoEm` futuro (400), grava baixa integral. Testes cobrem baixa OK, 409 já baixada, 404 outro professor, data futura, concorrência. | **Compatível.** |
+| Cancelamento `POST /cobrancas/{id}/cancelamento` | POST sem body, confirmação, busy, refetch lista+resumo; 409 sem sucesso. | 204; 401/403/404/409. | `cancelar` exige conta ativa, locks, rejeita PAGO (409) e CANCELADO (409), cancela PENDENTE e salva. Testes cobrem 204, 409 pago/cancelado, 404 outro professor, concorrência baixa x cancelamento. | **Compatível.** |
+| Exportação `POST /cobrancas/exportacao` | Envia `{mes, senha}`; usa `apiDownload`, lê `Content-Disposition`, `triggerDownload`; sucesso só após download; valida mês/senha localmente; trata 403/429/erros. | Body `mes` YYYY-MM, `senha` minLength 1. 200 `text/csv` binary; 400/401/403/429; header `Content-Disposition` documentado na resposta 200 nesta etapa. | `exportarCsv` confirma senha (`403 FORBIDDEN`), filtra pagas por mês (`buscarPagasPorMes` por `dataPagamento`), gera CSV BOM UTF-8, cabeçalho fixo, CRLF, escape RFC4180, neutralização fórmula, nome `cobrancas-{mes}.csv`. Controller retorna `Content-Disposition: attachment; filename*=UTF-8''...` e `Content-Type: text/csv;charset=UTF-8`. | **Compatível.** A lacuna documental identificada no diagnóstico foi corrigida na implementação G2.3; a leitura real no navegador permanece para G2.7. |
+| Isolamento/erros/sessão | Usa cliente central com `credentials: include`, CSRF em métodos unsafe, tratamento `ApiError`/`Retry-After`/401 UNAUTHORIZED. | 401/403/404/409/429 problem+json; segurança de sessão/CSRF global. | Services filtram por `professorId`; outro professor recebe 404 em cobrança/ações. `SecurityConfig` expõe `X-Request-Id, Content-Disposition, Retry-After`. | **Compatível.** |
+
+#### Matriz de funcionalidades
+
+| Funcionalidade | Status | Evidência | Observação |
+|---|---|---|---|
+| Listagem de cobranças com filtros mes/status/alunoId | Compatível | `financeiroApi.ts:21-31`, `FinanceiroPage.tsx:353-382`, `FinanceiroController.java:99-108`, `FinanceiroService.java:262-339`, `FinanceiroApiTest` filtros/404/tenant. | Sem operação real executada. |
+| Paginação | Compatível | `FinanceiroPage.tsx:527-529`, `PageResponse`/Pageable padrão, `FinanceiroApiTest` ordenação/padrão. | UI usa página/tamanho fixo 20. |
+| Ordenação | Lacuna funcional comprovada (UI) | OpenAPI/Controller aceitam sort allowlist; `FinanceiroPage.tsx` não envia/expõe sort. | Backend já pronto; falta controle/UI se desejado. |
+| Resumo mensal | Compatível | `useCobrancaResumo.ts`, `FinanceiroPage.tsx:261-305`, `FinanceiroService.java:280-313`, `FinanceiroResumoApiTest.java`. | Regras de recebimento/vencimento/atraso global cobertas por teste. |
+| Baixa de cobrança | Compatível | `FinanceiroPage.tsx:430-442,147-182`, `FinanceiroService.java:351-389`, `FinanceiroRegrasIntegrationTest` data futura/concorência. | Idempotência por repetição retorna 409, não 200/204. |
+| Cancelamento de cobrança | Compatível | `FinanceiroPage.tsx:445-456,184-214`, `FinanceiroService.java:392-427`, `FinanceiroApiTest` 204/409 pago/cancelado. | Repetição de cancelado retorna 409. |
+| Exportação CSV mensal | Compatível | `FinanceiroPage.tsx:385-409,216-246`, `FinanceiroService.java:766-827`, `FinanceiroController.java:162-176`, `FinanceiroRegrasIntegrationTest` CSV/BOM/escaping/senha/isolamento. | Não confundir com exportação individual de aluno/conta. |
+| Atualização após mutação | Compatível | `FinanceiroPage.tsx` chama `refetch()` e `refetchResumo()` após baixa/cancelamento sucesso. | Coberto por teste de UI mockado. |
+
+#### Divergências comprovadas
+
+- **G2.3-D1 — Ordenação não exposta na UI financeira (lacuna funcional comprovada, baixa/média severidade para G2.3).** O contrato e o backend suportam `sort` com allowlist e ordenação padrão (`openapi.yaml:914,929`; `FinanceiroController.java:47-69,102-107`; `FinanceiroApiTest` ordenação). O frontend lista/pagina/filtra, mas não possui controle de ordenação nem envia `sort` (`financeiroApi.ts:22-30`, `FinanceiroPage.tsx` sem estado/controle de sort). Impacto: usuário não consegue ordenar por vencimento/valor/status/período na UI, embora a capacidade exista no backend. Ação recomendada no G2.3: decidir se a ordenação entra no escopo mínimo; se entrar, adicionar controle acessível e testes; se não, registrar explicitamente como exclusão consciente.
+
+#### Riscos e pontos que exigem validação
+
+- **R1 — Validação HTTP real de download CSV no navegador (Risco que exige validação).** `apiDownload` lê `Content-Disposition` e o backend/CORS expõem o header; testes frontend são mockados. Confirmar em G2.7 com Vite↔Backend real que o navegador recebe filename e blob corretamente sob CORS/CSRF/sessão.
+- **R2 — Semântica de repetição/idempotência em baixa/cancelamento (Risco que exige validação).** Repetições retornam 409 com mensagens de conflito (`FinanceiroService.java:378-379,418-423`; testes). Isso é seguro, mas UX e automações devem tratar 409 como estado já concluído/conflitante, não como sucesso silencioso.
+- **R3 — Ordenação/parametros não usados pela UI (Limite de escopo/dependência de decisão).** `sort` e combinações possíveis existem no contrato; sem UI, não há cobertura E2E de uso real. Decidir escopo antes de implementar.
+- **R4 — Resumo depende de relógio America/Sao_Paulo e dados reais (Risco que exige validação).** Backend usa `Clock` com zona SP; testes cobrem cenários. Validar em G2.7 com dados reais/supabase que a virada de dia/mês e timezone não geram percepção divergente.
+- **R5 — Documentação OpenAPI do header de download (corrigido na implementação G2.3).** O diagnóstico identificou ausência de `Content-Disposition` na resposta 200; a implementação G2.3 adicionou a declaração ao OpenAPI, alinhando o contrato ao header já enviado pelo Backend. A validação do header/download no navegador continua pendente para G2.7.
+
+#### Avaliação dos testes existentes
+
+- **Frontend:** `tests/financeiro-api.test.ts` cobre montagem de query/paths/body para listagem, get, baixa, cancelamento, exportação e resumo. `tests/financeiro-b4.test.tsx` cobre filtros/paginação UI, baixa/cancelamento com 409, exportação com senha e sucesso somente após download, erros 403/429 de exportação, resumo, stale/error/retry e atualização após mutações. Limitação: mocks de `apiRequest/apiDownload`; sem navegador real, sem CORS real, sem download real via backend, sem sessão CSRF real.
+- **Backend:** `FinanceiroApiTest` cobre listagem/filtros/sort/ordem padrão/desempate/404/tenant/baixa/cancelamento básicos. `FinanceiroResumoApiTest` cobre regras de cálculo, mês vazio, transição por clock, isolamento, vencimentos sem pagamentos, pendente no mês futuro. `FinanceiroRegrasIntegrationTest` cobre exportação CSV contrato (BOM, header, CRLF, escaping/formula, filtro por mês/recebimento, senha inválida 403, isolamento), baixa data futura, concorrência baixa/cancelamento e cenários financeiros relacionados. Não executados nesta auditoria; dependem de ambiente Maven/Docker conforme padrão do projeto.
+- **Lacunas de teste para G2.7/G2.3:** E2E integrado Vite↔Backend para download CSV e headers; validação real de sessão/CSRF/Retry-After em 429; testes de ordenação UI caso sort seja exposto; testes de acessibilidade/foco nos diálogos sob integração real; confirmação de comportamento com Supabase existente sem mutações indevidas.
+
+#### Escopo recomendado para implementação G2.3
+
+- Integrar Financeiro ao backend real preservando contratos existentes: listagem/filtros/paginação, resumo mensal, baixa, cancelamento, exportação CSV.
+- Manter tratamento centralizado de erros/sessão/CSRF/Retry-After/Content-Disposition já estabelecido em G2.0/G2.1.
+- Preservar confirmações, estados busy e prevenção de duplo envio em baixa/cancelamento/exportação; manter atualização de lista+resumo após mutações.
+- Decidir explicitamente sobre ordenação na UI: incluir controle acessível + testes, ou registrar exclusão consciente (recomendação: tratar como decisão de produto; tecnicamente backend já pronto).
+- Não alterar regra de cálculo do resumo; usar backend como autoridade.
+
+#### Itens explicitamente excluídos
+
+- G2.4 Agenda e G2.6 privacidade/encerramento de conta.
+- Alterações de backend, OpenAPI, SPEC, migrations, CORS/segurança, Docker/deploy.
+- Execução de baixa/cancelamento/exportação reais contra Supabase/dados reais.
+- Remoção de mocks/fixtures; integração HTTP real fica para G2.7.
+- Criação de outro projeto Supabase ou banco local/descartável.
+
+#### Limitações do diagnóstico
+
+- Diagnóstico baseado em inspeção estática de código, contrato, SPEC e testes existentes; **nenhum teste foi executado** nesta etapa.
+- Não houve chamadas HTTP reais ao backend, nem conexão/operação real no Supabase.
+- Não foi possível validar em navegador real o comportamento de download CSV, CORS preflight e headers expostos; isso permanece para G2.7.
+- Alguns testes backend referenciados podem depender de Docker/Testcontainers; sua executabilidade não foi verificada aqui.
+
+#### Implementação G2.3
+
+**Data:** 28/11/2026.
+**Branch:** `feat/gate-2-g2-3-finance` (baseada em `docs/gate-2-frontend-backend-integration-plan` atualizada, que contém G2.0 `c2bbd712`, G2.1 `a3eec0f6`, G2.2 `e646d693`).
+**HEAD da branch documental base:** `e646d693f44a79864b80e92918c5bbf09d244a55`.
+**Worktree:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis` (worktree atual, sem criação de nova worktree).
+
+##### Escopo efetivamente implementado
+
+- Verificação/inspeção do estado atual do módulo Financeiro no Frontend, contratos OpenAPI/SPEC, backend financeiro e testes existentes.
+- Confirmação de que os fluxos G2.3 já estavam compatíveis e conectados pelo cliente HTTP centralizado (`apiRequest`/`apiDownload`, `credentials: include`, CSRF, tratamento de 401 UNAUTHORIZED/Retry-After/erros): listagem com filtros `mes/status/alunoId`, paginação, resumo mensal, baixa, cancelamento, atualização de lista+resumo após mutações e exportação CSV com confirmação de senha.
+- Correção documental restrita no OpenAPI: inclusão do header `Content-Disposition` na resposta 200 de `POST /cobrancas/exportacao`, compatível com o comportamento já existente no backend (`ContentDisposition.attachment().filename(cobrancas-{mes}.csv, UTF-8)`) e com a leitura no frontend (`apiDownload`/`getFilenameFromContentDisposition`).
+- Nenhuma alteração de regra financeira, backend, segurança/CORS, banco, migration, deploy ou redesign de UI.
+
+##### Endpoints conectados (já presentes no código, verificados)
+
+- `GET /cobrancas` — listagem com `mes,status,alunoId,page,size,sort` suportados pelo contrato; UI expõe filtros/paginação.
+- `GET /cobrancas/resumo?mes=YYYY-MM` — resumo mensal.
+- `GET /cobrancas/{cobrancaId}` — consulta por id (serviço disponível).
+- `POST /cobrancas/{cobrancaId}/baixa` — baixa com `recebidoEm, formaPagamento`.
+- `POST /cobrancas/{cobrancaId}/cancelamento` — cancelamento sem body.
+- `POST /cobrancas/exportacao` — exportação CSV com `{mes, senha}`.
+
+##### Arquivos alterados
+
+- `docs/api/openapi.yaml` — adiciona `headers.Content-Disposition` na resposta 200 de `/cobrancas/exportacao`.
+- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` — registro de diagnóstico 12.9 e implementação G2.3.
+
+##### Ajustes contratuais/documentais
+
+- OpenAPI: resposta 200 de `POST /cobrancas/exportacao` agora declara `Content-Disposition` (anexo `cobrancas-YYYY-MM.csv`), alinhando documentação ao comportamento existente do backend e ao consumo do frontend. Sem alteração de comportamento.
+
+##### Testes executados e resultados reais
+
+Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modules` na worktree; `node_modules` já presente nas reexecuções de follow-up).
+
+- `npx vitest run tests/financeiro-api.test.ts tests/financeiro-b4.test.tsx` — **2 arquivos, 26 testes passaram**. Exit 0.
+- `npm run typecheck` — **exit 0**.
+- `npm run lint` — **exit 0**, 0 erros, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
+- `npm run build` — **exit code real 0** (capturado via `cmd /c ... > arquivo 2>&1` + `$LASTEXITCODE`). Resumo: `✓ built in 717ms`; artefato `frontend/dist/index.html` presente. Warning preexistente de chunk >500kB no reporter Vite (stderr), sem falha de build. A execução anterior com exit 1 foi causada por encapsulamento `NativeCommandError` do PowerShell ao redirecionar stderr para pipeline, não por falha do build.
+- `npm run test:run` — **exit code real 0** (captura via `cmd /c`). **31 arquivos de teste passaram, 272 testes passaram, 0 falhas, 0 ignorados/pendentes reportados pelo Vitest**. Mensagem `Not implemented: navigation to another Document` (jsdom) observada no output, mas não causou falha de teste nem exit code != 0; classificada como aviso conhecido de ambiente/jsdom, não como aprovação indevida.
+
+##### Limitações e pendências
+
+- Sem validação HTTP real Vite↔Backend; sem testes reais contra Supabase; sem homologação de cookies/CSRF/CORS/download no navegador contra backend rodando.
+- Ordenação configurável na UI permanece fora do escopo (D1/G2.3 diagnóstico): backend/OpenAPI suportam `sort`, UI não expõe controle.
+- R5 documental corrigido para a exportação de cobranças nesta etapa; outros endpoints de exportação não foram auditados quanto à documentação de headers e permanecem fora do escopo G2.3.
+
+##### O que permanece para G2.7
+
+- Homologação integrada real: login/sessão/CSRF/cookies, listagem/resumo/baixa/cancelamento/exportação CSV contra backend real, validação de `Content-Disposition`/download em navegador, 401/403/429/Retry-After, isolamento por professor, e smoke com Supabase existente sem mutações indevidas.
+
+##### Follow-up de revisão (estado remoto e validação)
+
+- **Git verificado — conferência inicial:** na execução do follow-up, `git fetch origin` confirmou `HEAD` local = `d7af964db5752fff939d5a9ccc81d905ec4ff115` e `origin/feat/gate-2-g2-3-finance` = `d7af964db5752fff939d5a9ccc81d905ec4ff115`. Os commits `5206fe72...` e `d7af964d...` estavam publicados e sincronizados.
+- **Commit documental do follow-up:** a atualização das evidências de validação gerou o commit `f69c26212bddf9f0dd5b856474e40bc5b53a407a`. Na conferência posterior informada, `HEAD` local e `origin/feat/gate-2-g2-3-finance` estavam ambos em `f69c26212bddf9f0dd5b856474e40bc5b53a407a`; portanto, o follow-up também foi publicado e sincronizado. Não houve divergência pendente entre local e remoto.
+- **Correção deste registro:** a referência a `d7af964` descreve o estado da conferência inicial; `f69c262` foi o HEAD após o follow-up local. Durante a revisão do PR, foram feitos ajustes documentais adicionais para reconciliar o estado CORS e remover a classificação obsoleta de R5. Os ajustes documentais desta revisão foram publicados na própria branch do PR; o SHA corrente deve ser consultado no cabeçalho do PR, evitando manter uma referência que fique obsoleta a cada atualização documental.
+- **Revalidação build/test:run:** exit codes reais 0 confirmados por captura controlada; artefato de build confirmado; aviso jsdom não interferiu no resultado reportado pelo Vitest.
+
+##### Confirmação de limites
+
+- Nenhum dado do Supabase foi alterado. Nenhuma baixa/cancelamento/exportação real foi executada.
+- Nenhuma regra financeira, backend, migration, CORS/segurança, Docker/deploy foi alterada.
+- Branch publicada e sincronizada com `origin/feat/gate-2-g2-3-finance`; a correção documental posterior foi registrada diretamente na branch pelo GitHub. **PR #77 aberto** para revisão, com destino à branch documental; nenhum merge foi realizado.
