@@ -32,7 +32,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Não gerar cobrança para período já ocupado por cobrança ativa do mesmo aluno; avisar professor (RN29).
 - Baixa é integral, registra data de recebimento e forma opcional. Não existe pagamento parcial.
 - Cobrança paga é final e não pode ser cancelada/estornada.
-- Cobrança cancelada é estado final e imutável.
+- Cobrança cancelada é estado final e imutável para operações financeiras. Exceção RF40: a V7 permite limpar somente `descricao` durante anonimização, sem alterar os demais campos; não permite reabrir ou reemitir a cobrança.
 - **Cobrança mensal cancelada (aprovado):** uma cobrança mensal cancelada permanece como registro histórico final e imutável. O gerador automático não pode criar outra cobrança para o mesmo `plano_id` e `periodo_inicio`, mesmo que a cobrança existente esteja cancelada. A existência deve ser considerada independentemente do status. A reemissão, caso seja necessária futuramente, deverá ser um caso de uso explícito e auditável, fora do gerador automático.
 - Plano ativo sem nenhuma cobrança pode ter configurações financeiras alteradas, incluindo periodicidade, valor, início, dia de vencimento e prazo. Depois da primeira cobrança (inclusive cancelada), todos esses campos ficam protegidos.
 - Plano encerrado não pode ser reativado; data de encerramento pode ser corrigida conforme regra aprovada.
@@ -134,7 +134,7 @@ Os itens abaixo separam o que está implementado das limitações reais do MVP. 
 - Integração pública Agenda → Financeiro via `GeracaoCobrancaService` para previsão, consulta, bloqueio de plano, ajuste e cancelamento de cobrança pendente por aula. A Agenda coordena a transação de remarcação/cancelamento.
 - Exportação `POST /api/v1/cobrancas/exportacao`, baseada no mês de `data_pagamento`, com confirmação por senha e CSV UTF-8 com BOM, vírgula, CRLF, escaping RFC 4180 e neutralização de fórmulas. Colunas, na ordem: Aluno, Valor, Vencimento, Recebimento, Período inicial, Período final, Forma de pagamento, Descrição.
 - Precisão monetária em `NUMERIC(10,2)`; valor zero permitido; data futura de recebimento recusada.
-- Integridade PostgreSQL: triggers V2 para coerência de plano/aula/cobrança; unicidade de plano ativo e cobrança ativa por aula; V5 para unicidade mensal por `(plano_id, periodo_inicio)` em todos os status, inclusive cancelado. A cobrança mensal cancelada permanece histórica e impede recriação automática; eventual reemissão explícita/auditável não está implementada.
+- Integridade PostgreSQL: triggers V2 para coerência de plano/aula/cobrança; V7 permite apenas a limpeza da descrição de cobrança cancelada durante RF40; unicidade de plano ativo e cobrança ativa por aula; V5 para unicidade mensal por `(plano_id, periodo_inicio)` em todos os status, inclusive cancelado. A cobrança mensal cancelada permanece histórica e impede recriação automática; eventual reemissão explícita/auditável não está implementada.
 - PATCH de plano com semântica merge patch; campos financeiros só podem ser alterados enquanto o plano estiver ativo e sem cobranças.
 - Conflito de plano ativo traduzido para 409 específico; demais violações de integridade não são mascaradas como esse conflito.
 
