@@ -645,3 +645,137 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
   - `backend`: `.\mvnw.cmd -Dtest=SecurityConfigCorsValidationTest test` — **1 classe, 5 testes, 0 falhas, 0 erros** (exit 0).
   - `backend`: `.\mvnw.cmd -Dtest="br.com.compasso.application.security.*Test" test` — **13 testes, 0 falhas, 6 erros, 2 classes passaram** (`SecurityConfigCorsValidationTest` 5/5, `SessionCookieSameSiteConfigurationBindingTest` 2/2). Os 6 erros foram em testes de integração dependentes de Docker/Testcontainers (`ActuatorSecurityApiTest`, `CookieSecurityAttributesApiTest`, `CookieSecurityAttributesSecureNoneApiTest`, `CookieSecurityAttributesSecureStrictApiTest`, `SecurityHeadersApiIntegrationTest`, `SecurityHeadersApiTest`) com `IllegalStateException: Could not find a valid Docker environment`; limitação de ambiente, não causada pela alteração CORS. Testes não substituídos por versões mais fracas.
 - **Limitação:** integração HTTP real Vite↔Backend e testes reais contra Supabase continuam pendentes para G2.7.
+
+### 12.8 G2.2 — Alunos e Planos (diagnóstico read-only, corrigido após revisão independente)
+
+**Data:** 28/11/2026.  
+**Branch/worktree de auditoria:** `audit/gate-2-g2-2-diagnosis` em `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-2-diagnosis`.  
+**Base auditada:** `origin/docs/gate-2-frontend-backend-integration-plan` = `a3eec0f62901786cb21a81dfb41e34fc56fe887a` (PR #75). HEAD local da auditoria = mesmo SHA; `git status --short` limpo antes do diagnóstico.  
+**Escopo:** diagnóstico e planejamento apenas. Nenhum código funcional, contrato, SPEC, migration, teste real HTTP/Supabase, deploy, PR ou merge foi alterado.
+
+#### Correção pós-revisão independente
+
+A revisão independente apontou divergências entre o relatório inicial e o código efetivo no SHA auditado. A revalidação confirmou que **D1 e D2 não são divergências no SHA `a3eec0f`**: o código já está compatível com OpenAPI/backend nesses pontos. D3 foi reavaliada com base na informação disponível no contrato/backend/frontend; D4 foi reclassificada como limite de escopo.
+
+#### Estado Git
+
+| Item | Valor |
+|---|---|
+| Worktrees inspecionadas | `git worktree list`; auditoria em worktree dedicada `compasso-bootstrap-g2-2-diagnosis` |
+| `git fetch origin` | executado; `origin/docs/gate-2-frontend-backend-integration-plan` confirmado em `a3eec0f` |
+| Branch auditada | `audit/gate-2-g2-2-diagnosis` |
+| Upstream | `origin/docs/gate-2-frontend-backend-integration-plan` |
+| HEAD inicial/final | `a3eec0f62901786cb21a81dfb41e34fc56fe887a` / `a3eec0f62901786cb21a81dfb41e34fc56fe887a` |
+| Working tree final | apenas `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` modificado (registro documental) |
+
+#### Fontes e módulos inspecionados
+
+- Contrato/SPEC: `docs/api/openapi.yaml`, `docs/specs/aluno.md`, `docs/specs/financeiro.md`.
+- Frontend alunos: `frontend/src/features/alunos/services/alunosApi.ts`, `types/api.ts`, `hooks/useAlunos.ts`, `useAluno.ts`, `useAlunoHistorico.ts`, `useAlunoCobrancas.ts`, `usePlanosAluno.ts`, `pages/AlunosPage.tsx`, `AlunoCreatePage.tsx`, `AlunoDetailPage.tsx`, `components/AlunoForm.tsx`, `AlunoTable.tsx`, `AlunoHistoricoSection.tsx`, `AlunoCobrancasSection.tsx`, `AlunoPlanosSection.tsx`, `AlunoLifecycleSection.tsx`, `AlunoStatusBadge.tsx`, `utils/errors.ts`, `utils/aluno.ts`, rotas em `frontend/src/app/router.tsx`.
+- Testes frontend inspecionados: `frontend/tests/alunos-api.test.ts`, `frontend/tests/alunos.test.tsx`, `frontend/tests/alunos-b2.test.tsx`, `frontend/tests/alunos-b3.test.tsx`.
+- Backend aluno: `AlunoController.java`, `AlunoService.java`, `AlunoCreateRequest.java`, `AlunoPatchRequest.java`, `AlunoResponse.java`, `AlunoAnonimizacaoRequest.java`, `AlunoAnonimizacaoPreviaResponse.java`.
+- Backend financeiro/planos: `FinanceiroController.java`, `FinanceiroService.java`, `PlanoCreateRequest.java`, `PlanoPatchRequest.java`, `PlanoResponse.java`.
+- Testes backend inspecionados por evidência: `AlunoApiTest.java`, `AlunoOperacoesApiTest.java`, `FinanceiroApiTest.java` (casos de plano), referências em `FinanceiroRegrasIntegrationTest`, `AlunoInativacaoIntegrationTest`, `AgendaFinanceiroIntegrationTest`.
+
+#### Resumo da arquitetura encontrada
+
+- **Frontend:** feature `alunos` com páginas de lista/cadastro/ficha, hooks por recurso, camada `alunosApi.ts` usando `apiRequest/apiDownload`, DTOs tipados locais e componentes de histórico/cobranças/planos/ciclo de vida. Roteamento autenticado sob `/app/alunos`, `/app/alunos/novo`, `/app/alunos/:alunoId` (`router.tsx:67-69`).
+- **Backend:** aluno em `br.com.compasso.aluno` com controller/service/use cases para inativação/anonimização; planos/cobranças em `br.com.compasso.financeiro` com `FinanceiroController` expondo `/alunos/{alunoId}/planos`, `/planos/{planoId}`, `/planos/{planoId}/encerramento` e `/cobrancas*`. Regras transversais de inativação coordenadas por application/use cases e serviço financeiro.
+- **Contrato:** OpenAPI define alunos, inativação/reativação, exportação, anonimização, histórico de aulas, planos e cobranças. `merge-patch+json` para PATCHs de aluno/plano.
+
+#### Revalidação solicitada (D1, D2, D3, D4)
+
+| Item | Evidência | Conclusão |
+|---|---|---|
+| D1 — anonimização | `frontend/src/features/alunos/services/alunosApi.ts:131-135` envia `{ senha, confirmar: true }`. `openapi.yaml:591-594` exige `senha` e `confirmar` (`confirmar: boolean, const: true`). `backend/src/main/java/br/com/compasso/aluno/dto/AlunoAnonimizacaoRequest.java:11-12` exige `boolean confirmar` com `@AssertTrue`. `frontend/tests/alunos-api.test.ts:119-130` afirma body `{ senha: 'senha-segura', confirmar: true }`. Busca textual no worktree não encontrou `confirmarIrreversibilidade` no fluxo de `alunosApi.ts`. | **Divergência não confirmada no SHA auditado.** O relatório anterior estava incorreto neste ponto. |
+| D2 — cobranças do aluno | `alunosApi.ts:96-102` monta `page,size,alunoId` e chama `GET /cobrancas${query}`. `openapi.yaml:910-930` define `GET /cobrancas` com `mes,status,alunoId,page,size,sort`. `FinanceiroController.java:99-108` aceita `alunoId` e paginação. `useAlunoCobrancas.ts` consome `listCobrancasAluno`; `AlunoCobrancasSection.tsx` renderiza paginação read-only. `alunos-api.test.ts:74-76` afirma `/cobrancas?page=0&size=20&alunoId=a1`. | **Divergência não confirmada no SHA auditado.** O cliente já está alinhado ao contrato existente; não criar endpoint nem alterar backend. |
+| D3 — imutabilidade de plano após primeira cobrança | `openapi.yaml:1448-1452` declara que todos os campos do patch ficam imutáveis após primeira cobrança, inclusive cancelada. `FinanceiroService.java:189` bloqueia atualização quando `cobrancaRepository.existsByPlanoId(plano.getId())` é verdadeiro. `PlanoResponse.java`/`PlanoApi` (`types/api.ts:64-73`) não expõem indicador de existência de cobrança. `FinanceiroApiTest` contém `patchDePlanoComCobrancaRetorna409`. `AlunoPlanosSection.tsx:158-176,232-247` permite editar plano ativo e trata erro da API. | **Não há informação contratual confiável no `PlanoApi` para pré-bloquear edição no frontend.** O 409 do backend é proteção funcional correta. Melhoria de UX prévia só seria segura com campo/endpoint contratual explícito. |
+| D4 — cobranças na ficha | Escopo do Gate 2 inclui consulta de cobranças vinculadas ao aluno na ficha como dependência G2.2; baixa/cancelamento/resumo/exportação mensal ficam em G2.3. `AlunoCobrancasSection.tsx` é read-only. | **Reclassificado: limite de escopo, não divergência técnica.** |
+
+#### Matriz funcional — Alunos
+
+| Funcionalidade | Frontend | OpenAPI | Backend/testes | Classificação G2.2 |
+|---|---|---|---|---|
+| Listagem/paginação/busca por nome/filtro ativo | Implementado (`AlunosPage.tsx`, `useAlunos.ts`) | `GET /alunos` com `page,size,sort,nome,ativo` | `AlunoController.listar`, `AlunoApiTest` | Necessário no G2.2 (integrar) |
+| Ficha/detalhe | Implementado (`AlunoDetailPage.tsx`, `useAluno.ts`) | `GET /alunos/{alunoId}` | `AlunoController.obter`, testes 404/isolamento | Necessário no G2.2 |
+| Cadastro | Implementado (`AlunoCreatePage.tsx`, `AlunoForm.tsx`) | `POST /alunos` | `AlunoService.criar`, `AlunoApiTest` | Necessário no G2.2 |
+| Edição parcial | Implementado (PATCH de campos alterados) | `PATCH /alunos/{alunoId}` merge-patch | `AlunoPatchRequest` com presença; `AlunoApiTest` | Necessário no G2.2 |
+| Responsável legal <18 | Implementado | `responsavelLegal` create/patch; SPEC RN16 | `AlunoService.validarResponsavelLegal`, `AlunoApiTest` | Necessário no G2.2 |
+| Histórico de aulas | Implementado read-only | `GET /alunos/{alunoId}/historico-aulas` | controller/serviço aluno | Necessário no G2.2 (dependência Agenda read-only) |
+| Cobranças do aluno na ficha | Implementado read-only | `GET /cobrancas?alunoId=...` | `FinanceiroController.listarCobrancas` | Necessário no G2.2 (consulta read-only; ações G2.3 excluídas) |
+| Prévia inativação / inativar | Implementado | `GET/POST /alunos/{alunoId}/inativacao*` | use case/controller; integração de inativação | Necessário no G2.2 |
+| Reativação | Implementado | `POST /alunos/{alunoId}/reativacao` | `AlunoOperacoesApiTest` | Necessário no G2.2 |
+| Exportação individual CSV | Implementado | `POST /alunos/{alunoId}/exportacao` `{senha}` | `AlunoOperacoesApiTest` | Necessário no G2.2 |
+| Prévia/anonimização | Implementado | `GET /anonimizacao/previa`, `POST /anonimizacao` `{senha,confirmar:true}` | `AlunoAnonimizacaoRequest`; `AlunoOperacoesApiTest` | Necessário no G2.2 (contrato compatível no SHA) |
+
+#### Matriz funcional — Planos
+
+| Funcionalidade | Frontend | OpenAPI | Backend/testes | Classificação G2.2 |
+|---|---|---|---|---|
+| Listar planos do aluno | Implementado | `GET /alunos/{alunoId}/planos` | `FinanceiroController.listarPlanos` | Necessário no G2.2 |
+| Criar plano | Implementado, bloqueio UI aluno inativo | `POST /alunos/{alunoId}/planos` | `FinanceiroService.criar` | Necessário no G2.2 |
+| Editar plano | Implementado, merge-patch | `PATCH /planos/{planoId}` | `FinanceiroService.atualizar`; `existsByPlanoId` bloqueia após primeira cobrança | Necessário no G2.2 |
+| Encerrar plano | Implementado com confirmação | `POST /planos/{planoId}/encerramento` 204 | `FinanceiroService.encerrar`; testes futuro/passado/atual | Necessário no G2.2 |
+| MENSAL/POR_AULA condicionais | Implementado | `PlanoCreate/Plano/Patch` | `validarConfiguracao` (`FinanceiroService.java:853-882`) | Necessário no G2.2 |
+| Imutabilidade após primeira cobrança | 409 tratado; sem pré-bloqueio confiável | Imutável após primeira cobrança, inclusive cancelada | `existsByPlanoId` + teste 409 | **Melhoria de UX posterior / dependente de contrato**; proteção funcional existe |
+| Aluno inativo não recebe plano | Implementado | SPEC/RN20 | validação no serviço | Necessário no G2.2 |
+
+#### Matriz de compatibilidade Frontend × OpenAPI × Backend
+
+| Fluxo | Frontend | OpenAPI | Backend | Status |
+|---|---|---|---|---|
+| `GET /alunos` | `alunosApi.ts:28-36` | `page,size,sort,nome,ativo` | `AlunoController.listar` | Compatível |
+| `POST/PATCH/GET /alunos*` | `alunosApi.ts:38-56` | `AlunoCreate/Aluno/AlunoPatch` | DTOs com presença merge-patch | Compatível |
+| `GET /alunos/{id}/historico-aulas` | `alunosApi.ts:57-65` | paginado | controller aluno | Compatível |
+| `GET /cobrancas?alunoId=` (ficha) | `alunosApi.ts:96-102` | `openapi.yaml:910-930` | `FinanceiroController.java:99-108` | Compatível |
+| `POST /alunos/{id}/exportacao` | `alunosApi.ts:120-125` | `{senha}` | exportação CSV | Compatível |
+| `POST /alunos/{id}/anonimizacao` | `alunosApi.ts:131-135` envia `confirmar:true` | `openapi.yaml:591-594` | `AlunoAnonimizacaoRequest.java:11-12` | Compatível |
+| Inativação/reativação | `alunosApi.ts:104-118` | paths compatíveis | controllers/use cases | Compatível |
+| Planos CRUD/encerramento | `alunosApi.ts:67-94` | `/alunos/{id}/planos`, `/planos/{id}`, `/encerramento` | `FinanceiroController` | Compatível |
+
+#### Divergências confirmadas, melhorias e limites
+
+| ID | Classificação | Achado | Evidência | Ação |
+|---|---|---|---|---|
+| D3 | **Melhoria de UX posterior / dependência contratual** | UI permite abrir edição de plano ativo, mas backend pode rejeitar com 409 após primeira cobrança (inclusive cancelada). Não há campo confiável em `PlanoApi` para pré-bloqueio. | `openapi.yaml:1448-1452`; `FinanceiroService.java:189`; `PlanoResponse.java`; `frontend/src/features/alunos/types/api.ts:64-73`; `AlunoPlanosSection.tsx:232-247` | Manter 409 como proteção funcional. Só pré-bloquear/desabilitar com informação contratual confiável (campo/endpoint), decisão futura. |
+| D4 | **Limite de escopo** | Cobranças na ficha do aluno são read-only em G2.2; baixa, cancelamento, resumo mensal, listagem operacional e exportação financeira ficam em G2.3. | `AlunoCobrancasSection.tsx`; escopo Gate 2 | Não antecipar G2.3. |
+| D5 | **Melhoria posterior** | Regex de e-mail no frontend é mais simples que validação backend. | `AlunoForm.tsx:90-94`; `AlunoCreateRequest.java:26-28` | Backend permanece autoritativo. |
+
+#### Pontos compatíveis confirmados
+
+- Anonimização: body já usa `confirmar: true` no SHA auditado.
+- Cobranças da ficha: cliente já usa `GET /cobrancas?alunoId=...`, compatível com OpenAPI/backend.
+- Merge-patch aluno/plano: usado com `application/merge-patch+json`.
+- Rotas, paginação e fluxos sensíveis de aluno/plano possuem cobertura de testes mockados/frontend e testes backend relevantes por evidência.
+
+#### Avaliação dos testes existentes
+
+- **Frontend (Vitest, mockados):** `alunos-api.test.ts` cobre contratos de serviço, incluindo anonimização com `confirmar:true` e cobranças por `/cobrancas?alunoId=`; `alunos.test.tsx`, `alunos-b2.test.tsx`, `alunos-b3.test.tsx` cobrem UI, isolamento A→B, StrictMode, histórico/cobranças/planos e ciclo de vida. Limitação: sem integração HTTP real/Supabase/E2E integrado.
+- **Backend (JUnit, majoritariamente Testcontainers):** `AlunoApiTest` (14 testes) cobre CRUD/validação/merge-patch/isolamento; `AlunoOperacoesApiTest` (7 testes) cobre reativação/exportação/anonimização/415; `FinanceiroApiTest` inclui casos de plano (criação, duplicidade, por aula, config inválida, patch, 409 após cobrança, encerramento futuro/passado/atual, 404 cross-tenant). Não executados nesta auditoria.
+
+#### Riscos e dependências
+
+- **Operações sensíveis:** inativação, reativação, exportação e anonimização exigem validação integrada real em G2.7; não executar contra dados reais.
+- **Imutabilidade de plano:** backend protege com 409; UX pode ser melhorada só com informação contratual confiável.
+- **Dependências:** histórico de aulas depende de leitura de agenda; cobranças da ficha dependem de financeiro read-only. Não antecipar G2.3/G2.4.
+
+#### Escopo recomendado para G2.2
+
+- Integrar alunos/planos ao backend real conforme contratos compatíveis já identificados.
+- Tratar 400/401/403/404/409/429/rede com padrões G2.0; preservar sessão em falhas inconclusivas.
+- Validar fluxos sensíveis (exportação, inativação, reativação, anonimização) com confirmações e estados busy.
+- Manter cobrança da ficha como consulta read-only; excluir ações G2.3.
+- Registrar qualquer necessidade de campo contratual para UX de imutabilidade de plano como decisão futura, sem inventar heurística.
+
+#### Itens explicitamente excluídos
+
+- G2.3 (baixa, cancelamento, resumo mensal, exportação mensal, listagem operacional).
+- G2.4, G2.5, G2.6.
+- Migrations/Supabase real, integração HTTP real, deploy, PR, merge.
+
+#### Confirmação de limites
+
+- Nenhum código funcional, contrato, SPEC, migration ou teste foi alterado.
+- Nenhum teste real HTTP/Supabase foi executado; nenhum dado real foi criado/alterado/exportado/anonimizado.
+- Nenhum deploy, PR ou merge foi realizado.
+- Diagnóstico corrigido registrado no documento temporário existente, sem documento paralelo.
