@@ -1,7 +1,7 @@
 # Arquitetura do Backend — Compasso
 
 **Status:** decisões arquiteturais aprovadas para o MVP; implementação integrada na `main` com fechamento técnico 2.8.x.  
-**Última revisão:** 25/11/2026 (referência `main` `add5e1211b92a09274e22445cbc6f17eeaab74ed`).  
+**Última revisão:** 28/11/2026 (revisão documental; implementação consultada na branch `docs/backend-documentation-review`, baseada na `main` `923711eaa09875ca921b73dde6713667a8994412`).  
 **Fonte complementar:** registros SDA-001 a SDA-009, D-012 a D-014 e decisões funcionais no Notion.
 
 ## 1. Objetivo e princípios
@@ -60,7 +60,7 @@ Estrutura interna padrão de cada módulo: `controller`, `dto`, `entity`, `repos
 - `aluno`, `agenda`, `financeiro` e `pagina_publica` podem depender de `professor` quando necessário.
 - `agenda` pode acionar `financeiro` para operações associadas a aulas; `financeiro` não chama `agenda`.
 - `shared` não depende de módulos de domínio.
-- `application` pode coordenar Services de vários módulos, mas não deve duplicar suas regras.
+- `application` coordena os casos de uso transversais implementados nessa camada; não é obrigatória para toda operação que atravessa módulos. A Agenda coordena diretamente, em seu próprio Service e transação, os efeitos sobre cobranças por aula, chamando o Service público do Financeiro.
 
 ## 4. Camada application e transações
 
@@ -68,13 +68,11 @@ Casos de uso que atravessam módulos ficam na camada `application`. Exemplo: `In
 
 Cada caso de uso possui limite transacional explícito. Quando alterações em vários módulos formam uma única operação de negócio, todas são confirmadas juntas ou revertidas juntas. Efeitos externos (e-mail, invalidação de sessão pós-commit) só devem ocorrer após commit quando a semântica exigir.
 
-A camada `application` coordena a transação. Services dos módulos participam da mesma unidade de trabalho, sem criar transações independentes para cada etapa.
+Nos casos de uso implementados em `application`, essa camada coordena a transação e os Services dos módulos participam da mesma unidade de trabalho. Isso não significa que toda operação transversal esteja nessa camada: a integração Agenda↔Financeiro para aulas é coordenada por `AgendaService`.
 
 Exemplos de operações transversais:
 - Inativar aluno e tratar aulas, cobranças e plano relacionados.
-- Remarcar/cancelar aula e atualizar/cancelar cobrança pendente correspondente.
-- Criar plano/primeira cobrança e aulas recorrentes/cobranças quando aplicável.
-- Publicar página pública: atualizar conteúdo/modalidades e canais públicos conforme contrato, na mesma transação.
+- Remarcar/cancelar aula e atualizar/cancelar cobrança pendente correspondente: coordenação feita diretamente por `AgendaService`, chamando `GeracaoCobrancaService` do Financeiro na mesma transação.
 - Exportar/encerrar conta do titular (RF44), com serialização adequada e limpeza/invalidação conforme regras aprovadas.
 
 Ordem de locks deve ser explícita e consistente por caso de uso (ex.: plano antes de aula; usuário/conta antes de token em fluxos de conta/token). Não manter transação aberta durante chamadas externas.
@@ -83,7 +81,7 @@ Ordem de locks deve ser explícita e consistente por caso de uso (ex.: plano ant
 
 - Agendamento diário com Spring `@Scheduled`.
 - Fuso horário explícito: `America/Sao_Paulo`.
-- O agendador atua como coordenador e delega a geração ao serviço público do módulo Financeiro.
+- `GeracaoCobrancaAgendador` chama diretamente `GeracaoCobrancaService.gerarCobrancasMensais()` no módulo Financeiro. Não há UseCase intermediário da camada `application` nesse fluxo.
 - A rotina recupera períodos que ficaram sem processamento durante indisponibilidade.
 - Cálculos e regras financeiras permanecem no domínio/caso de uso.
 - Constraints específicas no PostgreSQL protegem contra duplicidade.
@@ -93,7 +91,7 @@ Comportamento implementado (resumido, conforme código atual): planos mensais at
 
 ## 6. Integração de e-mail
 
-- Contrato interno `EmailSender`, com adaptadores implementados `noop` e `resend`, selecionados por configuração (`EMAIL_PROVIDER`) e variáveis de ambiente.
+- Contrato interno `EmailSender`, com adaptadores implementados `noop`, `resend` e `smtp`, selecionados por `EMAIL_PROVIDER` e configuração correspondente. O adaptador SMTP usa `JavaMailSender`; o Resend usa a API HTTP do provedor.
 - `EmailDispatcher` agenda o envio após o commit da transação; sem transação ativa, o envio ocorre imediatamente.
 - Persistir token/dados primeiro e tentar enviar somente após o commit.
 - Falha de envio não desfaz operação já persistida.
@@ -177,6 +175,6 @@ Pendências deliberadas / dependentes de ambiente:
 - `SameSite`/`Secure`/`Domain` finais de cookies, HTTPS/proxy e CORS de produção após topologia definida.
 - CSP quando frontend/hospedagem estiverem definidos.
 - Escalabilidade horizontal (Redis/sessão distribuída/limitadores distribuídos) somente com decisão futura; não antecipar no MVP.
-- Imagem Docker do Backend 3.2 integrada (PR #50); Docker Compose, CD e deploy permanecem pendentes. A auditoria E2E de 25/11/2026 também mantém achados funcionais abertos, registrados em [relatório de auditoria](../testing/E2E-AUDIT-2026-11-25.md).
+- Docker Backend, Compose backend-only e infraestrutura full-stack (Docker Frontend, Compose full-stack, Infra CI e Backend CD/GHCR) foram integrados à `main` pela PR #65; a preparação para hospedagem foi integrada pela PR #64. Deploy hospedado em Render/Vercel, publicação Frontend e integração funcional real Frontend–Backend permanecem pendentes. Consulte [plano de infraestrutura](../development/DEPLOYMENT-DOCKER-CD.md) para estado, evidências e limites. A auditoria E2E de 25/11/2026 mantém achados funcionais registrados em [relatório](../testing/E2E-AUDIT-2026-11-25.md).
 
 Essas pendências não autorizam antecipar ferramentas ou ampliar o escopo do MVP.
