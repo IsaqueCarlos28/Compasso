@@ -54,7 +54,7 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - Credenciais, hashes, tokens, cookies, sessões e controles internos de segurança nunca são exportáveis.
 - A operação é exclusivamente de leitura: não altera registros, não encerra a conta e não invalida a sessão.
 - A implementação deve consultar os módulos por Services públicos, com coordenação transversal em `application`; não acessar diretamente Repositories ou entidades internas de outros módulos.
-- A consistência do conjunto exportado usa transação `REPEATABLE_READ`, read-only. A estratégia foi avaliada documentalmente como compatível com PostgreSQL e Spring/JPA; sua efetividade deverá ser confirmada por testes de integração durante a implementação da Fase 2.6.2. Todos os Services envolvidos devem participar da mesma transação física e do mesmo snapshot, sem `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita. O CSV deve ser integralmente coletado e serializado antes do início da resposta HTTP; falha nessa etapa não deve iniciar o download. Interrupções de transporte após o início da resposta podem resultar em download incompleto no cliente.
+- A consistência do conjunto exportado usa transação `REPEATABLE_READ`, read-only. A implementação foi validada com PostgreSQL 17.11/Testcontainers: os Services envolvidos participam da mesma transação física e do mesmo snapshot, em modo read-only, sem `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita. Todos os Services envolvidos devem participar da mesma transação física e do mesmo snapshot, sem `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita. O CSV deve ser integralmente coletado e serializado antes do início da resposta HTTP; falha nessa etapa não deve iniciar o download. Interrupções de transporte após o início da resposta podem resultar em download incompleto no cliente.
 - A exportação deve permanecer acessível com aceite legal pendente, conforme RF35/RF44.
 
 #### Contrato do CSV
@@ -172,7 +172,7 @@ Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv
 
 #### Consistência transacional e falha
 
-- A exportação deve executar em transação read-only com isolamento `REPEATABLE_READ`. A estratégia foi avaliada documentalmente como compatível com PostgreSQL e Spring/JPA; sua efetividade deverá ser confirmada por testes de integração durante a implementação da Fase 2.6.2.
+- A exportação deve executar em transação read-only com isolamento `REPEATABLE_READ`. A implementação foi validada com PostgreSQL 17.11/Testcontainers: os Services envolvidos participam da mesma transação física e do mesmo snapshot, em modo read-only, sem `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita.
 - Todos os Services de leitura usados pela coleta (`professor`, `usuario`, `aluno`, `financeiro`) devem participar da mesma transação física e snapshot.
 - Não usar `REQUIRES_NEW`, conexões independentes, leitura fora da transação ou montagem assíncrona que quebre o snapshot.
 - O CSV deve ser integralmente coletado e serializado antes do início da resposta HTTP. Falhas de validação de senha, consulta ou serialização devem impedir o início do download e retornar erro, sem iniciar resposta de arquivo parcialmente produzido. Interrupções de rede, desconexão do cliente ou falhas de transporte após o início da resposta HTTP podem resultar em download incompleto; não é tecnicamente possível garantir entrega integral de todos os bytes ao cliente nessa situação.
