@@ -100,5 +100,5 @@ A14 v3.5:
 
 ## 10. Pendências
 
-- Confirmar nomes, nulabilidade e limites finais dos campos do aluno diretamente na A14 e nas migrations ao implementar DTOs.
+- **Divergência a resolver — contato do responsável legal:** A14 v3.5 e migration V1 definem `responsavel_contato` como `VARCHAR(254)`, mas `ResponsavelLegalRequest.contato` limita a entrada a 30 caracteres. Confirmar se o campo deve aceitar somente telefone (limite 30) ou também e-mail/outro contato (até 254). Não alterar A14 nem código por inferência; alinhar a regra aprovada, OpenAPI, DTO e SPEC após decisão.
 - A revisão legal final permanece pendente antes do lançamento público.
