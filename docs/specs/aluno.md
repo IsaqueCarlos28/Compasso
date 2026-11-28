@@ -36,7 +36,7 @@ Administrar o cadastro e o ciclo de vida dos alunos do professor, incluindo cons
 
 ## 4. Modelo e persistência
 
-A14 v3.4:
+A14 v3.5:
 - `ALUNO` pertence a `PROFESSOR` por FK composta (aluno + professor).
 - Dados do responsável são condicionais para menores.
 - Anonimização preserva registros financeiros/aulas necessários sem identificação, conforme retenção.
