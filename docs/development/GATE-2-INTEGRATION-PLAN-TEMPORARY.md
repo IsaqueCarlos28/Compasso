@@ -116,7 +116,7 @@ Pontos a validar durante a fundação:
 
 A inspeção do código confirmou que SessionProvider.refresh() trata 401 como anônimo, mas também define status='anonymous' para qualquer outro erro, guardando a mensagem em error. O cliente HTTP central (sendApiRequest) apenas lança ApiError; ele não notifica o SessionProvider quando uma chamada posterior recebe 401. Assim, falhas de rede/5xx podem levar o estado de sessão a ser representado como anônimo durante a inicialização, e um 401 ocorrido depois da inicialização não possui sincronização global comprovada. Corrigir isso sem confundir indisponibilidade da API com logout real.
 
-O download CSV utiliza Content-Disposition para obter o nome do arquivo. Em chamadas cross-origin, verificar se o Backend expõe esse header via CORS; caso contrário, o navegador pode impedir sua leitura pelo JavaScript mesmo que o download do conteúdo funcione.
+O download CSV utiliza Content-Disposition para obter o nome do arquivo. A inspeção de SecurityConfig confirmou que esse header não está em exposedHeaders (somente X-Request-Id está exposto). Em chamadas cross-origin, o navegador impede sua leitura pelo JavaScript mesmo que o download do conteúdo funcione; em same-origin via Nginx essa restrição CORS não se aplica. A decisão de expor o header só será necessária se o modo cross-origin for escolhido.
 
 ### 3.4 Topologia e modos de execução já disponíveis
 
