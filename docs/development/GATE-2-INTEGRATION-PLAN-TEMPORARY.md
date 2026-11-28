@@ -408,3 +408,156 @@ Antes do primeiro PR de integração:
 8. Aprovar a consolidação posterior deste plano temporário em frontend/DEVELOPMENT-PLAN.md e documentos especializados.
 
 **Este documento não constitui autorização para começar a implementação.** O Gate 2 só começa após discussão, refinamento e aprovação explícita do plano pelo responsável pelo projeto.
+
+
+## 12. Auditoria complementar G2.0 — fluxo de sessão e autenticação
+
+**Data da inspeção:** 28/11/2026.  
+**Referência de código:** branch `fix/gate-2-g2-0-session-communication`, derivada diretamente de `docs/gate-2-frontend-backend-integration-plan`.  
+**Natureza:** inspeção estática de arquivos no GitHub; nenhuma alteração de código, chamada HTTP, teste integrado ou operação no Supabase foi executada nesta auditoria.
+
+### 12.1 Fluxos confirmados por inspeção
+
+- `App.tsx` envolve o roteador em `SessionProvider`; o Provider executa `GET /auth/me` ao montar.
+- `RequireAuth` redireciona para `/login` sempre que o status é `anonymous`.
+- `RequireAnonymous` redireciona usuários autenticados para a rota de destino ou `/app`; para estados diferentes de `loading` e `authenticated`, libera as páginas públicas de autenticação.
+- `LoginPage` chama `POST /auth/login` e depois `refresh()`. Como o método atual `refresh()` captura qualquer erro e retorna `null`, uma indisponibilidade após o login pode ser interpretada pela página como se o usuário não tivesse sido autenticado e levar à navegação incorreta.
+- `AppLayout` chama `logout()` e navega para `/login` somente quando a Promise resolve. Porém, o `SessionProvider.logout()` limpa o estado local em `finally`, inclusive quando a requisição falha. Nesse caso, a navegação pode não ocorrer, mas o contexto já se declarou anônimo e a falha não é apresentada de forma controlada.
+- O Backend implementa `POST /auth/logout` invalidando a sessão HTTP, limpando o SecurityContext e expirando o cookie `JSESSIONID`; o endpoint é protegido por autenticação e CSRF global.
+- `POST /auth/login` retorna 204, registra a sessão, renova o identificador quando há sessão anterior e emite um novo cookie CSRF. `GET /auth/me` retorna 200 com `CurrentUserResponse` quando autenticado e 401 quando não há sessão válida.
+- Cadastro retorna 202; verificação de e-mail retorna 204; reenvio de verificação retorna 202; recuperação de senha retorna 202; confirmação da redefinição retorna 204. Os status observados no Controller coincidem com o OpenAPI consultado.
+- A tela de cadastro trata 202 como sucesso genérico; as telas de verificação e recuperação usam os endpoints/status definidos no contrato.
+- A exportação de conta consome `apiDownload`, lê `Content-Disposition` e usa nome alternativo quando o header não está disponível. O Backend CORS atualmente expõe somente `X-Request-Id`.
+
+### 12.2 Problemas confirmados e correções propostas
+
+| ID | Problema | Correção proposta | Testes mínimos |
+|---|---|---|---|
+| G2.0-A | `SessionProvider.refresh()` define `anonymous` para qualquer erro diferente de 401, incluindo falha de rede e 5xx. | Introduzir estado explícito de indisponibilidade/erro de verificação (por exemplo `unavailable`), mantendo `anonymous` exclusivamente para 401 de sessão. Expor mensagem e possibilidade de tentar novamente. | 200 autentica; 401 define anonymous; 5xx e rejeição de rede definem unavailable, sem redirecionar como sessão expirada. |
+| G2.0-B | `RequireAuth` trata indisponibilidade como redirecionamento para login, pois só conhece loading/authenticated/anonymous. | Tratar o estado unavailable com uma tela/aviso de indisponibilidade e ação de repetir `refresh()`; não liberar conteúdo protegido nem declarar logout. | Rota protegida com API indisponível permanece protegida e oferece nova tentativa; após recuperação, usuário autenticado acessa a rota. |
+| G2.0-C | Após `POST /auth/login` 204, `LoginPage` chama `refresh()`; o tratamento atual pode converter erro de rede/5xx em `null` e navegar mesmo sem confirmar o usuário. | Separar falha de login de falha ao confirmar a sessão. Após login 204, se `/auth/me` falhar transitoriamente, manter a tela em estado de verificação/indisponibilidade, informar que a autenticação foi aceita mas não pôde ser confirmada e permitir nova consulta; não exibir mensagem falsa de credenciais inválidas nem navegar para rota protegida sem identidade confirmada. | Login 204 + /me 200; login 204 + /me 401; login 204 + /me 5xx; login 204 + falha de rede. |
+| G2.0-D | Chamadas de serviços após a inicialização podem receber 401 sem atualizar globalmente o SessionProvider. | Adicionar mecanismo central e desacoplado de notificação de sessão expirada no cliente HTTP, registrado pelo Provider. A notificação deve ser restrita ao erro de sessão `UNAUTHORIZED` do Problem Details; não converter todo HTTP 401 em logout, pois endpoints de reautenticação podem usar 401 para senha inválida (`INVALID_CREDENTIALS`). Evitar loop/notificação recursiva durante `GET /auth/me` e durante o próprio logout. | 401/`UNAUTHORIZED` em serviço protegido limpa sessão e redireciona; 401/`INVALID_CREDENTIALS` em operação sensível não encerra sessão; chamadas públicas e login inválido não provocam transição indevida. |
+| G2.0-E | `logout()` limpa a sessão local em `finally`, mesmo quando a chamada de logout falha. A UI não apresenta tratamento controlado da falha. | Só limpar estado local após confirmação 204 do Backend ou após confirmação posterior de que a sessão realmente deixou de existir. Em falha de rede/5xx, preservar estado como não resolvido/autenticado, apresentar erro e permitir tentar novamente ou verificar sessão. Não afirmar que o logout foi concluído quando não houve confirmação. | Logout 204 limpa sessão; logout 403/5xx/rede não declara sucesso nem limpa silenciosamente; sessão já expirada 401/`UNAUTHORIZED` converge para anonymous. |
+| G2.0-F | `Content-Disposition` não está em `Access-Control-Expose-Headers`, impedindo leitura do nome do CSV no modo Vite cross-origin. | Incluir `Content-Disposition` em `CorsConfiguration.exposedHeaders`, mantendo origens explícitas e credenciais; não alterar CORS para wildcard. | Preflight/CORS com credenciais e leitura JS do header em exportação; confirmar também download same-origin no Compose. |
+| G2.0-G | A emissão do cookie CSRF em `GET /auth/me` anônimo é sugerida pelo filtro global, mas ainda não foi comprovada no navegador/HTTP. | Manter a orientação documental atual até teste real. Executar teste HTTP/browser que observe `Set-Cookie: XSRF-TOKEN` na resposta 401 e validar o POST subsequente com cookie/header. Se não funcionar, usar GET público documentado como bootstrap e só então ajustar o fluxo/documentação. | GET /auth/me anônimo; inspeção do Set-Cookie; POST público com par CSRF válido e inválido. |
+
+### 12.3 Decisões de implementação e limites
+
+1. Preservar sessão stateful, `JSESSIONID`, CSRF double-submit e os nomes de cookie/header atuais. Não introduzir JWT, Bearer Token, biblioteca de estado ou cliente HTTP substituto.
+2. A sincronização global deve distinguir `UNAUTHORIZED` de `INVALID_CREDENTIALS` usando o código estável do Problem Details. Não usar apenas o status numérico 401 como sinal de sessão expirada.
+3. O estado de indisponibilidade não deve conceder acesso a rotas protegidas nem ser convertido automaticamente em sessão anônima.
+4. O logout deve refletir confirmação do Backend; falha de comunicação não pode ser apresentada como logout concluído.
+5. CORS deve continuar limitado a origens explícitas e `allowCredentials=true`; somente acrescentar o header necessário `Content-Disposition` à lista exposta.
+6. Não alterar contrato OpenAPI, endpoints ou regras do Backend para resolver problemas que são de estado do Frontend/CORS.
+7. A confirmação do bootstrap CSRF continua dependendo de teste real. Não afirmar que o cookie é emitido em uma resposta 401 antes da evidência.
+8. As alterações devem incluir testes unitários/componentes de sessão e testes de integração HTTP/browser para CORS, cookies e CSRF. Os testes reais contra o Supabase compartilhado permanecem bloqueados até aprovação específica da massa de dados e dos cenários.
+
+### 12.4 Arquivos previstos para a implementação
+
+**Frontend**
+- `frontend/src/app/providers/SessionProvider.tsx`
+- `frontend/src/app/providers/sessionContext.ts`
+- `frontend/src/app/guards/RequireAuth.tsx`
+- `frontend/src/app/guards/RequireAnonymous.tsx` (somente se a nova semântica de estado exigir ajuste)
+- `frontend/src/pages/auth/LoginPage.tsx`
+- `frontend/src/app/layouts/AppLayout.tsx`
+- `frontend/src/services/api/client.ts`
+- testes correspondentes do Provider, guards, login, logout e cliente HTTP.
+
+**Backend**
+- `backend/src/main/java/br/com/compasso/application/security/SecurityConfig.java` (somente exposição CORS de `Content-Disposition`).
+- testes de configuração CORS e, quando possível sem acessar dados compartilhados, testes HTTP de CSRF/bootstrap.
+
+Não alterar arquivos de outras funcionalidades nesta correção G2.0.
+
+### 12.5 Critérios de conclusão desta correção
+
+- [ ] Estado de sessão diferencia authenticated, anonymous, loading e unavailable.
+- [ ] 401/`UNAUTHORIZED` em chamada protegida sincroniza o Provider globalmente.
+- [ ] 401/`INVALID_CREDENTIALS` não derruba sessão válida.
+- [ ] Falhas de rede e 5xx não provocam redirecionamento falso para login.
+- [ ] Login aceito seguido de indisponibilidade de `/auth/me` não é reportado como credencial inválida.
+- [ ] Logout só é declarado concluído após confirmação ou verificação equivalente.
+- [ ] `Content-Disposition` é legível em chamadas cross-origin com credenciais.
+- [ ] Testes unitários/componentes e checks existentes passam; nenhuma fixture de mocks é removida.
+- [ ] Bootstrap CSRF é confirmado por evidência HTTP/browser antes de alterar documentação.
+- [ ] Nenhuma chamada real ao Supabase, operação destrutiva, deploy, PR ou merge ocorre sem autorização específica.
+
+### 12.6 Correção complementar — classificação estrita de sessão expirada
+
+**Data:** 28/11/2026.  
+**Base revisada:** `d1c489c60b88455da82bac1f258e50cf661ef94c` (`fix/gate-2-g2-0-session-communication`).
+
+#### Problema encontrado na revisão
+
+1. `SessionProvider.isUnauthorized()` tratava como sessão inválida qualquer 401 sem Problem Details ou com `problem.code` ausente, além de `UNAUTHORIZED`. Isso podia classificar indevidamente como sessão expirada respostas 401 ambíguas.
+2. `isSessionExpiredNotificationTarget()` no cliente HTTP excluía genericamente caminhos contendo `/publico/`, `exportacao`, `anonimizacao` e `encerramento`, impedindo notificação global legítima de `401 UNAUTHORIZED` nesses endpoints.
+
+#### Regra estrita aplicada
+
+- Sessão considerada comprovadamente inválida somente quando **HTTP 401 e `problem.code === "UNAUTHORIZED"`**.
+- 401 sem Problem Details, 401 com `problem.code` ausente, 401 com `INVALID_CREDENTIALS`, 401 com qualquer outro código, 403, 429, 5xx e falhas de rede **não** limpam usuário nem transitam para `anonymous`.
+- Para falhas de verificação de sessão no `refresh()`, o estado permanece/torna `unavailable`.
+- A regra foi aplicada no `refresh()` e no `logout()` do `SessionProvider`.
+
+#### Notificação global
+
+- Removidas as exclusões genéricas por `/publico/`, `exportacao`, `anonimizacao` e `encerramento`.
+- Exceções específicas mantidas apenas para `/auth/me`, `/auth/login` e `/auth/logout`, além de `skipSessionExpiredHandling` quando explicitamente solicitado.
+- Notificação global continua condicionada a: HTTP 401 + `problem.code === "UNAUTHORIZED"` + endpoint não excluído pelas exceções específicas.
+
+#### Testes adicionados
+
+Arquivo: `frontend/tests/session-g2-0.test.tsx`.
+
+Cobertura adicionada:
+- 401 + `UNAUTHORIZED` em endpoint autenticado: notificação global e transição para `anonymous`.
+- 401 + `INVALID_CREDENTIALS`: sem notificação e sem limpar sessão.
+- 401 sem Problem Details: sem notificação e sem limpar sessão.
+- 401 com código ausente: sem notificação e sem limpar sessão.
+- 401 em `/publico/indicadores` + `UNAUTHORIZED`: notificação global.
+- 401 em `/publico/perfil` + `UNAUTHORIZED`: notificação global.
+- 401 em endpoint de exportação + `UNAUTHORIZED`: notificação global.
+- 401 em endpoint de encerramento + `UNAUTHORIZED`: notificação global.
+- Logout com 401 + `UNAUTHORIZED`: limpa estado local e converge para anônimo.
+- Logout com 401 sem código reconhecido: preserva estado local e apresenta erro.
+- Logout com 401 `INVALID_CREDENTIALS`: preserva estado local e apresenta erro.
+- Logout com 403, 5xx ou falha de rede: preserva estado local e permite nova tentativa.
+- Refresh com 401 sem Problem Details/código ausente/`INVALID_CREDENTIALS`: permanece `unavailable`.
+- Notificações repetidas: cobertura de chamadas sequenciais respeitando o mecanismo atual.
+
+Ajustes de contrato em testes preexistentes: `frontend/tests/guards.test.tsx`, `frontend/tests/auth-pages.test.tsx` e `frontend/tests/agenda-route.contract.test.tsx` passaram a representar `/auth/me` 401 anônimo como Problem Details `UNAUTHORIZED`, alinhando os mocks ao contrato.
+
+#### Correção complementar R1–R3 (revisão do commit b01217f)
+
+**Base revisada:** `b01217f11d70e5826db84dfe0a0ab2fae681cd7e`.
+
+- **R1 — preservar usuário durante verificação inconclusiva:** `SessionProvider.refresh()` não limpa mais `user` quando a falha não é `401 + UNAUTHORIZED`. Em 401 sem Problem Details, 401 sem `code`, 401 com `INVALID_CREDENTIALS`/outro código, 403, 429, 5xx ou falha de rede, o contexto preserva o usuário, define `unavailable` e expõe erro. `RequireAuth` continua bloqueando rotas protegidas enquanto `unavailable`. Retry com 200 recupera `authenticated`; retry com `UNAUTHORIZED` limpa usuário e vai para `anonymous`.
+- **R2 — concorrência/notificação por listener:** testes refinados para comprovar concorrência real com barreira (duas requisições chegam ao `fetch` antes da liberação das respostas), ambas rejeitando com 401 e produzindo exatamente 2 notificações. O cenário de operação iniciada pelo listener foi modelado como operação assíncrona: a requisição secundária é aguardada explicitamente, rejeita com 401 e gera exatamente a 2ª notificação após a notificação original; não há espera temporal arbitrária. Recursão síncrona real não é exercitável pela API pública porque `sendApiRequest` aguarda `fetch` antes de notificar; essa limitação permanece registrada.
+- **R3 — recuperação de logout:** cenário completo coberto: 403, 500, falha de rede e, na quarta tentativa, 204; após falhas o estado/página protegida permanecem preservados com erro e retry; após 204 a sessão local é limpa e navega para login.
+
+#### Testes adicionados/ajustados (R1–R3)
+
+Arquivo: `frontend/tests/session-g2-0.test.tsx`.
+
+- Preservação de usuário em `unavailable` com 5xx, falha de rede e 401 sem Problem Details; verificação pelo contexto (`session-probe`) e pela UI bloqueada.
+- Recuperação por retry para `authenticated` e confirmação de que `401 UNAUTHORIZED` limpa usuário.
+- Concorrência real: barreira garante 2 chamadas em `fetch` antes da liberação; as 2 requisições rejeitam com 401 e `listener` é chamado exatamente 2 vezes.
+- Operação assíncrona iniciada por listener: requisição secundária capturada e aguardada explicitamente; rejeita com 401 e resulta em exatamente 2 notificações no total. Limitação: recursão síncrona não comprovada via API pública (notificação secundária ocorre após a conclusão da notificação original, dado o `await fetch`).
+- Logout com recuperação final até 204.
+
+#### Resultado das validações
+
+Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107b1`):
+
+- `npx vitest run tests/session-g2-0.test.tsx`: **1 arquivo, 21 testes passaram** (exit 0).
+- `npm run test:run` (frontend): **29 arquivos, 254 testes passaram** (exit 0).
+- `npm run typecheck`: sucesso (exit 0).
+- `npm run lint`: 0 erros, 2 warnings preexistentes (exit 0).
+- `npm run build`: sucesso (exit 0).
+
+#### Pendências restantes
+
+- Validação HTTP/browser real de CORS, cookies e bootstrap CSRF continua pendente.
+- Homologação integrada real contra Supabase não executada.
+- G2.0 **não** está totalmente homologada.

@@ -26,7 +26,7 @@ describe('Auth pages', () => {
   it('shows generic error on login 401 and does not reveal account existence', async () => {
     const user = userEvent.setup()
     mockFetch((url) => {
-      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
       if (url.endsWith('/auth/login'))
         return new Response(JSON.stringify({ title: 'Unauthorized', status: 401 }), {
           status: 401,
@@ -48,7 +48,7 @@ describe('Auth pages', () => {
   it('shows verification guidance on login 403', async () => {
     const user = userEvent.setup()
     mockFetch((url) => {
-      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
       if (url.endsWith('/auth/login'))
         return new Response(JSON.stringify({ title: 'Forbidden', status: 403 }), {
           status: 403,
@@ -70,7 +70,7 @@ describe('Auth pages', () => {
   it('shows generic success on register 202 without revealing account existence', async () => {
     const user = userEvent.setup()
     mockFetch((url) => {
-      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
       if (url.endsWith('/auth/register')) return new Response(null, { status: 202 })
       return new Response(null, { status: 404 })
     })
@@ -91,7 +91,7 @@ describe('Auth pages', () => {
 
   it('validates password rules on register before sending request', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 401 }))
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } }))
     vi.stubGlobal('fetch', fetchMock)
 
     renderAt('/cadastro')
@@ -129,7 +129,7 @@ describe('Login redirect', () => {
               status: 200,
               headers: { 'Content-Type': 'application/json' },
             })
-          : new Response(null, { status: 401 })
+          : new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
       }
       if (url.endsWith('/auth/login')) {
         authenticated = true
@@ -161,7 +161,7 @@ describe('Login redirect', () => {
               status: 200,
               headers: { 'Content-Type': 'application/json' },
             })
-          : new Response(null, { status: 401 })
+          : new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
       }
       if (url.endsWith('/auth/login')) {
         authenticated = true
@@ -191,7 +191,7 @@ describe('Login redirect', () => {
               status: 200,
               headers: { 'Content-Type': 'application/json' },
             })
-          : new Response(null, { status: 401 })
+          : new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
       }
       if (url.endsWith('/auth/login')) {
         authenticated = true

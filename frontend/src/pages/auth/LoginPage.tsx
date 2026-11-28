@@ -75,6 +75,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [unverified, setUnverified] = useState(false)
+  const [verificationFailed, setVerificationFailed] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -88,11 +89,20 @@ export function LoginPage() {
     if (Object.keys(nextFieldErrors).length > 0) return
 
     setSubmitting(true)
+    setVerificationFailed(false)
+    setError(null)
 
     try {
       await login({ email: email.trim(), senha })
       const user = await refresh()
-      if (user && !user.termosAceitos) {
+      if (!user) {
+        setVerificationFailed(true)
+        setError(
+          'Sua autenticação foi aceita, mas a sessão está indisponível ou não pôde ser confirmada. Tente novamente.',
+        )
+        return
+      }
+      if (!user.termosAceitos) {
         navigate('/app/aceite-legal', {
           replace: true,
           state: safeRedirect ? { from: safeRedirect } : undefined,
@@ -104,6 +114,32 @@ export function LoginPage() {
       const apiError = err as ApiError
       if (apiError?.status === 403) setUnverified(true)
       setError(getLoginErrorMessage(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleRetryVerification() {
+    setSubmitting(true)
+    setError(null)
+    try {
+      const user = await refresh()
+      if (!user) {
+        setVerificationFailed(true)
+        setError(
+          'Sua autenticação foi aceita, mas a sessão está indisponível ou não pôde ser confirmada. Tente novamente.',
+        )
+        return
+      }
+      setVerificationFailed(false)
+      if (!user.termosAceitos) {
+        navigate('/app/aceite-legal', {
+          replace: true,
+          state: safeRedirect ? { from: safeRedirect } : undefined,
+        })
+        return
+      }
+      navigate(redirectPath, { replace: true })
     } finally {
       setSubmitting(false)
     }
@@ -144,7 +180,7 @@ export function LoginPage() {
           />
 
           {error ? (
-            <Notice variant="error" title="Não foi possível entrar">
+            <Notice variant="error" title={verificationFailed ? 'Verificação de sessão' : 'Não foi possível entrar'}>
               <p>{error}</p>
               {unverified ? (
                 <p className="mt-2">
@@ -152,6 +188,13 @@ export function LoginPage() {
                     Ir para verificação de e-mail
                   </Link>
                 </p>
+              ) : null}
+              {verificationFailed ? (
+                <div className="mt-2">
+                  <Button variant="secondary" loading={submitting} onClick={() => void handleRetryVerification()}>
+                    Tentar novamente
+                  </Button>
+                </div>
               ) : null}
             </Notice>
           ) : null}

@@ -1,7 +1,17 @@
+import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AdminLayout, type AdminNavItem } from '../../components/layout/AdminLayout'
 import { Button } from '../../components/ui'
+import { Notice } from '../../components/ui'
 import { useSession } from '../providers/sessionContext'
+import type { ApiError } from '../../types/api'
+
+function getErrorMessage(error: unknown) {
+  const apiError = error as Partial<ApiError> | null
+  const message = apiError?.problem?.detail ?? apiError?.problem?.title ?? apiError?.message
+  if (typeof message === 'string' && message.trim()) return message
+  return 'Não foi possível encerrar a sessão. Tente novamente.'
+}
 
 const NAV_ITEMS: AdminNavItem[] = [
   { id: 'visao-geral', label: 'Visão geral', to: '/app' },
@@ -55,7 +65,9 @@ const TITLES: Record<string, { title: string; subtitle?: string }> = {
 export function AppLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { logout, user } = useSession()
+  const { logout, refresh, user } = useSession()
+  const [logoutError, setLogoutError] = useState<string | null>(null)
+  const [loggingOut, setLoggingOut] = useState(false)
   const header = TITLES[location.pathname] ??
     (location.pathname.startsWith('/app/alunos/')
       ? { title: 'Ficha do aluno', subtitle: 'Consulte e atualize os dados do aluno.' }
@@ -65,8 +77,16 @@ export function AppLayout() {
         })
 
   async function handleLogout() {
-    await logout()
-    navigate('/login', { replace: true })
+    setLogoutError(null)
+    setLoggingOut(true)
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (err) {
+      setLogoutError(getErrorMessage(err))
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   return (
@@ -79,12 +99,27 @@ export function AppLayout() {
           {user?.email ? (
             <span className="hidden text-sm text-[var(--muted)] sm:inline">{user.email}</span>
           ) : null}
-          <Button variant="ghost" onClick={() => void handleLogout()}>
+          <Button variant="ghost" loading={loggingOut} onClick={() => void handleLogout()}>
             Sair
           </Button>
         </div>
       }
     >
+      {logoutError ? (
+        <div className="space-y-3">
+          <Notice variant="error" title="Não foi possível sair">
+            <p>{logoutError}</p>
+            <div className="mt-2 flex gap-2">
+              <Button variant="secondary" loading={loggingOut} onClick={() => void handleLogout()}>
+                Tentar novamente
+              </Button>
+              <Button variant="ghost" onClick={() => void refresh()}>
+                Verificar sessão
+              </Button>
+            </div>
+          </Notice>
+        </div>
+      ) : null}
       <Outlet />
     </AdminLayout>
   )

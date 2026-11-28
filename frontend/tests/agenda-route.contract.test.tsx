@@ -80,7 +80,7 @@ describe('Contrato de rota /agenda (Frente A)', () => {
               status: 200,
               headers: { 'Content-Type': 'application/json' },
             })
-          : new Response(null, { status: 401 })
+          : new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
       }
       if (url.endsWith('/auth/login')) {
         authenticated = true
