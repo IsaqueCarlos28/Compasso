@@ -108,26 +108,31 @@ D-015 e D-016 são decisões funcionais relacionadas, não SDAs; permanecem nos 
 
 ## 4. Inventário inicial e encaminhamento a verificar
 
-Os encaminhamentos abaixo são hipóteses de trabalho baseadas na inspeção inicial. Cada arquivo deverá ser lido integralmente e comparado com referências atuais antes da decisão final.
+Os encaminhamentos abaixo foram ajustados após a leitura dos arquivos e das referências. A execução ainda exige conferência final de links e de conteúdo antes de qualquer remoção.
 
-| Documento/área atual | Encaminhamento pretendido |
+| Documento/área atual | Encaminhamento |
 |---|---|
-| `backend/README.md` | Enxugar e transformar na porta de entrada do Backend. |
-| `docs/architecture/BACKEND-ARCHITECTURE.md` | Atualizar e consolidar em `backend/docs/BACKEND-ARCHITECTURE.md`, se a localização atual continuar adequada para conteúdo exclusivo do Backend. |
-| `backend/docs/database/INTEGRITY-RULES.md` | Preservar e atualizar; avaliar nova localização em `backend/docs/`. |
-| `backend/docs/database/DATABASE-SETUP.md` e `LOCAL-DATABASE.md` | Avaliar consolidação no runbook, sem perder diferenças entre ambientes. |
-| `backend/docs/database/schema-reference.sql` | Não excluir sem comparação completa com migrations V1–V7 e verificação de referências/uso. Confirmar se continua necessário e se sua versão está correta. |
-| `docs/specs/*.md` | Revisar por módulo e integrar a especificação funcional e técnica em cada documento. |
-| SDA-001 a SDA-010 no Notion | Reproduzir no repositório e auditar estado de aplicação com evidências. |
-| `docs/development/IMPLEMENTATION-STATUS.md` | Migrar informações ainda úteis para documentos permanentes e/ou acompanhamento no Notion; excluir depois da conferência. |
-| `docs/development/DEVELOPMENT-ORDER.md` | Conferir pendências remanescentes, transferi-las para o local de acompanhamento apropriado no Notion e excluir depois da conferência. |
-| `docs/development/INFRASTRUCTURE-PLAN-AUDIT.md` | Migrar achados abertos e informação única para documentação operacional atual e/ou Notion; excluir depois da conferência. |
-| `docs/development/DEPLOYMENT-DOCKER-CD.md` | Manter como documentação compartilhada de infraestrutura; atualizar o que estiver desatualizado sem duplicar no Backend. |
-| `docs/testing/E2E-AUDIT-*.md` | Preservar como evidência histórica enquanto forem úteis para rastreabilidade; não tratá-los como status atual. |
-| `docs/architecture/README.md` | Avaliar incorporação de orientações úteis ao documento de arquitetura e remoção do índice se ficar redundante. |
-| `docs/security/SECURITY-CHECKLIST.md` | Manter como checklist compartilhado e conferir se os procedimentos e pressupostos ainda são válidos. |
+| `backend/README.md` | Enxugar e manter como entrada rápida do Backend; direcionar procedimentos detalhados para os guias existentes. |
+| `docs/SETUP.md` | Manter como runbook geral de setup/execução local; comparar e remover duplicações com o README do Backend. |
+| `docs/architecture/BACKEND-ARCHITECTURE.md` | Manter no local atual e atualizar dependências, camada application, e-mail, sessão, scheduler e links. Não mover sem necessidade. |
+| `backend/docs/database/INTEGRITY-RULES.md` | Manter na pasta de banco e atualizar contra migrations V1/V2/V5/V7, incluindo invariantes, triggers e locks. |
+| `backend/docs/database/DATABASE-SETUP.md` | Manter como guia do Supabase Dev; conferir estado histórico, roles, V1–V7 e instruções de aplicação controlada. |
+| `backend/docs/database/LOCAL-DATABASE.md` | Manter como alternativa local; corrigir a conferência pós-migration de V1/V2 para a cadeia completa V1–V7. |
+| `backend/docs/database/schema-reference.sql` | Snapshot está materialmente desatualizado e duplica Flyway. Localizar referências; recomendação preliminar é remover se nenhum uso operacional real exigir o arquivo, atualizando os links. Não usar para instalação. |
+| `docs/specs/*.md` | Manter as seis SPECs por módulo; revisar conteúdo funcional/técnico, dependências, status, pendências e rastreabilidade. Não criar `shared.md` sem conteúdo transversal real. |
+| `docs/specs/SPEC-TEMPLATE.md` e README | Manter; explicitar no README a organização funcional/técnica já usada e atualizar fontes de referência, incluindo SDAs versionadas. |
+| SDA-001 a SDA-010 no Notion | Reproduzir em `docs/sdas/`, auditar estado de aplicação e manter cópias sincronizadas. |
+| `docs/development/IMPLEMENTATION-STATUS.md` | Migrar fatos duráveis para README/Specs/runbooks e estado vigente no Notion; excluir depois da conferência. |
+| `docs/development/DEVELOPMENT-ORDER.md` | Reconciliar dependências futuras com o Notion e atualizar referências no README/AGENTS; excluir depois da conferência. |
+| `docs/development/INFRASTRUCTURE-PLAN-AUDIT.md` | Transferir achados abertos e evidências únicas para documentação operacional/Notion; excluir depois da conferência. |
+| `docs/development/FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` | Documento temporário extenso e desatualizado; ler integralmente, transferir contexto único e avaliar remoção separadamente. Não está automaticamente aprovado para exclusão. |
+| `docs/development/DEPLOYMENT-DOCKER-CD.md` | Manter como documentação compartilhada de infraestrutura; atualizar estado de PRs e separar preparação de deploy real. |
+| `docs/testing/E2E-AUDIT-*.md` | Preservar como evidência histórica; não tratar como status ativo nem apagar por serem antigos. |
+| `docs/architecture/README.md` | Incorporar orientação útil ao documento principal e remover o índice apenas se ficar redundante. |
+| `docs/security/SECURITY-CHECKLIST.md` | Manter como checklist compartilhado e conferir pressupostos/procedimentos atuais. |
+| `docs/development/TECH-STACK.md`, `CI-SETUP.md`, `DEFINITION-OF-DONE.md` | Manter como documentos gerais; atualizar fatos e links onde estiverem desatualizados. |
 
-A lista não autoriza exclusões automáticas. O destino de cada informação deve ser identificado antes de remover ou renomear qualquer arquivo.
+A recomendação de remoção do snapshot SQL e a avaliação do plano temporário serão submetidas ao responsável antes de qualquer exclusão. As três exclusões já acordadas (IMPLEMENTATION-STATUS, DEVELOPMENT-ORDER e INFRASTRUCTURE-PLAN-AUDIT) continuam condicionadas à migração e conferência do conteúdo útil.
 
 ## 5. Revisão do Notion
 
