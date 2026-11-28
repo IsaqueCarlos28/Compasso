@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Badge, Button, Notice } from '../../../components/ui'
+import { getRateLimitMessage } from '../../../services/api/errors'
 import type { ApiError } from '../../../types/api'
 import { fetchLessonDetails } from '../hooks/useAgendaLessons'
 import {
@@ -25,6 +26,12 @@ interface LessonDetailsPanelProps {
   staticLesson?: AgendaLesson
   onLessonMutated?: () => void
   onRequestReposicao?: (lesson: AgendaLesson) => void
+}
+
+function isNetworkError(error: unknown): boolean {
+  if (error instanceof TypeError) return true
+  const message = (error as { message?: unknown } | null)?.message
+  return typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)
 }
 
 function getErrorMessage(error: unknown): { title: string; message: string } {
@@ -58,6 +65,35 @@ function getErrorMessage(error: unknown): { title: string; message: string } {
         'Verifique os dados e tente novamente.',
     }
   }
+  if (status === 422) {
+    return {
+      title: 'Não foi possível concluir',
+      message:
+        (apiError?.problem?.detail as string | undefined) ||
+        'A operação não pôde ser concluída. Revise os dados e tente novamente.',
+    }
+  }
+  if (status === 429) {
+    return {
+      title: 'Muitas tentativas',
+      message: getRateLimitMessage(
+        apiError,
+        'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
+      ),
+    }
+  }
+  if (typeof status === 'number' && status >= 500) {
+    return {
+      title: 'Serviço indisponível',
+      message: 'O serviço está temporariamente indisponível. Tente novamente em instantes.',
+    }
+  }
+  if (isNetworkError(error)) {
+    return {
+      title: 'Falha de conexão',
+      message: 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
+    }
+  }
   return {
     title: 'Erro ao carregar detalhes',
     message: 'Não foi possível carregar os detalhes da aula. Tente novamente.',
@@ -66,6 +102,28 @@ function getErrorMessage(error: unknown): { title: string; message: string } {
 
 function getActionError(error: unknown, fallback: string): string {
   const apiError = error as Partial<ApiError> | null
+  const status = apiError?.status
+  if (status === 409)
+    return (
+      (apiError?.problem?.detail as string | undefined) ??
+      (apiError?.problem?.title as string | undefined) ??
+      'A aula foi alterada por outra operação. Atualize os detalhes e tente novamente.'
+    )
+  if (status === 422)
+    return (
+      (apiError?.problem?.detail as string | undefined) ??
+      (apiError?.problem?.title as string | undefined) ??
+      'A operação não pôde ser concluída. Revise os dados e tente novamente.'
+    )
+  if (status === 429)
+    return getRateLimitMessage(
+      apiError,
+      'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
+    )
+  if (typeof status === 'number' && status >= 500)
+    return 'O serviço está temporariamente indisponível. Tente novamente em instantes.'
+  if (isNetworkError(error))
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.'
   const detail = apiError?.problem?.detail
   if (typeof detail === 'string' && detail.trim()) return detail
   const title = apiError?.problem?.title

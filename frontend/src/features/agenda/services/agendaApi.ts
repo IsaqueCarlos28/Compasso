@@ -34,6 +34,7 @@ export async function listAulas(params: ListAulasParams): Promise<PageResponse<A
     status: params.status,
     page: params.page,
     size: params.size,
+    sort: params.sort,
   })
   return apiRequest<PageResponse<AulaApi>>(`/aulas${query}`)
 }

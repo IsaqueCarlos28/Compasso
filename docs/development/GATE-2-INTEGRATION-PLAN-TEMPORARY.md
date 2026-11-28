@@ -1064,3 +1064,43 @@ Justificativa: o frontend da Agenda já está amplamente conectado ao cliente ce
 - Diagnóstico read-only: nenhuma correção funcional, nenhum contrato alterado, nenhum backend alterado, nenhuma migração/configuração alterada.
 - Nenhum teste de mutação real contra Supabase/Backend foi executado. Nenhum dado real foi criado/alterado/excluído.
 - Atualização documental limitada a `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`.
+
+#### Implementação G2.4 (feat/gate-2-g2-4-agenda)
+
+**Data:** 28/11/2026. **Branch:** `feat/gate-2-g2-4-agenda`, baseada em `origin/docs/gate-2-frontend-backend-integration-plan` @ `2b403575103277d1d1ff43947bcd1c96270395fd`. **Worktree:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis` (existente). **Diagnóstico incorporado:** commit `2073b374c99436f38b4dba3e8de32773b1278471` (cherry-pick como `041da9e`, somente doc). **Git inicial:** `audit/gate-2-g2-4-agenda-diagnosis` @ `2073b374`, clean; `git fetch origin` executado; nenhuma alteração local/untracked. **Sem alterações destrutivas.**
+
+##### Implementado
+
+- **Filtros UI Agenda:** filtro por aluno (`alunoId`) e por status (`AGENDADA|DADA|FALTA`) em `AgendaPage.tsx`, usando parâmetros já suportados por `agendaApi.listAulas`, OpenAPI e Backend. Remoção de filtros e "Limpar filtros". Mudança de filtro reinicia página para 0.
+- **Paginação UI:** controles Primeira/Anterior/Próxima/Última, página atual, total de páginas e total de aulas, usando metadados reais de `PageResponse`. Navegação inválida desabilitada. Página resetada ao mudar período/filtros/ordenação; clamp quando `page >= totalPages`.
+- **Ordenação UI:** seletor com campos/direções suportados pelo Backend: `inicioEm,fimEm,status,id` com `asc|desc` (default `inicioEm,asc`). Ordenação enviada ao servidor; sem ordenação local simulada. Reset para página 0 ao alterar.
+- **Lookup invalidation (A2):** `useAgendaLessons` limpa cache de lookups em `refetch()` explícito, resolve nomes ausentes via `listAlunosResumo/listModalidadesResumo/getAlunoNome`, e expõe `lookupError`; falha de lookup não é mascarada como dado válido (UI mostra Notice de aviso com retry). AgendaPage carrega opções de filtro de alunos com `listAlunosResumo` e exibe erro/retry sem mascarar como vazio.
+- **Tratamento de erros (A4):** `LessonDetailsPanel`, `LessonCreatePanel` e carga da Agenda tratam 401/403, 409, 422, 429 (`Retry-After` via `getRateLimitMessage`), 5xx e falha de rede (`TypeError/Failed to fetch/NetworkError/Load failed`) com mensagens orientativas; 409 preserva detalhe do backend quando presente. Sem retry automático de mutações.
+- **Ajustes compatibilidade:** `AgendaPage` preserva `data-testid="agenda-page"`; em modo API, `LessonDetailsPanel` continua buscando detalhe por `GET /aulas/{id}` (sem `staticLesson` forçado); foco restaurado ao fechar detalhes/criação.
+
+##### Já existente/confirmado (preservado)
+
+- Cliente HTTP central G2.0/G2.1 (`credentials: include`, CSRF, 401, `Retry-After`, CORS), endpoints agenda, prévia/criação, edição merge-patch, remarcação, cancelamento com prévia/confirmação, status AGENDADA/DADA/FALTA, reposição como nova aula, bloqueio de ações concorrentes, atualização por refetch, regras transacionais/locks no Backend.
+
+##### Decisões de escopo
+
+- Filtro de status expõe apenas AGENDADA/DADA/FALTA conforme requisito; CANCELADA permanece fora do filtro de listagem UI.
+- Tamanho de página fixo em 20 (default do contrato/backend); sem seletor de size.
+- Filtro de aluno usa `listAlunosResumo` (ativos, primeira página size 100) para o dropdown; limitação conhecida para >100 alunos ativos.
+- Modalidades continuam via `GET /publico/perfil` conforme contrato atual; sem alteração de origem sem divergência comprovada.
+- Paginação passou a ser controlada por UI (uma página por consulta), substituindo o carregamento interno de todas as páginas do período; comportamento documentado e testes C2.fixes atualizados para a nova semântica.
+- Sem alterações em Backend/OpenAPI/SPEC/migrations/infra/deploy; sem mutações no Supabase.
+
+##### Testes executados (frontend)
+
+- `npm run test:run -- tests/AgendaPage*.test.tsx tests/agenda-route.contract.test.tsx` — **83 passed (9 files)**, exit 0.
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0 (2 warnings preexistentes: `LessonCreatePanel.tsx` react-hooks/exhaustive-deps `loadAlunos`; `ProfilePage.tsx` `clearSession`).
+- `npm run build` — exit 0 (warning preexistente de chunk > 500 kB).
+- `npm run test:run` (suíte completa frontend) — **279 passed (32 files)**, exit 0. Warning jsdom preexistente: "Not implemented: navigation to another Document".
+- `git diff --check` — exit 0.
+
+##### Pendências para G2.7 (não executadas)
+
+- Homologação integrada real Vite↔Backend↔Supabase: sessão/CSRF/cookies cross-origin, CORS, aluno→plano→aula→cobrança ponta a ponta, concorrência, 409 reais, 429/Retry-After real, isolamento por professor, validação `/publico/perfil` como fonte de modalidades no contexto autenticado.
+- E2E integrado Agenda↔Backend real. Sem mutações no Supabase nesta etapa.

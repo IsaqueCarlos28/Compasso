@@ -55,7 +55,7 @@ function renderAgenda() {
 
 async function openDetails(user = userEvent.setup()) {
   renderAgenda()
-  await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+  await waitFor(() => expect(screen.getAllByText('Aluno Ativo').length).toBeGreaterThanOrEqual(1))
   await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
   await screen.findByRole('heading', { name: 'Detalhes da aula' })
   return user
@@ -167,7 +167,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
     const user2 = userEvent.setup()
     renderAgenda()
-    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Ativo').length).toBeGreaterThanOrEqual(1))
     await user2.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
     await screen.findByRole('heading', { name: 'Detalhes da aula' })
     expect(screen.queryByRole('button', { name: 'Editar aula' })).not.toBeInTheDocument()
@@ -268,7 +268,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
     const user2 = userEvent.setup()
     renderAgenda()
-    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Ativo').length).toBeGreaterThanOrEqual(1))
     await user2.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
     await screen.findByRole('heading', { name: 'Detalhes da aula' })
     expect(screen.getByRole('button', { name: 'Desfazer para agendada' })).toBeInTheDocument()
@@ -297,7 +297,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
     const user = userEvent.setup()
     renderAgenda()
-    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Ativo').length).toBeGreaterThanOrEqual(1))
     await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
     await screen.findByRole('heading', { name: 'Detalhes da aula' })
 
@@ -306,7 +306,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
     await screen.findByRole('heading', { name: 'Criar reposição' })
     expect(screen.getByText(/não terá vínculo com a aula original/i)).toBeInTheDocument()
     await waitFor(() =>
-      expect(screen.getByRole('option', { name: 'Aluno Ativo' })).toBeInTheDocument(),
+      expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
     await waitFor(() => expect(screen.getByRole('option', { name: 'Violão' })).toBeInTheDocument())
 
@@ -344,7 +344,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
       const user = userEvent.setup()
       renderAgenda()
-      await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+      await waitFor(() => expect(screen.getAllByText('Aluno Ativo').length).toBeGreaterThanOrEqual(1))
       await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
       await screen.findByRole('heading', { name: 'Detalhes da aula' })
 
@@ -367,7 +367,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
     const user = userEvent.setup()
     renderAgenda()
-    await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Ativo').length).toBeGreaterThanOrEqual(1))
     await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
     await screen.findByRole('heading', { name: 'Detalhes da aula' })
 
@@ -393,7 +393,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
       const user = userEvent.setup()
       renderAgenda()
-      await waitFor(() => expect(screen.getByText('Aluno Ativo')).toBeInTheDocument())
+      await waitFor(() => expect(screen.getAllByText('Aluno Ativo').length).toBeGreaterThanOrEqual(1))
       await user.click(screen.getByRole('button', { name: /Aluno Ativo.*Abrir detalhes/i }))
       await screen.findByRole('heading', { name: 'Detalhes da aula' })
 
