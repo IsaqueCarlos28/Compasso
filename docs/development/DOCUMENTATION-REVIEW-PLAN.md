@@ -352,3 +352,38 @@ A conferência abaixo utiliza código, testes, configuração, migrations, OpenA
 A verificação técnica permanece **em andamento**. Foram confirmados os principais mecanismos de arquitetura, transações, sessão, e-mail, scheduler, contrato D-015, encerramento D-016 e configuração Flyway/Testcontainers. Permanecem pendentes: auditoria completa dos módulos e SPECs, conferência de todas as constraints e regras com migrations, validação final de SDA-001/SDA-003/SDA-004 com o responsável pelo projeto, leitura cruzada final do OpenAPI e revisão objetiva da cobertura SDA-009.
 
 Nenhuma implementação foi alterada. Nenhuma decisão ou status no Notion foi alterado nesta etapa.
+
+
+### 10.5 Revisão inicial das SPECs e da fonte A14
+
+As seis SPECs já são documentos híbridos: as seções 1–3 concentram objetivo, funcionalidades e regras; as seções 4–10 concentram modelo, API, validações, segurança, transações/dependências e testes. O template atual também prevê essa divisão, embora não use dois títulos-pai explícitos. Portanto, a unificação funcional/técnica não exige criar uma segunda coleção de Tech Specs nem reescrever as seis SPECs do zero. A prioridade será corrigir inconsistências, melhorar rastreabilidade e separar claramente o que é comportamento funcional do que é implementação.
+
+Achados por módulo:
+
+- **usuario:** a seção de pendências ainda diz que provedor de e-mail está por escolher/implementar. Hoje há NoOp, Resend e SMTP. A pendência de templates definitivos continua verdadeira (EmailsDeConta ainda contém conteúdo mínimo em texto puro), e o envio real pelo Gmail ainda não foi validado. A pendência de teste temporal de expiração de sessão também continua verdadeira: SessionConfigTest verifica configuração de 30m, não o decurso real do tempo.
+- **professor:** a pendência de confirmar o cadastro inicial e os campos da A14 precisa ser reavaliada contra CadastroProfessorUseCase, migrations e o modelo A14; não fechar enquanto a fonte de modelagem estiver divergente.
+- **aluno:** a pendência de confirmar campos/limites com A14 também depende da revisão do modelo; a revisão legal final antes do lançamento público é uma pendência de produto/lançamento, não uma pendência de implementação do módulo.
+- **agenda:** o status e as validações citam branch feature/backend-agenda, SHA da PR #22 e suíte de 189 testes; isso é evidência histórica, não status atual. A seção de dependências não menciona ModalidadeAulaService de pagina_publica, usado por AgendaService para validar modalidade. Atualizar a descrição com a dependência real e indicar que a matriz de arquitetura precisa refletir isso. A referência V1/V2 para a tabela AULA pode permanecer se confirmada como válida; não confundir versão de migration da tabela com a cadeia total do schema.
+- **financeiro:** a seção intitulada “Pendências” contém vários fatos já implementados (geração mensal, integração com Agenda, índices, CSV e regras de integridade), portanto não funciona como lista de pendências. Reorganizar em conteúdo técnico/decisões implementadas e pendências reais. A afirmação de que a geração mensal delega para application conflita com o código atual, em que o scheduler chama GeracaoCobrancaService diretamente; manter a divergência explícita até decisão.
+- **pagina-publica:** a seção 10.7 ainda alerta que LegalAcceptanceFilter pode bloquear GET público e POST de eventos. O código atual já possui exceções específicas para essas rotas, excluindo perfil e indicadores; atualizar o texto e acrescentar referência a testes pertinentes. D-015 está descrita na SPEC e implementada no código/contrato, embora o checklist Notion esteja desatualizado. A seção de pendências ainda pede conferência de A14/migrations, que depende da revisão da fonte A14.
+
+### 10.6 Divergências identificadas na A14 do Notion
+
+A página F3_A14_modelo-de-dados declara modelo 3.4, atualização de 14/11/2026 e estado vigente, mas seu conteúdo/validação ainda reflete um estado anterior às migrations V5–V7 e a decisões posteriores. Exemplos concretos:
+
+- A validação da A14 registra V1–V4 aplicadas em 16/11; o repositório contém V1–V7 e DATABASE-SETUP.md registra auditoria direta do Supabase Dev em 24/11 confirmando V1–V7 e checksums.
+- A A14 afirma que cobrança mensal cancelada libera o período para nova cobrança. A V5 e a SPEC Financeiro atuais estabelecem unicidade por plano_id + periodo_inicio para todos os status, inclusive cancelado, impedindo recriação automática.
+- A A14 permite geração nativa de UUIDv7 no PostgreSQL se disponível; SDA-008 e a configuração técnica do projeto determinam geração UUIDv7 na aplicação.
+- O texto de rastreabilidade/modelo precisa ser confrontado com D-016 e a política de anonimização/retensão atual, não apenas copiado para as SPECs.
+- A seção de validação do MER/DBML afirma que a revisão/regeneração do diagrama permanece pendente.
+
+A A14 é uma fonte de modelagem do produto e não será alterada silenciosamente como parte da revisão editorial do Backend. As divergências devem ser apresentadas ao responsável para aprovação da atualização do modelo e do número de versão; até lá, SPECs e documentos técnicos devem distinguir claramente a decisão aprovada, o schema realmente migrado e a documentação A14 ainda divergente.
+
+### 10.7 Consequência para a estrutura simplificada
+
+A estrutura final deverá evitar novos arquivos desnecessários:
+- manter as seis SPECs como documentos únicos por módulo, com conteúdo funcional e técnico organizado;
+- não criar shared.md sem escopo transversal identificado;
+- manter o README de Specs como índice e regra de autoridade/rastreabilidade;
+- avaliar a manutenção de SPEC-TEMPLATE.md como modelo reutilizável, atualizando-o para refletir a separação funcional/técnica e as fontes SDA/A14;
+- não criar uma pasta paralela de Tech Specs.
