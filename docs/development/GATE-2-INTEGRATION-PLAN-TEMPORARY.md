@@ -959,11 +959,10 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 
 ##### Follow-up de revisão (estado remoto e validação)
 
-- **Git verificado:** worktree `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`, branch `feat/gate-2-g2-3-finance`, upstream `origin/feat/gate-2-g2-3-finance`, `git status -sb` limpo antes da atualização documental.
-- **Publicação:** `git fetch origin`; `HEAD` local = `d7af964db5752fff939d5a9ccc81d905ec4ff115`; `origin/feat/gate-2-g2-3-finance` = `d7af964db5752fff939d5a9ccc81d905ec4ff115`. Commits `5206fe72...` e `d7af964d...` presentes no remoto. **Classificação: Publicado e sincronizado**.
-- **Correção documental:** o registro anterior indicava "Sem push" na confirmação de limites; isso foi corrigido para refletir o estado real após autorização posterior de publicação. Não houve novo push neste follow-up.
-- **Revalidação build/test:run:** exit codes reais 0 confirmados por captura controlada; artefato de build confirmado; jsdom warning não interferiu no resultado.
-
+- **Git verificado — conferência inicial:** na execução do follow-up, `git fetch origin` confirmou `HEAD` local = `d7af964db5752fff939d5a9ccc81d905ec4ff115` e `origin/feat/gate-2-g2-3-finance` = `d7af964db5752fff939d5a9ccc81d905ec4ff115`. Os commits `5206fe72...` e `d7af964d...` estavam publicados e sincronizados.
+- **Commit documental do follow-up:** a atualização das evidências de validação gerou o commit `f69c26212bddf9f0dd5b856474e40bc5b53a407a`. Na conferência posterior informada, `HEAD` local e `origin/feat/gate-2-g2-3-finance` estavam ambos em `f69c26212bddf9f0dd5b856474e40bc5b53a407a`; portanto, o follow-up também foi publicado e sincronizado. Não houve divergência pendente entre local e remoto.
+- **Correção deste registro:** a referência a `d7af964` acima descreve o estado da conferência inicial, não o HEAD final da branch. O HEAD final após o follow-up é `f69c262`.
+- **Revalidação build/test:run:** exit codes reais 0 confirmados por captura controlada; artefato de build confirmado; aviso jsdom não interferiu no resultado reportado pelo Vitest.
 ##### Confirmação de limites
 
 - Nenhum dado do Supabase foi alterado. Nenhuma baixa/cancelamento/exportação real foi executada.
