@@ -118,24 +118,27 @@ A inspeção do código confirmou que SessionProvider.refresh() trata 401 como a
 
 O download CSV utiliza Content-Disposition para obter o nome do arquivo. A inspeção de SecurityConfig confirmou que esse header não está em exposedHeaders (somente X-Request-Id está exposto). Em chamadas cross-origin, o navegador impede sua leitura pelo JavaScript mesmo que o download do conteúdo funcione; em same-origin via Nginx essa restrição CORS não se aplica. A decisão de expor o header só será necessária se o modo cross-origin for escolhido.
 
-### 3.4 Topologia e modos de execução já disponíveis
+### 3.4 Topologia e modos de execução
 
-Há dois modos locais distintos e não devem ser confundidos:
+A decisão para esta etapa está definida:
 
-1. **Vite + Backend direto (cross-origin):** Vite normalmente serve o Frontend em http://localhost:5173; .env.example aponta o cliente para http://localhost:8080/api/v1. Exige CORS com credenciais e cookies compatíveis com as origens locais. vite.config.ts não contém proxy.
-2. **Docker Compose full-stack (same-origin):** Frontend/Nginx servido em http://localhost:8080; Nginx encaminha /api e /api/* ao Backend dentro da rede Compose. O cliente usa o default relativo /api/v1. O overlay configura CORS_ALLOWED_ORIGINS=http://localhost:8080, SESSION_COOKIE_SECURE=false e SESSION_COOKIE_SAME_SITE=lax para esse cenário HTTP local.
+1. **Desenvolvimento local inicial — Vite + Backend direto (cross-origin):** Vite serve o Frontend em http://localhost:5173 e o cliente aponta para http://localhost:8080/api/v1 por meio de VITE_API_BASE_URL. O vite.config.ts não possui proxy de API. Esse será o primeiro modo homologado, mantendo Frontend e Backend como processos independentes. Exige CORS com credenciais e cookies compatíveis com as origens locais.
+2. **Deploy/apresentação — configuração específica a validar em seguida:** após a integração local estar funcional, configurar e homologar a topologia de publicação escolhida. A alternativa Vercel + Render com proxy same-origin permanece candidata, não uma configuração já validada.
+3. **Docker Compose full-stack local (same-origin):** permanece como modo adicional já existente. Frontend/Nginx é servido em http://localhost:8080 e encaminha /api e /api/* ao Backend dentro da rede Compose. O cliente usa o default relativo /api/v1. O overlay configura CORS_ALLOWED_ORIGINS=http://localhost:8080, SESSION_COOKIE_SECURE=false e SESSION_COOKIE_SAME_SITE=lax para esse cenário HTTP local. Não é o primeiro modo de desenvolvimento escolhido.
 
-O runbook docs/development/DEPLOYMENT-DOCKER-CD.md confirma que o Compose full-stack já existe, mas usa o Supabase de desenvolvimento externo e mantém FLYWAY_ENABLED=false. Portanto, ele não satisfaz automaticamente o requisito de banco descartável/isolado para testes integrados. O ambiente de teste deve ser separado do modo de apresentação e ter sua conexão de banco aprovada antes da execução.
+**Banco de dados:** o PostgreSQL utilizado será o projeto Supabase já existente e documentado como ambiente de desenvolvimento e testes do Compasso. Não criar outro projeto Supabase nem provisionar PostgreSQL local/descartável para esta integração. A mesma base será utilizada pelo desenvolvimento local e, quando aplicável, pelo Compose full-stack, respeitando a configuração de conexão e migrations já estabelecida no projeto.
+
+O runbook docs/development/DEPLOYMENT-DOCKER-CD.md confirma que o Compose full-stack utiliza o Supabase de desenvolvimento externo e mantém FLYWAY_ENABLED=false. Isso deve ser preservado e entendido como característica da configuração atual; não é motivo para criar outro banco. Antes de executar a suíte integrada, controlar a massa de teste, utilizar contas/registros fictícios identificáveis e evitar operações destrutivas sobre dados compartilhados. Operações irreversíveis, especialmente encerramento de conta e anonimização, devem usar contas descartáveis de teste e seguir procedimento previamente revisado.
 
 A topologia candidata de hospedagem continua sendo Vercel + Render com proxy same-origin, ainda não homologada. A alternativa de navegador cross-site direto precisa de revisão própria de CORS, SameSite, Secure e cookies. Não assumir que SameSite=None é sempre necessário: depende da topologia efetiva.
 
-Não provisionar nem alterar deploy durante a fase de planejamento.
+A preparação de deploy ocorrerá logo após a integração local funcional e validada. Não provisionar nem alterar deploy antes dessa etapa.
 
 ## 4. Incompatibilidades, riscos e lacunas observados
 
 | ID | Achado confirmado ou questão em aberto | Classificação | Tratamento proposto |
 |---|---|---|---|
-| G2-01 | Vite usa URL absoluta no .env.example, mas o default do cliente é relativo e não há proxy no vite.config.ts; Docker Compose full-stack já oferece same-origin via Nginx | Decisão de ambiente necessária; não é ausência de solução local | Escolher e documentar o modo de execução de integração (Vite cross-origin ou Compose same-origin), sem confundir Compose de apresentação com banco isolado |
+| G2-01 | Vite usa URL absoluta no .env.example, o default do cliente é relativo e não há proxy no vite.config.ts; o Compose full-stack oferece same-origin via Nginx | Decisão local resolvida | Começar com Vite + Backend direto (cross-origin); configurar e homologar o deploy logo depois da integração local |
 | G2-02 | Encerramento de conta existe no Backend/contrato, mas não foi identificado serviço Frontend correspondente em frontend/src/services/api/account.ts; o fluxo de interface permanece pendente/desabilitado no estado auditado | Lacuna funcional importante | Implementar no domínio Conta na etapa final, após validar confirmação e reautenticação |
 | G2-03 | frontend/e2e/frente-a.spec.ts simula 409 para cadastro duplicado e 201 para cadastro bem-sucedido; o OpenAPI e frontend/tests/auth-pages.test.tsx usam 202 para a resposta genérica | Incompatibilidade confirmada de fixtures E2E com o contrato | Corrigir fixtures para refletir 202; não alterar contrato nem inferir defeito no Backend |
 | G2-04 | getAlunoNome() converte qualquer erro em null; useAgendaLessons converte falhas de listAlunosResumo e listModalidadesResumo em arrays vazias; fetchLessonDetails também oculta falha de modalidades | Risco confirmado de mascarar falhas/dependências incompletas | Distinguir vazio legítimo, erro e dados parciais durante integração da Agenda |
@@ -146,7 +149,7 @@ Não provisionar nem alterar deploy durante a fase de planejamento.
 | G2-09 | SessionProvider.refresh() representa qualquer falha não-401 como anonymous; chamadas posteriores com 401 não atualizam globalmente o contexto de sessão | Risco confirmado de estado de autenticação incorreto/inconsistente | Definir política central de sessão e erro, com testes de 401, rede e 5xx |
 | G2-10 | SecurityConfig expõe apenas X-Request-Id em CORS, não Content-Disposition; o cliente depende desse header para recuperar o nome do CSV | Incompatibilidade confirmada para leitura do nome do arquivo em chamadas cross-origin | Se o modo Vite cross-origin for homologado, decidir alteração de exposedHeaders; same-origin via proxy evita essa restrição CORS |
 | G2-11 | O Backend CsrfCookieFilter resolve o token em toda requisição, mas docs/api/README.md orienta clientes anônimos a obter o cookie por GET público e autenticados por /auth/me | Questão de comportamento/documentação a reconciliar | Testar se GET anônimo /auth/me (401) também emite cookie; manter a orientação pública até haver evidência e atualizar docs somente após confirmação |
-| G2-12 | O Compose full-stack local usa o Supabase de desenvolvimento externo; não é, por si só, um banco descartável/isolado | Restrição de ambiente confirmada | Preparar ambiente integrado separado com PostgreSQL descartável e massa fictícia; não apontar testes destrutivos ao Supabase compartilhado |
+| G2-12 | O ambiente local e o Compose full-stack utilizam o projeto Supabase já definido como banco de desenvolvimento e testes | Decisão de arquitetura confirmada; exige disciplina com dados compartilhados | Reutilizar o Supabase existente, sem criar outro projeto ou PostgreSQL local; usar contas/registros fictícios, controlar a massa de teste e restringir operações irreversíveis a contas descartáveis |
 
 Classificações devem ser revisadas com inspeção local do código e evidência de execução antes de converter riscos em defeitos confirmados.
 
@@ -158,7 +161,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 4. Não adaptar silenciosamente incompatibilidades de contrato no Frontend.
 5. Preservar fixtures e testes com mocks para testes unitários, componentes e E2E isolados.
 6. Adicionar testes integrados reais sem transformar toda a suíte em dependente do Backend.
-7. Utilizar dados fictícios e banco isolado.
+7. Utilizar dados fictícios e o projeto Supabase existente, já definido como banco de desenvolvimento e testes, com controle da massa de dados e das contas utilizadas.
 8. Não executar encerramento de conta, anonimização ou outras operações irreversíveis em dados reais.
 9. Toda operação sensível deve seguir a reautenticação, confirmação e regras existentes no Backend.
 10. Registrar defeitos visuais/acessibilidade não bloqueadores no plano principal ou registro de pendências já existente, sem criar listas paralelas.
@@ -322,14 +325,16 @@ Manter níveis complementares:
 
 ### Ambiente integrado proposto
 
+- Frontend local via Vite.
 - Backend local.
-- PostgreSQL descartável, preferencialmente via Testcontainers ou Compose isolado.
-- Dados fictícios e conta(s) de teste controladas.
-- Configuração explícita de variáveis de ambiente.
-- Sem apontar para Supabase compartilhado ou produção.
-- Limpeza por recriação do ambiente de teste, nunca por operações destrutivas em ambientes compartilhados.
+- PostgreSQL do projeto Supabase já existente, utilizado pelo Compasso para desenvolvimento e testes.
+- Dados fictícios e contas de teste controladas, distinguíveis dos registros de uso manual.
+- Configuração explícita de variáveis de ambiente; credenciais do Supabase permanecem fora do repositório e do bundle do Frontend.
+- Não criar projeto Supabase adicional nem PostgreSQL local para esta integração.
+- Preparar rotina de identificação e limpeza cuidadosa dos registros de teste; não usar limpeza global nem operações destrutivas sobre dados compartilhados.
+- Encerramento de conta, anonimização e demais operações irreversíveis somente com contas descartáveis de teste, após revisão do cenário.
 
-Antes da primeira execução integrada, apresentar o ambiente, portas, variáveis, banco, massa de dados e efeitos dos testes para aprovação. Não executar testes contra dados reais sem autorização.
+Antes da primeira execução integrada, apresentar o ambiente, portas, variáveis, projeto/banco, massa de dados e efeitos dos testes para aprovação. O uso do Supabase de desenvolvimento/testes está autorizado como decisão arquitetural, mas isso não equivale a autorização irrestrita para executar qualquer operação destrutiva.
 
 ### Casos transversais obrigatórios
 
@@ -369,8 +374,9 @@ Antes do primeiro PR de integração:
 
 - [ ] Worktree local confirmada limpa e sincronizada com a base aprovada.
 - [ ] Branch de implementação dedicada criada a partir da main atualizada.
-- [ ] Modo de desenvolvimento escolhido (Vite cross-origin ou Compose same-origin) e variáveis documentadas.
-- [ ] Ambiente integrado isolado descrito e aprovado, sem usar o Supabase compartilhado.
+- [x] Modo inicial escolhido: Vite + Backend direto (cross-origin), com VITE_API_BASE_URL e variáveis locais documentadas.
+- [x] Banco escolhido: PostgreSQL do projeto Supabase já existente para desenvolvimento e testes; não criar outro projeto nem PostgreSQL local.
+- [ ] Massa fictícia, contas de teste e procedimento de limpeza/reversibilidade documentados e revisados antes dos primeiros testes integrados.
 - [ ] Estratégia de bootstrap CSRF e exposição CORS de headers definida para o modo escolhido.
 - [ ] Auditoria endpoint a endpoint do primeiro fluxo concluída.
 - [ ] DTOs e schemas comparados com OpenAPI e implementação real.
@@ -392,12 +398,13 @@ Antes do primeiro PR de integração:
 
 ## 11. Decisões ainda sujeitas à aprovação
 
-1. Escolher o modo de integração local inicial: Vite cross-origin ou Compose full-stack same-origin; o segundo já existe, mas usa Supabase Dev externo.
-2. Confirmar a arquitetura-alvo same-origin via proxy para deploy de apresentação.
-3. Aprovar a sequência Gate 2.0–2.7 e a possibilidade de paralelismo limitado da página pública.
-4. Aprovar o ambiente integrado isolado antes dos primeiros testes reais.
-5. Confirmar o encerramento de conta na última etapa, sempre com conta descartável.
-6. Resolver por teste a emissão do cookie CSRF para cliente anônimo e decidir exposição de Content-Disposition se cross-origin.
-7. Aprovar a consolidação posterior deste plano temporário em frontend/DEVELOPMENT-PLAN.md e documentos especializados.
+1. A escolha do modo inicial local está resolvida: Vite + Backend direto (cross-origin).
+2. A escolha do banco está resolvida: Supabase PostgreSQL já existente, conforme a arquitetura de desenvolvimento/testes documentada; não criar banco ou projeto adicional.
+3. A topologia final de deploy ainda precisa ser confirmada e homologada após a integração local; a intenção é fazê-lo logo em seguida.
+4. Aprovar a sequência Gate 2.0–2.7 e a possibilidade de paralelismo limitado da página pública.
+5. Revisar massa de teste, contas fictícias e procedimento seguro de limpeza antes dos primeiros testes integrados.
+6. Confirmar o encerramento de conta na última etapa, sempre com conta descartável.
+7. Resolver por teste a emissão do cookie CSRF para cliente anônimo e decidir exposição de Content-Disposition para o modo cross-origin.
+8. Aprovar a consolidação posterior deste plano temporário em frontend/DEVELOPMENT-PLAN.md e documentos especializados.
 
 **Este documento não constitui autorização para começar a implementação.** O Gate 2 só começa após discussão, refinamento e aprovação explícita do plano pelo responsável pelo projeto.
