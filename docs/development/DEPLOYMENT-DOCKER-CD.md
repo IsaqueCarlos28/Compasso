@@ -1,6 +1,6 @@
 # Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
 
-**Status:** Fases 1–5 integradas à `main` por squash na PR #65 (commit `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`, 27/11/2026). Backend CD executado com sucesso após o merge e imagem Backend publicada no GHCR por digest. Validação manual fullstack complementar (GHCR + Frontend Docker local + Supabase de desenvolvimento) registrada em 27/11/2026. **Deploy hospedado (Render/Vercel) não realizado.** Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).
+**Status:** Fases 1–5 integradas à `main` por squash na PR #65 (commit `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`, 27/11/2026). Backend CD executado com sucesso após o merge e imagem Backend publicada no GHCR por digest. Validação manual fullstack complementar (GHCR + Frontend Docker local + Supabase de desenvolvimento) registrada em 27/11/2026. **Deploy hospedado (Render/Vercel) não realizado.** Consulte também [CI-SETUP.md](CI-SETUP.md) para os workflows e evidências de execução.
 **Data de referência:** 27/11/2026 (atualização pós-merge PR #65 e validação manual).
 **Branch de planejamento original:** `docs/infrastructure-preparation-phases-1-5` (histórico de implementação).
 **Base auditada inicial:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).
@@ -78,7 +78,7 @@ Atividades:
 - Conferir `origin/main`, PRs recentes, SHAs e workflows antes de iniciar cada etapa.
 - Revisar Dockerfile, `.dockerignore`, Compose, GHCR, CI/CD e documentação.
 - Confirmar que exemplos/configurações não incluem segredos.
-- Alinhar `README.md`, `docs/development/CI-SETUP.md`, `docs/development/IMPLEMENTATION-STATUS.md` e este plano quando houver divergência material.
+- Alinhar `README.md`, `docs/development/CI-SETUP.md`, SPECs e este plano quando houver divergência material.
 - Registrar decisões em aberto e dependências da Frente B.
 
 Critérios de aceite:
@@ -86,7 +86,7 @@ Critérios de aceite:
 - Cada entrega declarada como concluída possui PR/commit e validação rastreável.
 - Pendências e limites não são descritos como implementados.
 
-**Resultado da revisão inicial — 27/11/2026:** Fase 1 foi concluída no escopo documental contra a base `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`. Naquela rodada, README, CI-SETUP, IMPLEMENTATION-STATUS, este plano e a auditoria foram revisados; foram corrigidas inconsistências de status do Compose e da sequência de execução, e esclarecido o uso da variável local do Frontend. A revisão pós-merge identificou que `CI-SETUP.md` ainda preservava cabeçalho/estados históricos como se fossem atuais; essa divergência está sendo corrigida nesta branch documental. Builds Docker, Compose full-stack, testes de proxy e validações em provedores foram executados nas fases posteriores, com evidências específicas abaixo. A estratégia de proxy same-origin permanece preferencial, mas não aprovada operacionalmente até os testes integrados de sessão, CSRF, cookies, headers e downloads.
+**Resultado da revisão inicial — 27/11/2026:** Fase 1 foi concluída no escopo documental contra a base `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`. Naquela rodada, README, CI-SETUP, o retrato de status então existente e este plano foram revisados; foram corrigidas inconsistências de status do Compose e da sequência de execução, e esclarecido o uso da variável local do Frontend. A revisão pós-merge identificou que `CI-SETUP.md` ainda preservava cabeçalho/estados históricos como se fossem atuais; essa divergência está sendo corrigida nesta branch documental. Builds Docker, Compose full-stack, testes de proxy e validações em provedores foram executados nas fases posteriores, com evidências específicas abaixo. A estratégia de proxy same-origin permanece preferencial, mas não aprovada operacionalmente até os testes integrados de sessão, CSRF, cookies, headers e downloads.
 
 ### Fase 2 — Docker de produção do Frontend
 
@@ -249,7 +249,7 @@ Evidência operacional manual reportada (não é deploy, não altera o escopo da
 - **Comando:** `docker compose -p compasso-supabase-test -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --no-build backend frontend` (após pull do Backend e build separado do Frontend).
 - **Resultado observado:** `compasso-supabase-test-backend-1 Healthy`, `compasso-supabase-test-frontend-1 Started`; backend `Up ... (healthy)`, readiness `{"status":"UP"}` via `/actuator/health/readiness`; frontend `Up ... (healthy)`, porta `0.0.0.0:8080->8080/tcp`, `/healthz` retornou `ok`.
 - **Supabase:** configuração efetiva do container apontando para Supabase de desenvolvimento confirmada; sem credenciais/URL JDBC/secrets registrados. Não houve teste independente de leitura/escrita/negócio no banco.
-- **Não testados:** integração funcional Frontend–Backend, chamadas reais ao proxy `/api/`, operações reais de leitura/escrita no Supabase. Classificação completa em [INFRASTRUCTURE-PLAN-AUDIT.md, seção 8](INFRASTRUCTURE-PLAN-AUDIT.md#8-validação-operacional-manual--backend-ghcr--frontend-docker--supabase).
+- **Não testados:** integração funcional Frontend–Backend, chamadas reais ao proxy `/api/`, operações reais de leitura/escrita no Supabase. A classificação detalhada das validações manuais está registrada na seção **Fase 3 — Validação operacional manual complementar** deste plano.
 
 ### Fase 4 — Consolidação de CI/CD e artefatos
 
