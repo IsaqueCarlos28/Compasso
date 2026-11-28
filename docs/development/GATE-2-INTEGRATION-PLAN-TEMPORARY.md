@@ -116,7 +116,7 @@ Pontos a validar durante a fundação:
 
 A inspeção do código confirmou que SessionProvider.refresh() trata 401 como anônimo, mas também define status='anonymous' para qualquer outro erro, guardando a mensagem em error. O cliente HTTP central (sendApiRequest) apenas lança ApiError; ele não notifica o SessionProvider quando uma chamada posterior recebe 401. Assim, falhas de rede/5xx podem levar o estado de sessão a ser representado como anônimo durante a inicialização, e um 401 ocorrido depois da inicialização não possui sincronização global comprovada. Corrigir isso sem confundir indisponibilidade da API com logout real.
 
-O download CSV utiliza Content-Disposition para obter o nome do arquivo. A inspeção de SecurityConfig confirmou que esse header não está em exposedHeaders (somente X-Request-Id está exposto). Em chamadas cross-origin, o navegador impede sua leitura pelo JavaScript mesmo que o download do conteúdo funcione; em same-origin via Nginx essa restrição CORS não se aplica. A decisão de expor o header só será necessária se o modo cross-origin for escolhido.
+O download CSV utiliza Content-Disposition para obter o nome do arquivo. A configuração atual de SecurityConfig expõe `X-Request-Id`, `Content-Disposition` e `Retry-After` em CORS. Portanto, a leitura do nome do arquivo não depende de uma alteração adicional de exposedHeaders para o modo Vite cross-origin planejado. Ainda é necessário validar em navegador real, durante G2.7, o fluxo completo de preflight, cookies, sessão/CSRF e download.
 
 ### 3.4 Topologia e modos de execução
 
@@ -147,7 +147,7 @@ A preparação de deploy ocorrerá logo após a integração local funcional e v
 | G2-07 | Timeout, cancelamento e retry centralizados não foram identificados no cliente HTTP | Melhoria a avaliar, não bloqueador geral | Avaliar por caso; não adicionar retry indiscriminado em operações mutáveis |
 | G2-08 | FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md ainda descreve PR #68 como aberta/sem merge, enquanto frontend/DEVELOPMENT-PLAN.md registra a integração; há trechos históricos que apresentam etapas já concluídas como futuras | Pendência documental confirmada | Atualizar status atual e marcar etapas antigas como histórico, preservando evidências |
 | G2-09 | SessionProvider.refresh() representa qualquer falha não-401 como anonymous; chamadas posteriores com 401 não atualizam globalmente o contexto de sessão | Risco confirmado de estado de autenticação incorreto/inconsistente | Definir política central de sessão e erro, com testes de 401, rede e 5xx |
-| G2-10 | SecurityConfig expõe apenas X-Request-Id em CORS, não Content-Disposition; o cliente depende desse header para recuperar o nome do CSV | Incompatibilidade confirmada para leitura do nome do arquivo em chamadas cross-origin | Se o modo Vite cross-origin for homologado, decidir alteração de exposedHeaders; same-origin via proxy evita essa restrição CORS |
+| G2-10 | O diagnóstico inicial registrou ausência de Content-Disposition em exposedHeaders, mas a configuração atual de SecurityConfig expõe X-Request-Id, Content-Disposition e Retry-After | Achado histórico superado pela configuração atual; validar o comportamento integrado | Não é necessária nova alteração de exposedHeaders para esse header; confirmar leitura real no navegador durante G2.7 |
 | G2-11 | O Backend CsrfCookieFilter resolve o token em toda requisição, mas docs/api/README.md orienta clientes anônimos a obter o cookie por GET público e autenticados por /auth/me | Questão de comportamento/documentação a reconciliar | Testar se GET anônimo /auth/me (401) também emite cookie; manter a orientação pública até haver evidência e atualizar docs somente após confirmação |
 | G2-12 | O ambiente local e o Compose full-stack utilizam o projeto Supabase já definido como banco de desenvolvimento e testes | Decisão de arquitetura confirmada; exige disciplina com dados compartilhados | Reutilizar o Supabase existente, sem criar outro projeto ou PostgreSQL local; usar contas/registros fictícios, controlar a massa de teste e restringir operações irreversíveis a contas descartáveis |
 
@@ -173,7 +173,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 ### Gate 2.0 — Fundação de comunicação e segurança
 
 **Escopo**
-- Escolher o modo local de integração: Vite cross-origin com VITE_API_BASE_URL e CORS, ou Compose full-stack same-origin via Nginx. Para testes integrados, preparar ambiente separado do Compose de apresentação/Supabase compartilhado.
+- Homologar o modo local já escolhido: Vite cross-origin com VITE_API_BASE_URL e Backend direto, incluindo CORS e cookies. O Compose full-stack same-origin via Nginx permanece como modo adicional, não como alternativa ainda pendente de decisão. Para testes integrados, preparar ambiente controlado e contas descartáveis, preservando o Supabase de desenvolvimento existente.
 - Revisar configuração de ambiente e base URL em ambos os modos.
 - Homologar cliente HTTP, cookies, credenciais e CSRF, incluindo o bootstrap anônimo e a emissão do cookie em respostas 401.
 - Validar CORS/preflight local; se cross-origin, validar exposição de Content-Disposition para nome de CSV.
@@ -963,8 +963,9 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 - **Commit documental do follow-up:** a atualização das evidências de validação gerou o commit `f69c26212bddf9f0dd5b856474e40bc5b53a407a`. Na conferência posterior informada, `HEAD` local e `origin/feat/gate-2-g2-3-finance` estavam ambos em `f69c26212bddf9f0dd5b856474e40bc5b53a407a`; portanto, o follow-up também foi publicado e sincronizado. Não houve divergência pendente entre local e remoto.
 - **Correção deste registro:** a referência a `d7af964` acima descreve o estado da conferência inicial, não o HEAD final da branch. O HEAD final após o follow-up é `f69c262`.
 - **Revalidação build/test:run:** exit codes reais 0 confirmados por captura controlada; artefato de build confirmado; aviso jsdom não interferiu no resultado reportado pelo Vitest.
+
 ##### Confirmação de limites
 
 - Nenhum dado do Supabase foi alterado. Nenhuma baixa/cancelamento/exportação real foi executada.
 - Nenhuma regra financeira, backend, migration, CORS/segurança, Docker/deploy foi alterada.
-- Branch já publicada e sincronizada com `origin/feat/gate-2-g2-3-finance` por autorização anterior; **nenhum novo push** realizado neste follow-up. Sem merge, sem PR.
+- Branch publicada e sincronizada com `origin/feat/gate-2-g2-3-finance`; a correção documental posterior foi registrada diretamente na branch pelo GitHub. **PR #77 aberto** para revisão, com destino à branch documental; nenhum merge foi realizado.
