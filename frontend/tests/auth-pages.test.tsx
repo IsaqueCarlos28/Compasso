@@ -395,4 +395,61 @@ describe('G2.1 auth flows', () => {
     await user.click(screen.getByRole('button', { name: /redefinir senha/i }))
     expect(await screen.findByText(/senha foi alterada com sucesso/i)).toBeInTheDocument()
   })
+
+  it('login 429 with Retry-After shows wait time and keeps form state', async () => {
+    const user = userEvent.setup()
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me'))
+        return new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        })
+      if (url.endsWith('/auth/login'))
+        return new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'ACCOUNT_LOCKED' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '60' },
+        })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/login')
+    await screen.findByRole('heading', { name: /entrar/i, level: 1 })
+    await user.type(screen.getByLabelText(/e-mail/i), 'pessoa@exemplo.test')
+    await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
+    await user.click(screen.getByRole('button', { name: /^entrar$/i }))
+
+    expect(await screen.findByText(/tente novamente em cerca de 1 minuto/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/e-mail/i)).toHaveValue('pessoa@exemplo.test')
+    expect(screen.getByLabelText(/^senha$/i)).toHaveValue('Senha123')
+    expect(screen.queryByText(/ainda não foi verificada/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
+  })
+
+  it('login 429 without valid Retry-After uses fallback without clearing session state', async () => {
+    const user = userEvent.setup()
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me'))
+        return new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        })
+      if (url.endsWith('/auth/login'))
+        return new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'RATE_LIMITED' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': 'invalid' },
+        })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/login')
+    await screen.findByRole('heading', { name: /entrar/i, level: 1 })
+    await user.type(screen.getByLabelText(/e-mail/i), 'pessoa@exemplo.test')
+    await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
+    await user.click(screen.getByRole('button', { name: /^entrar$/i }))
+
+    expect(await screen.findByText(/muitas tentativas\. aguarde antes de tentar novamente\.$/i)).toBeInTheDocument()
+    expect(screen.queryByText(/segundo|minuto/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/e-mail/i)).toHaveValue('pessoa@exemplo.test')
+    expect(screen.getByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
+  })
 })

@@ -70,7 +70,7 @@ class SecurityConfigCorsValidationTest {
     }
 
     @Test
-    void expoeContentDispositionComCredenciaisEOrigensExplicitas() {
+    void expoeHeadersDeRespostaComCredenciaisEOrigensExplicitas() {
         SecurityConfig config = new SecurityConfig();
         CorsConfigurationSource source = config.corsConfigurationSource("http://localhost:5173");
         CorsConfiguration configuracao = source.getCorsConfiguration(
@@ -78,6 +78,6 @@ class SecurityConfigCorsValidationTest {
 
         assertThat(configuracao.getAllowedOrigins()).containsExactly("http://localhost:5173");
         assertThat(configuracao.getAllowCredentials()).isTrue();
-        assertThat(configuracao.getExposedHeaders()).contains("X-Request-Id", "Content-Disposition");
+        assertThat(configuracao.getExposedHeaders()).contains("X-Request-Id", "Content-Disposition", "Retry-After");
     }
 }

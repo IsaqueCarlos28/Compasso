@@ -30,10 +30,15 @@ export function parseRetryAfterSeconds(value: string | null): number | null {
     return Number.isFinite(seconds) && seconds >= 0 ? seconds : null
   }
 
+  // Retry-After can be an HTTP-date; reject plain numeric/signed values to avoid Date.parse quirks.
+  if (/^[+-]?\d+(\.\d+)?$/.test(trimmed)) return null
+
   const dateMs = Date.parse(trimmed)
   if (Number.isNaN(dateMs)) return null
   const deltaMs = dateMs - Date.now()
-  return deltaMs <= 0 ? 0 : Math.ceil(deltaMs / 1000)
+  if (deltaMs <= 0) return 0
+  const seconds = Math.ceil(deltaMs / 1000)
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null
 }
 
 function createApiError(status: number, problem: ProblemDetails | null, headers: Headers | null): ApiError {

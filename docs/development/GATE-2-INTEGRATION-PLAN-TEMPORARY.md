@@ -607,6 +607,9 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 - `frontend/tests/auth-pages.test.tsx`
 - `frontend/tests/profile-account.test.tsx`
 - `frontend/tests/legal-acceptance.test.tsx` (novo)
+- `frontend/tests/client-retry-after.test.ts` (novo, follow-up)
+- `backend/src/main/java/br/com/compasso/application/security/SecurityConfig.java` (follow-up CORS)
+- `backend/src/test/java/br/com/compasso/application/security/SecurityConfigCorsValidationTest.java` (follow-up CORS)
 - `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`
 
 #### Testes executados
@@ -624,3 +627,21 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 - G2.2+ não implementados (alunos, planos, financeiro, agenda, página pública, analytics, exportação/encerramento).
 - E2E/Playwright integrados não executados nesta etapa.
 - G2.1 não deve ser declarada homologada ponta a ponta antes de G2.7.
+
+#### Follow-up de revisão G2.1 (CORS / Retry-After / cobertura)
+
+- **Inspeção CORS:** `backend/src/main/java/br/com/compasso/application/security/SecurityConfig.java` expunha `X-Request-Id, Content-Disposition` em `Access-Control-Expose-Headers`; `Retry-After` estava ausente. `backend/src/test/java/br/com/compasso/application/security/SecurityConfigCorsValidationTest.java` validava apenas os dois headers anteriores.
+- **Correção Backend (mínima):** adicionado `Retry-After` a `setExposedHeaders`, preservando `X-Request-Id` e `Content-Disposition`, credenciais, origens explícitas, allowed headers/methods e política de segurança. Teste CORS atualizado para afirmar os três headers.
+- **Headers expostos após alteração:** `X-Request-Id`, `Content-Disposition`, `Retry-After`.
+- **Testes frontend adicionados:**
+  - `frontend/tests/client-retry-after.test.ts`: `parseRetryAfterSeconds` com segundos inteiros, HTTP-date futura, HTTP-date passada (retorna 0, nunca negativo), ausente/vazio/inválido/numérico assinado; fallback de `getRateLimitMessage` quando `retryAfterSeconds` indisponível.
+  - `frontend/tests/auth-pages.test.tsx`: login 429 com `Retry-After` válido (exibe espera e preserva formulário/estado), login 429 com `Retry-After` inválido/ausente (fallback, sem indicação de tempo, sem limpar sessão indevidamente).
+- **Validações executadas:**
+  - `frontend`: `npx vitest run tests/client-retry-after.test.ts tests/auth-pages.test.tsx` — **2 arquivos, 20 testes passaram** (exit 0).
+  - `frontend`: `npm run test:run` — **31 arquivos, 272 testes passaram** (exit 0).
+  - `frontend`: `npm run typecheck` — exit 0.
+  - `frontend`: `npm run lint` — exit 0, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `LessonCreatePanel.tsx` e `ProfilePage.tsx`).
+  - `frontend`: `npm run build` — exit 0, warning preexistente de chunk grande.
+  - `backend`: `.\mvnw.cmd -Dtest=SecurityConfigCorsValidationTest test` — **1 classe, 5 testes, 0 falhas, 0 erros** (exit 0).
+  - `backend`: `.\mvnw.cmd -Dtest="br.com.compasso.application.security.*Test" test` — **13 testes, 0 falhas, 6 erros, 2 classes passaram** (`SecurityConfigCorsValidationTest` 5/5, `SessionCookieSameSiteConfigurationBindingTest` 2/2). Os 6 erros foram em testes de integração dependentes de Docker/Testcontainers (`ActuatorSecurityApiTest`, `CookieSecurityAttributesApiTest`, `CookieSecurityAttributesSecureNoneApiTest`, `CookieSecurityAttributesSecureStrictApiTest`, `SecurityHeadersApiIntegrationTest`, `SecurityHeadersApiTest`) com `IllegalStateException: Could not find a valid Docker environment`; limitação de ambiente, não causada pela alteração CORS. Testes não substituídos por versões mais fracas.
+- **Limitação:** integração HTTP real Vite↔Backend e testes reais contra Supabase continuam pendentes para G2.7.
