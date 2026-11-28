@@ -225,3 +225,70 @@ Somente depois das etapas anteriores:
 - Não modificar código, migrations, workflows, secrets, ambientes ou bancos.
 - Se a auditoria revelar que uma decisão arquitetural precisa mudar, registrar o conflito e discutir separadamente antes de editar a SDA.
 - Ao final, revisar o diff e os checks da PR antes de qualquer decisão de merge.
+
+
+## 9. Registro de execução — Etapa 1: inventário preliminar (28/11/2026)
+
+**Branch:** `docs/backend-documentation-review`  
+**Commit de referência antes deste registro:** `72c1397269c1476a9cc38a8497bbbf2dcc75a9f0`  
+**Base:** `main` em `923711eaa09875ca921b73dde6713667a8994412`
+
+Este registro consolida observações confirmadas pela listagem dos diretórios, leitura dos documentos principais do repositório e consulta das páginas relevantes do Notion. Não conclui a auditoria técnica nem autoriza exclusões.
+
+### 9.1 Estrutura encontrada
+
+- Raiz: `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `backend/`, `docs/`, `frontend/`, `infrastructure/`, arquivos Compose e scripts.
+- `backend/`: README, Dockerfile, Maven Wrapper, configuração e código; `backend/docs/` contém atualmente apenas `database/`.
+- `backend/docs/database/`: `DATABASE-SETUP.md`, `LOCAL-DATABASE.md`, `INTEGRITY-RULES.md` e `schema-reference.sql`.
+- `docs/`: `SETUP.md`, `api/`, `architecture/`, `development/`, `security/`, `specs/` e `testing/`.
+- `docs/architecture/`: `BACKEND-ARCHITECTURE.md` e README curto.
+- `docs/specs/`: README, `SPEC-TEMPLATE.md` e seis SPECs (`usuario`, `professor`, `aluno`, `agenda`, `financeiro`, `pagina-publica`). Não existe `shared.md`.
+- `docs/api/`: README de convenções e `openapi.yaml`.
+- `docs/testing/`: duas auditorias E2E datadas (25 e 26/11).
+- `docs/security/`: checklist de segurança.
+- Não existe `docs/sdas/`; as dez SDAs estão no Notion.
+
+### 9.2 Retificações à estrutura inicialmente ilustrada
+
+A árvore da seção 3 é conceitual e não deve ser aplicada literalmente sem análise de necessidade.
+
+1. **Não criar `docs/specs/shared.md` por antecipação.** As seis SPECs existentes já têm seções funcionais e técnicas (responsabilidade, funcionalidades, regras, persistência, API, segurança, transações/dependências e testes). A revisão deve corrigir lacunas e inconsistências, não reescrever tudo apenas para adequar ao rótulo “Specs + Tech Specs”. Uma SPEC transversal só será criada se houver conteúdo que não pertença naturalmente a nenhum módulo.
+2. **Não criar `backend/docs/RUNBOOK.md` antes de reconciliar os guias existentes.** Já existe `docs/SETUP.md`, além de instruções operacionais no `backend/README.md` e nos dois guias de banco. Decidir se o melhor resultado é consolidar, mover ou dividir esses conteúdos de forma justificada. Não manter runbooks concorrentes.
+3. **Não mover a arquitetura automaticamente para `backend/docs/`.** Avaliar se `docs/architecture/BACKEND-ARCHITECTURE.md` deve permanecer onde está ou ser movido, considerando referências e navegação. Evitar movimentação sem benefício concreto.
+
+### 9.3 Achados documentais confirmados
+
+| Item | Evidência observada | Tratamento necessário |
+|---|---|---|
+| README do Backend | Documento extenso (aprox. 24 KB), com setup, variáveis, execução, Compose, health, migrations e limitações de provedores de e-mail. | Separar entrada rápida de procedimentos detalhados; preservar alertas operacionais e de segurança. |
+| Setup local | `docs/SETUP.md` já cobre pré-requisitos, Windows, ambiente e execução do Backend. | Comparar com README e guias de banco antes de consolidar. |
+| Banco local | `LOCAL-DATABASE.md` ainda instrui conferir somente V1 e V2 em um trecho, embora a cadeia atual seja V1–V7. | Corrigir após conferir o procedimento completo. |
+| Snapshot SQL | Cabeçalho de `schema-reference.sql` identifica A14 v3.3 e menciona V1/V2 e posteriores; demais documentos indicam A14 v3.4 e V1–V7. | Comparar integralmente com migrations V1–V7 e referências de uso antes de atualizar ou remover. |
+| Arquitetura | Revisão indicada em 25/11; ainda descreve adaptadores `noop` e `resend`, e contém referências antigas a Docker/Compose/CD pendentes. | Atualizar após conferência do código e dos PRs posteriores. |
+| Estado da implementação | `IMPLEMENTATION-STATUS.md` tem referência de 27/11 no SHA da PR #65, anterior às PRs #67 (resumo mensal Financeiro) e #69 (Gmail SMTP). | Fotografia desatualizada; extrair apenas fatos duráveis e pendências antes de excluir. |
+| Ordem de desenvolvimento | `DEVELOPMENT-ORDER.md` contém sequência histórica e aponta para o status datado. | Conferir dependências e pendências com main/Notion antes de excluir. |
+| Auditoria de infraestrutura | Registra achados originais e evidências posteriores, mas também limitações ainda abertas (proteções externas, hospedagem e integração funcional). | Transferir apenas pendências/evidências ainda necessárias; manter o documento de implantação como referência operacional. |
+| Plano temporário da Fase 2 | `FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` existe e é extenso (aprox. 63 KB), mas não constava no inventário inicial. | Incluir na análise de redundância e rastreabilidade; não excluir sem leitura e destino explícito. |
+| Infraestrutura compartilhada | `DEPLOYMENT-DOCKER-CD.md` descreve Docker/Compose/CD e validações full-stack; deploy hospedado não foi realizado. | Manter como documentação compartilhada, atualizar apenas com evidência e evitar duplicação no Backend. |
+| SPECs | As seis SPECs já têm estrutura funcional/técnica; `usuario.md` é significativamente maior e inclui RF44/D-016. | Auditar conteúdo, rastreabilidade, status e coerência; não padronizar volume artificialmente. |
+
+### 9.4 Divergências Notion ↔ repositório que exigem validação
+
+- `03_ANDAMENTO` e `01_ESTADO-ATUAL` contêm fotografias de 16/11 que descrevem Agenda, página pública e partes do Backend como pendentes. Não usar esses trechos como estado vigente.
+- A página `pendencias` mantém listas e registros antigos (incluindo referências a V1–V5 e ausência de Agenda) que precisam ser reconciliados com entregas posteriores. Preservar histórico; encerrar ou rotular pendências superadas sem apagar rastreabilidade.
+- O LOG registra D-016 como aprovada e aplicada nos documentos, mas com implementação Backend pendente. A SPEC de Usuário já documenta D-016 e `IMPLEMENTATION-STATUS.md` informa RF44 implementada. Verificar implementação antes de alterar o status no Notion.
+- D-015 permanece aprovada com checklist pendente na SPEC da página pública, OpenAPI, Backend e testes. A SPEC atual cita D-015; a conformidade do código/contrato ainda precisa ser verificada.
+- SDA-001, SDA-002 e SDA-003 mantêm checklists/status de aplicação incompleta no Notion, enquanto a arquitetura e o estado técnico descrevem `application`, limites modulares e transações transversais. Verificar código e testes antes de atualizar status.
+- SDA-004 descreve tarefa diária implementada, mas recuperação após indisponibilidade e validação operacional do scheduler continuam sem evidência suficiente. Não marcar integralmente aplicada apenas pela existência de `@Scheduled`.
+- SDA-005 ainda afirma que provedor real está pendente e cita apenas Resend; PR #69 adicionou adaptador SMTP Gmail. Entrega real com credenciais e validação operacional precisam ser distinguidas da existência do adaptador.
+- SDA-007 continua parcialmente aplicada, especialmente quanto à topologia final, cookies, HTTPS e validação integrada.
+- SDA-008 tem checklist marcado, mas status geral parcialmente aplicado; conferir configuração atual antes de resolver a inconsistência.
+- SDA-009 mantém revisão de cobertura pendente; Testcontainers/CI não comprovam, por si só, todos os critérios previstos.
+- SDA-010 distingue implantação inicial operacional de implantação final para apresentação; não reduzir essa distinção.
+- As SDAs são dez decisões (001–010). D-015 e D-016 são decisões funcionais/de produto, não devem ser renomeadas ou incluídas como SDAs.
+
+### 9.5 Estado desta etapa
+
+A Etapa 1 permanece **em andamento**. Foram confirmados diretórios, arquivos principais, estrutura das seis SPECs, existência das dez SDAs no Notion e divergências documentais evidentes. Ainda falta concluir a leitura cruzada das referências, dos documentos compartilhados e das páginas de acompanhamento, além de verificar a completude do conteúdo do Notion onde houver blocos omitidos/truncados.
+
+Nenhum arquivo foi movido ou removido. Nenhuma SDA, decisão D, pendência ou status de implementação foi alterado. Nenhum código, migration, workflow, banco ou configuração foi modificado.
