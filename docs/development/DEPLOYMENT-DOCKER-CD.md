@@ -121,7 +121,7 @@ docker compose -f compose.yaml up -d
 docker compose -f compose.yaml ps
 ```
 
-A API fica disponível em `http://localhost:8080`. Verifique readiness em `http://localhost:8080/actuator/health/readiness`.
+A API fica disponível em `http://localhost:8080`. Verifique readiness em `http://localhost:8080/actuator/health/readiness`. Antes de trocar do modo full-stack para backend-only, encerre o modo anterior usando exatamente os mesmos arquivos Compose e profile utilizados para iniciá-lo, liberando a porta `8080`.
 
 Para acompanhar logs e encerrar:
 
@@ -142,7 +142,7 @@ docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up 
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack ps
 ```
 
-Acesse `http://localhost:8080`. O endpoint `/healthz` verifica o container Frontend; `/actuator/health/readiness` verifica a prontidão do Backend diretamente quando a porta estiver publicada no modo backend-only.
+Acesse `http://localhost:8080`. O endpoint `/healthz` verifica o container Frontend; `/actuator/health/readiness` verifica a prontidão do Backend diretamente quando a porta estiver publicada no modo backend-only. Antes de trocar do modo backend-only para full-stack, encerre o modo anterior com `docker compose -f compose.yaml down` para liberar a porta `8080`.
 
 Para acompanhar logs ou encerrar o modo full-stack:
 
