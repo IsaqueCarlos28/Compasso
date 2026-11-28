@@ -3,7 +3,7 @@
 **Data de referência:** 28/11/2026 (pós-merge da PR #69).  
 **Branch de referência:** `main`, commit `923711eaa09875ca921b73dde6713667a8994412` (28/11/2026, após PR #69).  
 **Histórico de implementação:** `docs/infrastructure-preparation-phases-1-5`; Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
-**Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. As evidências operacionais e os limites da preparação de hospedagem estão consolidados em [DEPLOYMENT-DOCKER-CD.md](DEPLOYMENT-DOCKER-CD.md).
+**Runbook de infraestrutura:** [Docker, Compose e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). As Fases 1–5 da preparação foram integradas; não houve deploy hospedado. Os procedimentos operacionais e os limites da futura hospedagem estão consolidados no runbook.
 
 ## Estado atual
 
@@ -14,7 +14,7 @@
 - **Docker Backend:** Dockerfile multi-stage integrado na `main`; build validado também pela Infra CI.
 - **Docker Frontend:** Dockerfile/nginx implementados na Fase 2 e integrados à `main` pela PR #65; build validado pela Infra CI e tecnicamente/localmente, sem publicação GHCR.
 - **Docker Compose:** base backend-only e overlay full-stack da Fase 3 integrados à `main` pela PR #65. Validação estrutural por `config --quiet` coberta pela Infra CI; validações operacionais locais complementares estão registradas em `DEPLOYMENT-DOCKER-CD.md`.
-- **Futuro (fora da Fase 4):** deploy Render/Vercel, publicação Frontend GHCR, migrations remotas e Supabase hospedado permanecem fora de escopo.
+- **Futuro:** deploy Render/Vercel, publicação Frontend GHCR, migrations remotas e Supabase hospedado não fazem parte do estado atual.
 
 ## Evidências de execução
 
