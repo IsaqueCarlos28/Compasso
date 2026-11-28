@@ -213,7 +213,8 @@ A topologia candidata é Frontend na Vercel, Backend no Render e PostgreSQL em p
 - Configurar `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` com credenciais de runtime de privilégio mínimo, separadas de qualquer credencial administrativa.
 - Manter `FLYWAY_ENABLED=false` no serviço normal. Migrations exigem procedimento separado, revisão e autorização explícita.
 - Configurar `EMAIL_PROVIDER=resend` ou `smtp` somente quando o provedor e as credenciais estiverem validados. Resend exige remetente/domínio verificados para envio a destinatários arbitrários; Gmail SMTP exige senha de aplicativo.
-- Definir `EMAIL_FROM`, `APP_PUBLIC_URL`, `CORS_ALLOWED_ORIGINS`, `SESSION_COOKIE_SECURE=true` e `SERVER_FORWARD_HEADERS_STRATEGY=framework` de acordo com a origem e o proxy reais.
+- Definir `EMAIL_FROM`, `APP_PUBLIC_URL`, `CORS_ALLOWED_ORIGINS`, `SESSION_COOKIE_SECURE=true`, `SESSION_COOKIE_SAME_SITE=lax` (hipótese esperada para same-origin) e `SERVER_FORWARD_HEADERS_STRATEGY=framework` de acordo com a origem e o proxy reais. Não adotar `SameSite=None` automaticamente.
+- Mesmo com proxy same-origin, confirmar se a Vercel encaminha o header `Origin`: se encaminhar, o filtro CORS do Backend ainda poderá validar/rejeitar a origem; incluir a origem canônica necessária em `CORS_ALLOWED_ORIGINS`. Não presumir que o proxy elimina toda necessidade de configuração CORS.
 - Manter instância única enquanto sessões e limitadores permanecerem em memória.
 - Configurar health/readiness, graceful shutdown e logs sem dados pessoais, tokens ou segredos.
 
