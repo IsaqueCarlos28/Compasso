@@ -387,3 +387,10 @@ A estrutura final deverá evitar novos arquivos desnecessários:
 - manter o README de Specs como índice e regra de autoridade/rastreabilidade;
 - avaliar a manutenção de SPEC-TEMPLATE.md como modelo reutilizável, atualizando-o para refletir a separação funcional/técnica e as fontes SDA/A14;
 - não criar uma pasta paralela de Tech Specs.
+
+
+### 10.8 Proveniência da regra de cobrança mensal cancelada
+
+A divergência sobre cobranças mensais canceladas foi conferida também no histórico de decisões do projeto. Em 16/11/2026, o responsável aprovou expressamente que uma cobrança mensal cancelada permanece como registro histórico e impede nova geração automática para o mesmo plano/início de período; uma eventual reemissão futura deve ser um caso de uso explícito e rastreável. Essa aprovação foi refletida na SPEC Financeiro e na migration V5.
+
+Portanto, a regra atual não é uma inferência feita a partir do código. O problema documental é que a A14 v3.4 e os trechos antigos de D-012/A14 ainda preservam a regra anterior de que cobrança cancelada libera o período. A atualização futura deve manter o texto histórico e registrar o refinamento aprovado em 16/11, sem apagar a decisão original nem atribuir a D-012 uma regra que não constava dela originalmente.
