@@ -10,7 +10,8 @@
 
 ## 1. Contexto e decisões estabelecidas
 
-- A preparação do Frontend nas Frentes A, B e C foi concluída no escopo de implementação com mocks.
+- As implementações das Frentes A, B e C estão integradas à main e foram validadas no escopo de preparação com mocks.
+- Isso não equivale à aprovação formal do Gate 1: frontend/DEVELOPMENT-PLAN.md mantém essa aprovação pendente, e o plano específico da Frente B também registra Gate 1 como não aprovado. O avanço do planejamento do Gate 2 não altera esse status.
 - O Backend está concluído para o MVP e possui endpoints, segurança, regras de negócio e contrato OpenAPI no repositório.
 - A homologação anterior com mocks não comprova integração real Frontend–Backend.
 - A prioridade passa a ser funcionamento ponta a ponta com dados reais.
@@ -55,7 +56,10 @@ Em caso de divergência, requisitos, regras de negócio aprovadas, implementaç�
 Foi identificada uma base de comunicação já estruturada:
 
 - Cliente HTTP centralizado em frontend/src/services/api/client.ts.
-- Base URL configurável por VITE_API_BASE_URL, com padrão local http://localhost:8080/api/v1.
+- Base URL configurável por VITE_API_BASE_URL, cujo default no código é /api/v1 (relativo à origem atual).
+- frontend/.env.example define VITE_API_BASE_URL=http://localhost:8080/api/v1 para desenvolvimento com Vite e Backend acessível diretamente na porta 8080. Essa URL é incorporada ao bundle e não deve ser reutilizada no build de hospedagem.
+- vite.config.ts não configura proxy de API. Portanto, com Vite, a variável de ambiente precisa apontar explicitamente ao Backend; sem ela, /api/v1 será resolvido na origem do Vite.
+- O modo Docker full-stack já está documentado e implementado: compose.fullstack.yaml publica o Nginx do Frontend em http://localhost:8080, e frontend/nginx.conf encaminha /api e /api/* ao serviço Backend. Nesse modo, o default relativo /api/v1 produz comunicação same-origin.
 - credentials: include para envio de cookies.
 - Leitura do cookie XSRF-TOKEN e envio do header X-XSRF-TOKEN em operações mutáveis.
 - Tratamento de respostas sem corpo (204), erros e downloads CSV.
@@ -91,8 +95,10 @@ O Backend utiliza sessão HTTP stateful e CSRF por cookie/header:
 - Cookie CSRF XSRF-TOKEN.
 - Header X-XSRF-TOKEN nas operações protegidas.
 - credentials: include no cliente Frontend.
-- CORS com origens explícitas e credenciais.
-- O fluxo de inicialização consulta /auth/me, inclusive para estabelecer o contexto CSRF.
+- CORS com origens explícitas e credenciais. SecurityConfig permite Content-Type, Accept e X-XSRF-TOKEN, e atualmente expõe somente X-Request-Id ao JavaScript.
+- Content-Disposition não está na lista de exposedHeaders. Em chamadas cross-origin, o navegador não permite que o Frontend leia esse header para obter o nome do CSV. O conteúdo do download pode funcionar mesmo assim; a leitura do nome do arquivo, não. Em same-origin via Nginx esse bloqueio CORS não se aplica. Se o modo Vite cross-origin for suportado como fluxo de homologação, será necessário decidir e aprovar a exposição do header no Backend.
+- SessionProvider executa GET /auth/me na inicialização. A resposta 401 define o estado anônimo; isso não comprova, por si só, que o token CSRF foi obtido de forma compatível com a orientação documental para clientes anônimos.
+- O Backend possui CsrfCookieFilter, que força a resolução do token CSRF em toda requisição, e CookieCsrfTokenRepository com cookie XSRF-TOKEN, HttpOnly=false e Path=/. A documentação da API orienta clientes anônimos a obter o cookie por uma rota pública GET, enquanto clientes autenticados podem usar /auth/me. A diferença entre essa orientação e o filtro global precisa ser validada por teste HTTP real, inclusive na resposta 401 de /auth/me; não presumir nem alterar o fluxo antes dessa verificação.
 - Login, logout e operações sensíveis precisam ser observados com a sessão real.
 
 Não utilizar JWT nem adicionar Bearer Token.
@@ -108,32 +114,39 @@ Pontos a validar durante a fundação:
 8. Aceite legal e bloqueio de rotas.
 9. Configuração Secure/SameSite em HTTPS e topologia de deploy.
 
-Foi observado que o cliente transforma respostas de erro, mas não foi identificado um mecanismo central completo para sincronizar todo 401 com o estado do SessionProvider. Também foi observado que falhas de rede diferentes de 401 podem acabar apresentadas como estado anônimo. Confirmar no código integral e cobrir com testes antes de decidir a solução.
+A inspeção do código confirmou que SessionProvider.refresh() trata 401 como anônimo, mas também define status='anonymous' para qualquer outro erro, guardando a mensagem em error. O cliente HTTP central (sendApiRequest) apenas lança ApiError; ele não notifica o SessionProvider quando uma chamada posterior recebe 401. Assim, falhas de rede/5xx podem levar o estado de sessão a ser representado como anônimo durante a inicialização, e um 401 ocorrido depois da inicialização não possui sincronização global comprovada. Corrigir isso sem confundir indisponibilidade da API com logout real.
 
 O download CSV utiliza Content-Disposition para obter o nome do arquivo. Em chamadas cross-origin, verificar se o Backend expõe esse header via CORS; caso contrário, o navegador pode impedir sua leitura pelo JavaScript mesmo que o download do conteúdo funcione.
 
-### 3.4 Topologia
+### 3.4 Topologia e modos de execução já disponíveis
 
-- Desenvolvimento: Frontend e Backend locais em origens/portas distintas, com CORS explicitamente configurado.
-- Arquitetura-alvo candidata para apresentação: same-origin via proxy reverso no host do Frontend, encaminhando /api/* ao Backend.
-- A documentação de deploy existente descreve uma possibilidade Vercel + Render com proxy. Isso é uma proposta, não uma topologia já homologada.
-- Se a implantação for cross-site sem proxy, será necessário validar HTTPS, SameSite=None, Secure, CORS com credenciais e comportamento dos navegadores.
+Há dois modos locais distintos e não devem ser confundidos:
+
+1. **Vite + Backend direto (cross-origin):** Vite normalmente serve o Frontend em http://localhost:5173; .env.example aponta o cliente para http://localhost:8080/api/v1. Exige CORS com credenciais e cookies compatíveis com as origens locais. vite.config.ts não contém proxy.
+2. **Docker Compose full-stack (same-origin):** Frontend/Nginx servido em http://localhost:8080; Nginx encaminha /api e /api/* ao Backend dentro da rede Compose. O cliente usa o default relativo /api/v1. O overlay configura CORS_ALLOWED_ORIGINS=http://localhost:8080, SESSION_COOKIE_SECURE=false e SESSION_COOKIE_SAME_SITE=lax para esse cenário HTTP local.
+
+O runbook docs/development/DEPLOYMENT-DOCKER-CD.md confirma que o Compose full-stack já existe, mas usa o Supabase de desenvolvimento externo e mantém FLYWAY_ENABLED=false. Portanto, ele não satisfaz automaticamente o requisito de banco descartável/isolado para testes integrados. O ambiente de teste deve ser separado do modo de apresentação e ter sua conexão de banco aprovada antes da execução.
+
+A topologia candidata de hospedagem continua sendo Vercel + Render com proxy same-origin, ainda não homologada. A alternativa de navegador cross-site direto precisa de revisão própria de CORS, SameSite, Secure e cookies. Não assumir que SameSite=None é sempre necessário: depende da topologia efetiva.
 
 Não provisionar nem alterar deploy durante a fase de planejamento.
 
 ## 4. Incompatibilidades, riscos e lacunas observados
 
-| ID | Achado preliminar | Classificação | Tratamento proposto |
+| ID | Achado confirmado ou questão em aberto | Classificação | Tratamento proposto |
 |---|---|---|---|
-| G2-01 | Topologia de deploy e política final de cookies ainda não homologadas | Bloqueador para homologar deploy cross-site; não bloqueia integração local | Decidir topologia e validar cookies no ambiente-alvo |
-| G2-02 | Encerramento de conta existe no Backend/contrato, mas serviço/fluxo não foi identificado no Frontend; botão permanece desabilitado | Lacuna funcional importante | Implementar no domínio Conta na etapa final, após validar confirmação e reautenticação |
-| G2-03 | Fixture E2E de cadastro simula 409 para e-mail existente, enquanto o contrato define resposta 202 para evitar enumeração | Incompatibilidade confirmada entre fixture e contrato | Corrigir fixture/teste e validar resposta real sem inferir defeito no Backend |
-| G2-04 | getAlunoNome() captura erro e retorna null; hook da Agenda converte falhas ao carregar dependências em listas vazias | Risco de mascarar falhas de API | Distinguir vazio legítimo, erro e dados parciais durante integração da Agenda |
-| G2-05 | Não há evidência de homologação automatizada Frontend–Backend real | Bloqueador para declarar Gate 2 concluído | Criar suíte integrada com ambiente isolado |
+| G2-01 | Vite usa URL absoluta no .env.example, mas o default do cliente é relativo e não há proxy no vite.config.ts; Docker Compose full-stack já oferece same-origin via Nginx | Decisão de ambiente necessária; não é ausência de solução local | Escolher e documentar o modo de execução de integração (Vite cross-origin ou Compose same-origin), sem confundir Compose de apresentação com banco isolado |
+| G2-02 | Encerramento de conta existe no Backend/contrato, mas não foi identificado serviço Frontend correspondente em frontend/src/services/api/account.ts; o fluxo de interface permanece pendente/desabilitado no estado auditado | Lacuna funcional importante | Implementar no domínio Conta na etapa final, após validar confirmação e reautenticação |
+| G2-03 | frontend/e2e/frente-a.spec.ts simula 409 para cadastro duplicado e 201 para cadastro bem-sucedido; o OpenAPI e frontend/tests/auth-pages.test.tsx usam 202 para a resposta genérica | Incompatibilidade confirmada de fixtures E2E com o contrato | Corrigir fixtures para refletir 202; não alterar contrato nem inferir defeito no Backend |
+| G2-04 | getAlunoNome() converte qualquer erro em null; useAgendaLessons converte falhas de listAlunosResumo e listModalidadesResumo em arrays vazias; fetchLessonDetails também oculta falha de modalidades | Risco confirmado de mascarar falhas/dependências incompletas | Distinguir vazio legítimo, erro e dados parciais durante integração da Agenda |
+| G2-05 | Os testes Playwright inspecionados interceptam /api/v1/** com page.route; playwright.config.ts inicia apenas o servidor Vite Preview e não sobe Backend | Bloqueador para declarar Gate 2 concluído, não para começar a integração | Criar suíte integrada separada, sem interceptar a API alvo, apontando para ambiente isolado |
 | G2-06 | Paridade integral OpenAPI × implementação × DTOs consumidos ainda não foi demonstrada endpoint a endpoint | Dependência importante | Auditoria de contrato por fluxo antes/depois da integração de cada módulo |
-| G2-07 | Timeout, cancelamento e retry centralizados não foram identificados | Melhoria recomendada | Avaliar por caso; não adicionar retry indiscriminado em operações mutáveis |
-| G2-08 | Registros documentais ainda descrevem itens já implementados como pendentes ou não implementados | Pendência documental | Atualizar status preservando histórico |
-| G2-09 | Falhas não-401 podem ser confundidas com estado anônimo e 401 não possui sincronização central comprovada | Risco de autenticação/UX | Definir política central de sessão e erro, com testes |
+| G2-07 | Timeout, cancelamento e retry centralizados não foram identificados no cliente HTTP | Melhoria a avaliar, não bloqueador geral | Avaliar por caso; não adicionar retry indiscriminado em operações mutáveis |
+| G2-08 | FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md ainda descreve PR #68 como aberta/sem merge, enquanto frontend/DEVELOPMENT-PLAN.md registra a integração; há trechos históricos que apresentam etapas já concluídas como futuras | Pendência documental confirmada | Atualizar status atual e marcar etapas antigas como histórico, preservando evidências |
+| G2-09 | SessionProvider.refresh() representa qualquer falha não-401 como anonymous; chamadas posteriores com 401 não atualizam globalmente o contexto de sessão | Risco confirmado de estado de autenticação incorreto/inconsistente | Definir política central de sessão e erro, com testes de 401, rede e 5xx |
+| G2-10 | SecurityConfig expõe apenas X-Request-Id em CORS, não Content-Disposition; o cliente depende desse header para recuperar o nome do CSV | Incompatibilidade confirmada para leitura do nome do arquivo em chamadas cross-origin | Se o modo Vite cross-origin for homologado, decidir alteração de exposedHeaders; same-origin via proxy evita essa restrição CORS |
+| G2-11 | O Backend CsrfCookieFilter resolve o token em toda requisição, mas docs/api/README.md orienta clientes anônimos a obter o cookie por GET público e autenticados por /auth/me | Questão de comportamento/documentação a reconciliar | Testar se GET anônimo /auth/me (401) também emite cookie; manter a orientação pública até haver evidência e atualizar docs somente após confirmação |
+| G2-12 | O Compose full-stack local usa o Supabase de desenvolvimento externo; não é, por si só, um banco descartável/isolado | Restrição de ambiente confirmada | Preparar ambiente integrado separado com PostgreSQL descartável e massa fictícia; não apontar testes destrutivos ao Supabase compartilhado |
 
 Classificações devem ser revisadas com inspeção local do código e evidência de execução antes de converter riscos em defeitos confirmados.
 
@@ -157,9 +170,10 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 ### Gate 2.0 — Fundação de comunicação e segurança
 
 **Escopo**
-- Revisar configuração de ambiente e base URL.
-- Homologar cliente HTTP, cookies, credenciais e CSRF.
-- Validar CORS/preflight local.
+- Escolher o modo local de integração: Vite cross-origin com VITE_API_BASE_URL e CORS, ou Compose full-stack same-origin via Nginx. Para testes integrados, preparar ambiente separado do Compose de apresentação/Supabase compartilhado.
+- Revisar configuração de ambiente e base URL em ambos os modos.
+- Homologar cliente HTTP, cookies, credenciais e CSRF, incluindo o bootstrap anônimo e a emissão do cookie em respostas 401.
+- Validar CORS/preflight local; se cross-origin, validar exposição de Content-Disposition para nome de CSV.
 - Validar login, logout, consulta de sessão e expiração.
 - Definir tratamento consistente de 401, falha de rede e 5xx.
 - Confirmar leitura de headers e downloads.
@@ -168,7 +182,9 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 - Login e logout funcionam contra Backend real.
 - Sessão persiste após navegação/reload conforme comportamento do Backend.
 - Requisições mutáveis passam pela validação CSRF.
-- Sessão inválida é distinguida de indisponibilidade da API.
+- Sessão inválida é distinguida de indisponibilidade da API; 401 posterior à inicialização atualiza corretamente o contexto de sessão.
+- Cliente anônimo obtém CSRF conforme contrato e comportamento efetivo confirmado do Backend.
+- No modo cross-origin, headers necessários ao Frontend (incluindo Content-Disposition para nome de CSV) são legíveis; no modo same-origin, downloads também são validados.
 - Nenhum JWT/Bearer foi introduzido.
 - Testes automatizados cobrem sucesso, 401, 403/CSRF, 5xx e falha de rede.
 
@@ -325,7 +341,8 @@ Antes da primeira execução integrada, apresentar o ambiente, portas, variávei
 - 409 conflito/transição inválida quando aplicável.
 - 5xx e falha de rede.
 - Paginação, filtros e ordenação.
-- Cookies e headers CSRF.
+- Cookies e headers CSRF, inclusive bootstrap anônimo e renovação após login.
+- CORS/preflight e Content-Disposition quando o modo cross-origin for usado.
 - Isolamento entre professores.
 - Repetição de ações e concorrência.
 - CSV e Content-Disposition.
@@ -336,8 +353,8 @@ A atualização documental deve acontecer após aprovação do plano, sem duplic
 
 | Documento existente | Atualização proposta |
 |---|---|
-| frontend/DEVELOPMENT-PLAN.md | Fonte operacional principal: registrar Gate 1 como baseline aceito com ressalvas, encerramento da preparação com mocks, Gate 2, ordem, critérios, dependências e pendências |
-| docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md | Registrar encerramento da preparação B1–B5 no escopo com mocks e transferir apenas pendências reais para o plano principal |
+| frontend/DEVELOPMENT-PLAN.md | Fonte operacional principal: registrar implementações A/B/C integradas, preparação com mocks, Gate 1 ainda pendente de aprovação formal, Gate 2, ordem, critérios, dependências e pendências |
+| docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md | Corrigir o status da PR #68 (integrada), preservar os SHAs/evidências históricas e distinguir claramente preparação com mocks de integração real pendente; não declarar Gate 1 aprovado |
 | docs/api/README.md | Atualizar apenas se a auditoria endpoint a endpoint confirmar discrepância documental |
 | docs/api/openapi.yaml | Não alterar preventivamente; só modificar mediante divergência comprovada entre requisito, contrato e implementação, com aprovação |
 | docs/development/DEPLOYMENT-DOCKER-CD.md | Atualizar quando a topologia de hospedagem for decidida e testada |
@@ -352,8 +369,9 @@ Antes do primeiro PR de integração:
 
 - [ ] Worktree local confirmada limpa e sincronizada com a base aprovada.
 - [ ] Branch de implementação dedicada criada a partir da main atualizada.
-- [ ] Topologia de desenvolvimento local e variáveis documentadas.
-- [ ] Ambiente integrado isolado descrito e aprovado.
+- [ ] Modo de desenvolvimento escolhido (Vite cross-origin ou Compose same-origin) e variáveis documentadas.
+- [ ] Ambiente integrado isolado descrito e aprovado, sem usar o Supabase compartilhado.
+- [ ] Estratégia de bootstrap CSRF e exposição CORS de headers definida para o modo escolhido.
 - [ ] Auditoria endpoint a endpoint do primeiro fluxo concluída.
 - [ ] DTOs e schemas comparados com OpenAPI e implementação real.
 - [ ] Testes existentes relevantes identificados e baseline registrado.
@@ -374,10 +392,12 @@ Antes do primeiro PR de integração:
 
 ## 11. Decisões ainda sujeitas à aprovação
 
-1. Confirmar a arquitetura-alvo same-origin via proxy para deploy de apresentação.
-2. Aprovar a sequência Gate 2.0–2.7 e a possibilidade de paralelismo limitado da página pública.
-3. Aprovar o ambiente integrado isolado antes dos primeiros testes reais.
-4. Confirmar o encerramento de conta na última etapa, sempre com conta descartável.
-5. Aprovar a consolidação posterior deste plano temporário em frontend/DEVELOPMENT-PLAN.md e documentos especializados.
+1. Escolher o modo de integração local inicial: Vite cross-origin ou Compose full-stack same-origin; o segundo já existe, mas usa Supabase Dev externo.
+2. Confirmar a arquitetura-alvo same-origin via proxy para deploy de apresentação.
+3. Aprovar a sequência Gate 2.0–2.7 e a possibilidade de paralelismo limitado da página pública.
+4. Aprovar o ambiente integrado isolado antes dos primeiros testes reais.
+5. Confirmar o encerramento de conta na última etapa, sempre com conta descartável.
+6. Resolver por teste a emissão do cookie CSRF para cliente anônimo e decidir exposição de Content-Disposition se cross-origin.
+7. Aprovar a consolidação posterior deste plano temporário em frontend/DEVELOPMENT-PLAN.md e documentos especializados.
 
 **Este documento não constitui autorização para começar a implementação.** O Gate 2 só começa após discussão, refinamento e aprovação explícita do plano pelo responsável pelo projeto.
