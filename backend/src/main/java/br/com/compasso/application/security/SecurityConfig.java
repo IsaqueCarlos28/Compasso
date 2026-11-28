@@ -147,7 +147,7 @@ public class SecurityConfig {
                 HttpMethod.DELETE.name(), HttpMethod.OPTIONS.name()));
         configuracao.setAllowedHeaders(List.of(
                 HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, "X-XSRF-TOKEN"));
-        configuracao.setExposedHeaders(List.of("X-Request-Id", "Content-Disposition"));
+        configuracao.setExposedHeaders(List.of("X-Request-Id", "Content-Disposition", "Retry-After"));
         configuracao.setAllowCredentials(true);
         configuracao.setMaxAge(Duration.ofHours(1));
 

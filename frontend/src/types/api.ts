@@ -19,6 +19,8 @@ export interface ValidationIssue {
 export interface ApiError extends Error {
   status: number
   problem: ProblemDetails | null
+  headers: Headers | null
+  retryAfterSeconds: number | null
 }
 
 export interface PageResponse<T> {

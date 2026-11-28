@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Card, Input, Notice } from '../../components/ui'
 import { register } from '../../services/api/auth'
+import { getRateLimitMessage } from '../../services/api/errors'
 import type { ApiError } from '../../types/api'
 
 interface FieldErrors {
@@ -117,7 +118,7 @@ export function RegisterPage() {
       const problemFieldErrors = mapProblemErrors(apiError)
       if (Object.keys(problemFieldErrors).length > 0) setFieldErrors(problemFieldErrors)
       if (apiError?.status === 429) {
-        setError('Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.')
+        setError(getRateLimitMessage(apiError, 'Muitas tentativas. Aguarde antes de tentar novamente.'))
       } else if (apiError?.status === 400 && Object.keys(problemFieldErrors).length === 0) {
         setError(apiError.problem?.detail ?? 'Verifique os dados informados.')
       } else if (apiError?.status !== 400) {

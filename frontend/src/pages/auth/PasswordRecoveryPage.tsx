@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Card, Input, Notice } from '../../components/ui'
 import { requestPasswordRecovery } from '../../services/api/auth'
+import { getRateLimitMessage } from '../../services/api/errors'
 import type { ApiError } from '../../types/api'
 
 export function PasswordRecoveryPage() {
@@ -26,7 +27,7 @@ export function PasswordRecoveryPage() {
     } catch (err) {
       const apiError = err as ApiError
       if (apiError?.status === 429) {
-        setError('Muitas solicitações. Aguarde antes de tentar novamente.')
+        setError(getRateLimitMessage(apiError, 'Muitas solicitações. Aguarde antes de tentar novamente.'))
       } else {
         setError(apiError?.problem?.detail ?? 'Não foi possível solicitar a recuperação. Tente novamente.')
       }
