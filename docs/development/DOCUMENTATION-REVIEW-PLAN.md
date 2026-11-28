@@ -26,7 +26,7 @@ A revisão será conduzida em conjunto no repositório e no Notion. O conteúdo 
 
 ## 3. Organização documental pretendida
 
-A estrutura abaixo é uma direção de organização, não uma exigência para criar todas as pastas ou arquivos. Só criar diretórios quando houver conteúdo real para eles.
+A estrutura final deve aproveitar os diretórios que já existem. Não criar categorias, arquivos ou pastas apenas para refletir uma taxonomia idealizada. A proposta simplificada, após o inventário, é:
 
 ```text
 Compasso/
@@ -35,68 +35,76 @@ Compasso/
 ├── backend/
 │   ├── README.md
 │   └── docs/
-│       ├── BACKEND-ARCHITECTURE.md
-│       ├── INTEGRITY-RULES.md
-│       └── RUNBOOK.md
+│       └── database/
+│           ├── DATABASE-SETUP.md
+│           ├── LOCAL-DATABASE.md
+│           └── INTEGRITY-RULES.md
 └── docs/
+    ├── SETUP.md
     ├── api/
     │   ├── README.md
     │   └── openapi.yaml
+    ├── architecture/
+    │   └── BACKEND-ARCHITECTURE.md
+    ├── development/
     ├── specs/
     │   ├── README.md
+    │   ├── SPEC-TEMPLATE.md
     │   ├── usuario.md
     │   ├── professor.md
     │   ├── aluno.md
     │   ├── agenda.md
     │   ├── financeiro.md
-    │   ├── pagina-publica.md
-    │   └── shared.md
+    │   └── pagina-publica.md
     ├── sdas/
     │   ├── README.md
-    │   └── SDA-*.md
-    ├── development/
+    │   └── SDA-001 a SDA-010
     ├── testing/
     └── security/
 ```
 
+A árvore é um destino simplificado, não uma ordem de movimentação. Os diretórios compartilhados continuam em `docs/`; documentos técnicos de banco continuam em `backend/docs/database/`. A cópia `schema-reference.sql` não aparece na estrutura desejada enquanto sua utilidade não for comprovada, pois atualmente diverge das migrations e o setup já utiliza Flyway.
+
 ### 3.1 Specs e Tech Specs por módulo
 
-Será utilizada uma única categoria de especificações em `docs/specs/`. Cada documento de módulo deverá organizar, sem misturar, duas perspectivas:
+Será utilizada uma única categoria de especificações em `docs/specs/`. Cada documento de módulo organiza duas perspectivas, mantendo-as distinguíveis:
 
-1. **Especificação funcional:** propósito, responsabilidades, atores quando aplicável, fluxos, regras de negócio, validações, restrições e relações com outros módulos.
-2. **Especificação técnica:** componentes/camadas relevantes, serviços e integrações, persistência, transações, segurança e particularidades importantes da implementação.
+1. **Especificação funcional:** propósito, responsabilidades, funcionalidades, regras de negócio, validações, restrições e relações com outros módulos.
+2. **Especificação técnica:** modelo/persistência, API (com referência ao OpenAPI), camadas/serviços relevantes, transações, concorrência, segurança, dependências e testes.
 
-Não criar seções artificiais. O nível de detalhe técnico deve refletir o que existe e é relevante em cada módulo. A documentação técnica transversal, que não pertence a um módulo específico, permanece em `backend/docs/`.
+As seis SPECs atuais já seguem em grande parte essa organização. O trabalho é revisar e corrigir conteúdo, status, rastreabilidade e lacunas, não reescrever tudo nem criar uma pasta paralela de Tech Specs. Não criar `shared.md` sem requisitos transversais concretos que não pertençam a um módulo.
 
-### 3.2 Documentação específica do Backend
+### 3.2 Documentação do Backend e runbooks
 
-- `backend/README.md`: entrada rápida para entender, configurar e executar o Backend; visão geral, stack, pré-requisitos, configuração essencial, comandos e links.
-- `BACKEND-ARCHITECTURE.md`: arquitetura geral e organização interna do Backend.
-- `INTEGRITY-RULES.md`: invariantes técnicos, constraints, transações, locks e demais regras de integridade.
-- `RUNBOOK.md`: procedimentos operacionais necessários para configurar, executar, diagnosticar e manter o Backend. Avaliar a consolidação dos documentos atuais de setup do banco e banco local neste documento, preservando distinções entre Supabase Dev e PostgreSQL local opcional.
+- `backend/README.md`: entrada rápida para entender o Backend e encontrar os procedimentos corretos. Deve ser conciso e apontar para os guias detalhados.
+- `docs/architecture/BACKEND-ARCHITECTURE.md`: arquitetura geral e organização interna. Permanece em `docs/architecture/`; não mover sem benefício demonstrado.
+- `backend/docs/database/INTEGRITY-RULES.md`: invariantes, constraints, triggers, transações e locks do PostgreSQL. Permanece junto à documentação de banco.
+- `docs/SETUP.md`: runbook de preparação e execução local do Backend.
+- `backend/docs/database/DATABASE-SETUP.md` e `LOCAL-DATABASE.md`: procedimentos especializados para o Supabase Dev compartilhado e PostgreSQL local opcional. Manter separados porque são ambientes/procedimentos distintos, corrigindo referências de migrations.
+- `docs/development/DEPLOYMENT-DOCKER-CD.md`: runbook compartilhado de infraestrutura Full Stack, sem duplicá-lo no README do Backend.
 
-O README do Backend deve ser conciso e apontar para os documentos detalhados, sem duplicar instruções extensas de Docker, CI/CD ou infraestrutura Full Stack.
+Não criar `backend/docs/RUNBOOK.md`: o inventário mostrou que `docs/SETUP.md` já cumpre essa função geral e os guias de banco cobrem os casos específicos. A revisão deve reduzir sobreposição entre esses documentos, não adicionar outro.
 
 ### 3.3 SDAs no repositório e no Notion
 
-As SDAs continuarão mantidas no Notion e também passarão a existir no repositório, em `docs/sdas/`, com seus identificadores, títulos, contexto, decisão, justificativa, consequências e status.
+As dez SDAs continuarão no Notion e também serão versionadas em `docs/sdas/`, preservando identificadores, títulos, contexto, decisão, justificativa, consequências e status.
 
 A revisão deverá:
-- localizar e conferir as dez SDAs existentes no Notion;
-- preservar o conteúdo e a identificação de cada decisão;
-- comparar cada decisão com a implementação atual e registrar o estado de aplicação com evidências;
-- identificar decisões parcialmente aplicadas, pendentes, superadas ou que precisam de reavaliação;
-- estabelecer uma forma explícita de manter as cópias do repositório e do Notion sincronizadas, evitando divergência silenciosa.
+- conferir SDA-001 a SDA-010 individualmente;
+- comparar cada decisão com código, testes, contrato e configuração;
+- registrar aplicação parcial, pendências e divergências sem reescrever a decisão para coincidir com o código;
+- definir uma forma explícita de manter as cópias sincronizadas, sem divergência silenciosa.
 
-A revisão não deverá alterar o conteúdo aprovado de uma SDA apenas para fazê-lo coincidir com o código. Divergências entre decisão e implementação precisam ser tratadas como divergências, não apagadas editorialmente.
+D-015 e D-016 são decisões funcionais relacionadas, não SDAs; permanecem nos seus registros próprios no Notion e nas SPECs correspondentes.
 
 ### 3.4 Documentação compartilhada e artefatos independentes
 
 - `docs/api/openapi.yaml` permanece como contrato formal da API.
-- `docs/api/README.md` mantém convenções e orientações gerais da API.
-- `docs/testing/` e `docs/security/` permanecem como documentação compartilhada, sem duplicação nos documentos dos módulos.
-- `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, stack, CI e definição de pronto permanecem documentos gerais do projeto; revisar apenas o que for pertinente ao estado atual.
-- Documentação de Docker/CD/deploy que abrange o sistema completo permanece em `docs/development/`, não deve ser duplicada no runbook do Backend.
+- `docs/api/README.md` mantém convenções HTTP e semântica de API.
+- `docs/testing/` e `docs/security/` permanecem como documentação compartilhada, sem duplicação em cada SPEC.
+- `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, stack, CI e definição de pronto permanecem documentos gerais; atualizar links e orientações quando documentos referenciados forem removidos.
+- Docker/CD/deploy full-stack permanece em `docs/development/`.
+- SDAs são cópias versionadas no repo e no Notion; o Notion mantém planejamento, acompanhamento e histórico de discussão.
 
 ## 4. Inventário inicial e encaminhamento a verificar
 
