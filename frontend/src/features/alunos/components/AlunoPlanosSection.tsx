@@ -92,8 +92,8 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
   )
 }
 
-export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; alunoAtivo: boolean }) {
-  const { planos, isLoading, error, refetch } = usePlanosAluno(alunoId)
+export function AlunoPlanosSection({ alunoId, alunoAtivo, refreshKey = 0 }: { alunoId: string; alunoAtivo: boolean; refreshKey?: number }) {
+  const { planos, isLoading, error, refetch } = usePlanosAluno(alunoId, refreshKey)
   const [mode, setMode] = useState<'idle' | 'create' | 'edit'>('idle')
   const [editing, setEditing] = useState<PlanoApi | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)

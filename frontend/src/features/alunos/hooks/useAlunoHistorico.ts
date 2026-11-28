@@ -2,7 +2,7 @@
 import { listHistoricoAulas } from '../services/alunosApi'
 import type { AulaHistoricoApi, PageResponse } from '../types'
 
-export function useAlunoHistorico(alunoId: string | undefined, page: number, size = 20) {
+export function useAlunoHistorico(alunoId: string | undefined, page: number, size = 20, refreshKey = 0) {
   const [data, setData] = useState<PageResponse<AulaHistoricoApi> | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -35,7 +35,7 @@ export function useAlunoHistorico(alunoId: string | undefined, page: number, siz
     return () => {
       active = false
     }
-  }, [alunoId, page, reloadKey, size])
+  }, [alunoId, page, refreshKey, reloadKey, size])
 
   const refetch = useCallback(() => {
     setSettled(null)

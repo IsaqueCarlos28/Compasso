@@ -773,9 +773,46 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 - G2.4, G2.5, G2.6.
 - Migrations/Supabase real, integração HTTP real, deploy, PR, merge.
 
+#### Implementação G2.2 (incremental)
+
+**Data:** 28/11/2026.  
+**Branch:** `feat/gate-2-g2-2-students-plans` (baseada em `origin/docs/gate-2-frontend-backend-integration-plan` já atualizada com a correção documental 12.8, HEAD base documental `a3eec0f62901786cb21a81dfb41e34fc56fe887a` + commit documental `02166ff`).  
+**Escopo:** implementar apenas lacunas comprovadas do G2.2, preservando fluxos compatíveis já existentes.
+
+##### Lacunas comprovadas antes da implementação
+
+- **Nenhuma divergência contratual confirmada** no SHA auditado (D1/D2 revalidadas como compatíveis).
+- **Lacuna de consistência UI (comprovada):** após mutações sensíveis no ciclo de vida do aluno (inativação/reativação/exportação/anonimização), a ficha atualizava o aluno, mas seções dependentes (histórico/cobranças/planos) podiam permanecer com dados obsoletos até remount/troca de aba. O critério de consistência da seção 7 do G2.2 exige atualização coerente após mutações.
+
+##### Alterações realizadas
+
+- `frontend/src/features/alunos/pages/AlunoDetailPage.tsx`: adiciona `contentRefreshKey` e `handleAlunoChanged()` para refetch do aluno + invalidação coordenada das seções dependentes; passa `refreshKey` às seções.
+- `frontend/src/features/alunos/hooks/useAlunoHistorico.ts`, `useAlunoCobrancas.ts`, `usePlanosAluno.ts`: aceitam `refreshKey` opcional (default 0) e o incluem nas dependências de recarga.
+- `frontend/src/features/alunos/components/AlunoHistoricoSection.tsx`, `AlunoCobrancasSection.tsx`, `AlunoPlanosSection.tsx`: aceitam `refreshKey` opcional e repassam ao hook.
+
+##### Funcionalidades preservadas sem alteração funcional
+
+- Contratos/serviços G2.2 já compatíveis: `alunosApi.ts` (anonimização com `confirmar: true`; cobranças da ficha via `GET /cobrancas?alunoId=...`; merge-patch aluno/plano; exportação; inativação/reativação/prévias).
+- Fluxos de listagem/cadastro/edição/ficha, responsável legal, histórico, cobranças read-only, planos, inativação/reativação/exportação/anonimização.
+- Tratamento G2.0/G2.1: sessão/CSRF/cookies/401 UNAUTHORIZED vs outros 401/unavailable/Retry-After/Content-Disposition, sem enfraquecimento.
+
+##### Testes e validações
+
+- `npx vitest run tests/alunos-api.test.ts tests/alunos.test.tsx tests/alunos-b2.test.tsx tests/alunos-b3.test.tsx` — **4 arquivos, 49 testes passaram** (exit 0).
+- `npm run test:run` — **31 arquivos, 272 testes passaram** (exit 0). Observação: wrapper PowerShell retornou exit 1 por `NativeCommandError` em stderr do jsdom (`Not implemented: navigation to another Document`), mas o resumo final do Vitest foi verde.
+- `npm run typecheck` — **exit 0**.
+- `npm run lint` — **exit 0**, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
+- `npm run build` — **exit 0**; warning preexistente de chunk grande (>500kB).
+
+##### Limitações e pendências
+
+- Sem integração HTTP real Vite↔Backend; sem validação contra Supabase real; sem mutações reais.
+- D3 permanece: imutabilidade de plano após primeira cobrança (inclusive cancelada) é protegida por 409 no backend; não há campo contratual confiável para pré-bloqueio em UX.
+- D4 permanece como limite de escopo: G2.3 não implementado (baixa/cancelamento/resumo/exportação mensal/listagem operacional).
+- Homologação ponta a ponta reservada para G2.7.
+
 #### Confirmação de limites
 
-- Nenhum código funcional, contrato, SPEC, migration ou teste foi alterado.
+- Nenhum contrato OpenAPI, SPEC, backend, migration, deploy, PR ou merge foi alterado.
 - Nenhum teste real HTTP/Supabase foi executado; nenhum dado real foi criado/alterado/exportado/anonimizado.
-- Nenhum deploy, PR ou merge foi realizado.
-- Diagnóstico corrigido registrado no documento temporário existente, sem documento paralelo.
+- Diagnóstico e implementação registrados no documento temporário existente, sem documento paralelo.

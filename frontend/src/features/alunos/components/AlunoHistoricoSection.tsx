@@ -16,9 +16,9 @@ function formatDateTime(value: string): string {
   return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-export function AlunoHistoricoSection({ alunoId }: { alunoId: string }) {
+export function AlunoHistoricoSection({ alunoId, refreshKey = 0 }: { alunoId: string; refreshKey?: number }) {
   const [page, setPage] = useState(0)
-  const { data, isLoading, error, refetch } = useAlunoHistorico(alunoId, page)
+  const { data, isLoading, error, refetch } = useAlunoHistorico(alunoId, page, 20, refreshKey)
 
   if (isLoading) return <p className="text-sm text-[var(--muted)]">Carregando histórico...</p>
   if (error) {

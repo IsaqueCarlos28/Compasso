@@ -2,7 +2,7 @@
 import { listPlanosAluno } from '../services/alunosApi'
 import type { PlanoApi } from '../types'
 
-export function usePlanosAluno(alunoId: string | undefined) {
+export function usePlanosAluno(alunoId: string | undefined, refreshKey = 0) {
   const [planos, setPlanos] = useState<PlanoApi[] | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -35,7 +35,7 @@ export function usePlanosAluno(alunoId: string | undefined) {
     return () => {
       active = false
     }
-  }, [alunoId, reloadKey])
+  }, [alunoId, refreshKey, reloadKey])
 
   const refetch = useCallback(() => {
     setSettled(null)
