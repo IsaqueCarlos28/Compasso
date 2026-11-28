@@ -1,8 +1,8 @@
 # SPEC — [Nome do módulo]
 
-**Status:** primeira versão — revisar junto ao contrato.  
+**Status:** modelo reutilizável para novas SPECs.  
 **Módulo:** `[nome]`  
-**Fontes:** RFs, RNs, decisões e A14 aplicáveis.
+**Rastreabilidade:** RFs, RNs e decisões funcionais aplicáveis; A14 vigente para modelo de dados.
 
 ## 1. Objetivo e responsabilidade
 
@@ -34,7 +34,7 @@ Descrever autenticação, autorização, escopo por professor, dados públicos/c
 
 ## 8. Transações e concorrência
 
-Definir limites transacionais e dependências. Operações transversais indivisíveis são coordenadas por `application`. Documentar ordem de locks quando aplicável.
+Definir limites transacionais, responsável pela orquestração e dependências reais. Operações transversais podem ser coordenadas por `application` ou diretamente por um Service de módulo quando esse for o desenho implementado/aprovado; não presumir que toda integração entre módulos pertence a `application`. Documentar ordem de locks quando aplicável e apontar divergências em relação às SDAs.
 
 ## 9. Dependências entre módulos
 
