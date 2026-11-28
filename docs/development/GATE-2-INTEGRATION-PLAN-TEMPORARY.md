@@ -533,7 +533,7 @@ Ajustes de contrato em testes preexistentes: `frontend/tests/guards.test.tsx`, `
 **Base revisada:** `b01217f11d70e5826db84dfe0a0ab2fae681cd7e`.
 
 - **R1 — preservar usuário durante verificação inconclusiva:** `SessionProvider.refresh()` não limpa mais `user` quando a falha não é `401 + UNAUTHORIZED`. Em 401 sem Problem Details, 401 sem `code`, 401 com `INVALID_CREDENTIALS`/outro código, 403, 429, 5xx ou falha de rede, o contexto preserva o usuário, define `unavailable` e expõe erro. `RequireAuth` continua bloqueando rotas protegidas enquanto `unavailable`. Retry com 200 recupera `authenticated`; retry com `UNAUTHORIZED` limpa usuário e vai para `anonymous`.
-- **R2 — concorrência/reentrância:** testes adicionados para duas requisições concorrentes com `401 UNAUTHORIZED` e para listener reentrante que dispara nova operação capaz de gerar notificação, comprovando ausência de recursão infinita/travamento e comportamento consistente da guarda atual.
+- **R2 — concorrência/notificação por listener:** testes refinados para comprovar concorrência real com barreira (duas requisições chegam ao `fetch` antes da liberação das respostas), ambas rejeitando com 401 e produzindo exatamente 2 notificações. O cenário de operação iniciada pelo listener foi modelado como operação assíncrona: a requisição secundária é aguardada explicitamente, rejeita com 401 e gera exatamente a 2ª notificação após a notificação original; não há espera temporal arbitrária. Recursão síncrona real não é exercitável pela API pública porque `sendApiRequest` aguarda `fetch` antes de notificar; essa limitação permanece registrada.
 - **R3 — recuperação de logout:** cenário completo coberto: 403, 500, falha de rede e, na quarta tentativa, 204; após falhas o estado/página protegida permanecem preservados com erro e retry; após 204 a sessão local é limpa e navega para login.
 
 #### Testes adicionados/ajustados (R1–R3)
@@ -542,16 +542,19 @@ Arquivo: `frontend/tests/session-g2-0.test.tsx`.
 
 - Preservação de usuário em `unavailable` com 5xx, falha de rede e 401 sem Problem Details; verificação pelo contexto (`session-probe`) e pela UI bloqueada.
 - Recuperação por retry para `authenticated` e confirmação de que `401 UNAUTHORIZED` limpa usuário.
-- Concorrência de duas requisições 401 UNAUTHORIZED e reentrância de listener sem loop/travamento.
+- Concorrência real: barreira garante 2 chamadas em `fetch` antes da liberação; as 2 requisições rejeitam com 401 e `listener` é chamado exatamente 2 vezes.
+- Operação assíncrona iniciada por listener: requisição secundária capturada e aguardada explicitamente; rejeita com 401 e resulta em exatamente 2 notificações no total. Limitação: recursão síncrona não comprovada via API pública (notificação secundária ocorre após a conclusão da notificação original, dado o `await fetch`).
 - Logout com recuperação final até 204.
 
 #### Resultado das validações
 
-- `npx vitest run tests/session-g2-0.test.tsx`: **1 arquivo, 21 testes passaram**.
-- `npm run test:run` (frontend): **29 arquivos, 254 testes passaram**.
-- `npm run typecheck`: sucesso.
-- `npm run lint`: 0 erros (2 warnings preexistentes).
-- `npm run build`: sucesso.
+Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107b1`):
+
+- `npx vitest run tests/session-g2-0.test.tsx`: **1 arquivo, 21 testes passaram** (exit 0).
+- `npm run test:run` (frontend): **29 arquivos, 254 testes passaram** (exit 0).
+- `npm run typecheck`: sucesso (exit 0).
+- `npm run lint`: 0 erros, 2 warnings preexistentes (exit 0).
+- `npm run build`: sucesso (exit 0).
 
 #### Pendências restantes
 

@@ -410,58 +410,82 @@ describe('G2.0 - refresh classificação estrita', () => {
   })
 })
 
-describe('G2.0 - notificações concorrentes e reentrância', () => {
-  it('duas requisições concorrentes com 401 UNAUTHORIZED notificam sem travar', async () => {
+describe('G2.0 - notificações concorrentes e operação iniciada por listener', () => {
+  it('duas requisições concorrentes com 401 UNAUTHORIZED geram duas notificações', async () => {
     const listener = vi.fn()
     const unsub = onSessionExpired(listener)
-    mockFetch((url) => {
-      if (url.includes('/professor')) {
-        return new Response(JSON.stringify(problem('UNAUTHORIZED')), {
-          status: 401,
-          headers: { 'Content-Type': 'application/problem+json' },
-        })
-      }
-      return new Response(null, { status: 404 })
+    let fetchCalls = 0
+    let releaseResponses!: () => void
+    const bothFetched = new Promise<void>((resolve) => {
+      releaseResponses = resolve
     })
 
-    const [a, b] = await Promise.allSettled([apiRequest('/professor'), apiRequest('/professor')])
-    expect(a.status).toBe('rejected')
-    expect(b.status).toBe('rejected')
-    expect(listener).toHaveBeenCalled()
-    expect(listener.mock.calls.length).toBeGreaterThanOrEqual(1)
-    expect(listener.mock.calls.length).toBeLessThanOrEqual(2)
-    unsub()
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockImplementation((input: RequestInfo | URL) => {
+          const url = typeof input === 'string' ? input : input.toString()
+          if (url.includes('/professor')) {
+            fetchCalls += 1
+            if (fetchCalls === 2) releaseResponses()
+            return bothFetched.then(
+              () =>
+                new Response(JSON.stringify(problem('UNAUTHORIZED')), {
+                  status: 401,
+                  headers: { 'Content-Type': 'application/problem+json' },
+                }),
+            )
+          }
+          return Promise.resolve(new Response(null, { status: 404 }))
+        }),
+      )
+
+      const [a, b] = await Promise.allSettled([apiRequest('/professor'), apiRequest('/professor')])
+
+      expect(fetchCalls).toBe(2)
+      expect(a.status).toBe('rejected')
+      expect(b.status).toBe('rejected')
+      if (a.status === 'rejected') expect(a.reason).toMatchObject({ status: 401 })
+      if (b.status === 'rejected') expect(b.reason).toMatchObject({ status: 401 })
+      expect(listener).toHaveBeenCalledTimes(2)
+    } finally {
+      unsub()
+    }
   })
 
-  it('listener reentrante que dispara nova notificação não causa recursão infinita', async () => {
+  it('operação assíncrona iniciada pelo listener notifica após a notificação original', async () => {
     let calls = 0
+    let secondary: Promise<unknown> | undefined
     const unsub = onSessionExpired(() => {
       calls += 1
       if (calls === 1) {
-        // Trigger another request that will also produce 401 UNAUTHORIZED.
-        void apiRequest('/alunos').catch(() => {})
+        secondary = apiRequest('/alunos').then(
+          () => 'resolved',
+          (error) => error,
+        )
       }
     })
 
-    mockFetch((url) => {
-      if (url.includes('/professor') || url.includes('/alunos')) {
-        return new Response(JSON.stringify(problem('UNAUTHORIZED')), {
-          status: 401,
-          headers: { 'Content-Type': 'application/problem+json' },
-        })
-      }
-      return new Response(null, { status: 404 })
-    })
+    try {
+      mockFetch((url) => {
+        if (url.includes('/professor') || url.includes('/alunos')) {
+          return new Response(JSON.stringify(problem('UNAUTHORIZED')), {
+            status: 401,
+            headers: { 'Content-Type': 'application/problem+json' },
+          })
+        }
+        return new Response(null, { status: 404 })
+      })
 
-    await expect(apiRequest('/professor')).rejects.toMatchObject({ status: 401 })
-    await waitFor(() => {
-      expect(calls).toBeGreaterThanOrEqual(1)
-    })
-    // Give async re-entrant request time to settle without infinite loop.
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(calls).toBeGreaterThanOrEqual(1)
-    expect(calls).toBeLessThanOrEqual(3)
-    unsub()
+      await expect(apiRequest('/professor')).rejects.toMatchObject({ status: 401 })
+      expect(secondary).toBeDefined()
+
+      const secondaryResult = await secondary
+      expect(secondaryResult).toMatchObject({ status: 401 })
+      expect(calls).toBe(2)
+    } finally {
+      unsub()
+    }
   })
 })
 
