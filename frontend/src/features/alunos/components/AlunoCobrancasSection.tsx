@@ -27,9 +27,9 @@ function formatCurrency(value: number): string {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
-export function AlunoCobrancasSection({ alunoId, refreshKey = 0 }: { alunoId: string; refreshKey?: number }) {
+export function AlunoCobrancasSection({ alunoId }: { alunoId: string }) {
   const [page, setPage] = useState(0)
-  const { data, isLoading, error, refetch } = useAlunoCobrancas(alunoId, page, 20, refreshKey)
+  const { data, isLoading, error, refetch } = useAlunoCobrancas(alunoId, page)
 
   if (isLoading) return <p className="text-sm text-[var(--muted)]">Carregando cobranças...</p>
   if (error) {

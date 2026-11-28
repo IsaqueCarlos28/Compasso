@@ -782,27 +782,27 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 ##### Lacunas comprovadas antes da implementação
 
 - **Nenhuma divergência contratual confirmada** no SHA auditado (D1/D2 revalidadas como compatíveis).
-- **Lacuna de consistência UI (comprovada):** após mutações sensíveis no ciclo de vida do aluno (inativação/reativação/exportação/anonimização), a ficha atualizava o aluno, mas seções dependentes (histórico/cobranças/planos) podiam permanecer com dados obsoletos até remount/troca de aba. O critério de consistência da seção 7 do G2.2 exige atualização coerente após mutações.
+- **Inconsistência pós-mutação não comprovada (revisão corretiva):** em `AlunoDetailPage.tsx`, as seções `historico/cobrancas/planos` são renderizadas condicionalmente apenas quando a aba correspondente está ativa; `AlunoLifecycleSection` está na aba `dados`. Durante inativação/reativação/anonimização, as seções dependentes não estão montadas. Ao trocar de aba, os componentes são montados e os hooks (`useAlunoHistorico`, `useAlunoCobrancas`, `usePlanosAluno`) executam consulta no `useEffect` de montagem. Portanto, o `refreshKey` adicionado no commit `e7aa3d1` era redundante.
 
 ##### Alterações realizadas
 
-- `frontend/src/features/alunos/pages/AlunoDetailPage.tsx`: adiciona `contentRefreshKey` e `handleAlunoChanged()` para refetch do aluno + invalidação coordenada das seções dependentes; passa `refreshKey` às seções.
-- `frontend/src/features/alunos/hooks/useAlunoHistorico.ts`, `useAlunoCobrancas.ts`, `usePlanosAluno.ts`: aceitam `refreshKey` opcional (default 0) e o incluem nas dependências de recarga.
-- `frontend/src/features/alunos/components/AlunoHistoricoSection.tsx`, `AlunoCobrancasSection.tsx`, `AlunoPlanosSection.tsx`: aceitam `refreshKey` opcional e repassam ao hook.
+- **Revisão corretiva (atual):** removida a lógica redundante de `contentRefreshKey`/`handleAlunoChanged`/`refreshKey` de `AlunoDetailPage.tsx`, hooks e seções de histórico/cobranças/planos, restaurando as assinaturas anteriores desses componentes/hooks. `AlunoLifecycleSection` volta a receber `onRefresh={refetch}` do aluno.
+- **Nenhuma alteração funcional adicional necessária no G2.2** foi identificada após inspeção objetiva dos fluxos de alunos/planos.
 
-##### Funcionalidades preservadas sem alteração funcional
+##### Funcionalidades verificadas e preservadas
 
-- Contratos/serviços G2.2 já compatíveis: `alunosApi.ts` (anonimização com `confirmar: true`; cobranças da ficha via `GET /cobrancas?alunoId=...`; merge-patch aluno/plano; exportação; inativação/reativação/prévias).
-- Fluxos de listagem/cadastro/edição/ficha, responsável legal, histórico, cobranças read-only, planos, inativação/reativação/exportação/anonimização.
-- Tratamento G2.0/G2.1: sessão/CSRF/cookies/401 UNAUTHORIZED vs outros 401/unavailable/Retry-After/Content-Disposition, sem enfraquecimento.
+- Contratos/serviços G2.2 compatíveis: `alunosApi.ts` (anonimização `{senha, confirmar:true}`; cobranças da ficha via `GET /cobrancas?alunoId=...`; merge-patch aluno/plano; exportação; inativação/reativação/prévias).
+- Fluxos de listagem/paginação/busca/filtro, cadastro, edição parcial, responsável legal <18, detalhe/ficha, histórico read-only, cobranças read-only na ficha, planos (MENSAL/POR_AULA, condicionais, encerramento, 409 tratado), inativação/reativação/exportação/anonimização.
+- Exportação CSV é operação de leitura/download; não foi tratada como mutação de dados do aluno e não dispara invalidação de seções dependentes.
+- Tratamento G2.0/G2.1 preservado: sessão/CSRF/cookies/401 UNAUTHORIZED vs outros 401/unavailable/Retry-After/Content-Disposition, sem enfraquecimento.
 
-##### Testes e validações
+##### Testes e validações (após revisão corretiva)
 
 - `npx vitest run tests/alunos-api.test.ts tests/alunos.test.tsx tests/alunos-b2.test.tsx tests/alunos-b3.test.tsx` — **4 arquivos, 49 testes passaram** (exit 0).
-- `npm run test:run` — **31 arquivos, 272 testes passaram** (exit 0). Observação: wrapper PowerShell retornou exit 1 por `NativeCommandError` em stderr do jsdom (`Not implemented: navigation to another Document`), mas o resumo final do Vitest foi verde.
+- `npm run test:run` — **31 arquivos, 272 testes passaram**. Resumo Vitest verde; wrapper PowerShell retornou exit code 1 por `NativeCommandError` em stderr do jsdom (`Not implemented: navigation to another Document`), não por falha de teste.
 - `npm run typecheck` — **exit 0**.
-- `npm run lint` — **exit 0**, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
-- `npm run build` — **exit 0**; warning preexistente de chunk grande (>500kB).
+- `npm run lint` — **exit 0**, 0 erros, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
+- `npm run build` — **exit 0** (build concluído); warning preexistente de chunk grande (>500kB).
 
 ##### Limitações e pendências
 

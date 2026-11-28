@@ -2,7 +2,7 @@
 import { listCobrancasAluno } from '../services/alunosApi'
 import type { CobrancaApi, PageResponse } from '../types'
 
-export function useAlunoCobrancas(alunoId: string | undefined, page: number, size = 20, refreshKey = 0) {
+export function useAlunoCobrancas(alunoId: string | undefined, page: number, size = 20) {
   const [data, setData] = useState<PageResponse<CobrancaApi> | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -35,7 +35,7 @@ export function useAlunoCobrancas(alunoId: string | undefined, page: number, siz
     return () => {
       active = false
     }
-  }, [alunoId, page, refreshKey, reloadKey, size])
+  }, [alunoId, page, reloadKey, size])
 
   const refetch = useCallback(() => {
     setSettled(null)

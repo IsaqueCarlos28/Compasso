@@ -42,7 +42,6 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
   const [serverError, setServerError] = useState<string | null>(null)
   const [serverFieldErrors, setServerFieldErrors] = useState<ReturnType<typeof getAlunoFieldErrors>>({})
   const [notice, setNotice] = useState<string | null>(null)
-  const [contentRefreshKey, setContentRefreshKey] = useState(0)
   const mountedRef = useRef(true)
   const alunoIdRef = useRef(alunoId)
 
@@ -72,11 +71,6 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
       setServerFieldErrors({})
     }
   }, [aluno, isEditing])
-
-  function handleAlunoChanged() {
-    refetch()
-    setContentRefreshKey((value) => value + 1)
-  }
 
   async function handleSubmit(payload: AlunoPatchApi) {
     if (Object.keys(payload).length === 0) {
@@ -216,13 +210,13 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
               </dl>
             )}
           </Card>
-          <AlunoLifecycleSection aluno={aluno} onRefresh={handleAlunoChanged} />
+          <AlunoLifecycleSection aluno={aluno} onRefresh={refetch} />
           </>
         ) : null}
 
-        {tab === 'historico' ? <AlunoHistoricoSection alunoId={alunoId} refreshKey={contentRefreshKey} /> : null}
-        {tab === 'cobrancas' ? <AlunoCobrancasSection alunoId={alunoId} refreshKey={contentRefreshKey} /> : null}
-        {tab === 'planos' ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo} refreshKey={contentRefreshKey} /> : null}
+        {tab === 'historico' ? <AlunoHistoricoSection alunoId={alunoId} /> : null}
+        {tab === 'cobrancas' ? <AlunoCobrancasSection alunoId={alunoId} /> : null}
+        {tab === 'planos' ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo} /> : null}
       </div>
     </div>
   )
