@@ -38,7 +38,7 @@ A página principal do projeto no Notion contém o estado atual, requisitos, dec
 
 **Decisões arquiteturais (SDA):** pasta [02_DECISOES](https://www.notion.so/405f51667c7c818bbc4ec21a5d80ecff) no Notion. Consulte também [D-014 — sessão HTTP no MVP](https://www.notion.so/419f51667c7c817ba5fdd242ffef34a8), que complementa a SDA-006.
 
-O GitHub contém código, testes e as referências técnicas: [arquitetura](../docs/architecture/BACKEND-ARCHITECTURE.md), [contrato HTTP OpenAPI](../docs/api/openapi.yaml), [SPECs dos módulos](../docs/specs/README.md) e [ordem de desenvolvimento](../docs/development/DEVELOPMENT-ORDER.md).
+O GitHub contém código, testes e as referências técnicas: [arquitetura](../docs/architecture/BACKEND-ARCHITECTURE.md), [contrato HTTP OpenAPI](../docs/api/openapi.yaml), [SPECs dos módulos](../docs/specs/README.md) e [plano de infraestrutura e entrega](../docs/development/DEPLOYMENT-DOCKER-CD.md).
 
 ## Estado das migrations
 - V1 e V2 aplicadas e validadas no Supabase Dev.
