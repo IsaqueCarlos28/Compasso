@@ -59,6 +59,7 @@ Estrutura interna padrão de cada módulo: `controller`, `dto`, `entity`, `repos
 - `professor` pode consultar `usuario`; o inverso não deve ocorrer.
 - `aluno`, `agenda`, `financeiro` e `pagina_publica` podem depender de `professor` quando necessário.
 - `agenda` pode acionar `financeiro` para operações associadas a aulas; `financeiro` não chama `agenda`.
+- O código atual também faz `agenda` depender de `pagina_publica` por `ModalidadeAulaService`, usado para validar modalidade em `AgendaService`. Essa dependência não consta da matriz de dependências da SDA-001 e está registrada como divergência a avaliar; não deve ser ocultada nem tratada como decisão arquitetural aprovada.
 - `shared` não depende de módulos de domínio.
 - `application` coordena os casos de uso transversais implementados nessa camada; não é obrigatória para toda operação que atravessa módulos. A Agenda coordena diretamente, em seu próprio Service e transação, os efeitos sobre cobranças por aula, chamando o Service público do Financeiro.
 
@@ -168,10 +169,10 @@ A identidade do professor deve ser resolvida no backend a partir da sessão aute
 
 ## 12. Decisões relacionadas e pendências
 
-Registros detalhados: SDA-001 a SDA-009, D-012 a D-014 e decisões no Notion. D-014 complementa SDA-006: sessão HTTP stateful no MVP, `JSESSIONID`, 30 min inatividade, armazenamento em memória e instância única; tabela `SESSAO` legada não é usada pela aplicação.
+Registros detalhados: SDA-001 a SDA-010, D-012 a D-016 e decisões funcionais no Notion. As SDAs são decisões arquiteturais; D-015/D-016 são decisões funcionais. As cópias versionadas das SDAs devem permanecer sincronizadas em `docs/sdas/` e no Notion. D-014 complementa SDA-006: sessão HTTP stateful no MVP, `JSESSIONID`, 30 min inatividade, armazenamento em memória e instância única; tabela `SESSAO` legada não é usada pela aplicação.
 
 Pendências deliberadas / dependentes de ambiente:
-- Operação real de e-mail em hospedagem (domínio verificado, remetente, secrets, observabilidade) — adaptadores `noop`/`resend` já existem.
+- Operação real de e-mail em hospedagem (remetente/domínio, credenciais, observabilidade) — adaptadores `noop`, `resend` e `smtp` estão implementados; a entrega real Gmail/SMTP ainda depende de validação operacional.
 - `SameSite`/`Secure`/`Domain` finais de cookies, HTTPS/proxy e CORS de produção após topologia definida.
 - CSP quando frontend/hospedagem estiverem definidos.
 - Escalabilidade horizontal (Redis/sessão distribuída/limitadores distribuídos) somente com decisão futura; não antecipar no MVP.
