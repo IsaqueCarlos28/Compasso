@@ -122,9 +122,9 @@ Os encaminhamentos abaixo foram ajustados após a leitura dos arquivos e das ref
 | `docs/specs/*.md` | Manter as seis SPECs por módulo; revisar conteúdo funcional/técnico, dependências, status, pendências e rastreabilidade. Não criar `shared.md` sem conteúdo transversal real. |
 | `docs/specs/SPEC-TEMPLATE.md` e README | Manter; explicitar no README a organização funcional/técnica já usada e atualizar fontes de referência, incluindo SDAs versionadas. |
 | SDA-001 a SDA-010 no Notion | Reproduzir em `docs/sdas/`, auditar estado de aplicação e manter cópias sincronizadas. |
-| `docs/development/IMPLEMENTATION-STATUS.md` | Migrar fatos duráveis para README/Specs/runbooks e estado vigente no Notion; excluir depois da conferência. |
-| `docs/development/DEVELOPMENT-ORDER.md` | Reconciliar dependências futuras com o Notion e atualizar referências no README/AGENTS; excluir depois da conferência. |
-| `docs/development/INFRASTRUCTURE-PLAN-AUDIT.md` | Transferir achados abertos e evidências únicas para documentação operacional/Notion; excluir depois da conferência. |
+| `docs/development/IMPLEMENTATION-STATUS.md` | **Removido após migração.** Fatos duráveis foram distribuídos entre README, SPECs, arquitetura, CI-SETUP, DEPLOYMENT e Notion. |
+| `docs/development/DEVELOPMENT-ORDER.md` | **Removido após reconciliação.** A sequência histórica do MVP estava concluída; orientação operacional futura permanece em DEPLOYMENT-DOCKER-CD e nas SPECs/arquitetura. |
+| `docs/development/INFRASTRUCTURE-PLAN-AUDIT.md` | **Removido após consolidação.** Achados, evidências dos runs e limites foram incorporados a CI-SETUP, DEPLOYMENT-DOCKER-CD e Notion. |
 | `docs/development/FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` | Documento temporário extenso e desatualizado; ler integralmente, transferir contexto único e avaliar remoção separadamente. Não está automaticamente aprovado para exclusão. |
 | `docs/development/DEPLOYMENT-DOCKER-CD.md` | Manter como documentação compartilhada de infraestrutura; atualizar estado de PRs e separar preparação de deploy real. |
 | `docs/testing/E2E-AUDIT-*.md` | Preservar como evidência histórica; não tratar como status ativo nem apagar por serem antigos. |
@@ -132,7 +132,7 @@ Os encaminhamentos abaixo foram ajustados após a leitura dos arquivos e das ref
 | `docs/security/SECURITY-CHECKLIST.md` | Manter como checklist compartilhado e conferir pressupostos/procedimentos atuais. |
 | `docs/development/TECH-STACK.md`, `CI-SETUP.md`, `DEFINITION-OF-DONE.md` | Manter como documentos gerais; atualizar fatos e links onde estiverem desatualizados. |
 
-A recomendação de remoção do snapshot SQL e a avaliação do plano temporário serão submetidas ao responsável antes de qualquer exclusão. As três exclusões já acordadas (IMPLEMENTATION-STATUS, DEVELOPMENT-ORDER e INFRASTRUCTURE-PLAN-AUDIT) continuam condicionadas à migração e conferência do conteúdo útil.
+A recomendação de remoção do snapshot SQL e a avaliação do plano temporário serão submetidas ao responsável antes de qualquer exclusão. As três exclusões autorizadas foram executadas após migração e conferência do conteúdo útil; o plano temporário da Fase 2 permanece sob avaliação separada.
 
 ## 5. Revisão do Notion
 
@@ -199,9 +199,9 @@ Não alterar ou apagar decisões aprovadas sem processo explícito de revisão d
 ### Etapa 5 — Remoção controlada de redundâncias
 
 Somente depois das etapas anteriores:
-- retirar `IMPLEMENTATION-STATUS.md` após migrar informações ainda úteis;
-- retirar `DEVELOPMENT-ORDER.md` após reconciliar todas as pendências futuras;
-- retirar `INFRASTRUCTURE-PLAN-AUDIT.md` após transferir achados e confirmar que não resta informação única necessária;
+- [x] retirar `IMPLEMENTATION-STATUS.md` após migrar informações ainda úteis;
+- [x] retirar `DEVELOPMENT-ORDER.md` após reconciliar todas as pendências futuras;
+- [x] retirar `INFRASTRUCTURE-PLAN-AUDIT.md` após transferir achados e confirmar que não resta informação única necessária;
 - remover índices ou documentos redundantes apenas quando seu conteúdo estiver preservado e os links atualizados.
 
 **Saída:** conjunto documental menor, sem perda de conhecimento necessário.
@@ -311,14 +311,14 @@ Nenhum arquivo foi movido ou removido. Nenhuma SDA, decisão D, pendência ou st
 
 A leitura do README raiz e do `AGENTS.md` revelou que a remoção dos documentos candidatos exige atualização coordenada dos índices e instruções:
 
-- O README raiz aponta para `IMPLEMENTATION-STATUS.md`, `DEVELOPMENT-ORDER.md` e `INFRASTRUCTURE-PLAN-AUDIT.md`; também descreve a Frente B como ainda em andamento e a preparação full-stack como planejada, embora a base atual já inclua PR #68 e PR #65. O estado do README precisa ser atualizado com evidências recentes antes de remover os links.
-- A matriz do `AGENTS.md` exige leitura de `DEVELOPMENT-ORDER.md` para sequência/dependências e aponta para a arquitetura atual em `docs/architecture/`. Se a ordem for removida, a matriz deve ser substituída por uma referência permanente adequada, provavelmente Specs/arquitetura/Notion, sem deixar instrução quebrada.
+- O README raiz foi simplificado e atualizado para o estado pós-PRs #65 e #68; links para os três documentos retirados foram removidos.
+- O `AGENTS.md` e `.ai/PROJECT_CONTEXT.md` foram atualizados; a antiga dependência de `DEVELOPMENT-ORDER.md` foi substituída por referências permanentes de arquitetura, SPECs e infraestrutura.
 - `docs/development/CI-SETUP.md` e `TECH-STACK.md` ainda têm datas e referências de estado anteriores às PRs mais recentes; precisam de atualização factual, não de remoção automática.
 - `docs/development/DEFINITION-OF-DONE.md` contém critérios reutilizáveis e orientação específica para mudanças documentais; manter como documento geral.
 - `docs/security/SECURITY-CHECKLIST.md` é checklist geral de segurança, não documentação exclusiva do Backend; manter e revisar pressupostos.
 - As auditorias E2E de 25 e 26/11 são evidências históricas com cobertura, limitações e achados; preservar como histórico. A existência de testes posteriores não transforma os relatórios em status atual nem autoriza apagar a trilha de auditoria.
 - `docs/development/FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` tem escopo explicitamente temporário e contém detalhes de execução, decisões complementares e histórico de validações. Seu quadro ainda registra etapas e estados anteriores às entregas posteriores, inclusive trechos que apontam Fase 2.7 em análise e Partes 3/4 planejadas. Deve ser lido e reconciliado; sua eventual retirada não está aprovada nem será automática.
-- `docs/development/DEPLOYMENT-DOCKER-CD.md` e `INFRASTRUCTURE-PLAN-AUDIT.md` têm sobreposição deliberada: o primeiro descreve preparação/execução; o segundo registra achados e evidências da auditoria. Ao simplificar, preservar as pendências externas e evidências únicas sem replicar o relatório inteiro no plano operacional.
+- A sobreposição entre `DEPLOYMENT-DOCKER-CD.md` e `INFRASTRUCTURE-PLAN-AUDIT.md` foi resolvida: achados e evidências únicas foram consolidados no plano operacional e em `CI-SETUP.md`, e o relatório redundante foi retirado.
 
 ### 9.7 Encerramento do inventário estrutural
 
@@ -454,6 +454,6 @@ A revisão técnica prosseguiu com conferência direta de arquivos Java, migrati
 - **SPEC Professor/Aluno:** cadastro inicial de Professor foi conferido contra DTOs, Services, entidade e A14 v3.5; os limites coincidem, e Instagram começa nulo por ser opcional e atualizado no fluxo de publicação. Em Aluno foi encontrado um conflito concreto: A14 V1 define `responsavel_contato VARCHAR(254)`, mas `ResponsavelLegalRequest.contato` limita a 30 caracteres. A intenção funcional (telefone apenas ou contato também por e-mail) precisa ser decidida antes de alinhar modelo/contrato/código.
 - **schema-reference.sql:** snapshot divergente do Flyway; referências e utilidade operacional ainda precisam ser verificadas antes de propor exclusão.
 - **backend/README.md:** foi simplificado para entrada rápida; validar links relativos e conferir que nenhum procedimento operacional exclusivo ficou sem destino.
-- **Documentos históricos:** as três exclusões acordadas (IMPLEMENTATION-STATUS, DEVELOPMENT-ORDER e INFRASTRUCTURE-PLAN-AUDIT) ainda dependem da migração/conferência integral do conteúdo e referências. `FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` permanece sob avaliação separada e não está autorizado para remoção.
+- **Documentos históricos:** `IMPLEMENTATION-STATUS.md`, `DEVELOPMENT-ORDER.md` e `INFRASTRUCTURE-PLAN-AUDIT.md` foram removidos após migração e conferência de referências. `FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` permanece sob avaliação separada; não foi feita revisão integral nesta rodada e sua remoção não está autorizada.
 
 **Limite da rodada:** nenhuma implementação, migration, configuração operacional ou banco foi alterado. Nenhuma exclusão de arquivo foi executada. Ainda não foi criado PR nem solicitada integração à main.
