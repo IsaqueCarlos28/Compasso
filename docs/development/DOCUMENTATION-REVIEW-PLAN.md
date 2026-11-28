@@ -442,6 +442,7 @@ A revisão técnica prosseguiu com conferência direta de arquivos Java, migrati
 - `backend/docs/database/INTEGRITY-RULES.md`: V7 documentada como exceção estrita para limpar descrição de cobrança cancelada em RF40; ordem global de locks esclarecida como Conta → Aluno → Plano → Aula → Cobrança quando aplicável.
 - `README.md`, `backend/README.md`, `AGENTS.md`, `.ai/ARCHITECTURE.md`, `docs/architecture/README.md` e `docs/development/TECH-STACK.md`: entradas e estados desatualizados foram simplificados/atualizados; referências aos documentos removidos foram conferidas e atualizadas.
 - As dez SDAs foram copiadas para `docs/sdas/SDA-001.md` a `SDA-010.md`, com índice e regra de sincronização. O Notion continua sendo o registro original; as cópias não alteram o conteúdo aprovado, preservam status e notas de revisão de 28/11.
+- Notion `Plano de Preparação e Desenvolvimento do Backend`: a sequência individual temporária de 21/11 foi retirada, sem cópia; a página agora aponta para as fontes canônicas. A página `pendencias` foi atualizada para A14 v3.5/V1–V7 e registra a remoção do plano temporário e do snapshot SQL.
 
 ### 10.11 Achados técnicos ainda abertos
 
