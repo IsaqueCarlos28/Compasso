@@ -951,7 +951,7 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 
 - Sem validação HTTP real Vite↔Backend; sem testes reais contra Supabase; sem homologação de cookies/CSRF/CORS/download no navegador contra backend rodando.
 - Ordenação configurável na UI permanece fora do escopo (D1/G2.3 diagnóstico): backend/OpenAPI suportam `sort`, UI não expõe controle.
-- R5 documental parcialmente endereçado para exportação de cobranças; outras exportações podem ter documentação semelhante a avaliar em hardening futuro, fora do escopo G2.3.
+- R5 documental corrigido para a exportação de cobranças nesta etapa; outros endpoints de exportação não foram auditados quanto à documentação de headers e permanecem fora do escopo G2.3.
 
 ##### O que permanece para G2.7
 
@@ -961,7 +961,7 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 
 - **Git verificado — conferência inicial:** na execução do follow-up, `git fetch origin` confirmou `HEAD` local = `d7af964db5752fff939d5a9ccc81d905ec4ff115` e `origin/feat/gate-2-g2-3-finance` = `d7af964db5752fff939d5a9ccc81d905ec4ff115`. Os commits `5206fe72...` e `d7af964d...` estavam publicados e sincronizados.
 - **Commit documental do follow-up:** a atualização das evidências de validação gerou o commit `f69c26212bddf9f0dd5b856474e40bc5b53a407a`. Na conferência posterior informada, `HEAD` local e `origin/feat/gate-2-g2-3-finance` estavam ambos em `f69c26212bddf9f0dd5b856474e40bc5b53a407a`; portanto, o follow-up também foi publicado e sincronizado. Não houve divergência pendente entre local e remoto.
-- **Correção deste registro:** a referência a `d7af964` descreve o estado da conferência inicial; `f69c262` foi o HEAD após o follow-up local. Durante a revisão do PR, foram feitos ajustes documentais adicionais para reconciliar o estado CORS e remover a classificação obsoleta de R5. O HEAD atual da branch/PR após esses ajustes é `69a2669c68dd440ca241e27f827aa66849b45ea9`.
+- **Correção deste registro:** a referência a `d7af964` descreve o estado da conferência inicial; `f69c262` foi o HEAD após o follow-up local. Durante a revisão do PR, foram feitos ajustes documentais adicionais para reconciliar o estado CORS e remover a classificação obsoleta de R5. O HEAD da branch/PR após os ajustes documentais desta revisão é `1cecbeef1b43921f8e1406ab96a31a134dfc3e40`.
 - **Revalidação build/test:run:** exit codes reais 0 confirmados por captura controlada; artefato de build confirmado; aviso jsdom não interferiu no resultado reportado pelo Vitest.
 
 ##### Confirmação de limites
