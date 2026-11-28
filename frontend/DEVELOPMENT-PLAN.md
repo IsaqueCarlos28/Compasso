@@ -614,6 +614,8 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 ## 16. Consolidação UI/UX — Frentes A/B/C (28/11/2026)
 
 > **Contexto:** Etapa de consolidação/correção UI/UX em worktree dedicada `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-frontend-ui-ux-consolidation`, branch `fix/frontend-ui-ux-consolidation`, base `923711eaa09875ca921b73dde6713667a8994412` (= `origin/main` em 28/11/2026). Frontend apenas; sem Backend real; sem alteração de contrato/API; sem commit/PR/merge. Registros autoritativos anteriores preservados: R2 Frente A `compasso-bootstrap-frontend-ui-homologation-r2/frontend/DEVELOPMENT-PLAN.md` seção 16; Frente B `compasso-bootstrap-frontend-ui-homologation-frente-b/frontend/DEVELOPMENT-PLAN.md` seção 17; Frente C `compasso-bootstrap-frontend-ui-homologation-frente-c/frontend/DEVELOPMENT-PLAN.md` seção 16.
+>
+> **Nota histórica sobre R1:** a homologação transversal R1 (estrutura global, autenticação, layout e navegação) ocorreu antes das rodadas R2/B/C. Sua branch corretiva `fix/frontend-ui-homologation-r1` foi validada localmente, mas não gerou commit/PR/merge. Portanto, seus seis achados não são considerados incorporados ou resolvidos pela consolidação desta seção; a situação atual está registrada na Seção 17, verificada no código da `main` em `44779527bd860505b927581a27a5cb0dd3aa9a0e`.
 
 ### 16.1 Consolidação e classificação dos achados
 
@@ -668,3 +670,41 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 - UI-B-02: cobertura parcial remanescente.
 - Smoke visual não cobriu telas auth deslogadas (redirecionamento pelo mock) nem todos os estados interativos/modais.
 - Gate 2 / integração real com Backend: **não realizada**; esta etapa usou apenas dados fictícios/simulações locais.
+
+
+## 17. Homologação transversal R1 — pendências não integradas (28/11/2026)
+
+> **Contexto e rastreabilidade:** a R1 avaliou estrutura global, autenticação, layout e navegação em worktree dedicada. As correções foram implementadas na branch local `fix/frontend-ui-homologation-r1`, baseada no SHA `30362aeb65a0cd288f5314e8910a7318f4e3d253`, com 14 arquivos modificados. A validação histórica reportou typecheck, lint, build e E2E aprovados; a suíte completa reportou 211 testes aprovados na execução original. Entretanto, essa branch não teve commit, PR ou merge. Assim, os resultados descrevem uma execução local histórica e **não comprovam que as correções estejam na `main`**.
+>
+> **Verificação atual:** os itens abaixo foram reavaliados estaticamente no código da `main`, SHA `44779527bd860505b927581a27a5cb0dd3aa9a0e`, em 28/11/2026. Nenhuma correção ou teste adicional foi executado nesta revisão documental. Os status significam que o problema permanece identificável no código; não representam uma nova homologação funcional.
+
+### 17.1 Registro dos achados
+
+| ID | Área | Achado original | Evidência no código atual (`main`) | Critério objetivo de conclusão | Status |
+|---|---|---|---|---|---|
+| UI-R1-01 | Semântica / autenticação | Páginas de autenticação sem título principal `h1`. | `frontend/src/app/layouts/AuthLayout.tsx` não define título principal; `frontend/src/components/ui/Card.tsx` renderiza o título do cartão como `h2`. A estrutura compartilhada mantém páginas de autenticação sem um `h1` próprio quando usam esse cartão. | Cada página de autenticação apresenta um único `h1` descritivo, com hierarquia de títulos coerente e sem duplicação; validar as rotas de login, cadastro, recuperação, redefinição e verificação. | **Aberto — presente na main** |
+| UI-R1-02 | Acessibilidade / navegação por teclado | Ausência de skip link nos layouts de autenticação e público. | `frontend/src/app/layouts/AuthLayout.tsx` e `frontend/src/app/layouts/PublicLayout.tsx` não oferecem link para saltar ao conteúdo. O `AdminLayout` possui esse recurso, mas isso não cobre os outros layouts. | AuthLayout e PublicLayout oferecem skip link visível ao receber foco, apontando para o `main` correto; confirmar percurso por teclado nas rotas abrangidas. | **Aberto — presente na main** |
+| UI-R1-03 | Autenticação / validação | Login permite submeter campos vazios sem validação local efetiva. | `frontend/src/pages/auth/LoginPage.tsx` usa `noValidate` e chama `login()` diretamente no submit; não há verificação local de e-mail/senha vazios antes da requisição. Os atributos `required` não substituem essa validação enquanto `noValidate` está ativo. | Submissão vazia ou com campos obrigatórios ausentes deve apresentar feedback associado aos campos e não realizar chamada de login; credenciais preenchidas devem continuar seguindo o fluxo normal. | **Aberto — presente na main** |
+| UI-R1-04 | Verificação de e-mail / feedback | Mensagem “Validando o link de verificação...” pode permanecer após falha na validação automática. | `frontend/src/pages/auth/VerifyEmailPage.tsx` renderiza a mensagem com base em `tokenFromUrl`, não no estado `verifying`; portanto, a condição continua verdadeira após erro, enquanto a URL mantém o token. | A mensagem de progresso aparece somente durante a requisição de verificação; após sucesso ou falha, o estado correspondente substitui o progresso e permite a ação adequada. | **Aberto — presente na main** |
+| UI-R1-05 | Navegação / página não encontrada | Cabeçalho da 404 interna não identifica que a rota não foi encontrada. | `frontend/src/app/router.tsx` direciona o wildcard autenticado para `NotFoundPage` dentro de `AppLayout`; `frontend/src/app/layouts/AppLayout.tsx` usa o fallback genérico “Área administrativa” para caminhos sem título cadastrado. O conteúdo da 404 informa que a página não foi encontrada, mas o cabeçalho permanece genérico. | Ao acessar rota inexistente dentro da área autenticada, o cabeçalho global também identifica “Página não encontrada”, mantendo conteúdo e hierarquia semântica coerentes. | **Aberto — presente na main** |
+| UI-R1-06 | Cadastro / linguagem da interface | Exposição de identificador interno de requisito na interface. | `frontend/src/pages/auth/RegisterPage.tsx` ainda exibe a expressão “conforme RF35” no texto de aceite legal do cadastro. | Remover a referência interna da interface visível, preservando a explicação clara ao usuário sobre os termos e o aceite formal. | **Aberto — presente na main** |
+
+### 17.2 Limites da evidência
+
+- A verificação de 28/11/2026 foi uma inspeção estática dos arquivos indicados na tabela. Não foi executada nova bateria Playwright/Vitest nem inspeção visual nesta revisão.
+- Os resultados históricos da branch R1 não devem ser atribuídos à `main`, nem usados como evidência de que os seis itens estejam resolvidos.
+- A R1 não substitui as homologações R2, B ou C e não altera a classificação dos achados já registrados na Seção 16.
+- A existência de correções semelhantes em outras áreas (por exemplo, skip link no AdminLayout) não comprova cobertura dos layouts Auth/Public.
+- A presente seção registra pendências de UI/UX; não autoriza ampliar escopo, alterar regras de negócio ou iniciar integração real com Backend.
+
+### 17.3 Critério de encerramento da R1
+
+A R1 poderá ser considerada encerrada quando os seis itens tiverem correção integrada à `main`, evidência de validação dos fluxos afetados e status atualizado individualmente nesta seção. A validação deve incluir, no mínimo:
+
+- semântica de títulos e navegação por teclado nos layouts Auth/Public e na 404 interna;
+- submissão inválida de login sem requisição e com feedback acessível;
+- estados de progresso, sucesso e falha da verificação de e-mail;
+- ausência de identificadores internos de requisitos no texto visível ao usuário;
+- typecheck, lint, testes direcionados e E2E dos fluxos afetados, sem retries, skips ou enfraquecimento de assertions para mascarar falhas.
+
+O encerramento da R1 não depende da integração real com Backend (Gate 2), que permanece uma etapa separada e transversal a todo o Frontend.
