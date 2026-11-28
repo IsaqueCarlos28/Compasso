@@ -45,7 +45,7 @@ describe('Route guards', () => {
   it('redirects anonymous user from /app to login', async () => {
     mockMe(401)
     renderAt('/app')
-    expect(await screen.findByRole('heading', { name: /entrar/i, level: 2 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
     expect(screen.getByText(/faça login para continuar/i)).toBeInTheDocument()
   })
 

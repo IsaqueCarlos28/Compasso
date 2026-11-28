@@ -52,7 +52,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <Card title="Redefinir senha" description="Defina uma nova senha para sua conta.">
+    <Card title="Redefinir senha" titleAs="h1" description="Defina uma nova senha para sua conta.">
       {success ? (
         <div className="space-y-4">
           <Notice variant="success" title="Senha redefinida">

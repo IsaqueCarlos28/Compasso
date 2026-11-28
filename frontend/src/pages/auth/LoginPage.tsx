@@ -71,6 +71,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; senha?: string }>({})
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [unverified, setUnverified] = useState(false)
@@ -79,6 +80,13 @@ export function LoginPage() {
     event.preventDefault()
     setError(null)
     setUnverified(false)
+
+    const nextFieldErrors: { email?: string; senha?: string } = {}
+    if (!email.trim()) nextFieldErrors.email = 'Informe o e-mail.'
+    if (!senha) nextFieldErrors.senha = 'Informe a senha.'
+    setFieldErrors(nextFieldErrors)
+    if (Object.keys(nextFieldErrors).length > 0) return
+
     setSubmitting(true)
 
     try {
@@ -102,7 +110,7 @@ export function LoginPage() {
   }
 
   return (
-    <Card title="Entrar" description="Acesse sua conta do Compasso.">
+    <Card title="Entrar" titleAs="h1" description="Acesse sua conta do Compasso.">
       <div className="space-y-4">
         {sessionMessage ? <Notice variant="warning">{sessionMessage}</Notice> : null}
 
@@ -113,7 +121,11 @@ export function LoginPage() {
             name="email"
             autoComplete="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value)
+              if (fieldErrors.email) setFieldErrors((current) => ({ ...current, email: undefined }))
+            }}
+            error={fieldErrors.email}
             required
             maxLength={254}
           />
@@ -123,7 +135,11 @@ export function LoginPage() {
             name="senha"
             autoComplete="current-password"
             value={senha}
-            onChange={(event) => setSenha(event.target.value)}
+            onChange={(event) => {
+              setSenha(event.target.value)
+              if (fieldErrors.senha) setFieldErrors((current) => ({ ...current, senha: undefined }))
+            }}
+            error={fieldErrors.senha}
             required
           />
 

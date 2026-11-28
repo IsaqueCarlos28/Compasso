@@ -91,7 +91,7 @@ describe('Contrato de rota /agenda (Frente A)', () => {
 
     renderAt('/agenda')
 
-    expect(await screen.findByRole('heading', { name: /entrar/i, level: 2 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
     expect(screen.getByText(/faça login para continuar/i)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText(/e-mail/i), 'professor@exemplo.test')

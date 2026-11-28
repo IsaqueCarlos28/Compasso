@@ -3,6 +3,7 @@ import type { HTMLAttributes, ReactNode } from 'react'
 export interface CardProps extends HTMLAttributes<HTMLElement> {
   as?: 'section' | 'article' | 'div'
   title?: string
+  titleAs?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
   description?: string
   actions?: ReactNode
 }
@@ -10,6 +11,7 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
 export function Card({
   as: Component = 'section',
   title,
+  titleAs: TitleTag = 'h2',
   description,
   actions,
   className = '',
@@ -23,7 +25,7 @@ export function Card({
       {hasHeader ? (
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
-            {title ? <h2 className="text-xl font-semibold">{title}</h2> : null}
+            {title ? <TitleTag className="text-xl font-semibold">{title}</TitleTag> : null}
             {description ? <p className="text-sm text-[var(--muted)]">{description}</p> : null}
           </div>
           {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}

@@ -60,8 +60,8 @@ export function AppLayout() {
     (location.pathname.startsWith('/app/alunos/')
       ? { title: 'Ficha do aluno', subtitle: 'Consulte e atualize os dados do aluno.' }
       : {
-          title: 'Área administrativa',
-          subtitle: 'Compasso',
+          title: 'Página não encontrada',
+          subtitle: 'A página solicitada não existe.',
         })
 
   async function handleLogout() {
