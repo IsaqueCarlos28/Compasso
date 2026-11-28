@@ -67,7 +67,7 @@ $env:SPRING_PROFILES_ACTIVE = "migration"
 Remove-Item Env:SPRING_PROFILES_ACTIVE
 ```
 
-Após a execução bem-sucedida, confira se a tabela `flyway_schema_history` foi criada e se as migrations V1 e V2 constam como aplicadas. Encerre a aplicação e mantenha `FLYWAY_ENABLED=false` no uso diário. Não deixe o perfil `migration` ativado para iniciar a API normalmente.
+Após a execução bem-sucedida, confira se a tabela `flyway_schema_history` foi criada e se toda a cadeia de migrations vigente consta como aplicada em `flyway_schema_history` e se não há falhas. Consulte `backend/src/main/resources/db/migration` para identificar as versões atuais; nesta revisão, a cadeia é V1–V7. Encerre a aplicação e mantenha `FLYWAY_ENABLED=false` no uso diário. Não deixe o perfil `migration` ativado para iniciar a API normalmente.
 
 ## Observações
 
