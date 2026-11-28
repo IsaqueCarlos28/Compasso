@@ -1,6 +1,6 @@
 # SPEC — Página pública
 
-**Status:** primeira versão consolidada.  
+**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
 **Módulo:** `pagina_publica`  
 **Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 
