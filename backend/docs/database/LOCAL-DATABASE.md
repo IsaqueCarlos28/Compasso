@@ -12,7 +12,7 @@ O uso de PostgreSQL local é uma alternativa individual. Não é necessário par
 
 ## Criar o banco e os papéis
 
-Crie um banco local chamado `compasso` (ou ajuste o nome na URL JDBC). Antes de executar a primeiras migrations, os papéis `compasso_runtime` e `compasso_migrator` precisam existir.
+Crie um banco local chamado `compasso` (ou ajuste o nome na URL JDBC). Antes de executar as primeiras migrations, os papéis `compasso_runtime` e `compasso_migrator` precisam existir.
 
 Conectado ao PostgreSQL local com um usuário administrador, crie os papéis com senhas locais próprias:
 
