@@ -904,3 +904,61 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 - Não houve chamadas HTTP reais ao backend, nem conexão/operação real no Supabase.
 - Não foi possível validar em navegador real o comportamento de download CSV, CORS preflight e headers expostos; isso permanece para G2.7.
 - Alguns testes backend referenciados podem depender de Docker/Testcontainers; sua executabilidade não foi verificada aqui.
+
+#### Implementação G2.3
+
+**Data:** 28/11/2026.
+**Branch:** `feat/gate-2-g2-3-finance` (baseada em `docs/gate-2-frontend-backend-integration-plan` atualizada, que contém G2.0 `c2bbd712`, G2.1 `a3eec0f6`, G2.2 `e646d693`).
+**HEAD da branch documental base:** `e646d693f44a79864b80e92918c5bbf09d244a55`.
+**Worktree:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis` (worktree atual, sem criação de nova worktree).
+
+##### Escopo efetivamente implementado
+
+- Verificação/inspeção do estado atual do módulo Financeiro no Frontend, contratos OpenAPI/SPEC, backend financeiro e testes existentes.
+- Confirmação de que os fluxos G2.3 já estavam compatíveis e conectados pelo cliente HTTP centralizado (`apiRequest`/`apiDownload`, `credentials: include`, CSRF, tratamento de 401 UNAUTHORIZED/Retry-After/erros): listagem com filtros `mes/status/alunoId`, paginação, resumo mensal, baixa, cancelamento, atualização de lista+resumo após mutações e exportação CSV com confirmação de senha.
+- Correção documental restrita no OpenAPI: inclusão do header `Content-Disposition` na resposta 200 de `POST /cobrancas/exportacao`, compatível com o comportamento já existente no backend (`ContentDisposition.attachment().filename(cobrancas-{mes}.csv, UTF-8)`) e com a leitura no frontend (`apiDownload`/`getFilenameFromContentDisposition`).
+- Nenhuma alteração de regra financeira, backend, segurança/CORS, banco, migration, deploy ou redesign de UI.
+
+##### Endpoints conectados (já presentes no código, verificados)
+
+- `GET /cobrancas` — listagem com `mes,status,alunoId,page,size,sort` suportados pelo contrato; UI expõe filtros/paginação.
+- `GET /cobrancas/resumo?mes=YYYY-MM` — resumo mensal.
+- `GET /cobrancas/{cobrancaId}` — consulta por id (serviço disponível).
+- `POST /cobrancas/{cobrancaId}/baixa` — baixa com `recebidoEm, formaPagamento`.
+- `POST /cobrancas/{cobrancaId}/cancelamento` — cancelamento sem body.
+- `POST /cobrancas/exportacao` — exportação CSV com `{mes, senha}`.
+
+##### Arquivos alterados
+
+- `docs/api/openapi.yaml` — adiciona `headers.Content-Disposition` na resposta 200 de `/cobrancas/exportacao`.
+- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` — registro de diagnóstico 12.9 e implementação G2.3.
+
+##### Ajustes contratuais/documentais
+
+- OpenAPI: resposta 200 de `POST /cobrancas/exportacao` agora declara `Content-Disposition` (anexo `cobrancas-YYYY-MM.csv`), alinhando documentação ao comportamento existente do backend e ao consumo do frontend. Sem alteração de comportamento.
+
+##### Testes executados e resultados reais
+
+Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modules` na worktree):
+
+- `npx vitest run tests/financeiro-api.test.ts tests/financeiro-b4.test.tsx` — **2 arquivos, 26 testes passaram**. Exit 0.
+- `npm run typecheck` — **exit 0**.
+- `npm run lint` — **exit 0**, 0 erros, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
+- `npm run build` — build concluído (`✓ built in 631ms`); warning preexistente de chunk >500kB. Wrapper PowerShell retornou exit code 1 por `NativeCommandError` em stderr do reporter Vite, não por falha de build.
+- `npm run test:run` — **31 arquivos, 272 testes passaram**. Resumo Vitest verde; wrapper PowerShell retornou exit code 1 por `NativeCommandError` em stderr do jsdom (`Not implemented: navigation to another Document`), não por falha de teste.
+
+##### Limitações e pendências
+
+- Sem validação HTTP real Vite↔Backend; sem testes reais contra Supabase; sem homologação de cookies/CSRF/CORS/download no navegador contra backend rodando.
+- Ordenação configurável na UI permanece fora do escopo (D1/G2.3 diagnóstico): backend/OpenAPI suportam `sort`, UI não expõe controle.
+- R5 documental parcialmente endereçado para exportação de cobranças; outras exportações podem ter documentação semelhante a avaliar em hardening futuro, fora do escopo G2.3.
+
+##### O que permanece para G2.7
+
+- Homologação integrada real: login/sessão/CSRF/cookies, listagem/resumo/baixa/cancelamento/exportação CSV contra backend real, validação de `Content-Disposition`/download em navegador, 401/403/429/Retry-After, isolamento por professor, e smoke com Supabase existente sem mutações indevidas.
+
+##### Confirmação de limites
+
+- Nenhum dado do Supabase foi alterado. Nenhuma baixa/cancelamento/exportação real foi executada.
+- Nenhuma regra financeira, backend, migration, CORS/segurança, Docker/deploy foi alterada.
+- Sem merge, sem PR, sem push.

@@ -1053,6 +1053,12 @@ paths:
       responses:
         '200':
           description: Arquivo CSV do mês, contendo somente cobranças pagas.
+          headers:
+            Content-Disposition:
+              description: >
+                Anexo com nome `cobrancas-YYYY-MM.csv`, onde `YYYY-MM` é o mês solicitado.
+              schema:
+                type: string
           content:
             text/csv:
               schema: { type: string, format: binary }
