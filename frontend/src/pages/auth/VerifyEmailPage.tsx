@@ -22,7 +22,7 @@ export function VerifyEmailPage() {
   const [searchParams] = useSearchParams()
   const tokenFromUrl = searchParams.get('token')?.trim() ?? ''
   const [token, setToken] = useState(tokenFromUrl)
-  const [verifying, setVerifying] = useState(false)
+  const [verifying, setVerifying] = useState(Boolean(tokenFromUrl))
   const [verified, setVerified] = useState(false)
   const [verifyError, setVerifyError] = useState<string | null>(null)
 
@@ -31,7 +31,7 @@ export function VerifyEmailPage() {
   const [resendMessage, setResendMessage] = useState<string | null>(null)
   const [resendError, setResendError] = useState<string | null>(null)
 
-  const autoSubmitted = useRef(false)
+  const autoVerifyOperation = useRef<{ token: string; promise: Promise<void> } | null>(null)
 
   async function submitVerification(value: string) {
     const cleanToken = value.trim()
@@ -49,11 +49,42 @@ export function VerifyEmailPage() {
   }
 
   useEffect(() => {
-    if (tokenFromUrl && !autoSubmitted.current) {
-      autoSubmitted.current = true
-      void submitVerification(tokenFromUrl)
+    if (!tokenFromUrl) {
+      setVerifying(false)
+      setVerified(false)
+      setVerifyError(null)
+      return
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    let active = true
+    const currentOperation = autoVerifyOperation.current
+    const promise =
+      currentOperation?.token === tokenFromUrl
+        ? currentOperation.promise
+        : verifyEmail(tokenFromUrl)
+
+    if (currentOperation?.token !== tokenFromUrl) {
+      autoVerifyOperation.current = { token: tokenFromUrl, promise }
+    }
+
+    setVerifying(true)
+    setVerified(false)
+    setVerifyError(null)
+
+    void promise.then(
+      () => {
+        if (active) setVerified(true)
+      },
+      (err) => {
+        if (active) setVerifyError(getVerifyError(err))
+      },
+    ).finally(() => {
+      if (active) setVerifying(false)
+    })
+
+    return () => {
+      active = false
+    }
   }, [tokenFromUrl])
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
@@ -90,7 +121,7 @@ export function VerifyEmailPage() {
 
   return (
     <div className="space-y-4">
-      <Card title="Verificar e-mail" description="Confirme seu endereço de e-mail para ativar a conta.">
+      <Card title="Verificar e-mail" titleAs="h1" description="Confirme seu endereço de e-mail para ativar a conta.">
         {verified ? (
           <div className="space-y-4">
             <Notice variant="success" title="E-mail confirmado">
@@ -102,9 +133,7 @@ export function VerifyEmailPage() {
           </div>
         ) : (
           <form className="space-y-4" onSubmit={handleVerify} noValidate>
-            {tokenFromUrl ? (
-              <Notice variant="info">Validando o link de verificação...</Notice>
-            ) : null}
+            {verifying ? <Notice variant="info">Validando o link de verificação...</Notice> : null}
             <Input
               label="Token de verificação"
               name="token"

@@ -36,7 +36,7 @@ describe('Auth pages', () => {
     })
 
     renderAt('/login')
-    await screen.findByRole('heading', { name: /entrar/i, level: 2 })
+    await screen.findByRole('heading', { name: /entrar/i, level: 1 })
     await user.type(screen.getByLabelText(/e-mail/i), 'pessoa@exemplo.test')
     await user.type(screen.getByLabelText(/^senha$/i), 'senha-invalida')
     await user.click(screen.getByRole('button', { name: /^entrar$/i }))
@@ -58,7 +58,7 @@ describe('Auth pages', () => {
     })
 
     renderAt('/login')
-    await screen.findByRole('heading', { name: /entrar/i, level: 2 })
+    await screen.findByRole('heading', { name: /entrar/i, level: 1 })
     await user.type(screen.getByLabelText(/e-mail/i), 'pessoa@exemplo.test')
     await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
     await user.click(screen.getByRole('button', { name: /^entrar$/i }))
@@ -76,7 +76,7 @@ describe('Auth pages', () => {
     })
 
     renderAt('/cadastro')
-    await screen.findByRole('heading', { name: /criar conta/i, level: 2 })
+    await screen.findByRole('heading', { name: /criar conta/i, level: 1 })
     await user.type(screen.getByLabelText(/^nome$/i), 'Professor Teste')
     await user.type(screen.getByLabelText(/razão social/i), 'Escola Teste')
     await user.type(screen.getByLabelText(/^cnpj$/i), '12345678000195')
@@ -95,7 +95,7 @@ describe('Auth pages', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     renderAt('/cadastro')
-    await screen.findByRole('heading', { name: /criar conta/i, level: 2 })
+    await screen.findByRole('heading', { name: /criar conta/i, level: 1 })
     await user.type(screen.getByLabelText(/^nome$/i), 'Professor Teste')
     await user.type(screen.getByLabelText(/razão social/i), 'Escola Teste')
     await user.type(screen.getByLabelText(/^cnpj$/i), '12345678000195')
@@ -139,7 +139,7 @@ describe('Login redirect', () => {
     })
 
     renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /entrar/i, level: 2 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
     expect(screen.getByText(/faça login para continuar/i)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText(/e-mail/i), 'professor@exemplo.test')
@@ -171,7 +171,7 @@ describe('Login redirect', () => {
     })
 
     renderAt('/login')
-    await screen.findByRole('heading', { name: /entrar/i, level: 2 })
+    await screen.findByRole('heading', { name: /entrar/i, level: 1 })
     await user.type(screen.getByLabelText(/e-mail/i), 'professor@exemplo.test')
     await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
     await user.click(screen.getByRole('button', { name: /^entrar$/i }))
@@ -205,7 +205,7 @@ describe('Login redirect', () => {
     })
     render(<App router={router} />)
 
-    await screen.findByRole('heading', { name: /entrar/i, level: 2 })
+    await screen.findByRole('heading', { name: /entrar/i, level: 1 })
     await user.type(screen.getByLabelText(/e-mail/i), 'professor@exemplo.test')
     await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
     await user.click(screen.getByRole('button', { name: /^entrar$/i }))

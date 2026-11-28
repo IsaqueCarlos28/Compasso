@@ -130,7 +130,7 @@ export function RegisterPage() {
 
   if (success) {
     return (
-      <Card title="Cadastro recebido" description="Verifique seu e-mail para continuar.">
+      <Card title="Cadastro recebido" titleAs="h1" description="Verifique seu e-mail para continuar.">
         <div className="space-y-4">
           <Notice variant="success" title="Solicitação recebida">
             Se o endereço informado puder receber o cadastro, enviaremos instruções para verificação
@@ -148,7 +148,7 @@ export function RegisterPage() {
   }
 
   return (
-    <Card title="Criar conta" description="Cadastre-se para começar a usar o Compasso.">
+    <Card title="Criar conta" titleAs="h1" description="Cadastre-se para começar a usar o Compasso.">
       <form className="space-y-4" onSubmit={handleSubmit} noValidate>
         <Input
           label="Nome"
@@ -244,7 +244,7 @@ export function RegisterPage() {
           >
             Política de Privacidade
           </Link>
-          . O aceite formal será registrado no primeiro acesso, conforme RF35.
+          . O aceite formal será registrado no primeiro acesso.
         </p>
 
         {error ? <Notice variant="error" title="Não foi possível concluir o cadastro">{error}</Notice> : null}

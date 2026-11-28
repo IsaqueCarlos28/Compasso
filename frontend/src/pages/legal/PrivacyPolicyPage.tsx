@@ -18,7 +18,7 @@ export function PrivacyPolicyPage() {
         a decisão D-009. Construída a partir das Atividades 8, 9 e 10 e da atualização de retenção de
         23/11/2026. Trechos em [PREENCHER] dependem de definições pendentes (responsável legal,
         fornecedores e país de hospedagem, e-mail de contato). A Política de Segurança da Informação
-        ainda será incorporada antes do lançamento (RF35). Revisão por advogado é condição para o
+        ainda será incorporada antes do lançamento. Revisão por advogado é condição para o
         lançamento. Apague este aviso na versão final.
       </Notice>
 

@@ -77,8 +77,9 @@ export function AccountPage() {
             Nesta etapa, nenhuma ação destrutiva é executada e não simulamos sucesso.
           </Notice>
           <p className="text-sm text-[var(--muted)]">
-            Quando o fluxo estiver disponível, ele exigirá exportação prévia, nova autenticação por
-            senha e confirmação explícita, conforme RF35/RF44 e especificação de usuário.
+            Quando o fluxo estiver disponível, ele exigirá exportação prévia dos dados, nova
+            autenticação por senha e confirmação explícita do encerramento, seguindo as medidas de
+            segurança e os procedimentos definidos para essa operação.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button type="button" variant="danger" disabled>

@@ -36,7 +36,7 @@ export function PasswordRecoveryPage() {
   }
 
   return (
-    <Card title="Recuperar senha" description="Solicite um link para redefinir sua senha.">
+    <Card title="Recuperar senha" titleAs="h1" description="Solicite um link para redefinir sua senha.">
       {success ? (
         <div className="space-y-4">
           <Notice variant="success" title="Solicitação recebida">
