@@ -2,7 +2,7 @@
 
 > **Status:** Frentes A, B e C integradas à `main` no escopo de implementação do Frontend (Frente A: PR #62; Frente B: PR #68; Frente C: PRs #36–#40, #59 e #60). A revisão final de funcionamento e UX permanece em andamento; a integração funcional real com o Backend continua reservada ao Gate 2.
 > **Data de atualização:** 28/11/2026 (após integração da PR #68).
-> **Validação mais recente (rodada corretiva, SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`):** Vitest 204/204 PASS; Playwright E2E 22/22 PASS; typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; Frontend CI PASS; Infra CI PASS. A PR #68 foi integrada à `main`; os resultados desta linha permanecem vinculados ao SHA funcional indicado, não ao merge commit.
+> **Validação funcional da implementação da Frente B (rodada corretiva, SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`):** Vitest 204/204 PASS; Playwright E2E 22/22 PASS; typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; Frontend CI PASS; Infra CI PASS. A PR #68 foi integrada à `main`; os resultados desta linha permanecem vinculados ao SHA funcional indicado, não ao merge commit.
 > **Gates:** Gate 1 aguarda revisão final/aprovação explícita (não declarar estabilidade histórica comprovada apenas pela última execução verde). Gate 2 permanece pendente (integração real com Backend). F-001 continua inconclusiva.
 > **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.
 > **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.
