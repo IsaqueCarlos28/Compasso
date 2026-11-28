@@ -75,6 +75,6 @@ Contrato detalhado em `docs/api/openapi.yaml`.
 - Campos opcionais podem ser limpos apenas quando permitidos.
 - Resposta não contém dados internos de usuário.
 
-## 10. Pendências
+## 10. Conferência da modelagem
 
 - Cadastro inicial conferido contra `RegisterRequest`, `CadastroProfessorUseCase`, `ProfessorService`, entidade `Professor` e A14 v3.5: nome (150), razão social (200), CNPJ (14), e-mail de contato (254) e telefone de contato (30) correspondem ao modelo. `instagram_url` é opcional, inicia nulo e é preenchido pelo fluxo de publicação da página; não há divergência identificada nesse ponto.
