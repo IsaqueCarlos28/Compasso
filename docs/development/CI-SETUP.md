@@ -1,4 +1,4 @@
-# Plano de CI/CD
+# CI e publicação do Backend
 
 **Data de referência:** 28/11/2026 (pós-merge da PR #69).  
 **Branch de referência:** `main`, commit `923711eaa09875ca921b73dde6713667a8994412` (28/11/2026, após PR #69).  
@@ -64,14 +64,9 @@ docker compose -f compose.yaml config --quiet
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
 ```
 
-## Operação GHCR/Compose (imagem publicada; sem novo deploy nesta documentação)
+## Operação das imagens e Compose
 
-- **Referência operacional validada:** `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205` (digest imutável da imagem publicada após a PR #65). A tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53` é rastreável e identifica o commit de origem.
-- **Recuperar digest:** no GitHub Actions, ver o step summary "Backend image published" do job Backend CD; localmente/operacionalmente: `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
-- **Validar referência:** `pwsh -File scripts/validate-backend-image-ref.ps1` ou `bash scripts/validate-backend-image-ref.sh`. Rejeita ausente/vazio/formato inválido/`latest`/`main`.
-- **Executar Compose:** definir `BACKEND_IMAGE_DIGEST=sha256:<64hex>` no shell ou `.env` raiz (modelo `.env.example`), validar, depois `docker compose -f compose.yaml up -d` ou overlay full-stack. Sem fallback para `:main`.
-- **Atualizar versão:** trocar `BACKEND_IMAGE_DIGEST` pelo novo digest publicado, validar, `docker compose pull backend`, recriar container.
-- **Proteção de tag no GHCR:** não configurada/comprovada nesta tarefa; tratar como pendência externa.
+Os procedimentos para obter o digest publicado, autenticar no GHCR quando necessário, iniciar, atualizar e reverter containers estão em [DEPLOYMENT-DOCKER-CD.md](DEPLOYMENT-DOCKER-CD.md). Este documento não mantém digest fixo de exemplo: use o digest do Backend CD correspondente ao SHA que deseja executar.
 
 ## Limitações conhecidas
 
