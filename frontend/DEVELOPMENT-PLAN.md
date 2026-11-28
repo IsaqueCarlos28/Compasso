@@ -1,8 +1,8 @@
 # Plano de desenvolvimento — Frontend Compasso
 
-> **Status:** Frente A e Frente C concluídas e integradas no escopo Frontend; Frente B (B1-B5 + P28) implementada na branch `feature/frontend-frente-b` (PR #68 aberto, sem merge). P28 integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`; correções P28-01/P28-02 aplicadas.
-> **Data de atualização:** 27/11/2026 (rodada corretiva documental).
-> **Validação mais recente (rodada corretiva, SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`):** Vitest 204/204 PASS; Playwright E2E 22/22 PASS; typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; Frontend CI PASS; Infra CI PASS. PR #68 continua aberto e sem merge.
+> **Status:** Frentes A, B e C integradas à `main` no escopo de implementação do Frontend (Frente A: PR #62; Frente B: PR #68; Frente C: PRs #36–#40, #59 e #60). A revisão final de funcionamento e UX permanece em andamento; a integração funcional real com o Backend continua reservada ao Gate 2.
+> **Data de atualização:** 28/11/2026 (após integração da PR #68).
+> **Validação mais recente (rodada corretiva, SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`):** Vitest 204/204 PASS; Playwright E2E 22/22 PASS; typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; Frontend CI PASS; Infra CI PASS. A PR #68 foi integrada à `main`; os resultados desta linha permanecem vinculados ao SHA funcional indicado, não ao merge commit.
 > **Gates:** Gate 1 aguarda revisão final/aprovação explícita (não declarar estabilidade histórica comprovada apenas pela última execução verde). Gate 2 permanece pendente (integração real com Backend). F-001 continua inconclusiva.
 > **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.
 > **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.
@@ -559,7 +559,7 @@ UX01/UX02 definem P21 (Agenda) como a experiência inicial do professor, compost
 
 ## 15. Frente B — Alunos e Financeiro (planejamento documental de 26/11/2026)
 
-> **Estado atualizado em 27/11/2026:** escopo e implementação B1–B5 presentes na branch `feature/frontend-frente-b`; correções de isolamento A→B e compatibilidade `mountedRef` com `React.StrictMode` aplicadas e validadas localmente sobre base `e69181b6a8988e9aa25d96bd3b8cbd6220da3c04`. A implementação ainda não está integrada à `main`, Gate 1 não foi aprovado e Gate 2 permanece futuro. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
+> **Estado atualizado em 28/11/2026:** escopo e implementação B1–B5 + P28 integrados à `main` pela PR #68 (merge commit `30362aeb65a0cd288f5314e8910a7318f4e3d253`). Gate 1 continua aguardando aprovação explícita da revisão final de UI/UX; Gate 2 permanece reservado à integração real com o Backend. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
 
 ### 15.1 Diagnóstico confirmado na main após PR #62
 
@@ -601,7 +601,7 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 ### 15.6 Estado da implementação e revisão de QA (27/11/2026)
 
 - **SHAs publicados (histórico + atual):** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`, `0295cb2` (P28 integrada), `96af1cd625d72b70e9cfc12e61c2ae120c428b08` (rodada corretiva P28-01/P28-02, funcional), `2d0b005fda2ac5047c7461b759979e890b25da93` (rodada corretiva documental; somente docs). As correções antes descritas como locais/sem push foram posteriormente publicadas na branch/PR. Consultar `git log`/HEAD para histórico completo.
-- **Implementação:** B1-B5 e P28 presentes na branch `feature/frontend-frente-b` (PR #68 aberto, sem merge). P28 integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`. P28-01/P28-02 corrigidos (atualização de resumo após baixa/cancelamento bem-sucedido; preservação de dados em erro de atualização).
+- **Implementação:** B1-B5 e P28 integrados à `main` pela PR #68 (merge commit `30362aeb65a0cd288f5314e8910a7318f4e3d253`). P28 integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`. P28-01/P28-02 corrigidos (atualização de resumo após baixa/cancelamento bem-sucedido; preservação de dados em erro de atualização).
 - **Correções anteriores (histórico):** A→B (`46fe73a`, `b748c52`, `e69181b`), StrictMode/mountedRef (`5b818a2`), reforço de testes (`0b89056`), rodada corretiva (`cdafa07`).
 - **Correções pós-auditoria (histórico; posteriormente publicadas):** F-004 foco/retorno no encerramento de plano (`129d61a`); F-001 hardening Vitest/timeout Agenda (`a7e18c3`); F-002 consolidação PageResponse/cobrança/getApiErrorMessage com reexports (`e4103d2`); F-003 `useCobrancas` com `isLoading/isRefreshing` (`ed5a75c`); F-005 validação UUID filtro aluno (`dc650c9`); F-006 remoção jargão P28 na UI (`af97f4f`).
 - **Validação histórica (rodada `cdafa07`, preservada):** typecheck PASS; lint PASS (2 warnings preexistentes `LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `tests/AgendaPage.test.tsx` 11 PASS; `tests/guards.test.tsx` 5 PASS; ambos juntos 16 PASS; repetições isoladas guards 3x5/5 e AgendaPage 3x11/11; `test:run` completa 25 arquivos/181 passed/1 failed (`guards.test.tsx` pending-acceptance renderizou `/app` Visão geral; rerun isolado 5/5 PASS); build PASS; E2E 22 PASS.

@@ -1,8 +1,8 @@
 # CI e publicação do Backend
 
 **Data de referência:** 28/11/2026 (pós-merge da PR #69).  
-**Branch de referência:** `main`, commit `923711eaa09875ca921b73dde6713667a8994412` (28/11/2026, após PR #69).  
-**Histórico de implementação:** `docs/infrastructure-preparation-phases-1-5`; Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
+**Branch de referência:** `main`, commit `5638cda82efc71c98653e8b079a8aecea9d6559` (28/11/2026, após PR #70). A evidência de Backend CI mais recente descrita abaixo continua sendo a da PR #69.  
+**Histórico de implementação:** Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
 **Runbook de infraestrutura:** [Docker, Compose e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). As Fases 1–5 da preparação foram integradas; não houve deploy hospedado. Os procedimentos operacionais e os limites da futura hospedagem estão consolidados no runbook.
 
 ## Estado atual
