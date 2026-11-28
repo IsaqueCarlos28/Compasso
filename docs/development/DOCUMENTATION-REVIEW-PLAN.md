@@ -407,3 +407,22 @@ A estrutura final deverá evitar novos arquivos desnecessários:
 A divergência sobre cobranças mensais canceladas foi conferida também no histórico de decisões do projeto. Em 16/11/2026, o responsável aprovou expressamente que uma cobrança mensal cancelada permanece como registro histórico e impede nova geração automática para o mesmo plano/início de período; uma eventual reemissão futura deve ser um caso de uso explícito e rastreável. Essa aprovação foi refletida na SPEC Financeiro e na migration V5.
 
 Portanto, a regra atual não é uma inferência feita a partir do código. O problema documental é que a A14 v3.4 e os trechos antigos de D-012/A14 ainda preservam a regra anterior de que cobrança cancelada libera o período. A atualização futura deve manter o texto histórico e registrar o refinamento aprovado em 16/11, sem apagar a decisão original nem atribuir a D-012 uma regra que não constava dela originalmente.
+
+
+### 10.9 Atualizações de acompanhamento feitas no Notion
+
+Após conferir código, testes e contratos, foram atualizados registros específicos sem apagar o histórico:
+
+- D-015: status e checklist atualizados para aplicada no Backend (SPEC, OpenAPI, implementação e testes). A regeneração de PDF permanece não bloqueante.
+- D-016: status e checklist atualizados para implementação e testes Backend concluídos, além dos documentos já atualizados.
+- LOG: status de D-015 e D-016 corrigidos e linhas de aplicação pendente de D-015 retiradas da tabela de pendências.
+- SDA-001: status permanece parcial; registrado que a matriz de dependências omite Agenda → pagina_publica e que não foi identificada proteção arquitetural automatizada.
+- SDA-002: estrutura application marcada como existente; registrada a presença de casos de uso e as orquestrações ainda fora dessa camada.
+- SDA-003: limites transacionais e testes de rollback registrados como implementados; divergência Agenda↔Financeiro fora de application explicitada.
+- SDA-004: recuperação de ciclos e testes PostgreSQL marcados; execução real do cron e delegação fora de application permanecem pendentes.
+- SDA-005: adaptadores Resend e SMTP Gmail registrados como implementados; entrega real Gmail permanece pendente.
+- SDA-008: status atualizado para aplicado em código/configuração, com a auditoria Supabase Dev de 24/11 identificada como evidência histórica.
+- SDA-009: revisão de cobertura concluída e registrada com matriz resumida de constraints, transações, autorização e fluxos críticos; CI da PR #69 reportou 527 testes Backend aprovados.
+- `03_ANDAMENTO`, `01_ESTADO-ATUAL` e `pendencias`: inserida atualização operacional de 28/11, preservando os blocos antigos como histórico e distinguindo implementação de validações operacionais.
+
+A A14 v3.4 e o texto histórico de D-012 ainda não foram editados. Embora exista aprovação anterior do refinamento de cobrança mensal cancelada (16/11), a atualização do modelo e sua versão devem ser feitas como alteração explícita e rastreável, preservando o histórico e mantendo a imagem MER/dbdiagram fora do escopo já acordado. Aguardar confirmação do responsável antes de alterar a A14.
