@@ -204,6 +204,6 @@ Exemplos:
 
 ## 11. Pendências
 
-- Durante a implementação, conferir limites e constraints diretamente na A14 v3.4 e nas migrations vigentes.
+- Durante a implementação, conferir limites e constraints diretamente na A14 v3.5 e nas migrations vigentes.
 - A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados. A `MODALIDADE_AULA` usa `publicada` e `valor_atualizado_em`; não substituir por `ativa` nem permitir que o frontend defina a data de atualização do valor.
 - A prévia temporária no frontend e a publicação transacional são decisões aprovadas para o MVP; não introduzir tabela de rascunho, versionamento ou endpoint de salvamento provisório sem nova decisão da equipe.
