@@ -180,7 +180,7 @@ Não alterar ou apagar decisões aprovadas sem processo explícito de revisão d
 
 - Atualizar README raiz e README do Backend apenas onde necessário.
 - Atualizar arquitetura e regras de integridade.
-- Criar/consolidar o runbook operacional.
+- Consolidar os runbooks existentes em `docs/SETUP.md` e `backend/docs/database/`, sem criar `backend/docs/RUNBOOK.md`.
 - Consolidar Specs funcionais e técnicas por módulo.
 - Atualizar documentação de API e referências cruzadas sem substituir o OpenAPI.
 - Preservar documentação compartilhada e de infraestrutura nos locais adequados.
@@ -222,7 +222,7 @@ Somente depois das etapas anteriores:
 - A documentação descreve o estado atual do Backend e diferencia claramente o que está implementado do que está pendente de validação.
 - Cada módulo possui uma especificação funcional e técnica organizada em um único documento.
 - As SDAs 001–010 estão disponíveis no repositório e no Notion, com conteúdo e status coerentes.
-- O README do Backend é uma entrada concisa, sem duplicar runbooks extensos.
+- O README do Backend é uma entrada concisa, sem duplicar os runbooks existentes.
 - Arquitetura, integridade e operação possuem locais claros e sem sobreposição desnecessária.
 - OpenAPI permanece preservado como contrato formal.
 - Documentos compartilhados continuam acessíveis e não foram indevidamente movidos para dentro de `backend/`.
