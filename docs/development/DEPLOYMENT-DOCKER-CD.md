@@ -300,8 +300,12 @@ Preparar matriz de variáveis e origem dos valores:
 |---|---|---|
 | `DB_URL` | Secret/configuração privada do ambiente | URL JDBC do banco do ambiente de hospedagem; não reutilizar automaticamente Supabase Dev. |
 | `DB_USERNAME` / `DB_PASSWORD` | Secrets | Usuário de runtime com privilégios mínimos; não usar credencial administrativa. |
-| `EMAIL_PROVIDER` | Configuração | `noop` apenas em testes; envio real exige provedor aprovado e configuração válida. |
-| `EMAIL_FROM` / `RESEND_API_KEY` | Remetente e secret, se Resend for adotado | Entrega real depende de domínio/remetente verificados e credenciais. |
+| `EMAIL_PROVIDER` | Configuração obrigatória | `noop` para desenvolvimento/testes sem envio real; `resend` ou `smtp` quando o ambiente precisar enviar e-mails. A seleção é explícita, sem fallback silencioso. |
+| `EMAIL_FROM` | Remetente | Obrigatório para Resend/SMTP; usar endereço autorizado pelo provedor. |
+| `RESEND_API_KEY` | Secret, somente Resend | Exigida quando `EMAIL_PROVIDER=resend`; entrega para destinatários arbitrários depende de domínio verificado. |
+| `SMTP_HOST`, `SMTP_PORT` | Configuração, somente SMTP | Para Gmail, `smtp.gmail.com` e porta `587` (STARTTLS) ou `465` (SSL implícito). |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | Secrets, somente SMTP | Para Gmail, usar senha de aplicativo; não usar a senha normal da conta. |
+| `SMTP_CONNECT_TIMEOUT_MS`, `SMTP_READ_TIMEOUT_MS`, `SMTP_WRITE_TIMEOUT_MS` | Configuração opcional, somente SMTP | Timeouts do adaptador SMTP; consultar `.env.example` e README do Backend para valores padrão. |
 | `APP_PUBLIC_URL` | Origem pública HTTPS do Frontend | Usada em links enviados por e-mail; preencher somente quando a origem estiver definida. |
 | `CORS_ALLOWED_ORIGINS` | Lista explícita de origens canônicas | Mesmo com proxy same-origin no navegador, confirmar se o proxy encaminha o header `Origin`: o filtro CORS do Backend ainda pode validar/rejeitar a origem encaminhada. Não presumir que CORS é dispensável; não usar wildcard com credenciais. |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`, sujeito à validação do proxy | Preparação já introduzida pela PR #64. |
