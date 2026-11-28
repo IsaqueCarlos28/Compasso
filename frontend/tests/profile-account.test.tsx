@@ -70,6 +70,33 @@ describe('Profile and account pages', () => {
     expect(await screen.findByText(/dados cadastrais atualizados/i)).toBeInTheDocument()
   })
 
+  it('sends only changed fields in PATCH and preserves omitted fields', async () => {
+    const user = userEvent.setup()
+    const patchBodies: unknown[] = []
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('/professor') && (!init?.method || init.method === 'GET')) {
+        return new Response(JSON.stringify(PROFILE), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url.endsWith('/professor') && init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body))
+        patchBodies.push(body)
+        return new Response(JSON.stringify({ ...PROFILE, ...body }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/perfil')
+    await screen.findByDisplayValue('Maria Silva')
+    await user.clear(screen.getByLabelText(/razão social/i))
+    await user.type(screen.getByLabelText(/razão social/i), 'Nova Razão ME')
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }))
+
+    expect(await screen.findByText(/dados cadastrais atualizados/i)).toBeInTheDocument()
+    expect(patchBodies).toHaveLength(1)
+    expect(patchBodies[0]).toEqual({ razaoSocial: 'Nova Razão ME' })
+  })
+
   it('shows validation error and does not send empty profile patch', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -129,5 +156,22 @@ describe('Profile and account pages', () => {
     expect(await screen.findByText(/exportação concluída/i)).toBeInTheDocument()
     expect(createObjectURL).toHaveBeenCalled()
     expect(revokeObjectURL).toHaveBeenCalled()
+  })
+
+  it('does not clear session on profile 401 without UNAUTHORIZED code', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('/professor')) {
+        return new Response(JSON.stringify({ title: 'Unauthorized', status: 401, code: 'INVALID_CREDENTIALS' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/perfil')
+    expect(await screen.findByText(/não foi possível carregar o perfil/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /entrar/i, level: 1 })).not.toBeInTheDocument()
   })
 })

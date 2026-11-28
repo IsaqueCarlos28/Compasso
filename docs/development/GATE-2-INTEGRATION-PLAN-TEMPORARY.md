@@ -561,3 +561,66 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 - Validação HTTP/browser real de CORS, cookies e bootstrap CSRF continua pendente.
 - Homologação integrada real contra Supabase não executada.
 - G2.0 **não** está totalmente homologada.
+
+### 12.7 G2.1 — Identidade, professor e aceite legal (implementação inicial)
+
+**Data:** 28/11/2026.  
+**Branch:** `feat/gate-2-g2-1-identity-legal` (a partir de `origin/docs/gate-2-frontend-backend-integration-plan`, `c2bbd71282929939779846eb0362ea702f44a295`).  
+**Escopo:** conexão frontend↔contrato/backend real para fluxos G2.1, com testes unitários/componentes mockados. Sem homologação HTTP integrada Vite↔Backend, sem Supabase real.
+
+#### O que foi conectado
+
+- **Cadastro** (`POST /auth/register`, 202): validação local alinhada ao contrato (CNPJ alfanumérico `^[0-9A-Z]{12}[0-9]{2}$`, senha 8-72 bytes UTF-8 com letra e dígito, campos obrigatórios). Resposta genérica preservada; 429 com `Retry-After` (segundos ou HTTP-date) exibido quando disponível.
+- **Verificação de e-mail** (`POST /auth/verify-email`, 204): submissão manual/automática com guarda contra reenvio concorrente por estado `verifying`; tratamento claro para 409 token inválido/expirado/usado e 400.
+- **Reenvio de verificação** (`POST /auth/verification/resend`, 202): resposta genérica preservada; 429 com `Retry-After`.
+- **Recuperação de senha** (`POST /auth/password-recovery`, 202): resposta genérica; 429 com `Retry-After`.
+- **Redefinição de senha** (`POST /auth/password-recovery/confirm`, 204): validação local de política alinhada ao backend; 409 token inválido/expirado/usado; 400 com erros de campo quando fornecidos.
+- **Login** (`POST /auth/login`): preservado comportamento G2.0; 403 mapeado por `problem.code` (`EMAIL_NOT_VERIFIED` vs `ACCOUNT_DISABLED`/outros), sem presumir todo 403 como verificação; 429 com `Retry-After`.
+- **Professor** (`GET/PATCH /professor`): `PATCH` com `Content-Type: application/merge-patch+json`, enviando somente campos alterados; campos omitidos preservados; `nome/razaoSocial` não são apagados por `null`. 401 tratado estritamente por `UNAUTHORIZED` (não limpa sessão em 401 sem `UNAUTHORIZED`).
+- **Aceite legal** (`POST /legal/acceptances`, 204): envia `termosVersao`/`politicaVersao` vigentes; só navega para destino original após 204 + `refresh()` confirmar `termosAceitos=true`; preserva `from` seguro; trata 401/403/404 (`LEGAL_VERSION_NOT_FOUND`).
+
+#### Base de cliente HTTP
+
+- `ApiError` agora expõe `headers: Headers | null` e `retryAfterSeconds: number | null`.
+- `parseRetryAfterSeconds` aceita segundos ou HTTP-date; valor inválido resulta em fallback sem bloqueio global.
+- Sem segundo mecanismo de erro; G2.0 `401 UNAUTHORIZED`/notificação de sessão preservado.
+
+#### Diferenças/ajustes encontrados
+
+- Frontend de cadastro validava CNPJ apenas numérico; ajustado para alfanumérico conforme OpenAPI/backend.
+- Login tratava qualquer 403 como e-mail não verificado; ajustado para distinguir por `problem.code`.
+- ProfilePage limpava sessão em qualquer 401; ajustado para limpar apenas `401 + UNAUTHORIZED`, preservando regra G2.0.
+- `Retry-After` não era exposto pelo cliente; adicionado sem alterar contrato.
+
+#### Arquivos alterados
+
+- `frontend/src/types/api.ts`
+- `frontend/src/services/api/client.ts`
+- `frontend/src/services/api/errors.ts`
+- `frontend/src/pages/auth/RegisterPage.tsx`
+- `frontend/src/pages/auth/LoginPage.tsx`
+- `frontend/src/pages/auth/VerifyEmailPage.tsx`
+- `frontend/src/pages/auth/PasswordRecoveryPage.tsx`
+- `frontend/src/pages/auth/ResetPasswordPage.tsx`
+- `frontend/src/pages/professor/ProfilePage.tsx`
+- `frontend/src/pages/legal/LegalAcceptancePage.tsx`
+- `frontend/tests/auth-pages.test.tsx`
+- `frontend/tests/profile-account.test.tsx`
+- `frontend/tests/legal-acceptance.test.tsx` (novo)
+- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`
+
+#### Testes executados
+
+- `npx vitest run tests/auth-pages.test.tsx tests/profile-account.test.tsx tests/legal-acceptance.test.tsx tests/session-g2-0.test.tsx` — **4 arquivos, 42 testes passaram** (exit 0).
+- `npm run test:run` — **30 arquivos, 265 testes passaram** (exit 0). Uma execução anterior completa teve 1 timeout flaky em `tests/public-page.test.tsx` não relacionado; rerun isolado e rerun completo passaram.
+- `npm run typecheck` — **exit 0**.
+- `npm run lint` — **exit 0**, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
+- `npm run build` — **exit 0** (warning preexistente de chunk grande).
+
+#### Limitações / pendências para G2.7
+
+- Sem homologação HTTP integrada real Vite↔Backend; sem cookies/CSRF/CORS reais no navegador contra backend rodando.
+- Sem testes contra Supabase real; nenhuma operação real no Supabase.
+- G2.2+ não implementados (alunos, planos, financeiro, agenda, página pública, analytics, exportação/encerramento).
+- E2E/Playwright integrados não executados nesta etapa.
+- G2.1 não deve ser declarada homologada ponta a ponta antes de G2.7.

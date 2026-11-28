@@ -20,9 +20,30 @@ function readCookie(name: string): string | null {
   }
 }
 
-function createApiError(status: number, problem: ProblemDetails | null): ApiError {
+export function parseRetryAfterSeconds(value: string | null): number | null {
+  if (!value) return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number.parseInt(trimmed, 10)
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds : null
+  }
+
+  const dateMs = Date.parse(trimmed)
+  if (Number.isNaN(dateMs)) return null
+  const deltaMs = dateMs - Date.now()
+  return deltaMs <= 0 ? 0 : Math.ceil(deltaMs / 1000)
+}
+
+function createApiError(status: number, problem: ProblemDetails | null, headers: Headers | null): ApiError {
   const message = problem?.detail ?? problem?.title ?? `A API respondeu com HTTP ${status}.`
-  return Object.assign(new Error(message), { status, problem })
+  return Object.assign(new Error(message), {
+    status,
+    problem,
+    headers,
+    retryAfterSeconds: parseRetryAfterSeconds(headers?.get('Retry-After') ?? null),
+  })
 }
 
 const sessionExpiredListeners = new Set<() => void>()
@@ -113,7 +134,7 @@ export async function sendApiRequest(path: string, init: ApiRequestInit = {}): P
       }
     }
 
-    const apiError = createApiError(response.status, problem)
+    const apiError = createApiError(response.status, problem, response.headers)
     if (
       response.status === 401 &&
       problem?.code === 'UNAUTHORIZED' &&

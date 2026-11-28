@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Card, Input, Notice } from '../../components/ui'
 import { resendVerificationEmail, verifyEmail } from '../../services/api/auth'
+import { getRateLimitMessage } from '../../services/api/errors'
 import type { ApiError } from '../../types/api'
 
 function getVerifyError(error: unknown) {
@@ -110,7 +111,7 @@ export function VerifyEmailPage() {
     } catch (err) {
       const apiError = err as ApiError
       if (apiError?.status === 429) {
-        setResendError('Muitas solicitações. Aguarde antes de tentar novamente.')
+        setResendError(getRateLimitMessage(apiError, 'Muitas solicitações. Aguarde antes de tentar novamente.'))
       } else {
         setResendError(apiError?.problem?.detail ?? 'Não foi possível solicitar o reenvio.')
       }
