@@ -73,9 +73,16 @@ Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SET
 | `DB_USERNAME` | Sim | — | Usuário de runtime do banco. |
 | `DB_PASSWORD` | Sim | — | Senha de runtime do banco. |
 | `CORS_ALLOWED_ORIGINS` | Não | `http://localhost:5173` | Origens permitidas, separadas por vírgula. Apenas origens explícitas/canônicas; sem wildcard com credenciais. |
-| `EMAIL_PROVIDER` | Sim | — | `noop` (não envia; registra assunto) ou `resend` (API REST). Ausência impede inicialização. |
-| `EMAIL_FROM` | Com `resend` | vazio | Remetente transacional. Obrigatório com `resend`. |
+| `EMAIL_PROVIDER` | Sim | — | `noop` (não envia; registra assunto), `resend` (API REST HTTPS) ou `smtp` (SMTP/STARTTLS/SSL). Ausência impede inicialização. |
+| `EMAIL_FROM` | Com `resend` ou `smtp` | vazio | Remetente transacional. Obrigatório quando `EMAIL_PROVIDER=resend` ou `smtp`. |
 | `RESEND_API_KEY` | Com `resend` | — | Chave Resend; nunca versionar/logar. |
+| `SMTP_HOST` | Com `smtp` | — | Host SMTP (ex.: `smtp.gmail.com`). |
+| `SMTP_PORT` | Com `smtp` | — | Porta SMTP: `587` (STARTTLS) ou `465` (SSL implícito). |
+| `SMTP_USERNAME` | Com `smtp` | — | Usuário/conta SMTP. |
+| `SMTP_PASSWORD` | Com `smtp` | — | Senha SMTP; para Gmail, usar senha de aplicativo. Nunca versionar/logar. |
+| `SMTP_CONNECT_TIMEOUT_MS` | Não | `5000` | Timeout de conexão SMTP em ms. |
+| `SMTP_READ_TIMEOUT_MS` | Não | `10000` | Timeout de leitura SMTP em ms. |
+| `SMTP_WRITE_TIMEOUT_MS` | Não | `10000` | Timeout de escrita SMTP em ms. |
 | `APP_PUBLIC_URL` | Não | `http://localhost:5173` | Base para links de verificação/recuperação. |
 | `PORT` | Não | `8080` | Porta HTTP. |
 | `FLYWAY_ENABLED` | Não | `false` | Habilita Flyway na inicialização; use apenas com coordenação/autorização. |
@@ -84,7 +91,7 @@ Consulte [Configuração do banco de desenvolvimento](docs/database/DATABASE-SET
 | `SESSION_COOKIE_SECURE` | Não | `false` | Define cookie de sessão/CSRF como `Secure`. Em hospedagem HTTPS, definir `true`. |
 | `SESSION_COOKIE_SAME_SITE` | Não | `lax` | Valor `SameSite` para cookies de sessão/CSRF (`lax`, `strict`, `none`). Em same-origin via proxy, `lax` normalmente é adequado. |
 
-**Limitações operacionais:** com `EMAIL_PROVIDER=noop`, o fluxo por e-mail não pode ser concluído manualmente. Com `resend` usando `onboarding@resend.dev` (sem domínio verificado), a entrega real fica restrita ao destinatário autorizado pela conta Resend; envio a destinatários arbitrários exige domínio próprio verificado.
+**Limitações operacionais:** com `EMAIL_PROVIDER=noop`, o fluxo por e-mail não pode ser concluído manualmente. Com `resend` usando `onboarding@resend.dev` (sem domínio verificado), a entrega real fica restrita ao destinatário autorizado pela conta Resend; envio a destinatários arbitrários exige domínio próprio verificado. Com `smtp` (Gmail), use senha de aplicativo; o Render Free bloqueia saída SMTP nas portas 25/465/587, então SMTP requer plano/ambiente com saída SMTP liberada.
 
 ## Executar
 
@@ -228,7 +235,7 @@ Estado técnico de referência: `main` em `e77368205538ccdcc4cc566603c49849d03fa
 
 **Implementado (evidência em código/testes/PRs integradas):**
 
-- **Fundação:** Spring Boot 4.1.2/Java 21, validação, Problem Details, `X-Request-Id`, UUIDv7, Actuator, e-mail pós-commit (`noop`/`resend`).
+- **Fundação:** Spring Boot 4.1.2/Java 21, validação, Problem Details, `X-Request-Id`, UUIDv7, Actuator, e-mail pós-commit (`noop`/`resend`/`smtp`).
 - **Usuário/Auth:** cadastro, verificação, login/logout, `/auth/me`, recuperação/reenvio, aceite legal, sessão/CSRF/CORS, reautenticação sensível e endurecimento 2.8.6.
 - **Professor:** `GET/PATCH /professor`.
 - **Aluno:** cadastro, consulta/filtros, edição, reativação, inativação com prévia e efeitos transversais, histórico de aulas, exportação CSV e anonimização.
