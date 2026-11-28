@@ -117,7 +117,9 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 - Não há pendências específicas do escopo da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
 
-## 11. Validações realizadas (referência)
+## 11. Histórico de validação da entrega inicial
+
+Os dados abaixo documentam a validação da entrega original da Agenda na PR #22. São evidências históricas daquela versão e não representam a suíte, o SHA ou o estado atual da `main`.
 
 - SHA de referência: `bb074d6e9ee13a64d0d1e75d1cc71594dba2d79c` (PR #22, `feature/backend-agenda`).
 - Local (PostgreSQL 17.11/Testcontainers): `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` + `AgendaRollbackIntegrationTest` = **32 testes, 0 falhas, 0 erros, 0 ignorados**; suíte completa backend = **189 testes, 0 falhas, 0 erros, 0 ignorados**.
