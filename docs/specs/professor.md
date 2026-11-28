@@ -1,6 +1,6 @@
 # SPEC — Professor
 
-**Status:** primeira versão consolidada.  
+**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
 **Módulo:** `professor`  
 **Rastreabilidade:** RF04–RF08, RF32–RF34; RN31–RN34; A14.
 
@@ -27,7 +27,7 @@ Manter os dados cadastrais e de identificação do titular da conta. Conteúdo e
 
 ## 4. Modelo e persistência
 
-A14 v3.4:
+A14 v3.5:
 - `PROFESSOR`: `id_professor`, `id_usuario`, `nome`, `razao_social`, `cnpj`, `email_contato`, `telefone_contato`, `instagram_url`, timestamps.
 - `id_usuario` é FK única para `USUARIO`.
 - UUIDv7 gerado na aplicação.
@@ -75,6 +75,6 @@ Contrato detalhado em `docs/api/openapi.yaml`.
 - Campos opcionais podem ser limpos apenas quando permitidos.
 - Resposta não contém dados internos de usuário.
 
-## 10. Pendências
+## 10. Conferência da modelagem
 
-- Confirmar com a equipe se o cadastro inicial de professor mantém exatamente os campos e regras da A14; a primeira versão do contrato assume a criação coordenada junto ao cadastro de usuário.
+- Cadastro inicial conferido contra `RegisterRequest`, `CadastroProfessorUseCase`, `ProfessorService`, entidade `Professor` e A14 v3.5: nome (150), razão social (200), CNPJ (14), e-mail de contato (254) e telefone de contato (30) correspondem ao modelo. `instagram_url` é opcional, inicia nulo e é preenchido pelo fluxo de publicação da página; não há divergência identificada nesse ponto.

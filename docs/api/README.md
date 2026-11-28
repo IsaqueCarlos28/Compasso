@@ -169,7 +169,7 @@ Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+jso
 - A resposta pública `GET /publico/{slug}` compõe dados públicos do professor (`nome`, `razaoSocial`, `cnpj`, `emailContato`, `telefoneContato`, `instagramUrl`), dados editoriais do perfil (`apresentacao`, `whatsappNumero`, `whatsappMensagem`) e modalidades publicadas.
 - `GET /publico/perfil` fornece ao editor o snapshot persistido, incluindo os canais gerais armazenados em `PROFESSOR`; `GET /professor` fornece os dados de identificação do titular (nome, razão social e CNPJ) usados na prévia.
 - A operação de publicação atualiza atomicamente `PERFIL_PUBLICO`, `MODALIDADE_AULA` e os canais públicos em `PROFESSOR`, com coordenação de `application`. `PATCH /professor` não aceita alterações dos canais públicos, evitando contornar a prévia e aprovação.
-- Na A14 v3.4, modalidades usam `publicada` e `valor_atualizado_em`; a API apresenta `publicada` e `valorAtualizadoEm`. A data de atualização é controlada pelo backend.
+- Na A14 v3.5, modalidades usam `publicada` e `valor_atualizado_em`; a API apresenta `publicada` e `valorAtualizadoEm`. A data de atualização é controlada pelo backend.
 - Não existe `PATCH /publico/perfil` nem endpoint de salvamento provisório.
 - Se a publicação falhar, a transação é revertida e o conteúdo público anterior permanece disponível.
 

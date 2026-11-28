@@ -18,7 +18,7 @@ Este arquivo é a entrada principal para qualquer agente de IA que trabalhe nest
 | Backend / arquitetura | `.ai/ARCHITECTURE.md` e `docs/architecture/BACKEND-ARCHITECTURE.md` |
 | Endpoint, DTO, status HTTP, autenticação ou contrato | `docs/api/README.md` e `docs/api/openapi.yaml` |
 | Regra ou funcionalidade de módulo | `docs/specs/README.md` e SPEC específica em `docs/specs/`; confira RFs/RNs e decisões citadas no Notion |
-| Sequência e dependências de implementação | `docs/development/DEVELOPMENT-ORDER.md` |
+| Decisões arquiteturais | registros SDA no Notion e cópias versionadas em `docs/sdas/`, além de `docs/architecture/BACKEND-ARCHITECTURE.md` |
 | Setup, execução ou variáveis de ambiente | `docs/SETUP.md` e `backend/README.md`; para banco, também `backend/docs/database/DATABASE-SETUP.md` |
 | Migrations, schema ou persistência | `backend/docs/database/DATABASE-SETUP.md`, `backend/docs/database/INTEGRITY-RULES.md`, migrations vigentes e arquitetura |
 | Frontend | `frontend/AGENTS.md`, `frontend/README.md` e contrato OpenAPI quando houver integração HTTP |
@@ -32,7 +32,7 @@ Não leia indiscriminadamente todos os documentos em toda tarefa; siga a matriz 
 - O Notion é a fonte de verdade para requisitos, regras de negócio, escopo, UX e decisões funcionais.
 - O GitHub é a fonte de verdade para código, testes, contrato OpenAPI versionado e documentação técnica de implementação.
 - O contrato HTTP oficial está em `docs/api/openapi.yaml`; as SPECs descrevem comportamento e critérios de aceite.
-- Decisões relevantes incluem D-012 (MVP), D-013 (verificação de e-mail), D-014 (sessão HTTP no MVP) e SDA-001 a SDA-009. Consulte os registros originais no Notion; não trate decisões substituídas como vigentes.
+- Decisões relevantes incluem D-012 (MVP), D-013 (verificação de e-mail), D-014 (sessão HTTP no MVP) e SDA-001 a SDA-010. Consulte os registros originais no Notion e as cópias versionadas em `docs/sdas/`; não trate decisões substituídas como vigentes.
 - Não transforme sugestões em decisões aprovadas. Não confunda decisão arquitetural aprovada com funcionalidade implementada.
 - Ao implementar requisito, referencie os IDs e a decisão aplicável no PR.
 

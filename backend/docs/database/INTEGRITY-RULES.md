@@ -22,21 +22,22 @@ São configurações protegidas: periodicidade, valor, dia de vencimento, prazo 
 - Plano mensal: a cobrança não pode apontar para uma aula; período e vencimento devem corresponder ao ciclo individual ancorado no início original do plano.
 - Plano por aula: a cobrança precisa apontar para uma aula do mesmo aluno e professor; período e vencimento são calculados a partir da data local da aula em `America/Sao_Paulo`.
 - Uma cobrança paga é final. Apenas descrição e forma de pagamento podem ser alteradas.
-- Uma cobrança cancelada é totalmente imutável.
+- Uma cobrança cancelada é imutável para operações financeiras ordinárias. A única exceção é a anonimização RF40: a migration V7 permite limpar `descricao` (valor não nulo → `NULL`) sem alterar status, vínculos, valor, datas, forma de pagamento ou qualquer outro dado financeiro. Essa exceção controlada não reabre nem modifica a cobrança.
 - Uma cobrança pendente de aula pode acompanhar uma remarcação, mas a aula e a cobrança devem ser atualizadas na mesma transação.
 - Cancelar uma aula com cobrança pendente exige cancelar a cobrança na mesma transação.
 - Cobranças pagas não acompanham remarcações posteriores.
 
 O banco não cria, cancela ou remarca cobranças automaticamente. Essas operações continuam sendo responsabilidade da aplicação.
 
-## Triggers e garantias reais (V2)
+## Triggers e garantias reais (V2 e V7)
 
 - **`validar_e_proteger_pagamento`** (`trg_pagamento_validar_integridade`, `BEFORE INSERT OR UPDATE ON pagamento`, por linha): valida consistência da cobrança com plano/aula/aluno/professor, valor, periodicidade, período e vencimento. Bloqueia o plano com `SELECT ... FOR UPDATE`; para cobrança por aula, bloqueia a aula vinculada com `SELECT ... FOR UPDATE` e valida status/pertencimento da aula e coerência de datas. Em `UPDATE`, aplica regras de imutabilidade/transição (ex.: cobrança cancelada imutável; cobrança paga com campos financeiros protegidos; restrições de alteração conforme tipo de plano/status). **Garante** integridade estrutural e serialização no acesso a plano/aula durante operações em `pagamento`. **Depende da aplicação** para orquestrar casos de uso, decidir transições permitidas e, quando exigido por operações de Agenda, atualizar aula e cobrança na mesma transação.
+- **V7 — exceção de anonimização RF40:** substitui `validar_e_proteger_pagamento()` para permitir exclusivamente a limpeza de `descricao` em cobrança já cancelada, mantendo todos os demais campos protegidos. A alteração não libera transições de status, edição financeira ou reemissão.
 - **`verificar_integridade_aula_pagamento`** (`trg_aula_integridade_pagamento`, constraint trigger `AFTER UPDATE OF inicio_em, status ON aula`, `DEFERRABLE INITIALLY DEFERRED`, por linha): verifica no **commit** o estado final. Se a aula ficou `cancelada`, não pode existir cobrança `pendente` vinculada. Se a aula foi remarcada (não cancelada), cobranças `pendentes` de plano `por_aula` devem ter período/vencimento compatíveis com a data local da aula e o prazo do plano. **Garante** que inconsistências finais aula↔cobrança pendente não sejam confirmadas. **Depende da aplicação/Agenda** para realizar, na mesma transação, as atualizações necessárias (ex.: cancelar cobrança pendente ao cancelar aula; ajustar cobrança pendente ao remarcar).
 
 ## Ordem de bloqueios nas transações
 
-Para reduzir o risco de deadlocks, a aplicação deve seguir a mesma ordem ao trabalhar com uma cobrança:
+Para reduzir o risco de deadlocks, os fluxos que alteram conta/aluno e cobrança seguem a ordem global **Conta → Aluno → Plano → Aula → Cobrança**. Quando o fluxo não exige lock de conta/aluno, aplica-se a sequência financeira **Plano → Aula → Cobrança**. A aplicação deve seguir a ordem pertinente ao caso de uso:
 
 1. Bloquear o plano com `SELECT ... FOR UPDATE`.
 2. Se a cobrança estiver vinculada a uma aula, bloquear a aula com `SELECT ... FOR UPDATE`.
@@ -45,12 +46,12 @@ Para reduzir o risco de deadlocks, a aplicação deve seguir a mesma ordem ao tr
 
 ### Garantias envolvendo Aula por fluxo (estado atual)
 
-- **Geração de cobrança por aula (`INSERT` em `pagamento`):** a Agenda bloqueia a **Aula** (`AulaRepository`, `SELECT ... FOR UPDATE`), o Financeiro bloqueia o **Plano** e insere de forma atômica/idempotente (`ON CONFLICT DO NOTHING`). **Garantia:** consistência do vínculo e serialização no banco, com `validar_e_proteger_pagamento` validando/bloqueando regras definitivas na inserção. As triggers do PostgreSQL permanecem responsáveis por garantias adicionais de integridade.
+- **Geração de cobrança por aula (`INSERT` em `pagamento`):** a Agenda solicita primeiro o lock do **Plano** ao Financeiro (`bloquearPlanoAtivoDoAluno`), cria a aula e chama `gerarCobrancaPorAula`; o Financeiro confirma o lock do plano, bloqueia a **Aula** (`AulaRepository`, `SELECT ... FOR UPDATE`) e insere a cobrança de forma atômica/idempotente (`ON CONFLICT DO NOTHING`). A ordem efetiva é Plano → Aula → Cobrança. **Garantia:** consistência do vínculo e serialização no banco, com `validar_e_proteger_pagamento` validando/bloqueando regras definitivas na inserção. As triggers do PostgreSQL permanecem responsáveis por garantias adicionais de integridade.
 - **Baixa e cancelamento de cobrança vinculada a aula (`UPDATE` de status em `pagamento`):** o Financeiro adquire lock de **Plano**, lock de **Aula** quando aplicável e lock de **Cobrança**, revalidando estado/vínculo após os bloqueios. Ao persistir, `validar_e_proteger_pagamento` bloqueia a aula (`FOR UPDATE`) e revalida regras do vínculo financeiro; `verificar_integridade_aula_pagamento` impõe consistência final em alterações de aula (adiada ao commit). **Garantia:** validação/serialização no banco durante a atualização da cobrança; as triggers permanecem garantias definitivas para regras de vínculo e consistência final.
 - **Cobranças mensais (sem aula):** não há etapa de bloqueio de Aula; aplica-se a ordem Plano → Cobrança quando aplicável.
-- **Operações de Agenda (cancelamento/remarcação/edição de aula):** implementadas no módulo Agenda via `GeracaoCobrancaService`. A Agenda bloqueia a Aula e o Financeiro bloqueia Plano e Cobrança; a aula e a cobrança pendente são atualizadas na mesma transação. `verificar_integridade_aula_pagamento` impõe a consistência final no commit.
+- **Operações de Agenda (cancelamento/remarcação/edição de aula):** implementadas no módulo Agenda via `GeracaoCobrancaService`. Quando há cobrança relacionada, a Agenda solicita primeiro o lock do Plano ao Financeiro, depois bloqueia a Aula e por fim solicita ao Financeiro o lock/ajuste ou cancelamento da Cobrança. Aula e cobrança pendente são atualizadas na mesma transação. `verificar_integridade_aula_pagamento` impõe a consistência final no commit.
 
-**Integração implementada:** o módulo Agenda consome o Service público do Financeiro (`GeracaoCobrancaService`) para previsão, consulta, lock de plano, ajuste e cancelamento de cobrança pendente por aula. A ordem Plano → Aula → Cobrança é respeitada; o Financeiro não depende do módulo Agenda.
+**Integração implementada:** o módulo Agenda consome o Service público do Financeiro (`GeracaoCobrancaService`) para previsão, consulta, bloqueio de plano, ajuste e cancelamento de cobrança pendente por aula. Nos fluxos de escrita que envolvem cobrança, a Agenda bloqueia conta/aluno quando aplicável, solicita primeiro ao Financeiro o lock do plano, depois bloqueia a aula e por fim solicita o lock/alteração da cobrança. A ordem efetiva é Plano → Aula → Cobrança; a responsabilidade é dividida entre Agenda (estado da aula) e Financeiro (plano/cobrança), dentro da mesma transação. O Financeiro não depende do módulo Agenda.
 
 Na remarcação, o módulo Agenda atualiza a aula e a cobrança pendente na mesma transação. A trigger adiada `verificar_integridade_aula_pagamento` verifica a consistência no commit; se uma das atualizações faltar ou terminar com datas divergentes, toda a transação é revertida.
 

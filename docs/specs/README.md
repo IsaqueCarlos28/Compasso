@@ -4,10 +4,11 @@ As SPECs descrevem o comportamento que a implementação deve cumprir no MVP. El
 
 ## Fontes de verdade
 
-1. Notion: requisitos funcionais RF01–RF61, regras RN01–RN37, D-012 (MVP), D-013 (verificação de e-mail), D-014 (sessão HTTP) e modelo A14 vigente.
-2. `docs/architecture/BACKEND-ARCHITECTURE.md`: decisões técnicas de arquitetura.
-3. `docs/api/openapi.yaml`: contrato HTTP oficial.
-4. SPECs desta pasta: comportamento, responsabilidades, dependências, transações e critérios de aceite.
+1. **Notion:** fonte dos requisitos funcionais RF01–RF61, regras RN01–RN37, decisões de produto e modelo A14 vigente. Preservar o histórico e conferir o status atual das decisões.
+2. **SDAs:** decisões arquiteturais originais no Notion e cópias versionadas em `docs/sdas/`; conferir ambas quando houver divergência.
+3. **`docs/architecture/BACKEND-ARCHITECTURE.md`:** síntese técnica da arquitetura aprovada e das divergências conhecidas de implementação.
+4. **`docs/api/openapi.yaml`:** contrato HTTP oficial.
+5. **SPECs desta pasta:** comportamento, responsabilidades, dependências, transações e critérios de aceite por módulo.
 
 Se houver conflito, não escolher silenciosamente. Identificar a fonte, interromper a implementação afetada e resolver a decisão antes de alterar código ou contrato.
 
@@ -27,9 +28,10 @@ Se houver conflito, não escolher silenciosamente. Identificar a fonte, interrom
 1. Leia a arquitetura e a SPEC do módulo.
 2. Consulte RFs/RNs e decisões citadas na SPEC.
 3. Confira os endpoints e schemas correspondentes em `docs/api/openapi.yaml`.
-4. Implemente dentro dos limites de dependência do módulo.
-5. Atualize OpenAPI e SPEC na mesma PR se uma alteração aprovada mudar o contrato.
-6. Execute os testes e critérios de aceite previstos.
+4. Confira dependências e transações reais na arquitetura e no código; se houver divergência com uma SDA, não a trate como aprovada nem a corrija silenciosamente.
+5. Implemente dentro dos limites de dependência do módulo.
+6. Atualize OpenAPI e SPEC na mesma PR se uma alteração aprovada mudar o contrato.
+7. Execute os testes e critérios de aceite previstos.
 
 ## Status e liberdade técnica
 

@@ -36,9 +36,9 @@ Administrar o cadastro e o ciclo de vida dos alunos do professor, incluindo cons
 
 ## 4. Modelo e persistência
 
-A14 v3.4:
+A14 v3.5:
 - `ALUNO` pertence a `PROFESSOR` por FK composta (aluno + professor).
-- Dados do responsável são condicionais para menores.
+- Dados do responsável são condicionais para menores. `responsavelLegal.contato` representa exclusivamente telefone e aceita até 30 caracteres, conforme DTO e OpenAPI; o `VARCHAR(254)` da coluna é apenas capacidade física e não amplia o contrato.
 - Anonimização preserva registros financeiros/aulas necessários sem identificação, conforme retenção.
 - A estrutura exata de campos deve seguir A14 e migrations; não acrescentar CPF/RG ou credenciais.
 
@@ -100,5 +100,4 @@ A14 v3.4:
 
 ## 10. Pendências
 
-- Confirmar nomes, nulabilidade e limites finais dos campos do aluno diretamente na A14 e nas migrations ao implementar DTOs.
 - A revisão legal final permanece pendente antes do lançamento público.

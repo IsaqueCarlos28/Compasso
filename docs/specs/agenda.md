@@ -1,6 +1,6 @@
 # SPEC — Agenda
 
-**Status:** implementação de backend concluída (branch `feature/backend-agenda`).  
+**Status:** implementação do Backend integrada à `main`; branch `feature/backend-agenda` e seus resultados são histórico de implementação, não estado atual.  
 **Módulo:** `agenda`  
 **Rastreabilidade:** RF16–RF21, RF61; RN01–RN14; A14; D-012.
 
@@ -11,6 +11,7 @@
 - Recorrência semanal materializa aulas independentes. Limite técnico de segurança: **520 ocorrências por comando** (`10 anos` de semanas), aplicado para evitar séries ilimitadas por erro de entrada. Não é limite de produto.
 - Integração com Financeiro feita exclusivamente via `GeracaoCobrancaService` (previsão, consulta, lock de plano, ajuste e cancelamento de cobrança pendente por aula).
 - `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados conforme RN06/D-006; `CANCELADA` permanece definitiva e exclusiva do endpoint de cancelamento. Transições de status não alteram cobranças.
+- `AgendaService` também depende diretamente de `pagina_publica.service.ModalidadeAulaService` para validar a modalidade da aula. Essa dependência não aparece na matriz atual da SDA-001 e deve permanecer registrada como divergência arquitetural a avaliar.
 
 ## 1. Objetivo e responsabilidade
 
@@ -86,12 +87,12 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 ## 8. Transações e dependências
 
-- Agenda pode depender de professor, aluno e financeiro via Services públicos.
+- Agenda depende de professor, aluno, financeiro e `pagina_publica` por Services públicos. Em particular, `AgendaService` usa `ModalidadeAulaService` para validar modalidade; essa dependência Agenda → Página pública está presente no código, mas não está refletida na matriz da SDA-001 e requer avaliação arquitetural.
 - Agenda pode acionar financeiro; financeiro não chama agenda.
 - Criar série e respectivas cobranças por aula deve ser atômico quando uma falha inviabiliza o conjunto aprovado.
 - Remarcar e atualizar cobrança pendente são uma transação.
 - Cancelar aula e cobrança pendente correspondente são uma transação.
-- Locks em ordem: plano → aula → cobrança.
+- Locks financeiros em ordem: plano → aula → cobrança; os fluxos de criação/inativação podem adquirir locks de conta/aluno antes dessa sequência, conforme o caso de uso.
 - A trigger PostgreSQL é defesa adicional de integridade. Se ela rejeitar uma transição, traduzir para conflito de estado sem expor SQL/stack trace.
 
 ## 9. Testes e critérios de aceite
@@ -116,7 +117,9 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 - Não há pendências específicas do escopo da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
 
-## 11. Validações realizadas (referência)
+## 11. Histórico de validação da entrega inicial
+
+Os dados abaixo documentam a validação da entrega original da Agenda na PR #22. São evidências históricas daquela versão e não representam a suíte, o SHA ou o estado atual da `main`.
 
 - SHA de referência: `bb074d6e9ee13a64d0d1e75d1cc71594dba2d79c` (PR #22, `feature/backend-agenda`).
 - Local (PostgreSQL 17.11/Testcontainers): `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` + `AgendaRollbackIntegrationTest` = **32 testes, 0 falhas, 0 erros, 0 ignorados**; suíte completa backend = **189 testes, 0 falhas, 0 erros, 0 ignorados**.
