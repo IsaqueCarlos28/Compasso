@@ -118,21 +118,21 @@ Os encaminhamentos abaixo foram ajustados após a leitura dos arquivos e das ref
 | `backend/docs/database/INTEGRITY-RULES.md` | Manter na pasta de banco e atualizar contra migrations V1/V2/V5/V7, incluindo invariantes, triggers e locks. |
 | `backend/docs/database/DATABASE-SETUP.md` | Manter como guia do Supabase Dev; conferir estado histórico, roles, V1–V7 e instruções de aplicação controlada. |
 | `backend/docs/database/LOCAL-DATABASE.md` | Manter como alternativa local; corrigir a conferência pós-migration de V1/V2 para a cadeia completa V1–V7. |
-| `backend/docs/database/schema-reference.sql` | Snapshot está materialmente desatualizado e duplica Flyway. Localizar referências; recomendação preliminar é remover se nenhum uso operacional real exigir o arquivo, atualizando os links. Não usar para instalação. |
+| `backend/docs/database/schema-reference.sql` | Remover: snapshot A14 v3.3 divergente de V1–V7, sem referências ativas e sem função operacional necessária. Flyway é a única fonte de verdade; não criar outro snapshot substituto. |
 | `docs/specs/*.md` | Manter as seis SPECs por módulo; revisar conteúdo funcional/técnico, dependências, status, pendências e rastreabilidade. Não criar `shared.md` sem conteúdo transversal real. |
 | `docs/specs/SPEC-TEMPLATE.md` e README | Manter; explicitar no README a organização funcional/técnica já usada e atualizar fontes de referência, incluindo SDAs versionadas. |
 | SDA-001 a SDA-010 no Notion | Reproduzir em `docs/sdas/`, auditar estado de aplicação e manter cópias sincronizadas. |
 | `docs/development/IMPLEMENTATION-STATUS.md` | **Removido após migração.** Fatos duráveis foram distribuídos entre README, SPECs, arquitetura, CI-SETUP, DEPLOYMENT e Notion. |
 | `docs/development/DEVELOPMENT-ORDER.md` | **Removido após reconciliação.** A sequência histórica do MVP estava concluída; orientação operacional futura permanece em DEPLOYMENT-DOCKER-CD e nas SPECs/arquitetura. |
 | `docs/development/INFRASTRUCTURE-PLAN-AUDIT.md` | **Removido após consolidação.** Achados, evidências dos runs e limites foram incorporados a CI-SETUP, DEPLOYMENT-DOCKER-CD e Notion. |
-| `docs/development/FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` | Documento temporário extenso e desatualizado; ler integralmente, transferir contexto único e avaliar remoção separadamente. Não está automaticamente aprovado para exclusão. |
+| `docs/development/FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` | Remover: era exclusivamente um plano temporário. Requisitos e decisões úteis já estão nas SPECs, arquitetura, SDAs e runbooks; estados e evidências de execução não serão duplicados em retrospectiva. |
 | `docs/development/DEPLOYMENT-DOCKER-CD.md` | Manter como documentação compartilhada de infraestrutura; atualizar estado de PRs e separar preparação de deploy real. |
 | `docs/testing/E2E-AUDIT-*.md` | Preservar como evidência histórica; não tratar como status ativo nem apagar por serem antigos. |
 | `docs/architecture/README.md` | Incorporar orientação útil ao documento principal e remover o índice apenas se ficar redundante. |
 | `docs/security/SECURITY-CHECKLIST.md` | Manter como checklist compartilhado e conferir pressupostos/procedimentos atuais. |
 | `docs/development/TECH-STACK.md`, `CI-SETUP.md`, `DEFINITION-OF-DONE.md` | Manter como documentos gerais; atualizar fatos e links onde estiverem desatualizados. |
 
-A recomendação de remoção do snapshot SQL e a avaliação do plano temporário serão submetidas ao responsável antes de qualquer exclusão. As três exclusões autorizadas foram executadas após migração e conferência do conteúdo útil; o plano temporário da Fase 2 permanece sob avaliação separada.
+A remoção do snapshot SQL e do plano temporário da Fase 2 foi autorizada na revisão de 28/11/2026. O conteúdo normativo útil do plano foi conferido contra as fontes canônicas; não será criado documento histórico substituto. Flyway permanece como única fonte de verdade do schema.
 
 ## 5. Revisão do Notion
 
@@ -252,7 +252,7 @@ Este registro consolida observações confirmadas pela listagem dos diretórios,
 
 - Raiz: `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `backend/`, `docs/`, `frontend/`, `infrastructure/`, arquivos Compose e scripts.
 - `backend/`: README, Dockerfile, Maven Wrapper, configuração e código; `backend/docs/` contém atualmente apenas `database/`.
-- `backend/docs/database/`: `DATABASE-SETUP.md`, `LOCAL-DATABASE.md`, `INTEGRITY-RULES.md` e `schema-reference.sql`.
+- `backend/docs/database/`: `DATABASE-SETUP.md`, `LOCAL-DATABASE.md` e `INTEGRITY-RULES.md`.
 - `docs/`: `SETUP.md`, `api/`, `architecture/`, `development/`, `security/`, `specs/` e `testing/`.
 - `docs/architecture/`: `BACKEND-ARCHITECTURE.md` e README curto.
 - `docs/specs/`: README, `SPEC-TEMPLATE.md` e seis SPECs (`usuario`, `professor`, `aluno`, `agenda`, `financeiro`, `pagina-publica`). Não existe `shared.md`.
@@ -276,12 +276,12 @@ A árvore da seção 3 é conceitual e não deve ser aplicada literalmente sem a
 | README do Backend | Documento extenso (aprox. 24 KB), com setup, variáveis, execução, Compose, health, migrations e limitações de provedores de e-mail. | Separar entrada rápida de procedimentos detalhados; preservar alertas operacionais e de segurança. |
 | Setup local | `docs/SETUP.md` já cobre pré-requisitos, Windows, ambiente e execução do Backend. | Comparar com README e guias de banco antes de consolidar. |
 | Banco local | `LOCAL-DATABASE.md` ainda instrui conferir somente V1 e V2 em um trecho, embora a cadeia atual seja V1–V7. | Corrigir após conferir o procedimento completo. |
-| Snapshot SQL | Cabeçalho de `schema-reference.sql` identifica A14 v3.3 e menciona V1/V2 e posteriores; demais documentos indicam A14 v3.4 e V1–V7. | Comparar integralmente com migrations V1–V7 e referências de uso antes de atualizar ou remover. |
+| Snapshot SQL | O arquivo identifica A14 v3.3 e não incorpora V4–V7; `DATABASE-SETUP.md` já proíbe seu uso operacional e não há referências ativas. | Remover; não gerar snapshot substituto. Flyway e A14 são fontes próprias para evolução e modelo. |
 | Arquitetura | Revisão indicada em 25/11; ainda descreve adaptadores `noop` e `resend`, e contém referências antigas a Docker/Compose/CD pendentes. | Atualizar após conferência do código e dos PRs posteriores. |
 | Estado da implementação (inventário inicial) | Na fotografia inicial, `IMPLEMENTATION-STATUS.md` tinha referência de 27/11 no SHA da PR #65, anterior às PRs #67 e #69. | Achado tratado: fatos duráveis migrados e arquivo removido após conferência. |
 | Ordem de desenvolvimento (inventário inicial) | `DEVELOPMENT-ORDER.md` continha sequência histórica já concluída e apontava para o status datado. | Dependências futuras reconciliadas; arquivo removido após atualização das referências. |
 | Auditoria de infraestrutura | Registra achados originais e evidências posteriores, mas também limitações ainda abertas (proteções externas, hospedagem e integração funcional). | Transferir apenas pendências/evidências ainda necessárias; manter o documento de implantação como referência operacional. |
-| Plano temporário da Fase 2 | `FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` existe e é extenso (aprox. 63 KB), mas não constava no inventário inicial. | Incluir na análise de redundância e rastreabilidade; não excluir sem leitura e destino explícito. |
+| Plano temporário da Fase 2 | Documento de execução temporária, com status e instruções obsoletos. | Leitura integral concluída; conteúdo funcional/técnico útil conferido contra SPECs, arquitetura, SDAs e runbooks. Remover sem criar retrospectiva ou plano substituto. |
 | Infraestrutura compartilhada | `DEPLOYMENT-DOCKER-CD.md` descreve Docker/Compose/CD e validações full-stack; deploy hospedado não foi realizado. | Manter como documentação compartilhada, atualizar apenas com evidência e evitar duplicação no Backend. |
 | SPECs | As seis SPECs já têm estrutura funcional/técnica; `usuario.md` é significativamente maior e inclui RF44/D-016. | Auditar conteúdo, rastreabilidade, status e coerência; não padronizar volume artificialmente. |
 
@@ -317,7 +317,7 @@ A leitura do README raiz e do `AGENTS.md` revelou que a remoção dos documentos
 - `docs/development/DEFINITION-OF-DONE.md` contém critérios reutilizáveis e orientação específica para mudanças documentais; manter como documento geral.
 - `docs/security/SECURITY-CHECKLIST.md` é checklist geral de segurança, não documentação exclusiva do Backend; manter e revisar pressupostos.
 - As auditorias E2E de 25 e 26/11 são evidências históricas com cobertura, limitações e achados; preservar como histórico. A existência de testes posteriores não transforma os relatórios em status atual nem autoriza apagar a trilha de auditoria.
-- `docs/development/FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` tem escopo explicitamente temporário e contém detalhes de execução, decisões complementares e histórico de validações. Seu quadro ainda registra etapas e estados anteriores às entregas posteriores, inclusive trechos que apontam Fase 2.7 em análise e Partes 3/4 planejadas. Deve ser lido e reconciliado; sua eventual retirada não está aprovada nem será automática.
+- `docs/development/FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` foi lido integralmente. As regras de exportação RF44 e encerramento D-016, a distinção de visibilidade D-015, as regras de anonimização RF40 e os critérios de e-mail/arquitetura já estão nas SPECs e documentos técnicos canônicos. Os status antigos, passos de implementação, ordem individual e evidências repetidas não têm destino documental próprio. Remover o plano, sem criar retrospectiva.
 - A sobreposição entre `DEPLOYMENT-DOCKER-CD.md` e `INFRASTRUCTURE-PLAN-AUDIT.md` foi resolvida: achados e evidências únicas foram consolidados no plano operacional e em `CI-SETUP.md`, e o relatório redundante foi retirado.
 
 ### 9.7 Encerramento do inventário estrutural
@@ -356,8 +356,7 @@ A conferência abaixo utiliza código, testes, configuração, migrations, OpenA
 
 - A cadeia Flyway efetiva é V1–V7; os arquivos são a fonte de verdade.
 - `LOCAL-DATABASE.md` orienta conferir apenas V1 e V2 após a primeira execução. Isso está desatualizado e deve ser corrigido para conferir toda a cadeia V1–V7 e o histórico de migrations.
-- `schema-reference.sql` é materialmente divergente da cadeia atual: o snapshot identifica A14 v3.3, reproduz essencialmente o schema/funções V1/V2 e não incorpora a constraint CNPJ alfanumérico da V4, a unicidade mensal da V5, o backfill da V6 nem a substituição da função de integridade pela V7. Não usar como fonte de instalação nem declarar atualizado.
-- `DATABASE-SETUP.md` já identifica Flyway como fonte de verdade e enumera V1–V7; também chama `schema-reference.sql` de cópia de consulta. Antes de manter o snapshot, localizar todas as referências e decidir se ele tem utilidade real que justifique sincronização manual. A alternativa preferida para simplicidade é não manter uma segunda representação executável do schema se o setup local já usa Flyway.
+- `schema-reference.sql` era materialmente divergente da cadeia atual e não tinha referências ativas. O arquivo será removido; não será mantida uma segunda representação executável do schema. `DATABASE-SETUP.md` identifica Flyway como fonte de verdade e enumera V1–V7.
 - `INTEGRITY-RULES.md` contém informação técnica útil sobre triggers, locks e invariantes; deve ser atualizado contra V1/V2/V5/V7, não substituído por um resumo.
 
 ### 10.4 Estado da Etapa 2
@@ -452,8 +451,8 @@ A revisão técnica prosseguiu com conferência direta de arquivos Java, migrati
 - **SDA-005:** SMTP Gmail implementado, mas entrega real com credenciais não validada. `EmailsDeConta` ainda usa conteúdo mínimo em texto puro.
 - **SDA-007/SDA-010:** configuração final de cookies/CORS, topologia hospedada e deploy seguem dependentes de ambiente/decisão; não foram declarados concluídos.
 - **SPEC Professor/Aluno:** cadastro inicial de Professor foi conferido contra DTOs, Services, entidade e A14 v3.5; os limites coincidem, e Instagram começa nulo por ser opcional e atualizado no fluxo de publicação. Para Aluno, o responsável confirmou em 28/11 que `responsavel_contato` representa exclusivamente telefone, com limite funcional de 30 caracteres. A coluna `VARCHAR(254)` em A14/V1 é apenas capacidade física maior; DTO e OpenAPI continuam sendo o limite do contrato. Não é necessária alteração de A14, migration ou código.
-- **schema-reference.sql:** snapshot divergente do Flyway; referências e utilidade operacional ainda precisam ser verificadas antes de propor exclusão.
+- **schema-reference.sql:** remoção autorizada; snapshot divergente e sem utilidade operacional comprovada. Flyway permanece como fonte de verdade.
 - **backend/README.md:** foi simplificado para entrada rápida; validar links relativos e conferir que nenhum procedimento operacional exclusivo ficou sem destino.
-- **Documentos históricos:** `IMPLEMENTATION-STATUS.md`, `DEVELOPMENT-ORDER.md` e `INFRASTRUCTURE-PLAN-AUDIT.md` foram removidos após migração e conferência de referências (commits de remoção `cc4998d`, `2f48a7c` e `434d6f3`, respectivamente). `FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` permanece sob avaliação separada; não foi feita revisão integral nesta rodada e sua remoção não está autorizada.
+- **Planos e relatórios temporários:** `IMPLEMENTATION-STATUS.md`, `DEVELOPMENT-ORDER.md` e `INFRASTRUCTURE-PLAN-AUDIT.md` foram removidos após migração e conferência (commits `cc4998d`, `2f48a7c` e `434d6f3`). `FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` também será removido após conferência integral; não haverá arquivo histórico substituto. Relatórios E2E mantidos continuam sendo evidências de QA com utilidade própria, não planos temporários.
 
 **Limite da rodada:** nenhuma implementação, migration, configuração operacional ou banco foi alterado. Nenhuma exclusão de arquivo foi executada. Ainda não foi criado PR nem solicitada integração à main.
