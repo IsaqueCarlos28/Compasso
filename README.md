@@ -61,6 +61,7 @@ Não aplicar migrations no banco compartilhado sem revisão e autorização expl
 
 - [Stack tecnológica](docs/development/TECH-STACK.md)
 - [Arquitetura do Backend](docs/architecture/BACKEND-ARCHITECTURE.md)
+- [Decisões arquiteturais (SDAs)](docs/sdas/README.md)
 - [Especificações dos módulos](docs/specs/README.md)
 - [Contrato OpenAPI](docs/api/openapi.yaml)
 - [Segurança](docs/security/SECURITY-CHECKLIST.md)
