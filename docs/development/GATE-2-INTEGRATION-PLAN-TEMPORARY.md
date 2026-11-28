@@ -939,13 +939,13 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 
 ##### Testes executados e resultados reais
 
-Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modules` na worktree):
+Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modules` na worktree; `node_modules` já presente nas reexecuções de follow-up).
 
 - `npx vitest run tests/financeiro-api.test.ts tests/financeiro-b4.test.tsx` — **2 arquivos, 26 testes passaram**. Exit 0.
 - `npm run typecheck` — **exit 0**.
 - `npm run lint` — **exit 0**, 0 erros, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
-- `npm run build` — build concluído (`✓ built in 631ms`); warning preexistente de chunk >500kB. Wrapper PowerShell retornou exit code 1 por `NativeCommandError` em stderr do reporter Vite, não por falha de build.
-- `npm run test:run` — **31 arquivos, 272 testes passaram**. Resumo Vitest verde; wrapper PowerShell retornou exit code 1 por `NativeCommandError` em stderr do jsdom (`Not implemented: navigation to another Document`), não por falha de teste.
+- `npm run build` — **exit code real 0** (capturado via `cmd /c ... > arquivo 2>&1` + `$LASTEXITCODE`). Resumo: `✓ built in 717ms`; artefato `frontend/dist/index.html` presente. Warning preexistente de chunk >500kB no reporter Vite (stderr), sem falha de build. A execução anterior com exit 1 foi causada por encapsulamento `NativeCommandError` do PowerShell ao redirecionar stderr para pipeline, não por falha do build.
+- `npm run test:run` — **exit code real 0** (captura via `cmd /c`). **31 arquivos de teste passaram, 272 testes passaram, 0 falhas, 0 ignorados/pendentes reportados pelo Vitest**. Mensagem `Not implemented: navigation to another Document` (jsdom) observada no output, mas não causou falha de teste nem exit code != 0; classificada como aviso conhecido de ambiente/jsdom, não como aprovação indevida.
 
 ##### Limitações e pendências
 
@@ -957,8 +957,15 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 
 - Homologação integrada real: login/sessão/CSRF/cookies, listagem/resumo/baixa/cancelamento/exportação CSV contra backend real, validação de `Content-Disposition`/download em navegador, 401/403/429/Retry-After, isolamento por professor, e smoke com Supabase existente sem mutações indevidas.
 
+##### Follow-up de revisão (estado remoto e validação)
+
+- **Git verificado:** worktree `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`, branch `feat/gate-2-g2-3-finance`, upstream `origin/feat/gate-2-g2-3-finance`, `git status -sb` limpo antes da atualização documental.
+- **Publicação:** `git fetch origin`; `HEAD` local = `d7af964db5752fff939d5a9ccc81d905ec4ff115`; `origin/feat/gate-2-g2-3-finance` = `d7af964db5752fff939d5a9ccc81d905ec4ff115`. Commits `5206fe72...` e `d7af964d...` presentes no remoto. **Classificação: Publicado e sincronizado**.
+- **Correção documental:** o registro anterior indicava "Sem push" na confirmação de limites; isso foi corrigido para refletir o estado real após autorização posterior de publicação. Não houve novo push neste follow-up.
+- **Revalidação build/test:run:** exit codes reais 0 confirmados por captura controlada; artefato de build confirmado; jsdom warning não interferiu no resultado.
+
 ##### Confirmação de limites
 
 - Nenhum dado do Supabase foi alterado. Nenhuma baixa/cancelamento/exportação real foi executada.
 - Nenhuma regra financeira, backend, migration, CORS/segurança, Docker/deploy foi alterada.
-- Sem merge, sem PR, sem push.
+- Branch já publicada e sincronizada com `origin/feat/gate-2-g2-3-finance` por autorização anterior; **nenhum novo push** realizado neste follow-up. Sem merge, sem PR.
