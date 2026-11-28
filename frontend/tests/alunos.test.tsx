@@ -227,6 +227,35 @@ describe('B1 Alunos', () => {
     })
   })
 
+  it('UI-B-03: mantém dados anteriores e sinaliza desatualização após falha em atualização posterior', async () => {
+    const user = userEvent.setup()
+    mockApiRequest.mockResolvedValueOnce(pageResponse)
+    renderAlunosPage()
+
+    expect(await screen.findByText('Ana Souza')).toBeInTheDocument()
+
+    mockApiRequest.mockRejectedValueOnce(new Error('falha atualização'))
+    await user.clear(screen.getByLabelText('Buscar por nome'))
+    await user.type(screen.getByLabelText('Buscar por nome'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    expect(await screen.findByText('Não foi possível atualizar a lista de alunos')).toBeInTheDocument()
+    expect(screen.getByText(/Os dados exibidos podem estar desatualizados./)).toBeInTheDocument()
+    expect(screen.getByText('Ana Souza')).toBeInTheDocument()
+
+    mockApiRequest.mockResolvedValueOnce({
+      ...pageResponse,
+      content: [{ ...alunoAtivo, nome: 'Ana Atualizada' }],
+    })
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(await screen.findByText('Ana Atualizada')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByText('Não foi possível atualizar a lista de alunos')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Os dados exibidos podem estar desatualizados./)).not.toBeInTheDocument()
+    })
+  })
+
   it('não vaza dados do aluno anterior ao trocar de :alunoId na mesma rota', async () => {
     const user = userEvent.setup()
 

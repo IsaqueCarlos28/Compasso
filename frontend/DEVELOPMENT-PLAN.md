@@ -610,3 +610,61 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 - **Gate 1 (frontend com mocks/fixtures):** NÃO aprovado. Aguarda revisão final/aprovação explícita. CI Frontend/Infra aprovadas no SHA funcional `96af1cd`; commit documental `2d0b005` sem evidência de CI própria.
 - **Gate 2 (integração real Backend):** NÃO iniciado/pendente. Sessão, CSRF, CORS, HTTPS e isolamento por professor ainda precisam de validação integrada.
 - **P28:** implementada no frontend, integrada ao contrato agregado, testada com mocks/fixtures fiéis ao OpenAPI. P28-01/P28-02 corrigidos. Sem validação contra Backend real.
+
+## 16. Consolidação UI/UX — Frentes A/B/C (28/11/2026)
+
+> **Contexto:** Etapa de consolidação/correção UI/UX em worktree dedicada `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-frontend-ui-ux-consolidation`, branch `fix/frontend-ui-ux-consolidation`, base `923711eaa09875ca921b73dde6713667a8994412` (= `origin/main` em 28/11/2026). Frontend apenas; sem Backend real; sem alteração de contrato/API; sem commit/PR/merge. Registros autoritativos anteriores preservados: R2 Frente A `compasso-bootstrap-frontend-ui-homologation-r2/frontend/DEVELOPMENT-PLAN.md` seção 16; Frente B `compasso-bootstrap-frontend-ui-homologation-frente-b/frontend/DEVELOPMENT-PLAN.md` seção 17; Frente C `compasso-bootstrap-frontend-ui-homologation-frente-c/frontend/DEVELOPMENT-PLAN.md` seção 16.
+
+### 16.1 Consolidação e classificação dos achados
+
+| ID | Frente/área | Classificação final | Evidência base | Comportamento atual (nesta etapa) | Ação | Status |
+|---|---|---|---|---|---|---|
+| UI-R2-01 | A — Responsividade | Limitação de homologação/cobertura (parcialmente resolvida anteriormente) | R2: sem overflow horizontal em 3 viewports por complemento terminal; sem inspeção visual humana completa. | Sem nova evidência de defeito; revisão visual direcionada nesta etapa cobriu rotas principais por inspeção de código e smoke visual limitado (ver 16.4). | Nenhuma correção de produto. Manter ressalva de inspeção visual completa. | Aberto (ressalva) |
+| UI-R2-02 | A — Ambiente dev `/api/v1/auth/me` Vite fallback | Observação ambiental, sem correção necessária | R2: Vite SPA fallback pode retornar HTML 200 sem backend/proxy. | Não reproduzido como defeito de produto com backend real; fora do escopo de correção UI. | Nenhuma. | Aberto (ambiental) |
+| UI-R2-03 | A — Ciclo de vida aluno | Item já resolvido | R2 complementar: inativar/reativar/exportar/anonimizar exercitados com mock. | Sem evidência nova de regressão. | Nenhuma. | Resolvido (R2) |
+| UI-R2-04 | A — Estados de erro | Item já resolvido | R2 complementar: 7 cenários com erro simulado, preservação/retry/sem sucesso falso. | Sem evidência nova de regressão. | Nenhuma. | Resolvido (R2) |
+| UI-B-01 | B — Responsividade | Limitação de homologação/cobertura | Frente B: sem overflow horizontal por complemento terminal; sem inspeção visual/interativa MCP completa. | Sem nova evidência de defeito. | Nenhuma correção de produto. | Aberto (ressalva) |
+| UI-B-02 | B — Cobertura parcial | Limitação de homologação/cobertura | Frente B: cenários críticos cobertos; remanescentes listados (erros ciclo de vida, erro resumo financeiro, paginação real, cobranças aluno vazio/erro etc.). | Cobertura não expandida exaustivamente nesta etapa; foco em defeitos confirmados/UI-B-03. | Nenhuma. | Aberto (cobertura parcial) |
+| UI-B-03 | B — `/app/alunos` stale após falha de atualização | Defeito confirmado de UI/UX | Frente B: após falha na atualização, tabela stale permanecia sem indicação de desatualização; retry funcionava. | Corrigido. | Exibir aviso explícito de dados potencialmente desatualizados quando `error && data`, preservando dados e retry. | Resolvido nesta etapa |
+| UI-C-01 | C — Remarcação | Item já resolvido | Complementação C: POST remarcação, sucesso, agenda atualizada, cancelar sem salvar OK. | Sem evidência nova. | Nenhuma. | Resolvido (C complementação) |
+| UI-C-02 | C — Guards | Item já resolvido (ressalva de método) | Complementação C: sem auth → /login; aceite legal pendente → /app/aceite-legal. | Sem evidência nova. | Nenhuma. | Resolvido com ressalva de método |
+| UI-C-03 | C — Responsividade | Limitação de homologação/cobertura | Frente C: sem overflow horizontal por complemento terminal; sem inspeção visual completa. | Sem nova evidência de defeito. | Nenhuma. | Aberto (ressalva) |
+| UI-C-04 | C — Edição/falha PATCH | Item já resolvido | Complementação C: salvar/cancelar/falha PATCH confirmados. | Sem evidência nova. | Nenhuma. | Resolvido (C complementação) |
+
+### 16.2 Correções realizadas
+
+#### UI-B-03 — Indicação de dados potencialmente desatualizados (Alunos)
+
+- **Arquivos:** `frontend/src/features/alunos/pages/AlunosPage.tsx`, `frontend/tests/alunos.test.tsx`.
+- **Comportamento anterior:** em falha de carregamento/atualização com `error`, a página exibia “Erro ao carregar alunos” e botão “Tentar novamente”, mas mantinha a tabela de resultados anterior visível sem indicar que poderia estar desatualizada.
+- **Comportamento novo:** diferencia dois estados: (1) `error && !data`: erro inicial, sem dados anteriores, mantém título/mensagem de carregamento inicial; (2) `error && data`: falha em atualização com dados anteriores preservados, exibe “Não foi possível atualizar a lista de alunos” e mensagem incluindo “Os dados exibidos podem estar desatualizados.”, mantém tabela/resultados e botão “Tentar novamente”. Após retry bem-sucedido, erro/staleness some e dados atualizados aparecem. Padrão alinhado ao Financeiro (`resumoError && resumo`).
+- **Validação:** teste `UI-B-03` em `alunos.test.tsx` cobre carregamento inicial, falha em atualização posterior, preservação de resultados, indicação de desatualização, retry e remoção da indicação após recuperação.
+- **Consistência aplicada:** `FinanceiroPage.tsx` recebeu ajuste equivalente para exibir "Os dados exibidos podem estar desatualizados." como texto explícito (não apenas fallback) quando `resumoError && resumo`, mantendo consistência com o padrão de staleness.
+
+### 16.3 Revisão visual direcionada
+
+- **Método:** inspeção de código dos componentes/telas afetadas + smoke responsivo por Playwright terminal (complemento, não MCP) com mock local em `vite preview` (porta 4177). Ausência de overflow horizontal **não** usada como aprovação visual completa.
+- **Viewports alvo:** 1440x900, 768x1024, 390x844.
+- **Rotas smoke (autenticado por mock):** `/app`, `/app/alunos`, `/app/financeiro`, `/agenda`, `/app/perfil`, `/app/pagina-publica`, `/app/conta`. Resultado: `hScroll=false` em todos os viewports/rotas testados.
+- **Limitação:** `/login` redirecionou para `/app` no smoke porque o mock retornou usuário autenticado; telas públicas/auth deslogadas não foram inspecionadas visualmente neste smoke. Não houve inspeção visual humana completa, nem verificação interativa de modais/painéis/tabelas em todos os estados. UI-R2-01, UI-B-01, UI-C-03 permanecem abertos como ressalvas de inspeção visual.
+
+### 16.4 Validações executadas
+
+| Comando | Resultado | Observações |
+|---|---|---|
+| `npm run typecheck` | PASS | Sem erros TS. |
+| `npm run lint` | PASS com warnings | 0 erros, 2 warnings preexistentes: `LessonCreatePanel.tsx` react-hooks/exhaustive-deps; `ProfilePage.tsx` react-hooks/exhaustive-deps. Não introduzidos por esta etapa. |
+| `npx vitest run tests/alunos.test.tsx` | PASS | 1 arquivo, 23 testes aprovados (inclui UI-B-03). |
+| `npx vitest run tests/alunos-b2.test.tsx tests/alunos-b3.test.tsx tests/alunos-api.test.ts` | PASS | 3 arquivos, 26 testes aprovados. |
+| `npx vitest run tests/financeiro-api.test.ts tests/financeiro-b4.test.tsx` | PASS | 2 arquivos, 26 testes aprovados. |
+| `npm run test:run` | PASS | 27 arquivos, 205 testes aprovados, 0 falhos. Warning jsdom environment performance informado pelo Vitest. |
+| `npm run build` | PASS | Build ok; warning preexistente de chunk > 500kB e timings Rolldown. |
+| `npx playwright test e2e/alunos.spec.ts e2e/financeiro.spec.ts --reporter=list` | PASS | 4 testes aprovados (alunos 1, financeiro 3). |
+
+### 16.5 Limitações mantidas / pendências
+
+- UI-R2-01, UI-B-01, UI-C-03: ressalvas de inspeção visual/responsividade interativa completa.
+- UI-R2-02: observação ambiental dev (Vite SPA fallback para `/api/v1/*` sem backend).
+- UI-B-02: cobertura parcial remanescente.
+- Smoke visual não cobriu telas auth deslogadas (redirecionamento pelo mock) nem todos os estados interativos/modais.
+- Gate 2 / integração real com Backend: **não realizada**; esta etapa usou apenas dados fictícios/simulações locais.
