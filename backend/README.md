@@ -11,7 +11,7 @@ API REST em Java 21 e Spring Boot 4.1.2, organizada como monólito modular.
 - [Arquitetura](../docs/architecture/BACKEND-ARCHITECTURE.md): módulos, dependências, transações, segurança e infraestrutura.
 - [SPECs dos módulos](../docs/specs/README.md): comportamento funcional e detalhes técnicos por módulo.
 - [Contrato OpenAPI](../docs/api/openapi.yaml): contrato HTTP oficial.
-- [Docker, Compose, CD e hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md): procedimento e estado da infraestrutura.
+- [Runbook de Docker, Compose e hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md): procedimentos de execução conteinerizada e preparação de hospedagem.
 
 ## Comandos essenciais
 
