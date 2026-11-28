@@ -38,7 +38,7 @@ Administrar o cadastro e o ciclo de vida dos alunos do professor, incluindo cons
 
 A14 v3.5:
 - `ALUNO` pertence a `PROFESSOR` por FK composta (aluno + professor).
-- Dados do responsável são condicionais para menores.
+- Dados do responsável são condicionais para menores. `responsavelLegal.contato` representa exclusivamente telefone e aceita até 30 caracteres, conforme DTO e OpenAPI; o `VARCHAR(254)` da coluna é apenas capacidade física e não amplia o contrato.
 - Anonimização preserva registros financeiros/aulas necessários sem identificação, conforme retenção.
 - A estrutura exata de campos deve seguir A14 e migrations; não acrescentar CPF/RG ou credenciais.
 
@@ -100,5 +100,4 @@ A14 v3.5:
 
 ## 10. Pendências
 
-- **Contato do responsável legal:** o campo representa exclusivamente telefone, com limite funcional de 30 caracteres, conforme `ResponsavelLegalRequest.contato` e OpenAPI. A coluna `ALUNO.responsavel_contato VARCHAR(254)` mantém capacidade física maior no banco, mas isso não amplia o contrato nem autoriza armazenar e-mail ou outros tipos de contato. A diferença entre capacidade da coluna e limite de entrada é intencional; não exige alteração da A14 ou da migration V1.
 - A revisão legal final permanece pendente antes do lançamento público.
