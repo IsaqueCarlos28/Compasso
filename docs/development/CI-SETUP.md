@@ -19,7 +19,7 @@
 ## Evidências de execução
 
 - **PR #65 / Infraestrutura (27/11/2026):** no SHA de PR `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`, [Infra CI run 46030893420](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893420), [Backend CI run 46030893240](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893240) e [Frontend CI run 46030893167](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893167) concluíram com sucesso. A Infra CI validou actionlint, builds Docker Backend/Frontend sem push e Compose base/full-stack.
-- **PR #65 após merge:** Backend CD publicou a imagem Backend por digest, registrada nesta documentação e no plano de infraestrutura. Isso comprova a execução inicial do fluxo, não monitoramento contínuo nem deploy hospedado.
+- **PR #65 após merge:** Backend CD publicou a imagem Backend por digest. O digest e a tag do artefato daquela execução permanecem no resumo do GitHub Actions; não são repetidos aqui para evitar confundir uma versão histórica com a versão atual. Isso comprova a execução inicial do fluxo, não monitoramento contínuo nem deploy hospedado.
 - **PR #69 (28/11/2026):** Backend CI reportou 527 testes Backend aprovados após a integração do adaptador SMTP. A aprovação da suíte não comprova entrega real de e-mail pelo Gmail.
 - Os testes e runs acima são evidências datadas dos SHAs indicados; não substituem a execução da CI para commits posteriores.
 
