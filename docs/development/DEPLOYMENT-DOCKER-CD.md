@@ -48,7 +48,7 @@ A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64
 | Preparação Backend para Render | Integrada | PR #64 / commit-base desta auditoria; propriedades configuráveis de cookies `Secure`/ `SameSite`, forwarded headers, graceful shutdown e testes HTTP reais de cookies. Isso não configura um serviço Render. |
 | Frontend CI | Implementada | `.github/workflows/frontend-ci.yml` executa npm ci, typecheck, lint, Vitest, build e Playwright E2E. |
 | Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
-| Integração Vercel → Render | Decisão ainda não consolidada em artefato verificável | O caminho `docs/development/VERCEL-RENDER-INTEGRATION.md` citado inicialmente não foi localizado na branch auditada; não há `vercel.json`, projeto Vercel ou rewrite implementado. A estratégia de proxy precisa ser especificada e testada antes de ser tratada como documentada. |
+| Integração Vercel → Render | Planejada, não implementada | Não há `vercel.json`, projeto Vercel ou rewrite implementado. Os requisitos de proxy same-origin, cookies, CSRF e validações futuras estão consolidados na Fase 5 deste documento; não tratar a topologia como aprovada operacionalmente. |
 | Docker Frontend | Integrado à `main` (PR #65); validado tecnicamente | `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e `/healthz`. Build, container, rotas/assets/headers/usuário não-root validados; Trivy 0.69.3: 0 HIGH/CRITICAL/MEDIUM/LOW após upgrade de `libxml2`, `libexpat`, `zlib` (validação 27/11/2026). Sem publicação GHCR, sem deploy hospedado. |
 | Compose full-stack | Integrado à `main` (PR #65); validado localmente | `compose.yaml` preserva backend-only; `compose.fullstack.yaml` adiciona override full-stack com frontend perfil `fullstack`, proxy `/api/*`, rede padrão do Compose (DNS), healthchecks e `FLYWAY_ENABLED=false`; backend sem porta host no full-stack, sem `internal: true`. Validações locais 27/11/2026: backend-only, full-stack, proxy, 502 sem SPA quando backend indisponível, query string/POST+CSRF encaminhados. Validação manual complementar 27/11/2026: Backend GHCR por digest + Frontend local + Supabase de desenvolvimento, readiness `UP` e `/healthz` `ok`; integração funcional Frontend–Backend/chamadas reais `/api/`/operações de negócio no Supabase não testadas. Sem deploy/publicação. |
 | CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
@@ -333,8 +333,17 @@ Preparar:
 - Rewrite/proxy futuro de `/api/:path*` para o serviço Render, preservando métodos, query, body, cookies, `Set-Cookie`, `X-XSRF-TOKEN`, status e headers relevantes. Validar também o tratamento de `Origin`, `Host`, `X-Forwarded-*`, `Content-Disposition` (downloads CSV) e o comportamento de cookies host-only; não definir `Domain` de cookie entre domínios de provedores diferentes.
 - Preferir proxy same-origin para a sessão stateful do MVP. Uma chamada direta do browser entre domínios Vercel/Render exige revisão específica de `SameSite`, CORS com credenciais e restrições de cookies cross-site; não tratar como equivalente ao proxy.
 - Sem cache indevido de respostas autenticadas/API.
-- Headers de segurança e CSP em modo Report-Only inicialmente, após inventário real de recursos; não aplicar política bloqueante sem teste.
+- Headers de segurança e CSP em modo Report-Only inicialmente, após inventário real de recursos; não aplicar política bloqueante sem teste. Para a primeira configuração Vercel, avaliar `Referrer-Policy: strict-origin-when-cross-origin` e `Permissions-Policy: camera=(), microphone=(), geolocation=()`. Construir a CSP considerando o script inline de bootstrap do tema e Google Fonts (`fonts.googleapis.com`/`fonts.gstatic.com`).
+- HSTS somente depois de confirmar HTTPS ponta a ponta; começar com `max-age=300`, sem `includeSubDomains` e sem `preload`.
 - Não comprar domínio próprio para o MVP; usar origens fornecidas pelos provedores inicialmente.
+
+**Validações obrigatórias antes de considerar a integração funcional:**
+- Login, logout, sessão expirada e requisições autenticadas com cookies preservados pelo proxy.
+- CSRF em POST/PATCH/DELETE, com cookie `XSRF-TOKEN` e header `X-XSRF-TOKEN`.
+- Downloads CSV e preservação de `Content-Disposition`/headers de resposta.
+- Problem Details, `X-Request-Id` e respostas 401/403/404/5xx atravessando o proxy.
+- Confirmar que o frontend implantado não faz chamadas absolutas diretas ao Render, que o tráfego usa HTTPS e que não há mixed content.
+- Confirmar forwarded headers, `request.isSecure()`, cookies `Secure`/`SameSite` e ausência de cache indevido em respostas autenticadas/API.
 
 #### Supabase
 
