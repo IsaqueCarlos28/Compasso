@@ -31,7 +31,7 @@ export function VerifyEmailPage() {
   const [resendMessage, setResendMessage] = useState<string | null>(null)
   const [resendError, setResendError] = useState<string | null>(null)
 
-  const autoSubmitted = useRef(false)
+  const autoVerifyOperation = useRef<{ token: string; promise: Promise<void> } | null>(null)
 
   async function submitVerification(value: string) {
     const cleanToken = value.trim()
@@ -49,27 +49,35 @@ export function VerifyEmailPage() {
   }
 
   useEffect(() => {
-    if (!tokenFromUrl || autoSubmitted.current) return
-    autoSubmitted.current = true
-    let cancelled = false
+    if (!tokenFromUrl) return
 
-    async function run() {
-      setVerifying(true)
-      setVerifyError(null)
-      try {
-        await verifyEmail(tokenFromUrl)
-        if (!cancelled) setVerified(true)
-      } catch (err) {
-        if (!cancelled) setVerifyError(getVerifyError(err))
-      } finally {
-        if (!cancelled) setVerifying(false)
-      }
+    let active = true
+    const currentOperation = autoVerifyOperation.current
+    const promise =
+      currentOperation?.token === tokenFromUrl
+        ? currentOperation.promise
+        : verifyEmail(tokenFromUrl)
+
+    if (currentOperation?.token !== tokenFromUrl) {
+      autoVerifyOperation.current = { token: tokenFromUrl, promise }
     }
 
-    void run()
+    setVerifying(true)
+    setVerifyError(null)
+
+    void promise.then(
+      () => {
+        if (active) setVerified(true)
+      },
+      (err) => {
+        if (active) setVerifyError(getVerifyError(err))
+      },
+    ).finally(() => {
+      if (active) setVerifying(false)
+    })
+
     return () => {
-      cancelled = true
-      autoSubmitted.current = false
+      active = false
     }
   }, [tokenFromUrl])
 

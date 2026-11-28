@@ -268,74 +268,203 @@ describe('UI-R1-04: VerifyEmail sob React.StrictMode', () => {
     )
   }
 
-  it('conclui verificação automática com token em StrictMode sem ficar preso', async () => {
-    let resolveVerify: (() => void) | null = null
-    mockFetch((url) => {
+  function createDeferredResponse() {
+    let resolve!: (response: Response) => void
+    let reject!: (error: unknown) => void
+    const promise = new Promise<Response>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  function mockVerifyEmailCalls() {
+    const calls: Array<{ url: string; deferred: ReturnType<typeof createDeferredResponse> }> = []
+    const fetchMock = mockFetch((url) => {
       if (url.includes('/auth/verify-email')) {
-        return new Promise<Response>((resolve) => {
-          resolveVerify = () => resolve(new Response(null, { status: 204 }))
-        })
+        const deferred = createDeferredResponse()
+        calls.push({ url, deferred })
+        return deferred.promise
       }
       return new Response(null, { status: 404 })
     })
+    return { calls, fetchMock }
+  }
+
+  it('sucesso sem duplicação: uma única requisição sob StrictMode', async () => {
+    const { calls } = mockVerifyEmailCalls()
 
     renderVerifyEmailUnderStrictMode('/verificar-email?token=abc123')
+
     expect(await screen.findByText(/validando o link de verificação/i)).toBeInTheDocument()
     await waitFor(() => {
-      expect(resolveVerify).not.toBeNull()
+      expect(calls).toHaveLength(1)
     })
-    resolveVerify!()
+    expect(calls).toHaveLength(1)
+
+    calls[0]!.deferred.resolve(new Response(null, { status: 204 }))
+
     expect(await screen.findByText(/e-mail confirmado/i)).toBeInTheDocument()
     expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(calls).toHaveLength(1)
+    })
+    expect(calls).toHaveLength(1)
   })
 
-  it('mostra falha em StrictMode sem ficar preso em "Validando..."', async () => {
-    let rejectVerify: (() => void) | null = null
-    mockFetch((url) => {
-      if (url.includes('/auth/verify-email')) {
-        return new Promise<Response>((_, reject) => {
-          rejectVerify = () => reject(new Error('network'))
-        })
-      }
-      return new Response(null, { status: 404 })
-    })
+  it('falha sem duplicação: uma única requisição sob StrictMode e reenvio disponível', async () => {
+    const { calls } = mockVerifyEmailCalls()
 
     renderVerifyEmailUnderStrictMode('/verificar-email?token=invalido')
+
     expect(await screen.findByText(/validando o link de verificação/i)).toBeInTheDocument()
     await waitFor(() => {
-      expect(rejectVerify).not.toBeNull()
+      expect(calls).toHaveLength(1)
     })
-    rejectVerify!()
+    expect(calls).toHaveLength(1)
+
+    calls[0]!.deferred.resolve(
+      new Response(JSON.stringify({ title: 'Bad Request', status: 400, detail: 'Token inválido.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    )
+
     expect(await screen.findByText(/verificação não concluída/i)).toBeInTheDocument()
     expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /reenviar verificação/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /reenviar e-mail/i })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(calls).toHaveLength(1)
+    })
+    expect(calls).toHaveLength(1)
   })
 
-  it('desmontagem durante verificação pendente não gera atualização indevida de estado', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    let resolveVerify: (() => void) | null = null
-    mockFetch((url) => {
-      if (url.includes('/auth/verify-email')) {
-        return new Promise<Response>((resolve) => {
-          resolveVerify = () => resolve(new Response(null, { status: 204 }))
-        })
-      }
-      return new Response(null, { status: 404 })
+  it('nova tentativa legítima manual após falha automática gera nova requisição', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockVerifyEmailCalls()
+
+    renderVerifyEmailUnderStrictMode('/verificar-email?token=invalido')
+
+    await waitFor(() => {
+      expect(calls).toHaveLength(1)
     })
+    calls[0]!.deferred.resolve(
+      new Response(JSON.stringify({ title: 'Bad Request', status: 400, detail: 'Token inválido.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    )
+
+    expect(await screen.findByText(/verificação não concluída/i)).toBeInTheDocument()
+    expect(calls).toHaveLength(1)
+
+    const tokenInput = screen.getByLabelText(/token de verificação/i)
+    await user.clear(tokenInput)
+    await user.type(tokenInput, 'token-manual')
+    await user.click(screen.getByRole('button', { name: /confirmar e-mail/i }))
+
+    await waitFor(() => {
+      expect(calls).toHaveLength(2)
+    })
+    expect(calls).toHaveLength(2)
+
+    calls[1]!.deferred.resolve(new Response(null, { status: 204 }))
+
+    expect(await screen.findByText(/e-mail confirmado/i)).toBeInTheDocument()
+    expect(screen.queryByText(/verificação não concluída/i)).not.toBeInTheDocument()
+  })
+
+  it('cleanup/desmontagem: resposta obsoleta não atualiza estado e não gera warning', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { calls } = mockVerifyEmailCalls()
 
     const view = renderVerifyEmailUnderStrictMode('/verificar-email?token=pending')
     expect(await screen.findByText(/validando o link de verificação/i)).toBeInTheDocument()
     await waitFor(() => {
-      expect(resolveVerify).not.toBeNull()
+      expect(calls).toHaveLength(1)
     })
+
     view.unmount()
-    resolveVerify!()
+    calls[0]!.deferred.resolve(new Response(null, { status: 204 }))
     await Promise.resolve()
     await Promise.resolve()
+
     const actWarnings = consoleError.mock.calls.filter((args) =>
-      args.some((arg) => String(arg).includes('not wrapped in act') || String(arg).includes('unmounted component')),
+      args.some(
+        (arg) =>
+          String(arg).includes('not wrapped in act') || String(arg).includes('unmounted component'),
+      ),
     )
     consoleError.mockRestore()
     expect(actWarnings).toHaveLength(0)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('mudança de token: resposta antiga não sobrescreve estado da verificação atual', async () => {
+    const calls: Array<{ url: string; body: unknown; deferred: ReturnType<typeof createDeferredResponse> }> = []
+    mockFetch((url, init) => {
+      if (url.includes('/auth/verify-email')) {
+        const deferred = createDeferredResponse()
+        let body: unknown = null
+        try {
+          body = init?.body ? JSON.parse(String(init.body)) : null
+        } catch {
+          body = null
+        }
+        calls.push({ url, body, deferred })
+        return deferred.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    const view = render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/verificar-email?token=token-antigo']}>
+          <Routes>
+            <Route path="/verificar-email" element={<VerifyEmailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    await waitFor(() => {
+      expect(calls.length).toBeGreaterThan(0)
+    })
+    const oldCalls = calls.length
+    expect(oldCalls).toBe(1)
+
+    view.unmount()
+
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/verificar-email?token=token-novo']}>
+          <Routes>
+            <Route path="/verificar-email" element={<VerifyEmailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    await waitFor(() => {
+      expect(calls).toHaveLength(2)
+    })
+    expect((calls[0]!.body as { token?: string } | null)?.token).toBe('token-antigo')
+    expect((calls[1]!.body as { token?: string } | null)?.token).toBe('token-novo')
+
+    calls[0]!.deferred.resolve(new Response(null, { status: 204 }))
+    await Promise.resolve()
+    expect(screen.queryByText(/e-mail confirmado/i)).not.toBeInTheDocument()
+
+    calls[1]!.deferred.resolve(
+      new Response(JSON.stringify({ title: 'Bad Request', status: 400, detail: 'Token novo inválido.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    )
+
+    expect(await screen.findByText(/verificação não concluída/i)).toBeInTheDocument()
+    expect(screen.queryByText(/e-mail confirmado/i)).not.toBeInTheDocument()
   })
 })
 
