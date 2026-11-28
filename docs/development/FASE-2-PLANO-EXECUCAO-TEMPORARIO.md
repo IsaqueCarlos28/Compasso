@@ -1,5 +1,7 @@
 # Plano temporário de execução — Fase 2 do Backend
 
+> **Registro histórico — não é plano ativo de execução.** Este roteiro documenta a sequência e as evidências das fases anteriores do Backend/Docker/CD. O Backend MVP e as Fases 1–5 de infraestrutura já foram integrados; não retome etapas deste arquivo automaticamente. Para o estado atual, consulte o [README raiz](../../README.md), as [SPECs](../specs/README.md), a [arquitetura](../architecture/BACKEND-ARCHITECTURE.md), o [CI-SETUP](CI-SETUP.md) e o [plano de infraestrutura](DEPLOYMENT-DOCKER-CD.md). O arquivo permanece preservado enquanto seu conteúdo histórico é avaliado.
+
 > **Status:** planejamento operacional temporário  
 > **Data de referência:** 23/11/2026  
 > **Base:** `origin/main` após os merges das PRs #33 (Fase 2.5 — Analytics) e #32 (Fase 2.6 — RF44), incluindo PRs #28, #29 e #30
@@ -50,7 +52,7 @@ Cada etapa deve seguir este ciclo:
 5. **QA técnico:** revisar regras de negócio, arquitetura, autorização, validação, transações, erros e regressões.
 6. **Testes e CI:** executar testes pertinentes e verificar todos os checks aplicáveis no commit exato.
 7. **Revisão e integração:** apresentar evidências; integrar somente após aprovação/autorização explícita.
-8. **Sincronização documental:** atualizar `IMPLEMENTATION-STATUS.md` e documentos diretamente afetados quando o estado real mudar.
+8. **Sincronização documental:** atualizar o README, SPECs e documentos operacionais diretamente afetados quando o estado real mudar.
 9. **Passagem de contexto:** registrar conclusão, commit/PR, testes, pendências e a próxima etapa autorizada.
 
 Se a análise encontrar requisito contraditório, migration inesperada, dependência arquitetural não prevista ou necessidade de alterar contrato, a implementação daquela parte deve aguardar a resolução. Não resolver silenciosamente por conveniência.
@@ -63,7 +65,7 @@ Se a análise encontrar requisito contraditório, migration inesperada, dependê
 
 Atividades:
 - Confirmar o estado atual de `main` após as PRs #25–#30.
-- Conferir `IMPLEMENTATION-STATUS.md`, README do Backend, SPECs relevantes, A14 v3.4, migrations e `docs/api/openapi.yaml`.
+- Conferir README raiz/Backend, SPECs relevantes, A14 vigente, migrations e `docs/api/openapi.yaml`.
 - Verificar novamente, no código, quais handlers/serviços/testes realmente faltam; não presumir que o inventário anterior continua integralmente atualizado.
 - Mapear cada endpoint pendente à SPEC e aos critérios de aceite.
 - Identificar dependências entre módulos, riscos de transação, segurança e persistência.
@@ -493,7 +495,7 @@ Atividades:
 - Validar autorização, isolamento entre professores, transações, rollback, concorrência e erros.
 - Validar OpenAPI, schemas, exemplos e execução da validação de contrato.
 - Revisar migrations sem alterar migrations já aplicadas.
-- Atualizar `IMPLEMENTATION-STATUS.md`, README e SPECs afetadas.
+- Atualizar README, SPECs e documentos operacionais afetados.
 - Registrar pendências que pertençam às fases seguintes, sem antecipar escopo de Docker/CD/deploy.
 
 **Critério de conclusão:** todas as funcionalidades da Fase 2 previstas para o MVP implementadas e validadas; CI aprovada; documentação fiel ao código; pendências remanescentes explicitamente classificadas.
@@ -683,7 +685,7 @@ O deploy de produção do Backend fica reservado à preparação da apresentaç�
 Ao retomar o trabalho em outra conversa ou ferramenta:
 
 1. Ler este arquivo integralmente.
-2. Ler `docs/development/IMPLEMENTATION-STATUS.md` e conferir o estado real de `main`/PRs; este quadro pode estar desatualizado.
+2. Conferir o estado atual de `main`/PRs no GitHub e consultar README, SPECs, CI-SETUP e DEPLOYMENT-DOCKER-CD; este roteiro é histórico e não substitui essas fontes.
 3. Identificar a primeira etapa não concluída e conferir se existe trabalho/PR em andamento.
 4. Não assumir que uma etapa está concluída apenas porque o texto diz isso; exigir evidência no código, testes e CI.
 5. Trabalhar somente na etapa ativa, salvo autorização explícita para ampliar o escopo.
