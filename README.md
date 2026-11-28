@@ -2,109 +2,69 @@
 
 Plataforma web de apoio à gestão de aulas particulares de música, com área administrativa para o professor e página pública de divulgação.
 
-> **Status:** em desenvolvimento. O Backend do MVP está implementado; Docker Backend, publicação de imagem no GHCR e Compose inicial (Backend + Supabase externo) estão integrados e validados localmente. A preparação do Backend para hospedagem foi integrada pela PR #64. A integração funcional do Frontend segue em andamento pela Frente B; a preparação full-stack de infraestrutura está planejada até a Fase 5, sem deploy hospedado nesta etapa.
+**Estado geral:** o Backend do MVP e as três frentes de preparação do Frontend estão integrados ao repositório. A interface está em revisão final de funcionamento e UX com dados de preparação; a integração real com a API será uma etapa posterior. A infraestrutura Docker/Compose/CI/CD foi integrada, mas ainda não houve deploy hospedado.
 
 ## Fontes de verdade
 
-- **Notion:** problema, comunidade, MVP, requisitos, regras de negócio, decisões de produto, UX e acompanhamento acadêmico.
-- **Este repositório:** código-fonte, contrato OpenAPI, arquitetura técnica, SPECs de módulos, testes, instruções de desenvolvimento e automações.
-- **Regra de sincronização:** uma decisão de produto aprovada no Notion orienta a implementação; alterações de contrato, arquitetura ou comportamento técnico devem ser refletidas neste repositório na mesma PR. Não trate itens especificados no OpenAPI/SPEC como implementados sem evidência no código e nos testes.
+- **Notion:** problema, comunidade, escopo do MVP, requisitos, regras de negócio, decisões de produto e acompanhamento acadêmico.
+- **Repositório:** código, testes, contrato OpenAPI, arquitetura técnica, SPECs, SDAs versionadas e procedimentos de desenvolvimento/operação.
+- Uma decisão funcional aprovada no Notion orienta a implementação. Alterações aprovadas de contrato e implementação devem ser refletidas na documentação versionada. Não tratar uma especificação ou rota OpenAPI como prova de implementação sem conferir código e testes.
 
 ## Estrutura
 
 ```text
 .
-├── .github/                 # Workflows e modelos de contribuição
-├── .ai/                     # Contexto e regras para assistentes de IA
-├── docs/                    # Documentação técnica do software
-├── frontend/                # Aplicação React + TypeScript
-├── backend/                 # API Spring Boot
-└── infrastructure/          # Área reservada para configurações de infraestrutura
+├── .github/       # Workflows e modelos de contribuição
+├── .ai/           # Contexto e regras para assistentes
+├── backend/       # API Spring Boot e documentação específica do banco
+├── frontend/      # Aplicação React + TypeScript
+└── docs/          # Documentação compartilhada, SPECs, SDAs e contrato
 ```
 
 ## Começando
 
-Consulte o [guia de Setup Local](docs/SETUP.md) para preparar o ambiente e executar o backend pelo terminal, inclusive em Windows sem acesso de administrador. O [README do backend](backend/README.md) contém instruções específicas da API e do banco. Para o frontend, consulte [frontend/README.md](frontend/README.md).
+- [Setup local](docs/SETUP.md): preparação do ambiente e execução do Backend.
+- [README do Backend](backend/README.md): visão rápida, configuração e comandos.
+- [README do Frontend](frontend/README.md): preparação e execução do Frontend.
+- [Contribuição](CONTRIBUTING.md) · [Segurança](SECURITY.md) · [Orientações para agentes](AGENTS.md).
 
-Outras referências:
+## Backend
 
-- [Contribuição](CONTRIBUTING.md)
-- [Segurança](SECURITY.md)
-- [Contexto para IAs](AGENTS.md)
+API REST em Java 21, Spring Boot 4.1.2 e PostgreSQL 17, organizada como monólito modular. O escopo funcional do MVP está implementado; a documentação por módulo está em [SPECs](docs/specs/README.md), a arquitetura em [BACKEND-ARCHITECTURE.md](docs/architecture/BACKEND-ARCHITECTURE.md) e o contrato HTTP em [OpenAPI 3.1](docs/api/openapi.yaml).
+
+Validações operacionais ainda não devem ser confundidas com implementação: entrega real Gmail/SMTP com credenciais do ambiente, observação de execução do cron no runtime e validações integradas de hospedagem permanecem dependentes de ambiente. Relatórios E2E datados em `docs/testing/` são evidências históricas e devem ser lidos considerando seus SHAs/datas.
+
+## Frontend
+
+O projeto utiliza React, TypeScript, Vite e Tailwind CSS. As frentes A, B e C estão integradas; a revisão atual concentra-se em funcionamento e UX da interface com dados de preparação. A integração real com o Backend está deliberadamente reservada para uma etapa conjunta posterior. Consulte o plano vigente em [frontend/DEVELOPMENT-PLAN.md](frontend/DEVELOPMENT-PLAN.md).
+
+## Infraestrutura
+
+- Docker Backend, Docker Frontend, Compose backend-only e full-stack, Infra CI e Backend CD/GHCR foram integrados à `main` pela PR #65.
+- A preparação do Backend para futura hospedagem foi integrada pela PR #64.
+- A imagem Backend é publicada no GHCR por tag rastreável `sha-<commit>` e digest.
+- **Deploy hospedado em Render/Vercel não realizado.** Provisionamento, secrets, topologia final, smoke tests e rollback devem ser tratados em etapa própria, com autorização explícita.
+
+Consulte o [runbook de Docker, Compose e hospedagem](docs/development/DEPLOYMENT-DOCKER-CD.md) para estado e procedimentos operacionais. O [setup de CI](docs/development/CI-SETUP.md) descreve os workflows, gates e evidências.
+
+## Banco de dados
+
+Flyway é a fonte versionada do schema; a cadeia atual contém migrations V1–V7. Testes de persistência usam PostgreSQL 17.11 via Testcontainers. A última auditoria direta registrada do Supabase Dev ocorreu em 24/11/2026 e confirmou V1–V7 com checksums coincidentes; trata-se de evidência histórica, não de uma nova verificação do estado atual do banco.
+
+- [Configuração do Supabase Dev](backend/docs/database/DATABASE-SETUP.md)
+- [PostgreSQL local opcional](backend/docs/database/LOCAL-DATABASE.md)
+- [Regras de integridade](backend/docs/database/INTEGRITY-RULES.md)
+
+Não aplicar migrations no banco compartilhado sem revisão e autorização explícita.
+
+## Documentação de referência
+
 - [Stack tecnológica](docs/development/TECH-STACK.md)
-- [Status de implementação](docs/development/IMPLEMENTATION-STATUS.md)
-- [Preparação de CI/CD](docs/development/CI-SETUP.md)
-- [Ordem de desenvolvimento do backend](docs/development/DEVELOPMENT-ORDER.md)
-- [Plano de infraestrutura — Fases 1–5](docs/development/DEPLOYMENT-DOCKER-CD.md)
-- [Auditoria crítica do plano de infraestrutura](docs/development/INFRASTRUCTURE-PLAN-AUDIT.md)
-- [Contrato HTTP OpenAPI 3.1](docs/api/openapi.yaml)
-- [SPECs dos módulos](docs/specs/)
+- [Arquitetura do Backend](docs/architecture/BACKEND-ARCHITECTURE.md)
+- [Decisões arquiteturais (SDAs)](docs/sdas/README.md)
+- [Especificações dos módulos](docs/specs/README.md)
+- [Contrato OpenAPI](docs/api/openapi.yaml)
+- [Segurança](docs/security/SECURITY-CHECKLIST.md)
+- [Runbook de infraestrutura](docs/development/DEPLOYMENT-DOCKER-CD.md)
 
-## Estado da implementação
-
-### Backend
-
-A API utiliza Java 21, Spring Boot 4.1.2, Spring Data JPA/Hibernate, PostgreSQL 17 e Flyway, organizada como monólito modular. O estado detalhado e datado está em [docs/development/IMPLEMENTATION-STATUS.md](docs/development/IMPLEMENTATION-STATUS.md).
-
-**Implementado na `main` (evidência em código, testes e PRs integradas):**
-
-- **Usuário/autenticação:** cadastro, verificação de e-mail, login/logout, sessão stateful (`JSESSIONID`), `/auth/me`, recuperação de senha, reenvio e aceite legal. Segurança com Spring Security, CSRF por cookie/header, CORS restrito por origem explícita, controle de reautenticação sensível e invalidação de sessões em fluxos críticos.
-- **Professor:** consulta e atualização do perfil (`GET/PATCH /professor`).
-- **Aluno:** cadastro, consulta/filtros, edição, reativação, inativação com prévia e efeitos transversais, histórico de aulas, exportação CSV e anonimização.
-- **Agenda:** criação/recorrência, consulta, edição, remarcação, cancelamento, status, prévias e integração transacional com Financeiro.
-- **Financeiro:** planos, cobranças, geração mensal, geração/ajuste por aula, baixa, cancelamento, encerramento e exportação CSV.
-- **Página pública:** perfil público, modalidades, publicação, consulta pública por slug, indicadores privados e registro público de eventos de analytics.
-- **Conta do titular (RF44):** exportação de dados e encerramento de conta, com coordenação transacional e invalidação de sessões conforme implementação.
-- **Contrato HTTP:** OpenAPI 3.1 versionado em `docs/api/openapi.yaml`, com lint na CI; erros no formato Problem Details (RFC 9457).
-
-**Pendências reais (não tratadas como concluídas):**
-
-- Integração/validação operacional real de entrega de e-mail em ambiente hospedado com domínio/remetente verificados e credenciais configuradas.
-- Configuração final de hospedagem: HTTPS/proxy, origens públicas, política final de cookies e CORS por ambiente.
-- Regressão E2E abrangente e demais pendências de auditoria documentadas em `docs/testing/`.
-- Fechamento funcional ponta a ponta com o Frontend após a implementação das jornadas e integração real.
-
-### Frontend
-
-A aplicação utiliza React 19, TypeScript, Vite e Tailwind CSS, com TypeScript strict, cliente HTTP centralizado, testes e CI. As Frentes A e C estão integradas no escopo de implementação frontend; a Frente B (Alunos e Financeiro) está em andamento. A integração real global com o Backend e a regressão E2E integrada permanecem em etapa posterior. Consulte [frontend/DEVELOPMENT-PLAN.md](frontend/DEVELOPMENT-PLAN.md).
-
-### Infraestrutura
-
-- **Docker Backend:** Dockerfile multi-stage e `.dockerignore`, PR #50; build e execução local validados.
-- **GHCR / Backend CD:** PR #52 (evoluído na Fase 4); publicação da imagem `ghcr.io/isaquecarlos28/compasso-backend` por tag rastreável `sha-<commit>` e digest `sha256:<digest>` imutável do artefato (sem tag mutável `:main`), condicionada ao Backend CI verde para o mesmo SHA.
-- **Docker Compose inicial:** PR #54; Backend + Supabase externo, sem Frontend, PostgreSQL local ou migrations automáticas; validação local registrada.
-- **Preparação Backend para Render:** PR #64; cookies configuráveis para HTTPS, forwarded headers e graceful shutdown. Não representa criação de serviço nem deploy.
-- **Próximas fases de infraestrutura:** Docker Frontend, Compose full-stack, consolidação de CI/CD e preparação de configurações Render/Vercel/Supabase. O plano atual termina na Fase 5 e **não autoriza deploy hospedado**.
-
-### Banco de dados e contrato
-
-- PostgreSQL 17 é a versão de referência; os testes de integração e validações automatizadas usam PostgreSQL 17.11 via Testcontainers.
-- Flyway contém migrations versionadas **V1 a V7** no repositório. A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. Essa é uma evidência histórica: não deduza estado atual do banco compartilhado apenas pela presença das migrations no Git e não execute migrations em banco compartilhado sem autorização explícita.
-- O contrato HTTP do MVP está especificado em [OpenAPI 3.1](docs/api/openapi.yaml). A presença de rota no contrato deve ser conferida contra código e testes antes de ser tratada como comportamento validado.
-
-## Integração recente
-
-- PRs #42–#47: fechamento funcional/transversal, OpenAPI, testes estruturais de migrations e endurecimento de segurança do Backend.
-- PR #50: Dockerização do Backend 3.2.
-- PR #52: publicação automática da imagem Backend no GHCR.
-- PR #54: Compose inicial Backend + Supabase externo.
-- PR #64: preparação do Backend para futura hospedagem no Render.
-- PRs #59–#60 e #62: entregas frontend de Agenda/Analytics e Frente A.
-- PR #63: planejamento operacional da Frente B.
-
-Consulte [docs/development/IMPLEMENTATION-STATUS.md](docs/development/IMPLEMENTATION-STATUS.md) para o detalhamento por área e validações.
-
-## Próximas entregas técnicas
-
-1. Prosseguir com a Frente B (Alunos e Financeiro), mantendo integração real com Backend para etapa posterior conforme o plano do Frontend.
-2. Revisar/validar no GitHub Actions os workflows da Fase 4 na branch `docs/infrastructure-preparation-phases-1-5` (Infra CI, Backend CI, gate de Backend CD) e comprovar configurações externas pendentes (proteção de branch/tags GHCR) antes de encerrar a Fase 4.
-3. Concluir correções e regressão funcional/E2E, segurança e acessibilidade do sistema integrado.
-4. Planejar separadamente a Fase 5 (preparação Render/Vercel/Supabase) e futura implantação hospedada, com aprovação explícita, smoke tests e rollback documentados. Sem deploy nesta rodada.
-
-**Estado de infraestrutura (branch `docs/infrastructure-preparation-phases-1-5`, não integrada à `main`):** Docker Frontend, Compose full-stack, CI/CD com validação de infra e publicação Backend por `sha-<commit>` + digest implementados e validados localmente; validação real no GitHub Actions pendente. Na `main`, permanecem válidas as entregas já integradas (Backend Docker, GHCR, Compose backend-only, preparação Render PR #64).
-
-Não publicar percentual global de conclusão sem definir uma métrica de cobertura funcional.
-
-## Planejamento
-
-A sequência e as dependências de implementação ficam em [docs/development/DEVELOPMENT-ORDER.md](docs/development/DEVELOPMENT-ORDER.md). O andamento detalhado de produto e acadêmico permanece no Notion. A estratégia de infraestrutura está em [docs/development/DEPLOYMENT-DOCKER-CD.md](docs/development/DEPLOYMENT-DOCKER-CD.md).
+O Notion mantém requisitos, decisões funcionais e acompanhamento. As SDAs permanecem registradas no Notion e também são mantidas como documentos versionados no repositório.

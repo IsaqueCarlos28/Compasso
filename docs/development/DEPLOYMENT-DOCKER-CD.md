@@ -1,398 +1,263 @@
-# Plano de preparação de infraestrutura — Docker, Compose, CD e hospedagem
+# Runbook de Docker, Compose e preparação de hospedagem
 
-**Status:** Fases 1–5 integradas à `main` por squash na PR #65 (commit `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`, 27/11/2026). Backend CD executado com sucesso após o merge e imagem Backend publicada no GHCR por digest. Validação manual fullstack complementar (GHCR + Frontend Docker local + Supabase de desenvolvimento) registrada em 27/11/2026. **Deploy hospedado (Render/Vercel) não realizado.** Consulte [auditoria crítica do plano](INFRASTRUCTURE-PLAN-AUDIT.md).
-**Data de referência:** 27/11/2026 (atualização pós-merge PR #65 e validação manual).
-**Branch de planejamento original:** `docs/infrastructure-preparation-phases-1-5` (histórico de implementação).
-**Base auditada inicial:** `main`, commit `bb7f7281fbf67534a05233b0bb4b782adf64f3ac` (PR #64 — preparação do Backend para hospedagem no Render).
-**Limite explícito:** esta iniciativa prepara código, artefatos, pipelines e configuração para futura hospedagem. **Não inclui criar/ativar serviços hospedados, publicar a aplicação, executar migrations em banco compartilhado nem realizar deploy.** Integração funcional Frontend–Backend e prontidão de produção permanecem pendentes.
+**Estado de referência:** 28/11/2026, após a integração da PR #69 na `main`.
+**Situação:** Docker Backend/Frontend, Compose backend-only/full-stack, Infra CI e Backend CD estão integrados. O Backend CD publica imagens no GHCR por digest após Backend CI bem-sucedida. **Não há deploy hospedado** e a integração funcional real entre Frontend e Backend ainda não foi validada.
 
-## 1. Objetivo e contexto
+Este documento concentra os procedimentos de execução conteinerizada e os requisitos para uma futura hospedagem. A configuração detalhada dos workflows e as evidências de CI/CD ficam em [CI-SETUP.md](CI-SETUP.md). Não manter aqui um histórico de cada fase, tentativa ou execução: PRs, commits e Actions são a fonte dessas evidências.
 
-Adiantar a infraestrutura em paralelo à integração da Frente B (Alunos e Financeiro), para que, após a conclusão funcional e as correções do Frontend, reste principalmente a validação integrada e a decisão de publicar.
+## 1. Topologia atual
 
-A infraestrutura deve continuar simples e proporcional ao MVP acadêmico. Não introduzir Kubernetes, múltiplas instâncias, banco local obrigatório, ferramentas pagas adicionais ou camadas de abstração sem necessidade comprovada.
+### Backend-only
 
-### Topologia-alvo planejada
+```text
+Navegador / cliente
+       |
+       | http://localhost:8080
+       v
+Backend Spring Boot (container)
+       |
+       v
+Supabase PostgreSQL de desenvolvimento (externo)
+```
 
-| Camada | Tecnologia/provedor | Papel |
-|---|---|---|
-| Frontend hospedado | Vercel | Distribuir a aplicação React/Vite |
-| Backend hospedado | Render | Executar a API Spring Boot a partir de imagem Docker |
-| Banco de dados | Supabase PostgreSQL | Persistência externa, separada por ambiente |
-| Imagem Backend | GitHub Container Registry (GHCR) | Armazenar imagens identificadas por SHA |
-| CI/CD | GitHub Actions + integração Git da Vercel, se adotada | Validar código e preparar/publicar artefatos conforme gates aprovados |
+- Usa a imagem Backend publicada no GHCR, identificada por digest.
+- Publica a porta `8080` no host.
+- Lê as variáveis de runtime de `backend/.env`.
+- Não inicia PostgreSQL local, não cria volumes e não executa migrations automaticamente.
 
-A topologia é uma decisão de planejamento, não uma declaração de que serviços Render/Vercel já foram criados ou configurados.
-
-### Princípios obrigatórios
-
-1. **Sem deploy nesta iniciativa:** nenhuma publicação de aplicação em Render/Vercel e nenhuma alteração de infraestrutura hospedada.
-2. **Sem impacto na Frente B:** mudanças de infraestrutura em branch/worktree dedicada; coordenar alterações que toquem configuração compartilhada do Frontend.
-3. **Reprodutibilidade:** builds baseados em lockfiles e imagens identificadas por commit sempre que possível.
-4. **Segredos fora do Git e das imagens:** nunca inserir credenciais em Docker build args, variáveis `VITE_*`, logs ou arquivos versionados.
-5. **Migrations sob controle humano:** Flyway desabilitado por padrão; nenhuma migration em Supabase compartilhado sem revisão e autorização explícita.
-6. **Não presumir produção:** ambientes de desenvolvimento, validação e eventual hospedagem devem ter credenciais e bancos separados.
-7. **Evidência por SHA:** registrar comandos, resultados, imagens/digests, workflows e PRs usados para declarar cada etapa concluída.
-
-## 2. Auditoria do estado inicial
-
-A auditoria inicial foi feita na `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`. O estado observado é:
-
-### 2.1 Entregas existentes
-
-| Área | Estado observado | Evidência / limite |
-|---|---|---|
-| Docker Backend | Implementado e integrado | PR #50; `backend/Dockerfile` multi-stage, runtime Java 21 JRE, usuário não-root e `.dockerignore`. Build e execução local foram validados. |
-| Imagem Backend no GHCR | Implementada e publicada pós-merge PR #65 | `.github/workflows/backend-cd.yml` publica apenas `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>` após Backend CI bem-sucedida em push para `main`, com checkout do `head_sha` validado. Após merge da PR #65, Backend CD executou com sucesso e publicou `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205` (tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Sem tag mutável `:main`. |
-| Docker Compose inicial | Implementado e validado localmente | PR #54; `compose.yaml` executa somente Backend e usa Supabase externo por `backend/.env`. Não contém Frontend, banco local, volumes ou serviço de migrations. |
-| Preparação Backend para Render | Integrada | PR #64 / commit-base desta auditoria; propriedades configuráveis de cookies `Secure`/ `SameSite`, forwarded headers, graceful shutdown e testes HTTP reais de cookies. Isso não configura um serviço Render. |
-| Frontend CI | Implementada | `.github/workflows/frontend-ci.yml` executa npm ci, typecheck, lint, Vitest, build e Playwright E2E. |
-| Configuração de API no Frontend | Parcialmente preparada | Cliente usa base relativa `/api/v1` por padrão; `VITE_API_BASE_URL` pode sobrescrevê-la. Ainda não há proxy de hospedagem configurado. |
-| Integração Vercel → Render | Decisão ainda não consolidada em artefato verificável | O caminho `docs/development/VERCEL-RENDER-INTEGRATION.md` citado inicialmente não foi localizado na branch auditada; não há `vercel.json`, projeto Vercel ou rewrite implementado. A estratégia de proxy precisa ser especificada e testada antes de ser tratada como documentada. |
-| Docker Frontend | Integrado à `main` (PR #65); validado tecnicamente | `frontend/Dockerfile` multi-stage (Node 22.23.5-alpine + `nginx/nginx-unprivileged:1.30.8-alpine`, digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`), `frontend/.dockerignore`, `frontend/nginx.conf` com fallback SPA, cache de assets, `index.html` sem cache longo, headers de segurança e `/healthz`. Build, container, rotas/assets/headers/usuário não-root validados; Trivy 0.69.3: 0 HIGH/CRITICAL/MEDIUM/LOW após upgrade de `libxml2`, `libexpat`, `zlib` (validação 27/11/2026). Sem publicação GHCR, sem deploy hospedado. |
-| Compose full-stack | Integrado à `main` (PR #65); validado localmente | `compose.yaml` preserva backend-only; `compose.fullstack.yaml` adiciona override full-stack com frontend perfil `fullstack`, proxy `/api/*`, rede padrão do Compose (DNS), healthchecks e `FLYWAY_ENABLED=false`; backend sem porta host no full-stack, sem `internal: true`. Validações locais 27/11/2026: backend-only, full-stack, proxy, 502 sem SPA quando backend indisponível, query string/POST+CSRF encaminhados. Validação manual complementar 27/11/2026: Backend GHCR por digest + Frontend local + Supabase de desenvolvimento, readiness `UP` e `/healthz` `ok`; integração funcional Frontend–Backend/chamadas reais `/api/`/operações de negócio no Supabase não testadas. Sem deploy/publicação. |
-| CD Frontend / Vercel | Pendente | Não há pipeline de publicação do Frontend nem projeto Vercel conectado. |
-| Deploy hospedado | Fora do escopo desta iniciativa | Não realizar nesta branch/plano. |
-
-### 2.2 Observações e riscos identificados
-
-- O `docs/development/CI-SETUP.md` preserva o histórico das entregas de CI/CD (PRs #52/#54). A versão existente na `main` no início desta revisão ainda continha cabeçalho e estados históricos apresentados como atuais; essa divergência foi corrigida nesta branch documental e a atualização é proposta nesta PR, sem atribuí-la retroativamente à PR #65.
-- **Compose/consumo por digest (Fase 4, implementado na PR #65, integrado à `main`):** `compose.yaml` exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (sem fallback para `:main`), referência operacional imutável do artefato. `BACKEND_IMAGE_TAG=sha-<40hex>` é opcional para rastreabilidade. Validação por `scripts/validate-backend-image-ref.*`. `.env.example` na raiz documenta as variáveis.
-- **AUD-INF-01/race (Fase 4, implementado na PR #65, integrado à `main`):** `backend-cd.yml` publica somente `sha-<commit>` (sem tag mutável `:main`), eliminando a dependência de atualizar alias mutável. Publicação somente após Backend CI verde em `workflow_run` de push para `main`, com checkout de `github.event.workflow_run.head_sha`. Sem `workflow_dispatch`.
-- **AUD-INF-02 (Fase 4, implementado na PR #65, integrado à `main`):** `infra-ci.yml` adiciona actionlint (digest fixado), builds Docker de Backend/Frontend (PR/push, sem push GHCR) e validação `docker compose config --quiet` para base e full-stack com placeholders seguros. Paths cobrem `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml` e `.github/workflows/**`; suporta `workflow_dispatch` seguro (sem publicação).
-- A configuração de cookies/forwarded headers da PR #64 é preparatória. Os valores finais dependem de como Vercel encaminhará as chamadas e de quais origens serão efetivamente usadas.
-- Sessões e limitadores do Backend são mantidos em memória. O MVP deve permanecer em uma única instância até existir uma decisão arquitetural e suporte para estado compartilhado.
-- O projeto Supabase de desenvolvimento não deve ser reutilizado como banco de produção/hospedagem.
-- A Fase 5 deve registrar separadamente as credenciais de runtime (`DB_*`) e as credenciais DDL/migration (`FLYWAY_*`), conforme o perfil `migration`; o processo de migration deve permanecer manual, fora do startup do serviço.
-- O Backend tem pendências de validação funcional/E2E registradas nos relatórios de auditoria. Preparar infraestrutura não equivale a aprovar a prontidão funcional para publicação.
-
-## 3. Fases e sequência de execução
-
-As fases abaixo são o escopo autorizado desta iniciativa. A conclusão de uma fase exige evidência e revisão antes de avançar.
-
-### Fase 1 — Auditoria e consolidação
-
-**Objetivo:** manter uma fonte de verdade atualizada sobre o que já existe e o que falta.
-
-Atividades:
-- Conferir `origin/main`, PRs recentes, SHAs e workflows antes de iniciar cada etapa.
-- Revisar Dockerfile, `.dockerignore`, Compose, GHCR, CI/CD e documentação.
-- Confirmar que exemplos/configurações não incluem segredos.
-- Alinhar `README.md`, `docs/development/CI-SETUP.md`, `docs/development/IMPLEMENTATION-STATUS.md` e este plano quando houver divergência material.
-- Registrar decisões em aberto e dependências da Frente B.
-
-Critérios de aceite:
-- Estado descrito corresponde ao código e workflows integrados na `main`.
-- Cada entrega declarada como concluída possui PR/commit e validação rastreável.
-- Pendências e limites não são descritos como implementados.
-
-**Resultado da revisão inicial — 27/11/2026:** Fase 1 foi concluída no escopo documental contra a base `main` em `bb7f7281fbf67534a05233b0bb4b782adf64f3ac`. Naquela rodada, README, CI-SETUP, IMPLEMENTATION-STATUS, este plano e a auditoria foram revisados; foram corrigidas inconsistências de status do Compose e da sequência de execução, e esclarecido o uso da variável local do Frontend. A revisão pós-merge identificou que `CI-SETUP.md` ainda preservava cabeçalho/estados históricos como se fossem atuais; essa divergência está sendo corrigida nesta branch documental. Builds Docker, Compose full-stack, testes de proxy e validações em provedores foram executados nas fases posteriores, com evidências específicas abaixo. A estratégia de proxy same-origin permanece preferencial, mas não aprovada operacionalmente até os testes integrados de sessão, CSRF, cookies, headers e downloads.
-
-### Fase 2 — Docker de produção do Frontend
-
-**Objetivo:** construir e executar localmente uma imagem de produção do Frontend, sem alterar a forma hospedada de distribuição.
-
-**Estado:** integrada à `main` pela PR #65 (squash, `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Implementada e validada tecnicamente na branch de planejamento em 27/11/2026 (correções pós-auditoria QA aplicadas). Sem publicação de imagem Frontend no GHCR, sem deploy hospedado.
-
-#### Artefatos
-
-- `frontend/Dockerfile`: multi-stage.
-  - **Build:** `node:22.23.5-alpine` (alinhado a `.nvmrc`), `npm ci`, cópia apenas de arquivos necessários ao build (`package*.json`, tsconfigs, `vite.config.ts`, `vite-env.d.ts`, `playwright.config.ts`, `index.html`, `src/`, `tests/`) e `npm run build`. `tsc -b` no build inclui `tests` e `playwright.config.ts` conforme tsconfigs existentes.
-  - **Runtime:** `nginx/nginx-unprivileged:1.30.8-alpine` (namespace oficial `nginx`, imagem estável), porta **8080**, usuário efetivo **uid 101 (nginx)**. Digest verificado no pull: `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`. Artefatos default do nginx removidos; apenas `dist/` e `nginx.conf` são copiados. Correção pós-auditoria: `apk upgrade --no-cache libxml2 libexpat zlib` aplicado no runtime para reduzir vulnerabilidades corrigíveis da base Alpine.
-  - **Healthcheck Docker:** `wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1` (busybox wget disponível na imagem Alpine).
-- `frontend/.dockerignore`: exclui `node_modules`, `dist`, cobertura, metadados Git/IDE, `.env`/`.env.*` (exceto `.env.example` não copiado pelo Dockerfile), artefatos Playwright, logs, temporários e arquivos de SO. `tests/` e `playwright.config.ts` permanecem no contexto porque o build TypeScript os referencia.
-- `frontend/nginx.conf`: servidor estático em 8080, `server_tokens off`, fallback SPA via `try_files $uri $uri/ /index.html`, endpoint `/healthz` (200, `no-store`), `index.html` com `Cache-Control: no-cache`, `/assets/` com `public, max-age=31536000, immutable`, e headers `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`. CSP não foi adicionada por causa do script inline de tema em `index.html` e fontes externas do Google Fonts; HSTS não habilitado em HTTP local.
-
-#### Decisões
-
-- **Nginx unprivileged (correção pós-auditoria):** substituída a base `nginxinc/nginx-unprivileged:1.27.5-alpine` (série 1.27 fora de suporte; namespace `nginxinc` arquivado no Docker Hub) por `nginx/nginx-unprivileged:1.30.8-alpine` (namespace oficial `nginx`, stable, atualizado em 3 dias no Docker Hub no momento da verificação). Disponibilidade confirmada por `docker manifest inspect` e `docker pull`. Características verificadas: não-root (uid 101), porta 8080, PID em `/tmp/nginx.pid`, diretórios temporários/cache compatíveis.
-- **Base de API preservada:** nenhuma `VITE_API_BASE_URL` foi passada no build; o bundle mantém o padrão relativo `/api/v1`. Variáveis `VITE_*` são públicas e embutidas no build; nenhum segredo foi usado.
-- **Sem proxy backend:** o container serve apenas o Frontend estático. Ausência de proxy `/api/` é intencional na Fase 2; chamadas `/api/*` atualmente caem no fallback SPA e retornam `index.html` (200). O tratamento explícito de `/api/*` pertence à Fase 3, para evitar que chamadas de API sejam respondidas indevidamente pelo fallback SPA no Compose full-stack.
-
-#### Comandos executados (evidência)
-
-Validação frontend (workdir `frontend`, 27/11/2026, antes da correção pós-auditoria):
-- `npm ci` — exit 0. A primeira tentativa excedeu o timeout da ferramenta, mas o processo concluiu e as dependências ficaram instaladas; execução repetida para garantir consistência, concluída com 0 vulnerabilidades.
-- `npm run typecheck` — exit 0.
-- `npm run lint` — exit 0, 2 warnings preexistentes em `src/features/agenda/components/LessonCreatePanel.tsx` e `src/pages/professor/ProfilePage.tsx` (`react-hooks/exhaustive-deps`).
-- `npm run test:run` — na execução completa da suíte, foi observado um timeout em `tests/AgendaPage.c4.test.tsx` (“remarca aula via POST /remarcacao preservando identidade”, 5000ms). A execução isolada do arquivo passou (15/15). Demais testes passaram (118/119 na execução completa). Não foi realizada comparação com o SHA inicial, portanto a causa do timeout não foi determinada.
-- `npm run build` — exit 0.
-- `npm run test:e2e` — 18 passed (Playwright, preview Vite; compatível com o artefato de build).
-
-Docker pós-auditoria (raiz do repositório, código validado no working tree desta branch, base de commit `9964513`):
-- `docker manifest inspect nginx/nginx-unprivileged:1.30.8-alpine` — manifesto disponível.
-- `docker pull nginx/nginx-unprivileged:1.30.8-alpine` — digest `sha256:637c35e46af7bc0dd3d3bcf7162e004e13ab3b370fde7cd416e2ac410b5a985a`.
-- `docker build -f frontend/Dockerfile -t compasso-frontend:phase2 ./frontend` — exit 0.
-- `docker run -d --name compasso-frontend-phase2 -p 8082:8080 compasso-frontend:phase2` — container iniciado, status `healthy`.
-- `docker rm -f compasso-frontend-phase2` — limpeza após validação.
-
-#### Validação do container (pós-auditoria)
-
-- **Disponibilidade:** `GET /healthz` => 200; `GET /` => 200.
-- **Rotas SPA:** `/login`, `/cadastro`, `/agenda`, `/app`, `/p/algum-slug` => 200. Rota inexistente `/rota-inexistente` retornou `index.html` (200), permitindo tratamento pelo React Router.
-- **API sem proxy (esperado na Fase 2):** `GET /api/v1/health` retornou 200 com `index.html` (fallback SPA); comportamento registrado como limitação/pendência de Fase 3.
-- **Assets:** CSS/JS reais gerados pelo build (`/assets/index-D1_3y4x7.js`, `/assets/index-CJ5rvF79.css`) retornaram 200.
-- **Headers/cache:** `index.html` com `Cache-Control: no-cache`; assets com `public, max-age=31536000, immutable`; `/healthz` com `Cache-Control: no-store`; security headers presentes (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`); `Server: nginx` sem versão; sem HSTS.
-- **Usuário efetivo:** `uid=101(nginx) gid=101(nginx)`.
-- **Imagem:** `compasso-frontend:phase2` — **93,004,617 bytes (~88.7 MiB)**; Id `sha256:cb2ec36ed4b01af9a0c81fe14637dbf93befc0b54f1893d7c680ae302968a08e`.
-- **Inspeção:** sem arquivos `.env*` no filesystem do container; sem `node`, `npm`, `/app` ou `/workspace` no runtime; `Config.Env` sem `VITE_API_BASE_URL`/segredos; bundle contém `/api/v1` e não contém `localhost:8080`.
-- **Logs:** startup nginx normal, sem erros/warn/crit/alert relevantes.
-
-#### Verificação de vulnerabilidades (pós-auditoria)
-
-- **Ferramenta:** Trivy 0.69.3 (container `aquasec/trivy:0.69.3`, cache em volume `trivy-cache`).
-- **Comando principal:** `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy aquasec/trivy:0.69.3 image --no-progress compasso-frontend:phase2`
-- **Escopo:** varredura da imagem final (OS Alpine 3.24.4 e artefatos presentes na imagem). Trivy reportou `Number of language-specific files: 0`; secrets não reportados como achados no resumo.
-- **Resultado inicial (antes do upgrade de pacotes):** 6 HIGH, 0 CRITICAL em `libxml2` (2.13.9-r3; correções 2.13.9-r4/r5). Varredura completa adicional mostrou 4 MEDIUM (3 `libexpat`, 1 `zlib`), 0 HIGH, 0 CRITICAL.
-- **Correção aplicada:** `apk upgrade --no-cache libxml2 libexpat zlib` no runtime stage.
-- **Resultado final:** `Total: 0 (UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0)`. Scan HIGH/CRITICAL também retornou 0.
-- **Limitações:** análise depende do banco de vulnerabilidades do Trivy no momento da execução; não substitui SBOM/scan contínuo em CI; Trivy 0.69.3 avisou disponibilidade de 0.76.2. Docker Scout não pôde ser usado por exigir login Docker.
-
-#### Limitações
-
-- Validação executada localmente com Docker Desktop/WSL2; não representa validação em Vercel/Render.
-- O timeout observado em `AgendaPage.c4.test.tsx` na execução completa do Vitest não teve causa determinada (sem comparação com SHA inicial); não foi alterado teste/timeout.
-- CSP não adicionada para evitar bloqueio do script inline de tema e fontes externas já presentes no frontend.
-- `/api/*` cai no fallback SPA na Fase 2 por ausência de proxy; tratamento explícito fica para Fase 3.
-- **Estado histórico ao final da Fase 2 (antes das Fases 3/4):** Compose full-stack, proxy `/api/*` e publicação GHCR ainda estavam pendentes. **Estado atual:** Compose full-stack e proxy `/api/*` foram implementados/validados na Fase 3 e integrados à `main` pela PR #65; Backend CD executou após merge da PR #65 e imagem foi publicada no GHCR. **Permanece pendente:** deploy hospedado (Render/Vercel) e integração funcional Frontend–Backend.
-
-**Não faz parte desta fase:** publicar imagem Frontend no GHCR ou fazer deploy Vercel.
-
-### Fase 3 — Docker Compose full-stack local
-
-**Objetivo:** permitir executar Frontend e Backend juntos localmente, mantendo Supabase como banco externo.
-
-**Estado:** integrada à `main` pela PR #65 (squash, `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Implementada e validada tecnicamente na branch de planejamento em 27/11/2026. Validação manual complementar 27/11/2026 registrada com Backend GHCR por digest + Frontend Docker local + Supabase de desenvolvimento (readiness/healthz OK; integração funcional não testada). Sem deploy hospedado.
-
-#### Arquitetura implementada
+### Full-stack local
 
 ```text
 Navegador
    |
-   | http://localhost:8080 (origem única)
+   | http://localhost:8080
    v
-Frontend (Nginx unprivileged + React SPA, serviço compose `frontend`)
+Frontend React + Nginx (container)
+   |                         |
+   | /api/*                  | rotas SPA
+   v                         v
+Backend Spring Boot       React SPA
    |
-   | /api/* (rede padrão do Compose, DNS: http://backend:8080)
    v
-Backend (Spring Boot, serviço compose `backend`, :8080 interno)
-   |
-   v
-Supabase PostgreSQL externo (configurado por backend/.env)
+Supabase PostgreSQL de desenvolvimento (externo)
 ```
 
-- **Rede:** rede padrão do Compose (`compasso-bootstrap_default`), com resolução por DNS de nome de serviço. O backend não publica porta no host no modo full-stack, mas mantém conectividade de saída necessária ao Supabase. Ausência de publicação de porta no host não significa isolamento completo de rede; `internal: true` não foi usado para não prejudicar essa conectividade.
-- **Frontend:** build local `./frontend/Dockerfile`, imagem `compasso-frontend:fullstack-local`, perfil `fullstack`.
-- **Backend:** `ghcr.io/isaquecarlos28/compasso-backend@${BACKEND_IMAGE_DIGEST}` onde `BACKEND_IMAGE_DIGEST=sha256:<64hex>` é obrigatório (sem fallback para `:main`). Digest = identificador imutável do artefato; tag `sha-<commit>` = rastreabilidade do commit de origem.
-- **Banco:** Supabase externo via `backend/.env`; sem PostgreSQL local, sem volumes, sem migrations automáticas.
+- O Frontend é construído localmente pelo Docker Compose.
+- O Nginx encaminha `/api` e `/api/*` para `backend:8080`, preservando o fluxo de cookies e CSRF.
+- O Backend não publica porta no host nesse modo; o Frontend ocupa `localhost:8080`.
+- A rede padrão do Compose permite comunicação por DNS entre serviços e saída do Backend para o Supabase. Não usar `internal: true`, pois isso bloquearia a conectividade externa necessária.
 
-#### Modos de execução
+## 2. Requisitos e arquivos de configuração
 
-| Modo | Comando | Portas host | Observação |
-|---|---|---:|---|
-| Backend-only (preservado) | `docker compose -f compose.yaml up -d` | Backend `8080:8080` | Fluxo existente; não depende do frontend. |
-| Full-stack | `docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build` | Frontend `8080:8080` | Origem única; backend sem porta host publicada (`ports: !reset []` no override). |
+- Docker Engine ativo e acessível.
+- Docker Compose **v2.24.4 ou superior**; o override full-stack usa `!reset` para remover a porta publicada pelo Backend.
+- JDK 21 e Maven Wrapper são necessários para executar o Backend fora do Docker, não para apenas iniciar os containers.
+- Acesso de leitura à imagem GHCR do Backend. Se o pacote exigir autenticação, autentique-se no GHCR antes de executar `pull`.
+- Não use dados reais no ambiente de desenvolvimento.
 
-**Decisão de composição:** foi usado `compose.fullstack.yaml` como override. Isso preserva `docker compose up` (backend-only) sem alteração de comportamento e evita conflito de porta 8080. A preferência inicial de `docker compose --profile fullstack up` sem arquivo extra não foi adotada porque o backend publica 8080 no modo default; remover essa porta no fullstack requer override explícito. O comando full-stack documentado é o caminho suportado. **Versão mínima:** Docker Compose v2.24.4+ (recomendado), pois o override usa `ports: !reset []`; verificar com `docker compose version`.
+Há dois arquivos de ambiente distintos:
 
-#### Configuração e segurança
+| Arquivo | Finalidade |
+|---|---|
+| `.env` na raiz | Interpolação do Compose: digest obrigatório da imagem Backend e, opcionalmente, tag de rastreabilidade. Modelo: [`.env.example`](../../.env.example). |
+| `backend/.env` | Variáveis de runtime da API: conexão Supabase e configuração de e-mail. Modelo: [`backend/.env.example`](../../backend/.env.example). |
 
-- **Env/secrets:** backend usa `backend/.env` (local, não versionado, já ignorado por `.gitignore`). Não foram criadas credenciais. Compose exibe variáveis resolvidas em `config`; evidências foram coletadas com `--quiet`/filtros para evitar exposição de segredos.
-- **Migrations:** `FLYWAY_ENABLED=false` no compose base e no override full-stack.
-- **CORS/origem:** override full-stack define `CORS_ALLOWED_ORIGINS=http://localhost:8080` e `APP_PUBLIC_URL=http://localhost:8080` para a origem única local. `Origin` não é reescrito pelo Nginx.
-- **Forwarded headers:** `SERVER_FORWARD_HEADERS_STRATEGY=framework` no override full-stack; Nginx encaminha `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-Port`.
-- **Cookies/CSRF:** `SESSION_COOKIE_SECURE=false`, `SESSION_COOKIE_SAME_SITE=lax` no full-stack local HTTP. `Set-Cookie` e `X-XSRF-TOKEN`/`XSRF-TOKEN` foram preservados nas respostas proxied observadas. Não foi declarada aprovação integral de sessão/CSRF ponta a ponta com escrita persistente.
-- **Proxy `/api/*`:** `location /api/` com `proxy_pass` para `backend:8080`; DNS Docker resolvido em request time (`resolver 127.0.0.11`, variável). `/api/*` não cai no fallback SPA; backend indisponível retorna 502 do Nginx, não `index.html` 200.
-- **SPA fallback:** preservado para rotas React (`/`, `/login`, `/agenda`, `/p/:slug`, etc.). `/healthz` continua sendo respondido pelo frontend.
+Ambos são locais e não devem ser commitados. O Compose lê `backend/.env` como `env_file`; ele precisa existir em texto simples para o Docker Compose. O fluxo `backend/.env.enc` com `age` é destinado ao script de execução local via Maven e não substitui automaticamente o `env_file` do Compose.
 
-#### Healthchecks e dependências
+### Referência da imagem Backend
 
-- **Backend:** `curl -fsS http://localhost:8080/actuator/health/readiness` (curl presente na imagem GHCR atual). `start_period 30s`, `interval 10s`, `timeout 5s`, `retries 12`.
-- **Frontend:** HEALTHCHECK do Dockerfile (`wget` busybox em `/healthz`).
-- **Dependência:** frontend `depends_on: backend: condition: service_healthy` no full-stack.
-- **Limitação:** `depends_on` saudável não garante prontidão funcional de domínio; frontend `/healthz` permanece saudável mesmo com backend indisponível (semântica do frontend). A saúde full-stack deve ser interpretada pelos dois containers.
+- `BACKEND_IMAGE_DIGEST` é obrigatório e deve ser o digest real publicado pelo Backend CD: `sha256:` seguido de 64 caracteres hexadecimais minúsculos.
+- `BACKEND_IMAGE_TAG` é opcional e serve somente para rastreabilidade: `sha-` seguido do SHA de 40 caracteres.
+- Não usar `:main`, `:latest`, digests inventados ou tags mutáveis como referência operacional.
+- O digest identifica o artefato imutável; a tag `sha-<commit>` identifica o commit de origem.
 
-#### Testes executados (27/11/2026)
+Obtenha o digest no resumo do job **Backend image published** da execução bem-sucedida do Backend CD correspondente ao SHA desejado. Não copie um digest antigo presumindo que ele representa a versão mais recente.
 
-| Teste | Comando/ação | Resultado | Evidência |
-|---|---|---|---|
-| Config base | `docker compose -f compose.yaml config --quiet` | OK | exit 0 |
-| Config full-stack | `docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet` | OK | exit 0; inspeção filtrada confirmou portas/env/profile/depends_on |
-| Backend-only up | `docker compose -f compose.yaml up -d` | OK | container `compasso-bootstrap-backend-1` healthy, `0.0.0.0:8080->8080/tcp` |
-| Backend-only health | `curl http://localhost:8080/actuator/health` e `/readiness` | OK | 200 / `{"status":"UP"}` |
-| Backend-only Flyway | inspeção env + logs | OK | `FLYWAY_ENABLED=false`; sem logs Flyway |
-| Backend-only down | `docker compose -f compose.yaml down` | OK | container e rede removidos |
-| Full-stack up | `docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build` | OK | frontend built, backend healthy, frontend healthy |
-| SPA/health frontend | GET `/`, `/login`, `/agenda`, `/p/algum-slug`, `/healthz` | OK | todos 200 |
-| Proxy API real segura | GET `/api/v1/auth/me` | OK | 401 `application/problem+json` do backend, não SPA |
-| API inexistente | GET `/api/v1/nao-existe` | OK | 401 do backend (rota não pública/autenticada), sem HTML SPA |
-| Query string | GET `/api/v1/publico/nao-existe?foo=bar&x=1` | OK | 404 Problem Details; log nginx mostrou query preservada |
-| Método/corpo/CSRF | POST `/api/v1/auth/login` com cookie XSRF-TOKEN e header `X-XSRF-TOKEN` | OK | 400 Problem Details do backend (`MALFORMED_JSON` por payload de teste), comprovando encaminhamento método/corpo/headers |
-| Backend indisponível | `stop backend` + GET `/api/v1/auth/me` | OK | 502 Bad Gateway do Nginx; `/healthz` 200; `/login` 200 |
-| Encerramento full-stack | `... down` | OK | containers e rede removidos; sem containers órfãos do projeto |
+### Variáveis de runtime do Backend
 
-#### Limitações
+Preencha `backend/.env` conforme [SETUP.md](../SETUP.md), [README do Backend](../../backend/README.md) e [DATABASE-SETUP.md](../../backend/docs/database/DATABASE-SETUP.md). Em particular:
 
-- Validação local com Docker Desktop/WSL2 e credenciais locais existentes; não valida hospedagem Vercel/Render.
-- Não foram executados testes de escrita persistente, autenticação com conta real, downloads CSV autenticados ou fluxos completos de sessão/CSRF autenticada. Isso fica para estabilização/Fase 5 conforme autorização e ambiente.
-- Backend healthcheck depende de `curl` presente na imagem GHCR atual; se a imagem mudar, revisar healthcheck.
-- `CORS_ALLOWED_ORIGINS` no override full-stack é fixado para `http://localhost:8080`; cenários com múltiplas origens locais exigem ajuste consciente.
-- `X-Forwarded-Port` usa `$server_port` (8080 no container); adequado ao mapeamento 8080:8080 documentado.
-- Tag mutável `:main` não é publicada pelo Backend CD nem usada por padrão no Compose; defina `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (digest publicado) e, opcionalmente, `BACKEND_IMAGE_TAG=sha-<40hex>` para rastreabilidade. Valide com `scripts/validate-backend-image-ref.*`.
+- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`: conexão JDBC e credenciais de runtime do banco de desenvolvimento.
+- `EMAIL_PROVIDER`: `noop` para desenvolvimento/testes sem envio real; `resend` ou `smtp` quando o ambiente precisar enviar e-mails.
+- `EMAIL_FROM`: remetente autorizado para Resend/SMTP.
+- `RESEND_API_KEY`: secret somente quando `EMAIL_PROVIDER=resend`.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`: configuração/credenciais somente quando `EMAIL_PROVIDER=smtp`. Para Gmail, usar senha de aplicativo; nunca a senha normal da conta.
+- `APP_PUBLIC_URL`: origem usada nos links de e-mail.
+- `CORS_ALLOWED_ORIGINS`: origens explícitas, sem wildcard com credenciais.
 
-#### Validação operacional manual complementar (27/11/2026)
+O Compose força `PORT=8080` e `FLYWAY_ENABLED=false`. O overlay full-stack também define `APP_PUBLIC_URL=http://localhost:8080`, `CORS_ALLOWED_ORIGINS=http://localhost:8080`, `SERVER_FORWARD_HEADERS_STRATEGY=framework`, `SESSION_COOKIE_SECURE=false` e `SESSION_COOKIE_SAME_SITE=lax` para o cenário local HTTP.
 
-Evidência operacional manual reportada (não é deploy, não altera o escopo das fases 1–5):
+## 3. Executar Backend-only
 
-- **Commit:** `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53` (PR #65).
-- **Imagem Backend:** `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205`.
-- **Comando:** `docker compose -p compasso-supabase-test -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --no-build backend frontend` (após pull do Backend e build separado do Frontend).
-- **Resultado observado:** `compasso-supabase-test-backend-1 Healthy`, `compasso-supabase-test-frontend-1 Started`; backend `Up ... (healthy)`, readiness `{"status":"UP"}` via `/actuator/health/readiness`; frontend `Up ... (healthy)`, porta `0.0.0.0:8080->8080/tcp`, `/healthz` retornou `ok`.
-- **Supabase:** configuração efetiva do container apontando para Supabase de desenvolvimento confirmada; sem credenciais/URL JDBC/secrets registrados. Não houve teste independente de leitura/escrita/negócio no banco.
-- **Não testados:** integração funcional Frontend–Backend, chamadas reais ao proxy `/api/`, operações reais de leitura/escrita no Supabase. Classificação completa em [INFRASTRUCTURE-PLAN-AUDIT.md, seção 8](INFRASTRUCTURE-PLAN-AUDIT.md#8-validação-operacional-manual--backend-ghcr--frontend-docker--supabase).
+A partir da raiz do repositório:
 
-### Fase 4 — Consolidação de CI/CD e artefatos
+1. Crie o arquivo raiz `.env` a partir do modelo, sem sobrescrever um arquivo existente:
 
-**Objetivo:** deixar os pipelines coerentes, rastreáveis e prontos para uma futura publicação, sem disparar deploy hospedado.
+```bash
+if [ ! -f .env ]; then cp .env.example .env; fi
+```
 
-**Estado:** integrada à `main` pela PR #65 (squash, `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`). Implementada e validada na branch de planejamento em 27/11/2026; checks de PR executados no GitHub Actions. Após merge, Backend CD executou com sucesso e publicou imagem Backend no GHCR por digest. Proteção de branch/tags GHCR e políticas externas permanecem pendentes. Sem deploy hospedado, sem publicação Frontend GHCR, sem alterações no Supabase/migrations.
+2. Edite `.env` e informe o digest real:
 
-#### Implementação
+```dotenv
+BACKEND_IMAGE_DIGEST=sha256:<digest-real-publicado-pelo-backend-cd>
+# Opcional:
+BACKEND_IMAGE_TAG=sha-<sha-de-40-caracteres>
+```
 
-- **`backend-ci.yml` (preservado):** lint OpenAPI e `./mvnw --batch-mode --no-transfer-progress verify` com Java 21 e PostgreSQL 17.11 via Testcontainers. Sem `-DskipTests`.
-- **`infra-ci.yml` (novo):** PR/push `main` para `backend/**`, `frontend/**`, `compose.yaml`, `compose.fullstack.yaml`, `.env.example`, `scripts/**`, `.github/workflows/**`, e `workflow_dispatch` para validação manual segura (sem publicação). Jobs: `actionlint` 1.7.7 fixado por digest, build Docker Backend/Frontend (sem push), validação de formato de referência de imagem (`scripts/validate-backend-image-ref.sh`) e `docker compose config --quiet` para base e full-stack com placeholders seguros (`backend/.env.example` + `BACKEND_IMAGE_DIGEST/TAG` fictícios). Não inicia containers, não executa migrations, não conecta ao Supabase.
-- **`backend-cd.yml` (corrigido):** dispara apenas em `workflow_run` do Backend CI (`completed`, `main`, `event=push`, `conclusion=success`), faz checkout do `github.event.workflow_run.head_sha` e publica **somente** `ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`. Não publica tag mutável `:main`, eliminando a dependência de atualização de alias mutável e a TOCTOU associada. Registra digest do registry no step summary. Sem `workflow_dispatch`.
-- **`frontend-ci.yml` (preservado):** validações existentes mantidas. Docker Frontend coberto pela Infra CI.
-- **Compose/consumidores:** `compose.yaml` exige `BACKEND_IMAGE_DIGEST=sha256:<64hex>` (sem fallback para `:main`); `BACKEND_IMAGE_TAG=sha-<40hex>` opcional para rastreabilidade. `scripts/validate-backend-image-ref.*` rejeita valores ausentes/vazios/inválidos. `.env.example` na raiz documenta variáveis. READMEs e docs atualizados.
-- **AUD-INF-08:** `backend/Dockerfile` mantém `-DskipTests` no empacotamento; Backend CI executa testes completos; Infra CI valida build Docker.
+3. Garanta que `backend/.env` exista e contenha as variáveis reais de runtime:
 
-#### Rastreabilidade e operação
+```bash
+if [ ! -f backend/.env ]; then cp backend/.env.example backend/.env; fi
+```
 
-- **Tag publicada:** `sha-<commit>` (rastreável, identifica commit de origem). Imutabilidade efetiva da tag depende de política do registry configurada/comprovada (pendência externa).
-- **Digest:** `sha256:<digest>` é o identificador imutável do artefato publicado; recuperar no summary do job Backend CD (`Image digest`) ou via `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
-- **Executar Compose (operacional):** `BACKEND_IMAGE_DIGEST=sha256:<64hex> docker compose -f compose.yaml up -d` (ou definir em `.env` na raiz a partir de `.env.example`) após validar com `scripts/validate-backend-image-ref.*`.
-- **Atualizar versão:** definir novo `BACKEND_IMAGE_DIGEST` para o digest publicado, validar, `docker compose pull backend`, recriar container. Opcionalmente registrar `BACKEND_IMAGE_TAG=sha-<40hex>` para rastreabilidade.
-- **Concorrência:** `backend-cd-main`, `cancel-in-progress: false`. Execuções para SHAs diferentes publicam tags diferentes; mesma tag SHA pode ser reempurrada (conteúdo esperado idêntico para mesmo SHA). Proteção de tag no GHCR não foi configurada nesta tarefa.
+4. Valide a referência e a configuração, baixe a imagem e inicie:
 
-#### Permissões e segurança
+```bash
+bash scripts/validate-backend-image-ref.sh
+docker compose -f compose.yaml config --quiet
+docker compose -f compose.yaml pull backend
+docker compose -f compose.yaml up -d
+docker compose -f compose.yaml ps
+```
 
-- `contents: read` por padrão; `packages: write` apenas no job de publicação Backend CD.
-- Actions fixadas por SHA; sem `pull_request_target`.
-- PRs não publicam imagens GHCR. Frontend não publicado no GHCR.
-- Sem segredos em builds/logs; compose validation usa placeholders.
+A API fica disponível em `http://localhost:8080`. Verifique readiness em `http://localhost:8080/actuator/health/readiness`. Antes de trocar do modo full-stack para backend-only, encerre o modo anterior usando exatamente os mesmos arquivos Compose e profile utilizados para iniciá-lo, liberando a porta `8080`.
 
-#### Limitações
+Para acompanhar logs e encerrar:
 
-- Execução pós-merge do Backend CD e publicação GHCR foram observadas após a PR #65 (imagem por digest registrada neste documento/auditoria). Monitoramento contínuo, retenção e comportamento operacional de longo prazo permanecem dependentes do ambiente GitHub/GHCR.
-- Imutabilidade efetiva de tag no GHCR depende de configuração externa não comprovada aqui.
-- Obrigatoriedade de checks por branch protection depende de configuração no GitHub.
-- Compose validation é estrutural; não prova runtime/Supabase/migrations.
+```bash
+docker compose -f compose.yaml logs -f backend
+docker compose -f compose.yaml down
+```
 
-### Fase 5 — Preparação de configuração Render + Vercel + Supabase
+## 4. Executar Frontend + Backend (full-stack)
 
-**Objetivo:** deixar inventariadas e documentadas as configurações necessárias para futura hospedagem, sem provisionar ou publicar serviços.
+Com os arquivos de ambiente preparados e o digest do Backend configurado:
 
-#### Backend / Render
+```bash
+bash scripts/validate-backend-image-ref.sh
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
+docker compose -f compose.yaml -f compose.fullstack.yaml pull backend
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack up -d --build
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack ps
+```
 
-Preparar matriz de variáveis e origem dos valores:
+Acesse `http://localhost:8080`. O endpoint `/healthz` verifica o container Frontend; `/actuator/health/readiness` verifica a prontidão do Backend diretamente quando a porta estiver publicada no modo backend-only. Antes de trocar do modo backend-only para full-stack, encerre o modo anterior com `docker compose -f compose.yaml down` para liberar a porta `8080`.
 
-| Variável | Preparação esperada | Observação |
-|---|---|---|
-| `DB_URL` | Secret/configuração privada do ambiente | URL JDBC do banco do ambiente de hospedagem; não reutilizar automaticamente Supabase Dev. |
-| `DB_USERNAME` / `DB_PASSWORD` | Secrets | Usuário de runtime com privilégios mínimos; não usar credencial administrativa. |
-| `EMAIL_PROVIDER` | Configuração | `noop` apenas em testes; envio real exige provedor aprovado e configuração válida. |
-| `EMAIL_FROM` / `RESEND_API_KEY` | Remetente e secret, se Resend for adotado | Entrega real depende de domínio/remetente verificados e credenciais. |
-| `APP_PUBLIC_URL` | Origem pública HTTPS do Frontend | Usada em links enviados por e-mail; preencher somente quando a origem estiver definida. |
-| `CORS_ALLOWED_ORIGINS` | Lista explícita de origens canônicas | Mesmo com proxy same-origin no navegador, confirmar se o proxy encaminha o header `Origin`: o filtro CORS do Backend ainda pode validar/rejeitar a origem encaminhada. Não presumir que CORS é dispensável; não usar wildcard com credenciais. |
-| `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`, sujeito à validação do proxy | Preparação já introduzida pela PR #64. |
-| `SESSION_COOKIE_SECURE` | `true` em HTTPS | Preparação já introduzida pela PR #64. |
-| `SESSION_COOKIE_SAME_SITE` | `lax` como hipótese para same-origin | Confirmar com proxy real e testes; não adotar `None` sem necessidade. |
-| `FLYWAY_ENABLED` | `false` por padrão | Migrations seguem procedimento separado, revisado e autorizado. |
-| `FLYWAY_USERNAME` / `FLYWAY_PASSWORD` | Secrets separados das credenciais de runtime | Usados pelo perfil `migration` (`application-migration.properties`); não configurar no serviço normal de runtime. |
-| `PORT` | Fornecida pela plataforma | Não fixar porta pública; aplicação já lê `PORT`. |
+Para acompanhar logs ou encerrar o modo full-stack:
 
-Também preparar:
-- Serviço Render baseado na imagem GHCR e método de autenticação de registry, se o pacote permanecer privado.
-- Política de instância única enquanto sessão/limitadores forem em memória.
-- Health endpoint de referência: `/actuator/health` e readiness conforme suporte da plataforma.
-- Comportamento de graceful shutdown e timeout de 30s, já preparado no Backend.
-- Política de logs sem dados pessoais, tokens ou segredos.
+```bash
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack logs -f
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack down
+```
 
-#### Frontend / Vercel
+**Interpretação da saúde:** o healthcheck do Frontend pode continuar saudável mesmo quando o Backend estiver indisponível. Um erro `502 Bad Gateway` em `/api/*` indica que o Nginx não conseguiu alcançar o Backend; `/healthz` sozinho não comprova saúde funcional full-stack.
 
-Preparar:
-- Root Directory: `frontend`.
-- Build command: `npm run build` (confirmar compatibilidade com build configurado no projeto).
-- Output Directory: `dist`.
-- Node.js: linha 22, versão recomendada registrada em `frontend/.nvmrc`.
-- `VITE_API_BASE_URL=/api/v1` para a estratégia same-origin; variável pública, nunca segredo.
-- Rewrite/proxy futuro de `/api/:path*` para o serviço Render, preservando métodos, query, body, cookies, `Set-Cookie`, `X-XSRF-TOKEN`, status e headers relevantes. Validar também o tratamento de `Origin`, `Host`, `X-Forwarded-*`, `Content-Disposition` (downloads CSV) e o comportamento de cookies host-only; não definir `Domain` de cookie entre domínios de provedores diferentes.
-- Preferir proxy same-origin para a sessão stateful do MVP. Uma chamada direta do browser entre domínios Vercel/Render exige revisão específica de `SameSite`, CORS com credenciais e restrições de cookies cross-site; não tratar como equivalente ao proxy.
-- Sem cache indevido de respostas autenticadas/API.
-- Headers de segurança e CSP em modo Report-Only inicialmente, após inventário real de recursos; não aplicar política bloqueante sem teste.
-- Não comprar domínio próprio para o MVP; usar origens fornecidas pelos provedores inicialmente.
+## 5. Atualizar ou reverter a imagem Backend
 
-#### Supabase
+1. Localize no GitHub Actions a execução bem-sucedida do Backend CD para o SHA que deseja utilizar.
+2. Copie o digest do resumo **Backend image published**.
+3. Atualize `BACKEND_IMAGE_DIGEST` no `.env` raiz ou no ambiente do shell.
+4. Valide, baixe e recrie o serviço:
 
-- Definir banco/projeto separado para hospedagem, sem assumir que o projeto Dev será promovido.
-- Inventariar versão/schema e estado de migrations antes de qualquer futura aplicação.
-- Definir credenciais de runtime com privilégio mínimo e credenciais de migration separadas.
-- Não executar SQL, migrations, alterações de schema, backup/restore ou operações destrutivas nesta iniciativa.
+```bash
+bash scripts/validate-backend-image-ref.sh
+docker compose -f compose.yaml pull backend
+docker compose -f compose.yaml up -d
+```
 
-#### Critérios de aceite da Fase 5
+No modo full-stack, use os mesmos arquivos Compose e o profile `fullstack` dos comandos da seção anterior.
 
-- Matriz de variáveis, secrets, origem, responsável e ambiente documentada sem valores secretos.
-- Topologia e fluxo de proxy descritos com limites e riscos.
-- Configurações de Render/Vercel preparadas em documentação e arquivos versionáveis apenas quando não causarem provisionamento/publicação.
-- Estratégia de sessão, CSRF, cookies, CORS, e-mail e migrations revisada.
-- Nenhum serviço hospedado criado/ativado e nenhum deploy executado.
+Para rollback, restaure o digest anterior conhecido e repita a validação e a recriação. Não tente rollback por `:main` ou `:latest`; use o digest previamente registrado. Preserve o valor anterior antes de atualizar.
 
-## 4. Dependências e coordenação com a Frente B
+## 6. Diagnóstico rápido
 
-A Frente B segue seu próprio plano e branch. A infraestrutura não deve bloquear sua implementação local.
+| Sintoma | Verificação |
+|---|---|
+| Compose informa `BACKEND_IMAGE_DIGEST` ausente/inválido | Confira o `.env` raiz ou a variável exportada e execute `bash scripts/validate-backend-image-ref.sh`. |
+| Falha ao baixar imagem GHCR | Confira o digest e, se o pacote for privado, autentique-se no GHCR com credencial autorizada. |
+| Backend não inicia | Confira `backend/.env`, conectividade/credenciais JDBC e logs com `docker compose logs backend`. |
+| Backend unhealthy | Consulte logs e `/actuator/health/readiness`; o healthcheck usa `curl` disponível na imagem Backend publicada. |
+| Frontend abre, mas chamadas `/api/*` retornam 502 | Verifique se o serviço Backend está ativo/healthy e se os dois serviços estão no mesmo projeto/rede Compose. |
+| `docker compose` rejeita `!reset` | Atualize Docker Compose para v2.24.4 ou superior. |
+| Migrations aparecem inesperadamente | Confira a configuração: Compose deve manter `FLYWAY_ENABLED=false`. Não habilite migrations como parte da inicialização normal. |
 
-Pontos de coordenação:
-- A variável `VITE_API_BASE_URL` e o caminho relativo `/api/v1` são compartilhados; evitar alterações concorrentes no cliente HTTP.
-- A estratégia de proxy depende do comportamento final do cliente HTTP, cookies, CSRF e downloads; validar com fluxos reais quando a Frente B estiver integrada.
-- Dockerfile/Compose podem ser desenvolvidos sem aguardar todas as telas, mas a validação full-stack final dependerá de rotas e fluxos existentes.
-- Alterações de API/contrato ou CORS devem ser tratadas com o Backend e refletidas no OpenAPI/testes quando aplicável.
-- Não usar mocks como evidência de conectividade real entre serviços; distinguir testes locais isolados, integração com Backend e deploy hospedado.
+Para validar somente a estrutura dos arquivos sem iniciar containers:
 
-## 5. Fora do escopo — Fase 6 ou iniciativa posterior
+```bash
+docker compose -f compose.yaml config --quiet
+docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
+```
 
-Os itens abaixo **não estão autorizados nesta iniciativa**:
+A validação estrutural não comprova conectividade com Supabase, autenticação, persistência ou fluxos de negócio.
 
-- Criar/conectar projetos Render ou Vercel.
-- Publicar ou atualizar serviços hospedados.
-- Fazer deploy de Backend, Frontend ou sistema integrado.
-- Configurar domínio/DNS próprio ou comprar domínio.
-- Aplicar migrations ou alterar banco Supabase compartilhado.
-- Executar smoke tests em ambiente hospedado.
-- Realizar validação operacional de e-mail com credenciais reais.
-- Configurar backup/restore ou executar rollback em ambiente remoto.
-- Declarar prontidão de produção ou apresentação final.
+## 7. CI e publicação de imagens
 
-Uma etapa futura deverá ser planejada separadamente e autorizada explicitamente. Ela deverá incluir revisão funcional/E2E, segurança, secrets, banco/migrations, deploy, smoke tests, observabilidade e rollback.
+Os detalhes dos workflows, triggers, permissões, gates, SHAs e evidências estão em [CI-SETUP.md](CI-SETUP.md).
 
-## 6. Governança de Git e QA
+Resumo operacional:
 
-- Antes de cada etapa: atualizar referências remotas e conferir `origin/main`; não trabalhar sobre uma base presumida.
-- Usar branch/worktree dedicada para infraestrutura; não misturar commits da Frente B.
-- Não executar `reset`, `clean`, rebase, merge ou exclusão destrutiva sem autorização explícita.
-- Preservar arquivos locais não versionados e artefatos de ferramentas.
-- PR pequena por fase/entrega, com escopo e evidências explícitas.
-- Exigir CI aplicável verde e revisão humana antes do merge.
-- Revisar o diff, permissões de Actions, secrets, conteúdo de imagens, tags e documentação.
-- Não considerar documentação como prova de execução; registrar separadamente planejado, implementado e validado.
+- Backend CI executa OpenAPI lint e `mvnw verify` com Java 21 e PostgreSQL 17.11 via Testcontainers.
+- Frontend CI executa typecheck, lint, Vitest, build e Playwright E2E.
+- Infra CI valida workflows, builds Docker sem push e configurações Compose com placeholders seguros.
+- Backend CD publica somente a imagem Backend, por tag `sha-<commit>`, após Backend CI bem-sucedida para o mesmo push na `main`; o digest do registry é a referência imutável.
+- Não há publicação Frontend no GHCR nesta configuração. Não há gatilho manual de publicação do Backend CD.
 
-## 7. Critério de encerramento desta iniciativa
+## 8. Preparação futura de hospedagem (não executada)
 
-A iniciativa de preparação estará concluída quando as Fases 1–5 estiverem implementadas e revisadas, com:
-- Docker Frontend validado localmente.
-- Compose full-stack local validado, com Supabase externo e migrations desabilitadas.
-- CI/CD coerente, com artefatos rastreáveis e sem deploy automático não autorizado.
-- Configurações de Render/Vercel/Supabase documentadas e revisadas.
-- Documentação central e status do repositório alinhados ao estado real.
-- Nenhum deploy hospedado realizado.
+A topologia candidata é Frontend na Vercel, Backend no Render e PostgreSQL em projeto Supabase separado para hospedagem. Isso ainda não é decisão operacional nem autorização para provisionar serviços.
 
-**Conclusão das Fases 1–5 não significa que o Compasso foi implantado, que a integração E2E funcional está aprovada ou que o sistema está pronto para produção.**
+### Backend / Render
+
+- Usar imagem GHCR por digest e confirmar autenticação do registry se o pacote estiver privado.
+- Configurar `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` com credenciais de runtime de privilégio mínimo, separadas de qualquer credencial administrativa.
+- Manter `FLYWAY_ENABLED=false` no serviço normal. Migrations exigem procedimento separado, revisão e autorização explícita.
+- Configurar `EMAIL_PROVIDER=resend` ou `smtp` somente quando o provedor e as credenciais estiverem validados. Resend exige remetente/domínio verificados para envio a destinatários arbitrários; Gmail SMTP exige senha de aplicativo.
+- Definir `EMAIL_FROM`, `APP_PUBLIC_URL`, `CORS_ALLOWED_ORIGINS`, `SESSION_COOKIE_SECURE=true`, `SESSION_COOKIE_SAME_SITE=lax` (hipótese esperada para same-origin) e `SERVER_FORWARD_HEADERS_STRATEGY=framework` de acordo com a origem e o proxy reais. Não adotar `SameSite=None` automaticamente.
+- Mesmo com proxy same-origin, confirmar se a Vercel encaminha o header `Origin`: se encaminhar, o filtro CORS do Backend ainda poderá validar/rejeitar a origem; incluir a origem canônica necessária em `CORS_ALLOWED_ORIGINS`. Não presumir que o proxy elimina toda necessidade de configuração CORS.
+- Manter instância única enquanto sessões e limitadores permanecerem em memória.
+- Configurar health/readiness, graceful shutdown e logs sem dados pessoais, tokens ou segredos.
+
+### Frontend / Vercel e proxy same-origin
+
+- Root Directory: `frontend`; build: `npm run build`; output: `dist`; Node conforme `frontend/.nvmrc`.
+- Manter `VITE_API_BASE_URL=/api/v1`; a variável é pública e não pode conter segredos.
+- Configurar rewrite/proxy de `/api/:path*` para o Backend, preservando método, path, query, body, status, headers relevantes, cookies, `Set-Cookie` e `X-XSRF-TOKEN`.
+- Preservar headers encaminhados e validar `Origin`, `Host`, `X-Forwarded-*`, `request.isSecure()` e downloads com `Content-Disposition`.
+- Preferir same-origin. Chamada direta do navegador entre domínios Vercel/Render exige revisão própria de CORS com credenciais, `SameSite` e cookies cross-site; não tratar como equivalente.
+- Não cachear respostas autenticadas/API.
+- Aplicar `Referrer-Policy: strict-origin-when-cross-origin` e uma `Permissions-Policy` restritiva.
+- Iniciar CSP em `Report-Only`, após inventário dos recursos (incluindo script inline de tema e Google Fonts); não aplicar política bloqueante sem teste.
+- HSTS somente após confirmar HTTPS ponta a ponta; iniciar com `max-age=300`, sem `includeSubDomains` e sem `preload`.
+- Não comprar domínio próprio para o MVP; usar inicialmente as origens dos provedores.
+
+### Banco hospedado / Supabase
+
+- Definir projeto separado do Supabase Dev; não presumir promoção do banco de desenvolvimento.
+- Conferir versão PostgreSQL, schema e estado das migrations antes de qualquer aplicação.
+- Separar credenciais de runtime e migration, com privilégio mínimo.
+- Não executar SQL, migrations, backup/restore ou operações destrutivas sem procedimento aprovado e autorização explícita.
+
+### Validações obrigatórias antes de considerar a integração funcional
+
+- Login, logout, expiração de sessão e chamadas autenticadas com cookies preservados pelo proxy.
+- CSRF em POST/PATCH/DELETE, com cookie `XSRF-TOKEN` e header `X-XSRF-TOKEN`.
+- Downloads CSV e preservação de `Content-Disposition` e demais headers de resposta.
+- Problem Details, `X-Request-Id` e respostas 401/403/404/5xx atravessando o proxy.
+- Confirmar que o Frontend não faz chamadas absolutas diretas ao Render, que o tráfego usa HTTPS e que não há mixed content.
+- Testar a conectividade real com o banco, as operações de negócio e o envio de e-mail no ambiente autorizado.
+
+## 9. Limites e autorizações
+
+Esta documentação não autoriza:
+
+- criar ou ativar serviços Render/Vercel;
+- publicar ou atualizar serviços hospedados;
+- fazer deploy de Backend, Frontend ou sistema integrado;
+- comprar domínio ou configurar DNS;
+- aplicar migrations ou alterar o Supabase compartilhado;
+- executar smoke tests em ambiente hospedado;
+- validar envio de e-mail com credenciais reais;
+- configurar backup/restore ou executar rollback remoto.
+
+A integração funcional real Frontend–Backend, a implantação hospedada e a prontidão de produção/apresentação continuam pendentes e deverão ser planejadas e autorizadas separadamente.

@@ -1,6 +1,6 @@
 # SPEC — Usuário e autenticação
 
-**Status:** primeira versão consolidada.  
+**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
 **Módulo:** `usuario`  
 **Rastreabilidade:** RF01–RF03, RF35–RF36, RF44, RF47; D-012; D-013; D-014; SDA-006; A10; A14.
 
@@ -54,7 +54,7 @@ Responsável pela conta de acesso do professor, credenciais, autenticação, ses
 - Credenciais, hashes, tokens, cookies, sessões e controles internos de segurança nunca são exportáveis.
 - A operação é exclusivamente de leitura: não altera registros, não encerra a conta e não invalida a sessão.
 - A implementação deve consultar os módulos por Services públicos, com coordenação transversal em `application`; não acessar diretamente Repositories ou entidades internas de outros módulos.
-- A consistência do conjunto exportado usa transação `REPEATABLE_READ`, read-only. A estratégia foi avaliada documentalmente como compatível com PostgreSQL e Spring/JPA; sua efetividade deverá ser confirmada por testes de integração durante a implementação da Fase 2.6.2. Todos os Services envolvidos devem participar da mesma transação física e do mesmo snapshot, sem `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita. O CSV deve ser integralmente coletado e serializado antes do início da resposta HTTP; falha nessa etapa não deve iniciar o download. Interrupções de transporte após o início da resposta podem resultar em download incompleto no cliente.
+- A consistência do conjunto exportado usa transação `REPEATABLE_READ`, read-only. A implementação foi validada com PostgreSQL 17.11/Testcontainers: os Services envolvidos participam da mesma transação física e do mesmo snapshot, em modo read-only, sem `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita. O CSV deve ser integralmente coletado e serializado antes do início da resposta HTTP; falha nessa etapa não deve iniciar o download. Interrupções de transporte após o início da resposta podem resultar em download incompleto no cliente.
 - A exportação deve permanecer acessível com aceite legal pendente, conforme RF35/RF44.
 
 #### Contrato do CSV
@@ -172,7 +172,7 @@ Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv
 
 #### Consistência transacional e falha
 
-- A exportação deve executar em transação read-only com isolamento `REPEATABLE_READ`. A estratégia foi avaliada documentalmente como compatível com PostgreSQL e Spring/JPA; sua efetividade deverá ser confirmada por testes de integração durante a implementação da Fase 2.6.2.
+- A exportação deve executar em transação read-only com isolamento `REPEATABLE_READ`. A implementação foi validada com PostgreSQL 17.11/Testcontainers: os Services envolvidos participam da mesma transação física e do mesmo snapshot, em modo read-only, sem `REQUIRES_NEW`, conexão independente, execução assíncrona ou escrita.
 - Todos os Services de leitura usados pela coleta (`professor`, `usuario`, `aluno`, `financeiro`) devem participar da mesma transação física e snapshot.
 - Não usar `REQUIRES_NEW`, conexões independentes, leitura fora da transação ou montagem assíncrona que quebre o snapshot.
 - O CSV deve ser integralmente coletado e serializado antes do início da resposta HTTP. Falhas de validação de senha, consulta ou serialização devem impedir o início do download e retornar erro, sem iniciar resposta de arquivo parcialmente produzido. Interrupções de rede, desconexão do cliente ou falhas de transporte após o início da resposta HTTP podem resultar em download incompleto; não é tecnicamente possível garantir entrega integral de todos os bytes ao cliente nessa situação.
@@ -224,7 +224,7 @@ O encerramento é uma operação transversal, iniciada após a exportação CSV 
 
 ## 4. Modelo e persistência
 
-Referência A14 v3.4:
+Referência A14 v3.5:
 - `USUARIO`: credenciais e estado da conta, `email_verificado_em`, tentativas/bloqueio e datas de encerramento.
 - `TOKEN_CONTA`: tokens de verificação e recuperação.
 - `VERSAO_DOCUMENTO_LEGAL` e `ACEITE_DOCUMENTO_LEGAL`: versões e aceites.
@@ -295,7 +295,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 
 ## 10. Pendências
 
-- Provedor de e-mail e templates finais.
+- Templates definitivos dos e-mails transacionais: `EmailsDeConta` ainda fornece mensagens mínimas em texto puro. Os adaptadores NoOp, Resend e SMTP estão implementados; a entrega real por Gmail/SMTP com credenciais do ambiente ainda precisa de validação operacional.
 - Política final de SameSite/origens quando a topologia de hospedagem for definida.
 - Detalhe de UX para token inválido/expirado, sem alterar a segurança definida.
 - Expiração por 30 minutos de inatividade ainda não tem teste automatizado de tempo; validar quando houver estratégia de teste com relógio controlado.

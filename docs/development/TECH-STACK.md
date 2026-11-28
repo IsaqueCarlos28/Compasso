@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal definida; Backend do MVP implementado, fechamento técnico 2.8.x integrado e imagem Docker 3.2 integrada na `main` (PR #50). CD/deploy permanecem pendentes. Frontend com fundação técnica no repositório; jornadas funcionais ainda pendentes. Atualize este documento quando versões/tecnologias mudarem por PR.
+**Status:** stack principal definida; Backend do MVP e infraestrutura Docker/Compose/CI/CD do Backend integrados à `main` (PRs #50, #65); preparação para hospedagem integrada (PR #64). Deploy hospedado e integração funcional real Frontend–Backend permanecem pendentes. Frentes A, B e C do Frontend integradas; revisão final de funcionamento e UX da interface em andamento. Integração real com Backend será feita em etapa posterior. Atualize este documento quando versões/tecnologias mudarem por PR.
 
 ## 1. Front-end
 
@@ -14,7 +14,7 @@
 | Runtime | Node.js 22 LTS, mínimo **22.22.2**; versão recomendada **22.23.5** |
 | Gerenciador de pacotes | npm 10.x |
 | Estilização | Tailwind CSS 4 com plugin oficial do Vite |
-| Rotas | Adicionar React Router quando os fluxos de navegação forem implementados |
+| Rotas | React Router DOM 7.18.6 |
 | Estado compartilhado | Context API; Providers criados sob demanda |
 | HTTP | `fetch` nativo por cliente centralizado |
 | Testes unitários/componentes | Vitest, React Testing Library e jsdom |
@@ -110,7 +110,6 @@ Não criar verificações fictícias que retornem sucesso sem executar validaç�
 
 - Modalidade de conexão Supabase (Direct ou Session Pooler) adequada à rede de cada integrante.
 - Hospedagem, ambientes e estratégia de deploy de produção.
-- Momento de introdução do roteador React, conforme os fluxos de navegação reais.
 
 ## 6. Alterações nesta decisão
 

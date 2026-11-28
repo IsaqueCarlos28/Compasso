@@ -43,7 +43,7 @@ O Spring Boot carrega o arquivo `.env` local quando presente. Variáveis do ambi
 
 ## Migrations e banco compartilhado
 
-Flyway é a fonte de verdade do schema. As migrations versionadas ficam em `backend/src/main/resources/db/migration`; `schema-reference.sql` é apenas cópia de consulta para PostgreSQL local.
+Flyway é a única fonte de verdade do schema. As migrations versionadas ficam em `backend/src/main/resources/db/migration`. Não manter nem aplicar snapshots SQL paralelos para instalar, atualizar, validar ou reconstruir o banco; use a cadeia Flyway em um banco vazio ou já existente conforme o procedimento documentado.
 
 ### Cadeia versionada (V1–V7)
 

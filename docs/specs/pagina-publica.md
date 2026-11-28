@@ -1,6 +1,6 @@
 # SPEC — Página pública
 
-**Status:** primeira versão consolidada.  
+**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
 **Módulo:** `pagina_publica`  
 **Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 
@@ -33,7 +33,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 
 ## 4. Modelo e persistência
 
-A14 v3.4:
+A14 v3.5:
 - `PROFESSOR`: `nome`, `razao_social`, `cnpj`, `email_contato`, `telefone_contato`, `instagram_url`. Os canais gerais de contato são mantidos pelo módulo `professor`; esta SPEC não duplica esses campos.
 - `PERFIL_PUBLICO`: `slug`, `titulo`, `apresentacao`, `whatsapp_numero`, `whatsapp_mensagem`, `mostrar_valores`, `publicado`, `publicado_em`.
 - `MODALIDADE_AULA`: `nome`, `formato`, `descricao`, `valor`, `valor_atualizado_em`, `duracao_minutos`, `publicada`. O campo da A14 é `publicada`, não `ativa`.
@@ -200,10 +200,10 @@ Exemplos:
 - A consulta pública da página não deve depender do sucesso do Analytics.
 - Requisito obrigatório de segurança (SecurityConfig): o matcher genérico `GET /api/v1/publico/*` utiliza `permitAll()`. Portanto, `GET /api/v1/publico/indicadores` deve exigir autenticação, com regra específica posicionada antes desse matcher genérico; `POST /api/v1/publico/{slug}/eventos` deve permitir usuário anônimo mantendo CSRF; não liberar genericamente todas as rotas públicas.
 - Requisito obrigatório de segurança (LegalAcceptanceFilter): a página pública e o registro público de eventos devem possuir exceções específicas, permitindo seu funcionamento mesmo quando existe sessão autenticada com aceite legal pendente; `GET /api/v1/publico/indicadores` deve continuar sujeito às regras de autenticação e aceite legal; não criar exceção genérica para `/api/v1/publico/**`.
-- O `LegalAcceptanceFilter` atual bloqueia usuários autenticados com aceite legal pendente em praticamente todas as rotas `/api/`, exceto as expressamente liberadas, o que pode bloquear `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`.
+- O `LegalAcceptanceFilter` atual possui exceções específicas para `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`, inclusive quando há sessão autenticada com aceite legal pendente. As exceções excluem explicitamente `perfil` e `indicadores`; não há liberação genérica de `/api/v1/publico/**`. A implementação está em `usuario/security/LegalAcceptanceFilter.java` e deve ser preservada por testes de regressão.
 
-## 11. Pendências
+## 11. Modelagem e limites aprovados
 
-- Durante a implementação, conferir limites e constraints diretamente na A14 v3.4 e nas migrations vigentes.
+- A14 v3.5 e migrations vigentes são as referências de modelagem; os campos e limites usados pela implementação devem permanecer alinhados a ambas.
 - A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados. A `MODALIDADE_AULA` usa `publicada` e `valor_atualizado_em`; não substituir por `ativa` nem permitir que o frontend defina a data de atualização do valor.
 - A prévia temporária no frontend e a publicação transacional são decisões aprovadas para o MVP; não introduzir tabela de rascunho, versionamento ou endpoint de salvamento provisório sem nova decisão da equipe.

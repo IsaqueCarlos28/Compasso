@@ -1,6 +1,6 @@
 # SPEC — Financeiro
 
-**Status:** primeira versão consolidada.  
+**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
 **Módulo:** `financeiro`  
 **Rastreabilidade:** RF22–RF25, RF42, RF57–RF60; RN03, RN12, RN17, RN20–RN30; A14; D-012.
 
@@ -32,7 +32,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Não gerar cobrança para período já ocupado por cobrança ativa do mesmo aluno; avisar professor (RN29).
 - Baixa é integral, registra data de recebimento e forma opcional. Não existe pagamento parcial.
 - Cobrança paga é final e não pode ser cancelada/estornada.
-- Cobrança cancelada é estado final e imutável.
+- Cobrança cancelada é estado final e imutável para operações financeiras. Exceção RF40: a V7 permite limpar somente `descricao` durante anonimização, sem alterar os demais campos; não permite reabrir ou reemitir a cobrança.
 - **Cobrança mensal cancelada (aprovado):** uma cobrança mensal cancelada permanece como registro histórico final e imutável. O gerador automático não pode criar outra cobrança para o mesmo `plano_id` e `periodo_inicio`, mesmo que a cobrança existente esteja cancelada. A existência deve ser considerada independentemente do status. A reemissão, caso seja necessária futuramente, deverá ser um caso de uso explícito e auditável, fora do gerador automático.
 - Plano ativo sem nenhuma cobrança pode ter configurações financeiras alteradas, incluindo periodicidade, valor, início, dia de vencimento e prazo. Depois da primeira cobrança (inclusive cancelada), todos esses campos ficam protegidos.
 - Plano encerrado não pode ser reativado; data de encerramento pode ser corrigida conforme regra aprovada.
@@ -46,7 +46,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 
 ## 4. Modelo e persistência
 
-A14 v3.4 e migration:
+A14 v3.5 e migrations Flyway V1–V7:
 - `PLANO_PAGAMENTO` e `PAGAMENTO`.
 - `vw_pagamento_situacao` calcula atraso; atraso não é persistido como estado separado.
 - Chaves compostas garantem mesmo aluno/professor/plano/aula.
@@ -100,10 +100,10 @@ A consulta é agregada no Backend e escopada pelo professor autenticado. O Front
 ## 8. Transações e dependências
 
 - **Direção arquitetural e dependências:** Financeiro pode depender de professor/aluno; não depende de agenda. A integração é feita pela Agenda, que invoca o Financeiro somente por Service público para operações relacionadas a aulas; o Financeiro não importa classes do módulo Agenda.
-- **Integração com Agenda (implementada):** o Financeiro expõe `GeracaoCobrancaService` com operações usadas pela Agenda: previsão de cobranças por aula, consulta da cobrança da aula, bloqueio do plano relacionado à aula/plano ativo do aluno, ajuste de cobrança pendente e cancelamento de cobrança pendente por aula. A Agenda é responsável por validar o estado da aula, calcular as datas finais e coordenar a transação; o Financeiro valida o vínculo e as regras financeiras após os locks. A linha de Aula é bloqueada pelo módulo Agenda (`AulaRepository` com lock pessimista) e o Financeiro bloqueia plano e cobrança na ordem acordada.
+- **Integração com Agenda (implementada):** o Financeiro expõe `GeracaoCobrancaService` com operações usadas pela Agenda: previsão de cobranças por aula, consulta da cobrança da aula, bloqueio do plano relacionado à aula/plano ativo do aluno, ajuste de cobrança pendente e cancelamento de cobrança pendente por aula. A Agenda é responsável por validar o estado da aula, calcular as datas finais e coordenar a transação; o Financeiro valida o vínculo e as regras financeiras após os locks. O Financeiro adquire primeiro o lock do plano; em seguida, a Agenda bloqueia a linha de Aula (`AulaRepository` com lock pessimista), e o Financeiro adquire o lock da cobrança quando necessário. A ordem efetiva é Plano → Aula → Cobrança.
 - **Operações transversais implementadas:** criação/gestão de plano e operações financeiras indivisíveis continuam coordenadas no próprio contexto. Remarcação e cancelamento de aula com suas cobranças são coordenados pela Agenda na mesma transação, respeitando as garantias das triggers.
-- **Geração mensal:** agendamento por `@Scheduled` diário em `America/Sao_Paulo`, delegando para application; recuperação de períodos não processados após indisponibilidade.
-- **Concorrência e integridade:** constraints PostgreSQL evitam duplicidade. Ordem de bloqueios adotada na aplicação: **Plano → Aula → Cobrança**. As triggers do PostgreSQL (`validar_e_proteger_pagamento`/`trg_pagamento_validar_integridade` e `verificar_integridade_aula_pagamento`/`trg_aula_integridade_pagamento`) impõem as garantias de integridade descritas em `backend/docs/database/INTEGRITY-RULES.md`.
+- **Geração mensal:** `GeracaoCobrancaAgendador` executa diariamente às 06:00 em `America/Sao_Paulo` e chama diretamente `GeracaoCobrancaService.gerarCobrancasMensais()` no módulo Financeiro. Não há UseCase `application` intermediário nesse fluxo. O serviço recupera períodos não processados após indisponibilidade.
+- **Concorrência e integridade:** constraints PostgreSQL evitam duplicidade. Nos fluxos por aula, a Agenda coordena os locks de conta/aluno quando aplicável e a integração Agenda↔Financeiro observa a ordem financeira **Plano → Aula → Cobrança**, com responsabilidades distribuídas entre `AgendaService` e `GeracaoCobrancaService`. Cobranças mensais não envolvem lock de Aula. As triggers do PostgreSQL (`validar_e_proteger_pagamento`/`trg_pagamento_validar_integridade` e `verificar_integridade_aula_pagamento`/`trg_aula_integridade_pagamento`) impõem as garantias descritas em `backend/docs/database/INTEGRITY-RULES.md`.
 - Não manter transação aberta durante envio de e-mail ou chamadas externas.
 - Sem Quartz, fila, Outbox ou infraestrutura distribuída no MVP.
 
@@ -124,21 +124,23 @@ A consulta é agregada no Backend e escopada pelo professor autenticado. O Front
 - CSV inclui somente pagas do mês solicitado.
 - Testar concorrência e constraints com PostgreSQL Testcontainers, não H2.
 
-## 10. Pendências
+## 10. Estado técnico e pendências
 
-- Criação manual de cobrança está fora do MVP; não reintroduzir `POST /cobrancas` sem revisão explícita do escopo D-012.
-- Geração automática mensal implementada via `@Scheduled` diário em `America/Sao_Paulo`, delegando para `GeracaoCobrancaService`. Recuperação de ciclos não processados após indisponibilidade.
-- Serviço público `GeracaoCobrancaService` integrado ao módulo Agenda (previsão, consulta, locks, ajuste e cancelamento de cobrança pendente por aula).
-- Colunas do CSV definidas (nesta ordem): Aluno, Valor, Vencimento, Recebimento, Período inicial, Período final, Forma de pagamento, Descrição. Cabeçalho com grafia exata, UTF-8 com BOM, separador vírgula, CRLF e escaping RFC 4180 com neutralização de fórmulas.
-- Exportação via `POST /api/v1/cobrancas/exportacao` com mês e senha no corpo da requisição.
-- Mês da exportação baseado em `data_pagamento` (mês de recebimento).
-- CSV com BOM UTF-8, vírgula, CRLF, escaping RFC 4180 e proteção contra CSV Injection.
-- Precisão monetária: `NUMERIC(10,2)`, valor zero permitido, valores futuros de recebimento proibidos.
-- Ordem de bloqueios adotada na aplicação: **Plano → Aula → Cobrança** nos fluxos de geração por aula, remarcação, cancelamento e baixa. A Agenda bloqueia a linha da Aula (`AulaRepository` com lock pessimista) e o Financeiro bloqueia Plano e Cobrança; os métodos públicos do `GeracaoCobrancaService` adquirem os locks financeiros na ordem acordada. Cobranças mensais não envolvem etapa de Aula. As triggers do PostgreSQL permanecem responsáveis por garantias adicionais de integridade.
-- Mecanismos reais de integridade no banco (V2): `validar_e_proteger_pagamento` (`trg_pagamento_validar_integridade`, BEFORE INSERT/UPDATE em `pagamento`) valida consistência da cobrança e bloqueia plano e, quando aplicável, aula vinculada; `verificar_integridade_aula_pagamento` (`trg_aula_integridade_pagamento`, constraint trigger adiada AFTER UPDATE OF `inicio_em`,`status` em `aula`, verificação no commit) impõe consistência final aula↔cobrança pendente (ex.: aula cancelada não pode manter cobrança pendente; remarcação exige atualização compatível da cobrança pendente na mesma transação, coordenada pela aplicação/Agenda). Responsabilidades e limites detalhados em `backend/docs/database/INTEGRITY-RULES.md`.
-- Índice único parcial `uq_plano_ativo_por_aluno` garante um plano ativo por aluno.
-- Índice único parcial `uq_pagamento_aula_ativo` garante uma cobrança ativa por aula; `uq_pagamento_aluno_periodo_ativo` protege cobranças mensais ativas por período do aluno.
-- Índice único parcial `uq_pagamento_plano_periodo_inicio_mensal (plano_id, periodo_inicio) WHERE aula_id IS NULL` (V5) torna explícita a unicidade estrutural de cobranças mensais por plano/início de período para **todos os status** (incluindo cancelado), alinhada à idempotência e à regra aprovada: o gerador automático não recria cobrança para o mesmo `plano_id` e `periodo_inicio`, independentemente do status. Complementa `uq_pagamento_aluno_periodo_ativo`.
-- **Cobrança mensal cancelada (aprovado):** registro histórico final e imutável; existência considerada independentemente do status; sem recriação automática pelo gerador. Reemissão, se necessária futuramente, deverá ser caso de uso explícito e auditável, fora do gerador automático (não implementada).
-- **PATCH de plano (merge patch):** propriedade ausente preserva valor; campos não limpáveis (`periodicidade`, `valor`, `inicioEm`) rejeitam `null`; `diaVencimento`/`prazoVencimentoDias` podem ser limpos com `null` quando compatível com o estado final da periodicidade/validação. Alterações permitidas apenas para plano ativo sem cobranças.
-- **Criação de plano:** conflito de unicidade do plano ativo (`uq_plano_ativo_por_aluno`) é traduzido especificamente para o conflito de negócio esperado (409); outras violações de integridade não são convertidas nesse conflito.
+Os itens abaixo separam o que está implementado das limitações reais do MVP. Detalhes de contrato permanecem no OpenAPI; garantias de banco, em `backend/docs/database/INTEGRITY-RULES.md`.
+
+### Implementado
+
+- Geração mensal diária às 06:00 (`America/Sao_Paulo`) por `GeracaoCobrancaAgendador`, chamando diretamente `GeracaoCobrancaService`; recuperação de ciclos não processados e processamento por plano em transação independente.
+- Integração pública Agenda → Financeiro via `GeracaoCobrancaService` para previsão, consulta, bloqueio de plano, ajuste e cancelamento de cobrança pendente por aula. A Agenda coordena a transação de remarcação/cancelamento.
+- Exportação `POST /api/v1/cobrancas/exportacao`, baseada no mês de `data_pagamento`, com confirmação por senha e CSV UTF-8 com BOM, vírgula, CRLF, escaping RFC 4180 e neutralização de fórmulas. Colunas, na ordem: Aluno, Valor, Vencimento, Recebimento, Período inicial, Período final, Forma de pagamento, Descrição.
+- Precisão monetária em `NUMERIC(10,2)`; valor zero permitido; data futura de recebimento recusada.
+- Integridade PostgreSQL: triggers V2 para coerência de plano/aula/cobrança; V7 permite apenas a limpeza da descrição de cobrança cancelada durante RF40; unicidade de plano ativo e cobrança ativa por aula; V5 para unicidade mensal por `(plano_id, periodo_inicio)` em todos os status, inclusive cancelado. A cobrança mensal cancelada permanece histórica e impede recriação automática; eventual reemissão explícita/auditável não está implementada.
+- PATCH de plano com semântica merge patch; campos financeiros só podem ser alterados enquanto o plano estiver ativo e sem cobranças.
+- Conflito de plano ativo traduzido para 409 específico; demais violações de integridade não são mascaradas como esse conflito.
+
+### Pendências reais / fora do MVP
+
+- Criação manual/avulsa de cobrança continua fora do MVP; não adicionar `POST /cobrancas` sem revisão explícita de D-012.
+- Reemissão manual e auditável de cobrança mensal cancelada não está implementada; não confundir com geração automática.
+- A execução real do cron às 06:00 no runtime ativo não foi observada nesta revisão. Os testes da lógica e da recuperação não substituem evidência de execução no ambiente hospedado.
+- A divergência arquitetural sobre colocar a orquestração da geração mensal em `application` permanece: o código atual mantém `GeracaoCobrancaAgendador` → `GeracaoCobrancaService` diretamente. Esta SPEC documenta o comportamento implementado sem declarar que a decisão arquitetural foi alterada; SDA-002/SDA-004 e a arquitetura devem ser avaliadas pelo responsável se a intenção for mudar essa direção.

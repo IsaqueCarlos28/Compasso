@@ -1,9 +1,9 @@
-# Plano de CI/CD
+# CI e publicação do Backend
 
-**Data de referência:** 27/11/2026 (pós-merge da PR #65).  
-**Branch de referência:** `main`, commit `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`.  
-**Histórico de implementação:** `docs/infrastructure-preparation-phases-1-5`; Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
-**Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. A auditoria crítica do plano está em [INFRASTRUCTURE-PLAN-AUDIT.md](INFRASTRUCTURE-PLAN-AUDIT.md).
+**Data de referência:** 28/11/2026 (pós-merge da PR #69).  
+**Branch de referência:** `main`, commit `5638cda82efc71c98653e8b079a8aecea9d6559` (28/11/2026, após PR #70). A evidência de Backend CI mais recente descrita abaixo continua sendo a da PR #69.  
+**Histórico de implementação:** Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
+**Runbook de infraestrutura:** [Docker, Compose e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). As Fases 1–5 da preparação foram integradas; não houve deploy hospedado. Os procedimentos operacionais e os limites da futura hospedagem estão consolidados no runbook.
 
 ## Estado atual
 
@@ -13,8 +13,15 @@
 - **Backend CD / GHCR:** implementada em `.github/workflows/backend-cd.yml`; publica `ghcr.io/isaquecarlos28/compasso-backend` **apenas** com tag rastreável `sha-<commit>` (sem alias mutável `:main`) após Backend CI bem-sucedida em `workflow_run` de push para `main`, com checkout do `head_sha` validado. O digest do registry é registrado como identificador imutável do artefato. **AUD-INF-01:** `workflow_dispatch` removido por não comprovar CI verde para o mesmo SHA. Não há caminho manual de publicação nesta fase.
 - **Docker Backend:** Dockerfile multi-stage integrado na `main`; build validado também pela Infra CI.
 - **Docker Frontend:** Dockerfile/nginx implementados na Fase 2 e integrados à `main` pela PR #65; build validado pela Infra CI e tecnicamente/localmente, sem publicação GHCR.
-- **Docker Compose:** base backend-only e overlay full-stack da Fase 3 integrados à `main` pela PR #65. Validação estrutural por `config --quiet` coberta pela Infra CI; validações operacionais locais complementares estão registradas em `DEPLOYMENT-DOCKER-CD.md` e `INFRASTRUCTURE-PLAN-AUDIT.md`.
-- **Futuro (fora da Fase 4):** deploy Render/Vercel, publicação Frontend GHCR, migrations remotas e Supabase hospedado permanecem fora de escopo.
+- **Docker Compose:** base backend-only e overlay full-stack da Fase 3 integrados à `main` pela PR #65. Validação estrutural por `config --quiet` coberta pela Infra CI; validações operacionais locais complementares estão registradas em `DEPLOYMENT-DOCKER-CD.md`.
+- **Futuro:** deploy Render/Vercel, publicação Frontend GHCR, migrations remotas e Supabase hospedado não fazem parte do estado atual.
+
+## Evidências de execução
+
+- **PR #65 / Infraestrutura (27/11/2026):** no SHA de PR `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`, [Infra CI run 46030893420](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893420), [Backend CI run 46030893240](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893240) e [Frontend CI run 46030893167](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893167) concluíram com sucesso. A Infra CI validou actionlint, builds Docker Backend/Frontend sem push e Compose base/full-stack.
+- **PR #65 após merge:** Backend CD publicou a imagem Backend por digest. O digest e a tag do artefato daquela execução permanecem no resumo do GitHub Actions; não são repetidos aqui para evitar confundir uma versão histórica com a versão atual. Isso comprova a execução inicial do fluxo, não monitoramento contínuo nem deploy hospedado.
+- **PR #69 (28/11/2026):** Backend CI reportou 527 testes Backend aprovados após a integração do adaptador SMTP. A aprovação da suíte não comprova entrega real de e-mail pelo Gmail.
+- Os testes e runs acima são evidências datadas dos SHAs indicados; não substituem a execução da CI para commits posteriores.
 
 ## Workflows
 
@@ -49,7 +56,7 @@ docker build -f backend/Dockerfile backend
 docker build -f frontend/Dockerfile frontend
 
 # Compose validation (placeholders seguros; não cria .env real com segredos)
-cp backend/.env.example backend/.env  # se backend/.env não existir
+if [ ! -f backend/.env ]; then cp backend/.env.example backend/.env; fi  # cria somente se ainda não existir; preserva configuração local
 export BACKEND_IMAGE_DIGEST=sha256:0000000000000000000000000000000000000000000000000000000000000000  # placeholder estrutural
 export BACKEND_IMAGE_TAG=sha-0000000000000000000000000000000000000000  # opcional, rastreabilidade
 bash scripts/validate-backend-image-ref.sh
@@ -57,14 +64,9 @@ docker compose -f compose.yaml config --quiet
 docker compose -f compose.yaml -f compose.fullstack.yaml --profile fullstack config --quiet
 ```
 
-## Operação GHCR/Compose (imagem publicada; sem novo deploy nesta documentação)
+## Operação das imagens e Compose
 
-- **Referência operacional validada:** `ghcr.io/isaquecarlos28/compasso-backend@sha256:5644c9c2ce0638c59792d9859a23f567aae3ad237804fe4a5dc9433c17011205` (digest imutável da imagem publicada após a PR #65). A tag `sha-0d189b6abd0b6905311b5dfd9cd7aad38c5fda53` é rastreável e identifica o commit de origem.
-- **Recuperar digest:** no GitHub Actions, ver o step summary "Backend image published" do job Backend CD; localmente/operacionalmente: `docker buildx imagetools inspect ghcr.io/isaquecarlos28/compasso-backend:sha-<commit>`.
-- **Validar referência:** `pwsh -File scripts/validate-backend-image-ref.ps1` ou `bash scripts/validate-backend-image-ref.sh`. Rejeita ausente/vazio/formato inválido/`latest`/`main`.
-- **Executar Compose:** definir `BACKEND_IMAGE_DIGEST=sha256:<64hex>` no shell ou `.env` raiz (modelo `.env.example`), validar, depois `docker compose -f compose.yaml up -d` ou overlay full-stack. Sem fallback para `:main`.
-- **Atualizar versão:** trocar `BACKEND_IMAGE_DIGEST` pelo novo digest publicado, validar, `docker compose pull backend`, recriar container.
-- **Proteção de tag no GHCR:** não configurada/comprovada nesta tarefa; tratar como pendência externa.
+Os procedimentos para obter o digest publicado, autenticar no GHCR quando necessário, iniciar, atualizar e reverter containers estão em [DEPLOYMENT-DOCKER-CD.md](DEPLOYMENT-DOCKER-CD.md). Este documento não mantém digest fixo de exemplo: use o digest do Backend CD correspondente ao SHA que deseja executar.
 
 ## Limitações conhecidas
 
