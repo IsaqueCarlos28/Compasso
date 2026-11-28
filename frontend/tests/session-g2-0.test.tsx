@@ -1,9 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { routes } from '../src/app/router'
+import { SessionProvider } from '../src/app/providers/SessionProvider'
+import { useSession } from '../src/app/providers/sessionContext'
 import { apiRequest, onSessionExpired } from '../src/services/api/client'
 
 const AUTH_USER = {
@@ -17,9 +19,31 @@ function problem(code: string | undefined, status = 401) {
   return { type: 'about:blank', title: 'Erro', status, detail: 'Detalhe', ...(code ? { code } : {}) }
 }
 
+function SessionProbe() {
+  const { status, user, refresh } = useSession()
+  return (
+    <div>
+      <output data-testid="session-probe">{`${status}|${user?.email ?? ''}`}</output>
+      <button type="button" onClick={() => void refresh()}>
+        probe-refresh
+      </button>
+    </div>
+  )
+}
+
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(<App router={router} />)
+}
+
+function renderWithProbe(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  return render(
+    <SessionProvider>
+      <SessionProbe />
+      <RouterProvider router={router} />
+    </SessionProvider>,
+  )
 }
 
 function mockFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
@@ -285,7 +309,7 @@ describe('G2.0 - logout estrito', () => {
     expect(screen.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
   })
 
-  it('logout com 403, 5xx ou falha de rede preserva estado e permite nova tentativa', async () => {
+  it('logout com 403, 5xx ou falha de rede preserva estado e permite nova tentativa até 204', async () => {
     const user = userEvent.setup()
     let logoutCalls = 0
     mockFetch((url) => {
@@ -326,10 +350,14 @@ describe('G2.0 - logout estrito', () => {
 
     await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
     expect(await screen.findByText(/não foi possível sair/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
     expect(await screen.findByText(/não foi possível sair/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
+    expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
   })
 })
 
@@ -382,8 +410,8 @@ describe('G2.0 - refresh classificação estrita', () => {
   })
 })
 
-describe('G2.0 - notificações repetidas', () => {
-  it('não notifica recursivamente durante notificações repetidas', async () => {
+describe('G2.0 - notificações concorrentes e reentrância', () => {
+  it('duas requisições concorrentes com 401 UNAUTHORIZED notificam sem travar', async () => {
     const listener = vi.fn()
     const unsub = onSessionExpired(listener)
     mockFetch((url) => {
@@ -396,9 +424,180 @@ describe('G2.0 - notificações repetidas', () => {
       return new Response(null, { status: 404 })
     })
 
-    await expect(apiRequest('/professor')).rejects.toMatchObject({ status: 401 })
-    await expect(apiRequest('/professor')).rejects.toMatchObject({ status: 401 })
-    expect(listener).toHaveBeenCalledTimes(2)
+    const [a, b] = await Promise.allSettled([apiRequest('/professor'), apiRequest('/professor')])
+    expect(a.status).toBe('rejected')
+    expect(b.status).toBe('rejected')
+    expect(listener).toHaveBeenCalled()
+    expect(listener.mock.calls.length).toBeGreaterThanOrEqual(1)
+    expect(listener.mock.calls.length).toBeLessThanOrEqual(2)
     unsub()
+  })
+
+  it('listener reentrante que dispara nova notificação não causa recursão infinita', async () => {
+    let calls = 0
+    const unsub = onSessionExpired(() => {
+      calls += 1
+      if (calls === 1) {
+        // Trigger another request that will also produce 401 UNAUTHORIZED.
+        void apiRequest('/alunos').catch(() => {})
+      }
+    })
+
+    mockFetch((url) => {
+      if (url.includes('/professor') || url.includes('/alunos')) {
+        return new Response(JSON.stringify(problem('UNAUTHORIZED')), {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await expect(apiRequest('/professor')).rejects.toMatchObject({ status: 401 })
+    await waitFor(() => {
+      expect(calls).toBeGreaterThanOrEqual(1)
+    })
+    // Give async re-entrant request time to settle without infinite loop.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(calls).toBeGreaterThanOrEqual(1)
+    expect(calls).toBeLessThanOrEqual(3)
+    unsub()
+  })
+})
+
+describe('G2.0 - R1 preservação de usuário em verificação inconclusiva', () => {
+  it('refresh com 5xx preserva usuário, bloqueia rota protegida e recupera com retry 200', async () => {
+    const user = userEvent.setup()
+    let meCalls = 0
+    mockFetch((url) => {
+      if (url.includes('/auth/me')) {
+        meCalls += 1
+        if (meCalls === 1) {
+          return new Response(JSON.stringify(AUTH_USER), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (meCalls === 2) {
+          return new Response(JSON.stringify({ title: 'Erro', status: 500 }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/problem+json' },
+          })
+        }
+        return new Response(JSON.stringify(AUTH_USER), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderWithProbe('/app')
+    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByTestId('session-probe')).toHaveTextContent('authenticated|professor@exemplo.test')
+
+    await user.click(screen.getByRole('button', { name: 'probe-refresh' }))
+
+    expect(await screen.findByText(/indisponível/i)).toBeInTheDocument()
+    expect(screen.getByTestId('session-probe')).toHaveTextContent('unavailable|professor@exemplo.test')
+    expect(screen.queryByRole('heading', { name: /visão geral/i, level: 1 })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('session-probe')).toHaveTextContent('authenticated|professor@exemplo.test')
+    })
+    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+  })
+
+  it('refresh com falha de rede preserva usuário e recupera com retry', async () => {
+    const user = userEvent.setup()
+    let meCalls = 0
+    mockFetch((url) => {
+      if (url.includes('/auth/me')) {
+        meCalls += 1
+        if (meCalls === 1) {
+          return new Response(JSON.stringify(AUTH_USER), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (meCalls === 2) {
+          return Promise.reject(new Error('network down'))
+        }
+        return new Response(JSON.stringify(AUTH_USER), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderWithProbe('/app')
+    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'probe-refresh' }))
+
+    expect(await screen.findByText(/indisponível/i)).toBeInTheDocument()
+    expect(screen.getByTestId('session-probe')).toHaveTextContent('unavailable|professor@exemplo.test')
+
+    await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('session-probe')).toHaveTextContent('authenticated|professor@exemplo.test')
+    })
+  })
+
+  it('refresh com 401 sem Problem Details preserva usuário e fica unavailable', async () => {
+    const user = userEvent.setup()
+    let meCalls = 0
+    mockFetch((url) => {
+      if (url.includes('/auth/me')) {
+        meCalls += 1
+        if (meCalls === 1) {
+          return new Response(JSON.stringify(AUTH_USER), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(null, { status: 401 })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderWithProbe('/app')
+    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'probe-refresh' }))
+
+    expect(await screen.findByText(/indisponível/i)).toBeInTheDocument()
+    expect(screen.getByTestId('session-probe')).toHaveTextContent('unavailable|professor@exemplo.test')
+    expect(screen.queryByRole('heading', { name: /entrar/i, level: 1 })).not.toBeInTheDocument()
+  })
+
+  it('refresh com 401 UNAUTHORIZED remove usuário e fica anonymous', async () => {
+    const user = userEvent.setup()
+    let meCalls = 0
+    mockFetch((url) => {
+      if (url.includes('/auth/me')) {
+        meCalls += 1
+        if (meCalls === 1) {
+          return new Response(JSON.stringify(AUTH_USER), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(
+          JSON.stringify({ title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }),
+          { status: 401, headers: { 'Content-Type': 'application/problem+json' } },
+        )
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderWithProbe('/app')
+    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'probe-refresh' }))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('session-probe')).toHaveTextContent('anonymous|')
+    })
+    expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
   })
 })

@@ -528,9 +528,27 @@ Cobertura adicionada:
 
 Ajustes de contrato em testes preexistentes: `frontend/tests/guards.test.tsx`, `frontend/tests/auth-pages.test.tsx` e `frontend/tests/agenda-route.contract.test.tsx` passaram a representar `/auth/me` 401 anônimo como Problem Details `UNAUTHORIZED`, alinhando os mocks ao contrato.
 
+#### Correção complementar R1–R3 (revisão do commit b01217f)
+
+**Base revisada:** `b01217f11d70e5826db84dfe0a0ab2fae681cd7e`.
+
+- **R1 — preservar usuário durante verificação inconclusiva:** `SessionProvider.refresh()` não limpa mais `user` quando a falha não é `401 + UNAUTHORIZED`. Em 401 sem Problem Details, 401 sem `code`, 401 com `INVALID_CREDENTIALS`/outro código, 403, 429, 5xx ou falha de rede, o contexto preserva o usuário, define `unavailable` e expõe erro. `RequireAuth` continua bloqueando rotas protegidas enquanto `unavailable`. Retry com 200 recupera `authenticated`; retry com `UNAUTHORIZED` limpa usuário e vai para `anonymous`.
+- **R2 — concorrência/reentrância:** testes adicionados para duas requisições concorrentes com `401 UNAUTHORIZED` e para listener reentrante que dispara nova operação capaz de gerar notificação, comprovando ausência de recursão infinita/travamento e comportamento consistente da guarda atual.
+- **R3 — recuperação de logout:** cenário completo coberto: 403, 500, falha de rede e, na quarta tentativa, 204; após falhas o estado/página protegida permanecem preservados com erro e retry; após 204 a sessão local é limpa e navega para login.
+
+#### Testes adicionados/ajustados (R1–R3)
+
+Arquivo: `frontend/tests/session-g2-0.test.tsx`.
+
+- Preservação de usuário em `unavailable` com 5xx, falha de rede e 401 sem Problem Details; verificação pelo contexto (`session-probe`) e pela UI bloqueada.
+- Recuperação por retry para `authenticated` e confirmação de que `401 UNAUTHORIZED` limpa usuário.
+- Concorrência de duas requisições 401 UNAUTHORIZED e reentrância de listener sem loop/travamento.
+- Logout com recuperação final até 204.
+
 #### Resultado das validações
 
-- `npm run test:run` (frontend): **29 arquivos, 249 testes passaram**.
+- `npx vitest run tests/session-g2-0.test.tsx`: **1 arquivo, 21 testes passaram**.
+- `npm run test:run` (frontend): **29 arquivos, 254 testes passaram**.
 - `npm run typecheck`: sucesso.
 - `npm run lint`: 0 erros (2 warnings preexistentes).
 - `npm run build`: sucesso.

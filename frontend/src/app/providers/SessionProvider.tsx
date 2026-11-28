@@ -41,7 +41,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setError(null)
         return null
       }
-      setUser(null)
       setStatus('unavailable')
       setError(getErrorMessage(err))
       return null
