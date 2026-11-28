@@ -50,9 +50,9 @@ test.describe('UI-R1 correções homologação', () => {
       return route.fulfill({ status: 404, body: '{}' })
     })
     await page.goto('/verificar-email?token=abc123')
-    await expect(page.getByText('Validando seu e-mail...')).toBeVisible()
+    await expect(page.getByText('Validando o link de verificação...')).toBeVisible()
     await expect(page.getByText('E-mail confirmado')).toBeVisible()
-    await expect(page.getByText('Validando seu e-mail...')).not.toBeVisible()
+    await expect(page.getByText('Validando o link de verificação...')).not.toBeVisible()
   })
 
   test('UI-R1-05: 404 interna mostra cabeçalho correto e rota válida mantém título', async ({ page }) => {

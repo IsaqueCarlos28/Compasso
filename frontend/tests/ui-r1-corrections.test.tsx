@@ -1,9 +1,11 @@
+import { StrictMode } from 'react'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, createMemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { routes } from '../src/app/router'
+import { VerifyEmailPage } from '../src/pages/auth/VerifyEmailPage'
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -75,7 +77,7 @@ describe('UI-R1-01: semântica de títulos em autenticação', () => {
       return new Response(null, { status: 404 })
     })
     renderAt('/verificar-email?token=abc')
-    expect(await screen.findByRole('heading', { name: /verificação de e-mail/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /verificar e-mail/i, level: 1 })).toBeInTheDocument()
   })
 
   it('Verificação de e-mail sem token tem h1 principal', async () => {
@@ -198,7 +200,7 @@ describe('UI-R1-03: validação local do Login', () => {
 })
 
 describe('UI-R1-04: estado de validação do VerifyEmail', () => {
-  it('mostra "Validando..." enquanto verificação está em andamento', async () => {
+  it('com token na URL mostra progresso enquanto pendente e conclui com sucesso', async () => {
     let resolveVerify: (() => void) | null = null
     mockFetch((url) => {
       if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
@@ -211,16 +213,16 @@ describe('UI-R1-04: estado de validação do VerifyEmail', () => {
     })
 
     renderAt('/verificar-email?token=abc123')
-    expect(await screen.findByText(/validando seu e-mail/i)).toBeInTheDocument()
+    expect(await screen.findByText(/validando o link de verificação/i)).toBeInTheDocument()
     await waitFor(() => {
       expect(resolveVerify).not.toBeNull()
     })
     resolveVerify!()
     expect(await screen.findByText(/e-mail confirmado/i)).toBeInTheDocument()
-    expect(screen.queryByText(/validando seu e-mail/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
   })
 
-  it('não fica preso em "Validando..." após falha', async () => {
+  it('não fica preso em "Validando..." após falha e mantém reenvio disponível', async () => {
     mockFetch((url) => {
       if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
       if (url.includes('/auth/verify-email')) {
@@ -233,18 +235,107 @@ describe('UI-R1-04: estado de validação do VerifyEmail', () => {
     })
 
     renderAt('/verificar-email?token=invalido')
-    expect(await screen.findByText(/não foi possível verificar o e-mail/i)).toBeInTheDocument()
-    expect(screen.queryByText(/validando seu e-mail/i)).not.toBeInTheDocument()
+    expect(await screen.findByText(/verificação não concluída/i)).toBeInTheDocument()
+    expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /reenviar verificação/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /reenviar e-mail/i })).toBeInTheDocument()
   })
 
-  it('sem token não exibe estado "Validando..."', async () => {
+  it('sem token não exibe estado "Validando..." e mantém formulário manual', async () => {
     mockFetch((url) => {
       if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
       return new Response(null, { status: 404 })
     })
     renderAt('/verificar-email')
     await screen.findByRole('heading', { name: /verificar e-mail/i, level: 1 })
-    expect(screen.queryByText(/validando seu e-mail/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/token de verificação/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirmar e-mail/i })).toBeInTheDocument()
+  })
+})
+
+describe('UI-R1-04: VerifyEmail sob React.StrictMode', () => {
+  function renderVerifyEmailUnderStrictMode(initialEntry: string) {
+    return render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <Routes>
+            <Route path="/verificar-email" element={<VerifyEmailPage />} />
+            <Route path="/login" element={<div>LOGIN_PAGE</div>} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+  }
+
+  it('conclui verificação automática com token em StrictMode sem ficar preso', async () => {
+    let resolveVerify: (() => void) | null = null
+    mockFetch((url) => {
+      if (url.includes('/auth/verify-email')) {
+        return new Promise<Response>((resolve) => {
+          resolveVerify = () => resolve(new Response(null, { status: 204 }))
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderVerifyEmailUnderStrictMode('/verificar-email?token=abc123')
+    expect(await screen.findByText(/validando o link de verificação/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(resolveVerify).not.toBeNull()
+    })
+    resolveVerify!()
+    expect(await screen.findByText(/e-mail confirmado/i)).toBeInTheDocument()
+    expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+  })
+
+  it('mostra falha em StrictMode sem ficar preso em "Validando..."', async () => {
+    let rejectVerify: (() => void) | null = null
+    mockFetch((url) => {
+      if (url.includes('/auth/verify-email')) {
+        return new Promise<Response>((_, reject) => {
+          rejectVerify = () => reject(new Error('network'))
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderVerifyEmailUnderStrictMode('/verificar-email?token=invalido')
+    expect(await screen.findByText(/validando o link de verificação/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(rejectVerify).not.toBeNull()
+    })
+    rejectVerify!()
+    expect(await screen.findByText(/verificação não concluída/i)).toBeInTheDocument()
+    expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
+  })
+
+  it('desmontagem durante verificação pendente não gera atualização indevida de estado', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let resolveVerify: (() => void) | null = null
+    mockFetch((url) => {
+      if (url.includes('/auth/verify-email')) {
+        return new Promise<Response>((resolve) => {
+          resolveVerify = () => resolve(new Response(null, { status: 204 }))
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    const view = renderVerifyEmailUnderStrictMode('/verificar-email?token=pending')
+    expect(await screen.findByText(/validando o link de verificação/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(resolveVerify).not.toBeNull()
+    })
+    view.unmount()
+    resolveVerify!()
+    await Promise.resolve()
+    await Promise.resolve()
+    const actWarnings = consoleError.mock.calls.filter((args) =>
+      args.some((arg) => String(arg).includes('not wrapped in act') || String(arg).includes('unmounted component')),
+    )
+    consoleError.mockRestore()
+    expect(actWarnings).toHaveLength(0)
   })
 })
 
