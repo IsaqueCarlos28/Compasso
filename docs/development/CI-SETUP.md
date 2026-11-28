@@ -1,7 +1,7 @@
 # Plano de CI/CD
 
 **Data de referência:** 27/11/2026 (pós-merge da PR #65).  
-**Branch de referência:** `main`, commit `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`.  
+**Branch de referência:** `main`, commit `923711eaa09875ca921b73dde6713667a8994412` (28/11/2026, após PR #69).  
 **Histórico de implementação:** `docs/infrastructure-preparation-phases-1-5`; Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
 **Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. As evidências operacionais e os limites da preparação de hospedagem estão consolidados em [DEPLOYMENT-DOCKER-CD.md](DEPLOYMENT-DOCKER-CD.md).
 
@@ -56,7 +56,7 @@ docker build -f backend/Dockerfile backend
 docker build -f frontend/Dockerfile frontend
 
 # Compose validation (placeholders seguros; não cria .env real com segredos)
-cp backend/.env.example backend/.env  # se backend/.env não existir
+if [ ! -f backend/.env ]; then cp backend/.env.example backend/.env; fi  # cria somente se ainda não existir; preserva configuração local
 export BACKEND_IMAGE_DIGEST=sha256:0000000000000000000000000000000000000000000000000000000000000000  # placeholder estrutural
 export BACKEND_IMAGE_TAG=sha-0000000000000000000000000000000000000000  # opcional, rastreabilidade
 bash scripts/validate-backend-image-ref.sh
