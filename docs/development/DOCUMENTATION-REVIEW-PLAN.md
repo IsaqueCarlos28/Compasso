@@ -1,6 +1,6 @@
 # Plano de revisão documental do Backend
 
-**Status:** Planejamento  
+**Status:** Em execução — estrutura simplificada aplicada, SDAs versionadas, SPECs/arquitetura reconciliadas e três documentos redundantes retirados; conferência final e pendências de modelagem ainda abertas  
 **Data:** 28/11/2026  
 **Branch:** `docs/backend-documentation-review`  
 **Base inicial:** `923711eaa09875ca921b73dde6713667a8994412`
