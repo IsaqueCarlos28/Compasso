@@ -3,7 +3,7 @@
 **Data de referência:** 27/11/2026 (pós-merge da PR #65).  
 **Branch de referência:** `main`, commit `0d189b6abd0b6905311b5dfd9cd7aad38c5fda53`.  
 **Histórico de implementação:** `docs/infrastructure-preparation-phases-1-5`; Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
-**Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. A auditoria crítica do plano está em [INFRASTRUCTURE-PLAN-AUDIT.md](INFRASTRUCTURE-PLAN-AUDIT.md).
+**Plano de infraestrutura:** [Docker, Compose, CD e preparação de hospedagem](DEPLOYMENT-DOCKER-CD.md). A execução desta iniciativa está limitada às Fases 1–5 e não inclui deploy hospedado. As evidências operacionais e os limites da preparação de hospedagem estão consolidados em [DEPLOYMENT-DOCKER-CD.md](DEPLOYMENT-DOCKER-CD.md).
 
 ## Estado atual
 
@@ -15,6 +15,13 @@
 - **Docker Frontend:** Dockerfile/nginx implementados na Fase 2 e integrados à `main` pela PR #65; build validado pela Infra CI e tecnicamente/localmente, sem publicação GHCR.
 - **Docker Compose:** base backend-only e overlay full-stack da Fase 3 integrados à `main` pela PR #65. Validação estrutural por `config --quiet` coberta pela Infra CI; validações operacionais locais complementares estão registradas em `DEPLOYMENT-DOCKER-CD.md` e `INFRASTRUCTURE-PLAN-AUDIT.md`.
 - **Futuro (fora da Fase 4):** deploy Render/Vercel, publicação Frontend GHCR, migrations remotas e Supabase hospedado permanecem fora de escopo.
+
+## Evidências de execução
+
+- **PR #65 / Infraestrutura (27/11/2026):** no SHA de PR `82f2bb2501dd7366ffa89ab8a772281b2a88be7f`, [Infra CI run 46030893420](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893420), [Backend CI run 46030893240](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893240) e [Frontend CI run 46030893167](https://github.com/IsaqueCarlos28/Compasso/actions/runs/46030893167) concluíram com sucesso. A Infra CI validou actionlint, builds Docker Backend/Frontend sem push e Compose base/full-stack.
+- **PR #65 após merge:** Backend CD publicou a imagem Backend por digest, registrada nesta documentação e no plano de infraestrutura. Isso comprova a execução inicial do fluxo, não monitoramento contínuo nem deploy hospedado.
+- **PR #69 (28/11/2026):** Backend CI reportou 527 testes Backend aprovados após a integração do adaptador SMTP. A aprovação da suíte não comprova entrega real de e-mail pelo Gmail.
+- Os testes e runs acima são evidências datadas dos SHAs indicados; não substituem a execução da CI para commits posteriores.
 
 ## Workflows
 
