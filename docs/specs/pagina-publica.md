@@ -33,7 +33,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 
 ## 4. Modelo e persistência
 
-A14 v3.4:
+A14 v3.5:
 - `PROFESSOR`: `nome`, `razao_social`, `cnpj`, `email_contato`, `telefone_contato`, `instagram_url`. Os canais gerais de contato são mantidos pelo módulo `professor`; esta SPEC não duplica esses campos.
 - `PERFIL_PUBLICO`: `slug`, `titulo`, `apresentacao`, `whatsapp_numero`, `whatsapp_mensagem`, `mostrar_valores`, `publicado`, `publicado_em`.
 - `MODALIDADE_AULA`: `nome`, `formato`, `descricao`, `valor`, `valor_atualizado_em`, `duracao_minutos`, `publicada`. O campo da A14 é `publicada`, não `ativa`.
@@ -200,7 +200,7 @@ Exemplos:
 - A consulta pública da página não deve depender do sucesso do Analytics.
 - Requisito obrigatório de segurança (SecurityConfig): o matcher genérico `GET /api/v1/publico/*` utiliza `permitAll()`. Portanto, `GET /api/v1/publico/indicadores` deve exigir autenticação, com regra específica posicionada antes desse matcher genérico; `POST /api/v1/publico/{slug}/eventos` deve permitir usuário anônimo mantendo CSRF; não liberar genericamente todas as rotas públicas.
 - Requisito obrigatório de segurança (LegalAcceptanceFilter): a página pública e o registro público de eventos devem possuir exceções específicas, permitindo seu funcionamento mesmo quando existe sessão autenticada com aceite legal pendente; `GET /api/v1/publico/indicadores` deve continuar sujeito às regras de autenticação e aceite legal; não criar exceção genérica para `/api/v1/publico/**`.
-- O `LegalAcceptanceFilter` atual bloqueia usuários autenticados com aceite legal pendente em praticamente todas as rotas `/api/`, exceto as expressamente liberadas, o que pode bloquear `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`.
+- O `LegalAcceptanceFilter` atual possui exceções específicas para `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`, inclusive quando há sessão autenticada com aceite legal pendente. As exceções excluem explicitamente `perfil` e `indicadores`; não há liberação genérica de `/api/v1/publico/**`. A implementação está em `usuario/security/LegalAcceptanceFilter.java` e deve ser preservada por testes de regressão.
 
 ## 11. Pendências
 
