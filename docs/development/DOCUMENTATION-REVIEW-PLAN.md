@@ -425,4 +425,35 @@ Após conferir código, testes e contratos, foram atualizados registros específ
 - SDA-009: revisão de cobertura concluída e registrada com matriz resumida de constraints, transações, autorização e fluxos críticos; CI da PR #69 reportou 527 testes Backend aprovados.
 - `03_ANDAMENTO`, `01_ESTADO-ATUAL` e `pendencias`: inserida atualização operacional de 28/11, preservando os blocos antigos como histórico e distinguindo implementação de validações operacionais.
 
-A A14 v3.4 e o texto histórico de D-012 ainda não foram editados. Embora exista aprovação anterior do refinamento de cobrança mensal cancelada (16/11), a atualização do modelo e sua versão devem ser feitas como alteração explícita e rastreável, preservando o histórico e mantendo a imagem MER/dbdiagram fora do escopo já acordado. Aguardar confirmação do responsável antes de alterar a A14.
+A situação descrita neste parágrafo é histórica e foi superada pela autorização do responsável em 28/11/2026: a A14 foi atualizada para v3.5 e D-012 recebeu aditamento de implementação, conforme registrado na seção 10.10. A imagem MER/dbdiagram permaneceu intocada.
+
+
+### 10.10 Continuação da revisão documental — 28/11/2026
+
+Após autorização expressa do responsável, a A14 foi atualizada no Notion para a versão 3.5, com data de 28/11/2026. O texto agora reflete a geração UUIDv7 exclusivamente na aplicação, a cadeia V1–V7 confirmada na auditoria de 24/11 e a regra aprovada de que cobrança mensal cancelada permanece ocupando plano/período e não pode ser recriada automaticamente. O registro D-012 recebeu aditamento datado, sem criar nova decisão nem reescrever o texto histórico. A imagem do MER e o link dbdiagram foram preservados; revisão/regeneração visual continua pendente.
+
+A revisão técnica prosseguiu com conferência direta de arquivos Java, migrations e documentos. Foram atualizados nesta branch:
+
+- `docs/architecture/BACKEND-ARCHITECTURE.md`: correção dos adaptadores de e-mail (NoOp, Resend e SMTP), descrição real da orquestração do scheduler e Agenda, dependência Agenda → Página pública registrada como divergência da matriz SDA-001, referências SDA/D e estado real de Docker/Compose/CD/deploy.
+- `docs/specs/financeiro.md`: referência A14 v3.5; geração mensal descrita como chamada direta do scheduler para `GeracaoCobrancaService`, sem UseCase application intermediário; seção 10 reorganizada entre implementado e pendências reais; exceção V7 da anonimização de descrição de cobrança cancelada documentada.
+- `docs/specs/usuario.md`: provedores NoOp, Resend e SMTP reconhecidos como implementados; templates definitivos e entrega real Gmail/SMTP permanecem pendentes.
+- `docs/specs/professor.md`, `aluno.md`, `agenda.md` e `pagina-publica.md`: A14 v3.5 referenciada; estado histórico da Agenda corrigido; dependência de modalidade explicitada; alerta obsoleto do LegalAcceptanceFilter substituído pelas exceções específicas existentes.
+- `docs/specs/README.md` e `SPEC-TEMPLATE.md`: fontes de autoridade, SDAs e propriedade de transações descritas sem presumir que toda operação transversal precisa passar por application.
+- `backend/docs/database/LOCAL-DATABASE.md`: pós-migration passa a exigir conferência da cadeia vigente (V1–V7 nesta revisão), não apenas V1/V2.
+- `backend/docs/database/INTEGRITY-RULES.md`: V7 documentada como exceção estrita para limpar descrição de cobrança cancelada em RF40; ordem global de locks esclarecida como Conta → Aluno → Plano → Aula → Cobrança quando aplicável.
+- `README.md`, `backend/README.md`, `AGENTS.md`, `.ai/ARCHITECTURE.md`, `docs/architecture/README.md` e `docs/development/TECH-STACK.md`: entradas e estados desatualizados foram simplificados/atualizados; links a documentos destinados à remoção ainda exigem conferência final antes das exclusões.
+- As dez SDAs foram copiadas para `docs/sdas/SDA-001.md` a `SDA-010.md`, com índice e regra de sincronização. O Notion continua sendo o registro original; as cópias não alteram o conteúdo aprovado, preservam status e notas de revisão de 28/11.
+
+### 10.11 Achados técnicos ainda abertos
+
+- **SDA-001:** a dependência Agenda → `ModalidadeAulaService` foi documentada, mas a decisão sobre responsabilidade/limite de domínio permanece com o responsável; não foi identificada proteção automatizada por ArchUnit.
+- **SDA-002/SDA-003:** a camada `application` existe e coordena vários casos de uso; Agenda↔Financeiro segue coordenado em `AgendaService`. A documentação descreve o estado real e preserva a divergência sem mudar a decisão.
+- **SDA-004:** o scheduler chama diretamente `GeracaoCobrancaService`, apesar de SDA-004 prever caso de uso em application; execução real do cron às 06:00 ainda não foi observada.
+- **SDA-005:** SMTP Gmail implementado, mas entrega real com credenciais não validada. `EmailsDeConta` ainda usa conteúdo mínimo em texto puro.
+- **SDA-007/SDA-010:** configuração final de cookies/CORS, topologia hospedada e deploy seguem dependentes de ambiente/decisão; não foram declarados concluídos.
+- **SPEC Professor/Aluno:** ainda requer conferência final dos campos/limites da A14 contra DTOs, validações e migrations antes de fechar a rastreabilidade de modelagem.
+- **schema-reference.sql:** snapshot divergente do Flyway; referências e utilidade operacional ainda precisam ser verificadas antes de propor exclusão.
+- **backend/README.md:** foi simplificado para entrada rápida; validar links relativos e conferir que nenhum procedimento operacional exclusivo ficou sem destino.
+- **Documentos históricos:** as três exclusões acordadas (IMPLEMENTATION-STATUS, DEVELOPMENT-ORDER e INFRASTRUCTURE-PLAN-AUDIT) ainda dependem da migração/conferência integral do conteúdo e referências. `FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` permanece sob avaliação separada e não está autorizado para remoção.
+
+**Limite da rodada:** nenhuma implementação, migration, configuração operacional ou banco foi alterado. Nenhuma exclusão de arquivo foi executada. Ainda não foi criado PR nem solicitada integração à main.
