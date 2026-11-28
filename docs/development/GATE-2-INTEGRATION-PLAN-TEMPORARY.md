@@ -773,9 +773,46 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 - G2.4, G2.5, G2.6.
 - Migrations/Supabase real, integração HTTP real, deploy, PR, merge.
 
+#### Implementação G2.2 (incremental)
+
+**Data:** 28/11/2026.  
+**Branch:** `feat/gate-2-g2-2-students-plans` (baseada em `origin/docs/gate-2-frontend-backend-integration-plan` já atualizada com a correção documental 12.8, HEAD base documental `a3eec0f62901786cb21a81dfb41e34fc56fe887a` + commit documental `02166ff`).  
+**Escopo:** implementar apenas lacunas comprovadas do G2.2, preservando fluxos compatíveis já existentes.
+
+##### Lacunas comprovadas antes da implementação
+
+- **Nenhuma divergência contratual confirmada** no SHA auditado (D1/D2 revalidadas como compatíveis).
+- **Inconsistência pós-mutação não comprovada (revisão corretiva):** em `AlunoDetailPage.tsx`, as seções `historico/cobrancas/planos` são renderizadas condicionalmente apenas quando a aba correspondente está ativa; `AlunoLifecycleSection` está na aba `dados`. Durante inativação/reativação/anonimização, as seções dependentes não estão montadas. Ao trocar de aba, os componentes são montados e os hooks (`useAlunoHistorico`, `useAlunoCobrancas`, `usePlanosAluno`) executam consulta no `useEffect` de montagem. Portanto, o `refreshKey` adicionado no commit `e7aa3d1` era redundante.
+
+##### Alterações realizadas
+
+- **Revisão corretiva (atual):** removida a lógica redundante de `contentRefreshKey`/`handleAlunoChanged`/`refreshKey` de `AlunoDetailPage.tsx`, hooks e seções de histórico/cobranças/planos, restaurando as assinaturas anteriores desses componentes/hooks. `AlunoLifecycleSection` volta a receber `onRefresh={refetch}` do aluno.
+- **Nenhuma alteração funcional adicional necessária no G2.2** foi identificada após inspeção objetiva dos fluxos de alunos/planos.
+
+##### Funcionalidades verificadas e preservadas
+
+- Contratos/serviços G2.2 compatíveis: `alunosApi.ts` (anonimização `{senha, confirmar:true}`; cobranças da ficha via `GET /cobrancas?alunoId=...`; merge-patch aluno/plano; exportação; inativação/reativação/prévias).
+- Fluxos de listagem/paginação/busca/filtro, cadastro, edição parcial, responsável legal <18, detalhe/ficha, histórico read-only, cobranças read-only na ficha, planos (MENSAL/POR_AULA, condicionais, encerramento, 409 tratado), inativação/reativação/exportação/anonimização.
+- Exportação CSV é operação de leitura/download; não foi tratada como mutação de dados do aluno e não dispara invalidação de seções dependentes.
+- Tratamento G2.0/G2.1 preservado: sessão/CSRF/cookies/401 UNAUTHORIZED vs outros 401/unavailable/Retry-After/Content-Disposition, sem enfraquecimento.
+
+##### Testes e validações (após revisão corretiva)
+
+- `npx vitest run tests/alunos-api.test.ts tests/alunos.test.tsx tests/alunos-b2.test.tsx tests/alunos-b3.test.tsx` — **4 arquivos, 49 testes passaram** (exit 0).
+- `npm run test:run` — **31 arquivos, 272 testes passaram**. Resumo Vitest verde; wrapper PowerShell retornou exit code 1 por `NativeCommandError` em stderr do jsdom (`Not implemented: navigation to another Document`), não por falha de teste.
+- `npm run typecheck` — **exit 0**.
+- `npm run lint` — **exit 0**, 0 erros, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
+- `npm run build` — **exit 0** (build concluído); warning preexistente de chunk grande (>500kB).
+
+##### Limitações e pendências
+
+- Sem integração HTTP real Vite↔Backend; sem validação contra Supabase real; sem mutações reais.
+- D3 permanece: imutabilidade de plano após primeira cobrança (inclusive cancelada) é protegida por 409 no backend; não há campo contratual confiável para pré-bloqueio em UX.
+- D4 permanece como limite de escopo: G2.3 não implementado (baixa/cancelamento/resumo/exportação mensal/listagem operacional).
+- Homologação ponta a ponta reservada para G2.7.
+
 #### Confirmação de limites
 
-- Nenhum código funcional, contrato, SPEC, migration ou teste foi alterado.
+- Nenhum contrato OpenAPI, SPEC, backend, migration, deploy, PR ou merge foi alterado.
 - Nenhum teste real HTTP/Supabase foi executado; nenhum dado real foi criado/alterado/exportado/anonimizado.
-- Nenhum deploy, PR ou merge foi realizado.
-- Diagnóstico corrigido registrado no documento temporário existente, sem documento paralelo.
+- Diagnóstico e implementação registrados no documento temporário existente, sem documento paralelo.
