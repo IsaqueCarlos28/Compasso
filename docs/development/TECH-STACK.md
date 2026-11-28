@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal definida; Backend do MVP implementado, fechamento técnico 2.8.x integrado e imagem Docker 3.2 integrada na `main` (PR #50). CD/deploy permanecem pendentes. Frontend com fundação técnica no repositório; jornadas funcionais ainda pendentes. Atualize este documento quando versões/tecnologias mudarem por PR.
+**Status:** stack principal definida; Backend do MVP e infraestrutura Docker/Compose/CI/CD do Backend integrados à `main` (PRs #50, #65); preparação para hospedagem integrada (PR #64). Deploy hospedado e integração funcional real Frontend–Backend permanecem pendentes. Frontend com jornadas funcionais em conclusão. Atualize este documento quando versões/tecnologias mudarem por PR.
 
 ## 1. Front-end
 
