@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { routes } from '../src/app/router'
 import { VerifyEmailPage } from '../src/pages/auth/VerifyEmailPage'
+import { PrivacyPolicyPage } from '../src/pages/legal/PrivacyPolicyPage'
+import { AccountPage } from '../src/pages/account/AccountPage'
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -678,7 +680,7 @@ describe('UI-R1-05: cabeçalho 404 interna', () => {
   })
 })
 
-describe('UI-R1-06: RF35 não exposto na interface', () => {
+describe('UI-R1-06: identificadores internos não expostos na interface', () => {
   it('RegisterPage não exibe identificador RF35', async () => {
     mockFetch((url) => {
       if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
@@ -688,5 +690,28 @@ describe('UI-R1-06: RF35 não exposto na interface', () => {
     await screen.findByRole('heading', { name: /criar conta/i, level: 1 })
     expect(screen.queryByText(/RF35/i)).not.toBeInTheDocument()
     expect(screen.getByText(/aceite formal será registrado no primeiro acesso/i)).toBeInTheDocument()
+  })
+
+  it('PrivacyPolicyPage não exibe RF35 e preserva informação funcional', () => {
+    render(<PrivacyPolicyPage />)
+    expect(screen.queryByText(/RF35/i)).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/Política de Segurança da Informação\s+ainda será incorporada antes do lançamento\./i),
+    ).toBeInTheDocument()
+  })
+
+  it('AccountPage não exibe RF35/RF44 e preserva informações funcionais e bloqueio', () => {
+    render(
+      <MemoryRouter>
+        <AccountPage />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText(/RF35/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/RF44/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/exportação prévia dos dados/i)).toBeInTheDocument()
+    expect(screen.getByText(/nova\s+autenticação por senha/i)).toBeInTheDocument()
+    expect(screen.getByText(/confirmação explícita do encerramento/i)).toBeInTheDocument()
+    expect(screen.getByText(/Encerramento bloqueado nesta fase/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Encerrar conta \(indisponível\)/i })).toBeDisabled()
   })
 })
