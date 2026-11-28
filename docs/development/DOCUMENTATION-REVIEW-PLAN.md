@@ -292,3 +292,23 @@ A árvore da seção 3 é conceitual e não deve ser aplicada literalmente sem a
 A Etapa 1 permanece **em andamento**. Foram confirmados diretórios, arquivos principais, estrutura das seis SPECs, existência das dez SDAs no Notion e divergências documentais evidentes. Ainda falta concluir a leitura cruzada das referências, dos documentos compartilhados e das páginas de acompanhamento, além de verificar a completude do conteúdo do Notion onde houver blocos omitidos/truncados.
 
 Nenhum arquivo foi movido ou removido. Nenhuma SDA, decisão D, pendência ou status de implementação foi alterado. Nenhum código, migration, workflow, banco ou configuração foi modificado.
+
+
+### 9.6 Referências cruzadas e documentos compartilhados
+
+A leitura do README raiz e do `AGENTS.md` revelou que a remoção dos documentos candidatos exige atualização coordenada dos índices e instruções:
+
+- O README raiz aponta para `IMPLEMENTATION-STATUS.md`, `DEVELOPMENT-ORDER.md` e `INFRASTRUCTURE-PLAN-AUDIT.md`; também descreve a Frente B como ainda em andamento e a preparação full-stack como planejada, embora a base atual já inclua PR #68 e PR #65. O estado do README precisa ser atualizado com evidências recentes antes de remover os links.
+- A matriz do `AGENTS.md` exige leitura de `DEVELOPMENT-ORDER.md` para sequência/dependências e aponta para a arquitetura atual em `docs/architecture/`. Se a ordem for removida, a matriz deve ser substituída por uma referência permanente adequada, provavelmente Specs/arquitetura/Notion, sem deixar instrução quebrada.
+- `docs/development/CI-SETUP.md` e `TECH-STACK.md` ainda têm datas e referências de estado anteriores às PRs mais recentes; precisam de atualização factual, não de remoção automática.
+- `docs/development/DEFINITION-OF-DONE.md` contém critérios reutilizáveis e orientação específica para mudanças documentais; manter como documento geral.
+- `docs/security/SECURITY-CHECKLIST.md` é checklist geral de segurança, não documentação exclusiva do Backend; manter e revisar pressupostos.
+- As auditorias E2E de 25 e 26/11 são evidências históricas com cobertura, limitações e achados; preservar como histórico. A existência de testes posteriores não transforma os relatórios em status atual nem autoriza apagar a trilha de auditoria.
+- `docs/development/FASE-2-PLANO-EXECUCAO-TEMPORARIO.md` tem escopo explicitamente temporário e contém detalhes de execução, decisões complementares e histórico de validações. Seu quadro ainda registra etapas e estados anteriores às entregas posteriores, inclusive trechos que apontam Fase 2.7 em análise e Partes 3/4 planejadas. Deve ser lido e reconciliado; sua eventual retirada não está aprovada nem será automática.
+- `docs/development/DEPLOYMENT-DOCKER-CD.md` e `INFRASTRUCTURE-PLAN-AUDIT.md` têm sobreposição deliberada: o primeiro descreve preparação/execução; o segundo registra achados e evidências da auditoria. Ao simplificar, preservar as pendências externas e evidências únicas sem replicar o relatório inteiro no plano operacional.
+
+### 9.7 Encerramento do inventário estrutural
+
+A listagem de diretórios e a leitura inicial das referências centrais estão concluídas. A Etapa 1 pode ser considerada concluída quanto ao **inventário estrutural e à identificação de divergências**, mas as decisões de destino por arquivo permanecem provisórias até a conferência técnica da Etapa 2.
+
+Nenhum arquivo foi movido ou removido. Nenhuma SDA, decisão D, pendência ou status de implementação foi alterado. Nenhum código, migration, workflow, banco ou configuração foi modificado.
