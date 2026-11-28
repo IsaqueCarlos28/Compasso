@@ -45,7 +45,7 @@ O projeto utiliza React, TypeScript, Vite e Tailwind CSS. As frentes A, B e C es
 - A imagem Backend é publicada no GHCR por tag rastreável `sha-<commit>` e digest.
 - **Deploy hospedado em Render/Vercel não realizado.** Provisionamento, secrets, topologia final, smoke tests e rollback devem ser tratados em etapa própria, com autorização explícita.
 
-Consulte o [runbook de Docker, Compose e hospedagem](docs/development/DEPLOYMENT-DOCKER-CD.md) para estado, evidências e limites. O [setup de CI](docs/development/CI-SETUP.md) descreve os workflows.
+Consulte o [runbook de Docker, Compose e hospedagem](docs/development/DEPLOYMENT-DOCKER-CD.md) para estado e procedimentos operacionais. O [setup de CI](docs/development/CI-SETUP.md) descreve os workflows, gates e evidências.
 
 ## Banco de dados
 
