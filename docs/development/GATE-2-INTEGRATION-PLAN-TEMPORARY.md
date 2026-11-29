@@ -542,7 +542,7 @@ Não alterar arquivos de outras funcionalidades nesta correção G2.0.
 
 ### 12.6 Correção complementar — classificação estrita de sessão expirada
 
-**Data:** 28/11/2026.
+**Data:** 28/11/2026.  
 **Base revisada:** `d1c489c60b88455da82bac1f258e50cf661ef94c` (`fix/gate-2-g2-0-session-communication`).
 
 #### Problema encontrado na revisão
@@ -621,8 +621,8 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 ### 12.7 G2.1 — Identidade, professor e aceite legal (implementação inicial)
 
-**Data:** 28/11/2026.
-**Branch:** `feat/gate-2-g2-1-identity-legal` (a partir de `origin/docs/gate-2-frontend-backend-integration-plan`, `c2bbd71282929939779846eb0362ea702f44a295`).
+**Data:** 28/11/2026.  
+**Branch:** `feat/gate-2-g2-1-identity-legal` (a partir de `origin/docs/gate-2-frontend-backend-integration-plan`, `c2bbd71282929939779846eb0362ea702f44a295`).  
 **Escopo:** conexão frontend↔contrato/backend real para fluxos G2.1, com testes unitários/componentes mockados. Sem homologação HTTP integrada Vite↔Backend, sem Supabase real.
 
 #### O que foi conectado
@@ -705,8 +705,8 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 ### 12.8 G2.2 — Alunos e Planos (diagnóstico read-only, corrigido após revisão independente)
 
-**Data:** 28/11/2026.
-**Branch/worktree de auditoria:** `audit/gate-2-g2-2-diagnosis` em `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-2-diagnosis`.
+**Data:** 28/11/2026.  
+**Branch/worktree de auditoria:** `audit/gate-2-g2-2-diagnosis` em `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-2-diagnosis`.  
 **Base auditada:** `origin/docs/gate-2-frontend-backend-integration-plan` = `a3eec0f62901786cb21a81dfb41e34fc56fe887a` (PR #75). HEAD local da auditoria = mesmo SHA; `git status --short` limpo antes do diagnóstico.
 **Escopo:** diagnóstico e planejamento apenas. Nenhum código funcional, contrato, SPEC, migration, teste real HTTP/Supabase, deploy, PR ou merge foi alterado.
 
@@ -832,7 +832,7 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 
 #### Implementação G2.2 (incremental)
 
-**Data:** 28/11/2026.
+**Data:** 28/11/2026.  
 **Branch:** `feat/gate-2-g2-2-students-plans` (baseada em `origin/docs/gate-2-frontend-backend-integration-plan` já atualizada com a correção documental 12.8, HEAD base documental `a3eec0f62901786cb21a81dfb41e34fc56fe887a` + commit documental `02166ff`).
 **Escopo:** implementar apenas lacunas comprovadas do G2.2, preservando fluxos compatíveis já existentes.
 
@@ -876,10 +876,10 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 
 ### 12.9 G2.3 — Financeiro (diagnóstico read-only)
 
-**Data:** 28/11/2026.
-**Worktree de auditoria:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.
-**Branch:** `audit/gate-2-g2-3-finance-diagnosis` (tracking `origin/docs/gate-2-frontend-backend-integration-plan`).
-**SHA auditado:** `e646d693f44a79864b80e92918c5bbf09d244a55` (merge PR #76 em `docs/gate-2-frontend-backend-integration-plan`, confirmado em `origin`).
+**Data:** 28/11/2026.  
+**Worktree de auditoria:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.  
+**Branch:** `audit/gate-2-g2-3-finance-diagnosis` (tracking `origin/docs/gate-2-frontend-backend-integration-plan`).  
+**SHA auditado:** `e646d693f44a79864b80e92918c5bbf09d244a55` (merge PR #76 em `docs/gate-2-frontend-backend-integration-plan`, confirmado em `origin`).  
 **Estado Git inicial/final:** `git fetch origin` executado; `git status --short` limpo no início e no final, exceto este registro documental em `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`. Nenhum código, contrato, SPEC, migration, configuração, teste real, deploy, PR, merge ou push foi realizado.
 
 #### Fontes e arquivos inspecionados
