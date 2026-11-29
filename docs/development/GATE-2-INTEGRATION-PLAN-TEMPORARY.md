@@ -651,6 +651,42 @@ O teste `limpa timer no unmount durante cooldown` agora identifica o timer de co
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
 
+### Follow-up final G2.6 — independência dos cooldowns e verificação explícita de 429
+
+**Data:** 29/11/2026. **Branch:** `feat/gate-2-g2-6-privacy`. **Escopo:** exclusivamente `frontend/tests/profile-account.test.tsx` e este registro; nenhuma alteração de implementação.
+
+#### Cenários cruzados com mocks HTTP
+
+- `cenário A: exportação bloqueada não bloqueia encerramento`: a resposta HTTP 429 com `Retry-After: 5` é construída explicitamente e devolvida somente por `POST /account/exportacao`, com asserção de `status === 429` e do cabeçalho. O cliente interpreta o header (mensagem "Tente novamente em 5 segundos"), o botão de exportação entra em cooldown desabilitado e uma nova tentativa durante o período não gera segunda chamada. O encerramento permanece habilitado, executa `POST /account/encerramento` exatamente uma vez com payload `{ senha: 'SenhaCorreta1', confirmar: true }` e recebe HTTP 204, comprovado pelo redirect para `/login` sem chamada adicional a `/auth/logout`.
+- `cenário B: encerramento bloqueado não bloqueia exportação`: a resposta HTTP 429 com `Retry-After: 5` é construída explicitamente e devolvida somente por `POST /account/encerramento`, com asserção de `status === 429` e do cabeçalho. O botão de encerramento entra em cooldown desabilitado e nova tentativa não gera segunda chamada. A exportação permanece executável, realiza `POST /account/exportacao` exatamente uma vez e o download é concluído: `URL.createObjectURL` recebe um Blob com `size > 0`, tipo MIME `text/csv` e conteúdo `PROFESSOR_CONTA,1`; `URL.revokeObjectURL` é chamado uma vez e a confirmação "Exportação concluída" é exibida.
+
+Assim, o 429 de uma operação não bloqueia a outra, e ambas as requisições são efetivadas no ambiente de teste com mocks — não apenas o estado visual dos botões.
+
+#### Isolamento e restauração
+
+- Fake timers ativados com `vi.useFakeTimers({ shouldAdvanceTime: true })` e restaurados em `finally` com `vi.useRealTimers()`, além do `afterEach` existente no arquivo.
+- `fetch` substituído por `vi.stubGlobal` e restaurado por `vi.unstubAllGlobals()` em `finally`.
+- No cenário B, `createObjectURL.mockRestore()` e `revokeObjectURL.mockRestore()` estão no `finally`, garantindo restauração incondicional mesmo se uma asserção falhar; o cenário A não cria spies de `URL`.
+- Os cenários não compartilham estado mutável: cada um cria seus próprios objetos de resposta e contadores de chamada. O teste de cleanup do timer de exportação (identificação por delay de 3000 ms, `Retry-After: 3`) e o de encerramento permanecem intactos.
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 21 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 317 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada no servidor e CORS.
+- Testcontainers/Docker no Backend; E2E Playwright sem mocks com contas descartáveis; validação real de 429/Retry-After, CSV/Content-Disposition e operações irreversíveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge. Homologação integrada permanece pendente para G2.7 e este follow-up não a declara concluída.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**

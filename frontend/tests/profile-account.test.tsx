@@ -633,15 +633,26 @@ describe('Profile and account pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     try {
+      // Resposta HTTP 429 com Retry-After usada explicitamente por este cenário.
+      const exportacao429Response = new Response(
+        JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }),
+        {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' },
+        },
+      )
+      expect(exportacao429Response.status).toBe(429)
+      expect(exportacao429Response.headers.get('Retry-After')).toBe('5')
+
+      // Resposta HTTP 204 usada explicitamente pelo encerramento independente.
+      const encerramento204Response = new Response(null, { status: 204 })
+      expect(encerramento204Response.status).toBe(204)
+
       const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input.toString()
         if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-        if (url.includes('/account/exportacao') && init?.method === 'POST') {
-          return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' } }))
-        }
-        if (url.includes('/account/encerramento') && init?.method === 'POST') {
-          return Promise.resolve(new Response(null, { status: 204 }))
-        }
+        if (url.includes('/account/exportacao') && init?.method === 'POST') return Promise.resolve(exportacao429Response)
+        if (url.includes('/account/encerramento') && init?.method === 'POST') return Promise.resolve(encerramento204Response)
         return Promise.resolve(new Response(null, { status: 404 }))
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -649,49 +660,40 @@ describe('Profile and account pages', () => {
       renderAt('/app/conta')
       await screen.findByRole('heading', { name: /encerramento de conta/i })
 
-      // Trigger export 429
+      // Somente a exportação recebe 429: o cliente interpreta o Retry-After e aplica o cooldown.
       await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaExport')
       await user.click(screen.getByRole('button', { name: /exportar dados/i }))
 
-      // Verify export 429 POST called exactly once
       await waitFor(() => {
         const exportCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
         expect(exportCalls).toHaveLength(1)
       })
+      expect(await screen.findByText(/tente novamente em 5 segundos/i)).toBeInTheDocument()
+      const exportacaoCooldownButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
+      expect(exportacaoCooldownButton).toBeDisabled()
 
-      // Export button should be blocked
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
-      })
+      // Tentativa de exportação durante o cooldown não gera nova requisição.
+      fireEvent.click(exportacaoCooldownButton)
+      const exportCallsDuringCooldown = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
+      expect(exportCallsDuringCooldown).toHaveLength(1)
 
-      // Attempt during cooldown - no second export call
-      const disabledExportButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
-      fireEvent.click(disabledExportButton)
-      const exportCallsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
-      expect(exportCallsBefore).toHaveLength(1)
-
-      // Fill password and confirm for encerramento
+      // O encerramento continua disponível e independente do bloqueio da exportação.
       await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
       await user.click(screen.getByRole('checkbox'))
-
-      // Encerramento button should still be enabled (not blocked by export cooldown)
       expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
-
-      // Execute encerramento
       await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
 
-      // Verify encerramento POST called exactly once with correct payload and 204
       await waitFor(() => {
         const encerramentoCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
         expect(encerramentoCalls).toHaveLength(1)
         const call = encerramentoCalls[0] as [unknown, RequestInit]
-        const body = JSON.parse(String(call[1].body))
-        expect(body).toEqual({ senha: 'SenhaCorreta1', confirmar: true })
+        expect(JSON.parse(String(call[1].body))).toEqual({ senha: 'SenhaCorreta1', confirmar: true })
       })
+      // A resposta 204 do encerramento é processada: sessão limpa e redirect para /login.
+      expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
 
-      // Verify no second export call was made
-      const exportCallsAfter = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
-      expect(exportCallsAfter).toHaveLength(1)
+      const exportCallsAfterEncerramento = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
+      expect(exportCallsAfterEncerramento).toHaveLength(1)
     } finally {
       vi.unstubAllGlobals()
       vi.useRealTimers()
@@ -701,16 +703,24 @@ describe('Profile and account pages', () => {
   it('cenário B: encerramento bloqueado não bloqueia exportação', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     try {
-      const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
-      const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+      // Resposta HTTP 429 com Retry-After usada explicitamente por este cenário.
+      const encerramento429Response = new Response(
+        JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }),
+        {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' },
+        },
+      )
+      expect(encerramento429Response.status).toBe(429)
+      expect(encerramento429Response.headers.get('Retry-After')).toBe('5')
 
       const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input.toString()
         if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-        if (url.includes('/account/encerramento') && init?.method === 'POST') {
-          return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' } }))
-        }
+        if (url.includes('/account/encerramento') && init?.method === 'POST') return Promise.resolve(encerramento429Response)
         if (url.includes('/account/exportacao') && init?.method === 'POST') {
           return Promise.resolve(new Response('tipoRegistro,id\nPROFESSOR_CONTA,1', { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="compasso-exportacao-conta-20261123.csv"' } }))
         }
@@ -721,50 +731,44 @@ describe('Profile and account pages', () => {
       renderAt('/app/conta')
       await screen.findByRole('heading', { name: /encerramento de conta/i })
 
-      // Trigger encerramento 429
+      // Somente o encerramento recebe 429: o cliente interpreta o Retry-After e aplica o cooldown.
       await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
       await user.click(screen.getByRole('checkbox'))
       await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+        const encerramentoCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
+        expect(encerramentoCalls).toHaveLength(1)
       })
+      expect(await screen.findByText(/tente novamente em 5 segundos/i)).toBeInTheDocument()
+      const encerramentoCooldownButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
+      expect(encerramentoCooldownButton).toBeDisabled()
 
-      // Verify encerramento 429 POST called exactly once
-      const encerramentoCallsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
-      expect(encerramentoCallsBefore).toHaveLength(1)
+      // Tentativa de encerramento durante o cooldown não gera nova requisição.
+      fireEvent.click(encerramentoCooldownButton)
+      const encerramentoCallsDuringCooldown = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
+      expect(encerramentoCallsDuringCooldown).toHaveLength(1)
 
-      // Attempt during cooldown - no second encerramento call
-      const disabledButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
-      fireEvent.click(disabledButton)
-      const encerramentoCallsAfterAttempt = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
-      expect(encerramentoCallsAfterAttempt).toHaveLength(1)
-
-      // Fill password for export
+      // A exportação continua disponível e executável apesar do bloqueio do encerramento.
       await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
-
-      // Export button should still be enabled (not blocked by encerramento cooldown)
       expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
-
-      // Execute export
       await user.click(screen.getByRole('button', { name: /exportar dados/i }))
 
-      // Verify export POST called exactly once
       await waitFor(() => {
         const exportCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
         expect(exportCalls).toHaveLength(1)
       })
-
-      // Verify download was created
-      expect(createObjectURL).toHaveBeenCalled()
-      const blobArg = (createObjectURL.mock.calls[0] as unknown[])[0] as { size: number; type: string }
+      // O CSV é processado até o download: Blob com tipo MIME e conteúdo válidos.
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+      const blobArg = (createObjectURL.mock.calls[0] as unknown[])[0] as Blob
       expect(blobArg.size).toBeGreaterThan(0)
       expect(blobArg.type).toContain('text/csv')
-      expect(revokeObjectURL).toHaveBeenCalled()
-
+      expect(await blobArg.text()).toContain('PROFESSOR_CONTA,1')
+      expect(revokeObjectURL).toHaveBeenCalledTimes(1)
+      expect(await screen.findByText(/exportação concluída/i)).toBeInTheDocument()
+    } finally {
       createObjectURL.mockRestore()
       revokeObjectURL.mockRestore()
-    } finally {
       vi.unstubAllGlobals()
       vi.useRealTimers()
     }
