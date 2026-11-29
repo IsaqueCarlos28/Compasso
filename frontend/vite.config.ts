@@ -10,6 +10,9 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     css: true,
     unstubGlobals: true,
+    env: {
+      VITE_API_BASE_URL: '/api/v1',
+    },
     coverage: { reporter: ['text', 'html'] },
   },
 })

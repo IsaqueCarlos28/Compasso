@@ -63,7 +63,7 @@ export function ProfilePage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [clearSession])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
