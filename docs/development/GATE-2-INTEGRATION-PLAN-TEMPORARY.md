@@ -253,20 +253,116 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 - Erros de dependências não são ocultados.
 - Operações concorrentes e repetidas têm comportamento previsível.
 
-### Gate 2.5 — Página pública e indicadores
+### Gate 2.5 — Página pública e indicadores (diagnóstico técnico)
 
-**Escopo**
-- Consultar/editar perfil público.
-- Prévia local e publicação.
-- Consulta pública por slug.
-- Registro de visitas e cliques no CTA WhatsApp.
-- Indicadores administrativos.
+**Status:** Diagnóstico concluído (somente leitura/auditoria; sem implementação funcional).
 
-**Critérios de aceite**
-- Página pública é acessível sem sessão quando previsto.
-- Operações administrativas continuam protegidas.
-- Métricas limitadas ao escopo aprovado: visitas à página e cliques no CTA WhatsApp.
-- Não introduzir analytics de outras categorias.
+**Escopo auditado**
+- Perfil público administrativo: consulta (`GET /publico/perfil`), edição local, validações, estados de carregamento/erro/sucesso, atualização após salvar, proteção por sessão/autorização/aceite legal, tratamento de sessão expirada e falhas.
+- Prévia local e publicação: construção da prévia, dependência de persistência/consulta pública, acionamento de publicação (`POST /publico/perfil/publicacao`), contrato/comportamento, atualização de estado publicado, falhas/conflitos, coerência edição/prévia/publicado.
+- Consulta pública por slug: `GET /publico/{slug}`, acesso sem autenticação, campos/allowlist, 404/indisponibilidade/erros, coerência com perfil publicado, isolamento de dados sensíveis/administrativos.
+- Indicadores administrativos limitados ao escopo aprovado: visitas à página pública e cliques no CTA WhatsApp (`POST /publico/{slug}/eventos`, `GET /publico/indicadores`), momento de registro, unicidade por ação esperada, falha de registro sem bloquear navegação pública, consulta/exibição, semântica/agregação, ausência de dados, ausência de métricas fora do escopo.
+
+**Base Git / estado**
+- Worktree: `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.
+- Branch de diagnóstico: `audit/gate-2-g2-5-public-diagnosis` (criada a partir de `origin/docs/gate-2-frontend-backend-integration-plan`).
+- Base/HEAD auditado: `4f79713c4b0e8ca7b7fe82bd575fab23eead1123` (merge commit do PR #78, `docs: registrar diagnóstico G2.4 Agenda`).
+- `origin/docs/gate-2-frontend-backend-integration-plan` confirmado em `4f79713c4b0e8ca7b7fe82bd575fab23eead1123` no momento da auditoria.
+- Working tree limpa antes da criação da branch de diagnóstico; nenhum stash/reset/clean/rebase/merge executado.
+- Nenhuma alteração funcional, de Backend, OpenAPI, migration, infraestrutura, banco ou Supabase foi realizada.
+
+**Fontes inspecionadas (evidência)**
+- Contrato/OpenAPI: `docs/api/openapi.yaml` (`/publico/{slug}`, `/publico/{slug}/eventos`, `/publico/perfil`, `/publico/perfil/publicacao`, `/publico/indicadores`, schemas `PublicPage`, `PublicProfile`, `PublicProfilePublicationRequest`, `Modalidade*`).
+- SPEC/requisitos: `docs/specs/pagina-publica.md` (D-015, RF/RN de publicação, prévia local, allowlist pública, analytics anônimo, slugs reservados, atomicidade).
+- Frontend: `frontend/src/app/router.tsx`, `frontend/src/app/layouts/PublicLayout.tsx`, `frontend/src/pages/public-page/PublicEditorPage.tsx`, `frontend/src/pages/public-page/PublicPageBySlug.tsx`, `frontend/src/services/api/public-page.ts`, `frontend/src/types/public-page.ts`, `frontend/src/features/agenda/hooks/usePublicIndicators.ts`, `frontend/src/features/agenda/components/AgendaIndicators.tsx`, `frontend/src/features/agenda/services/agendaApi.ts`, `frontend/src/features/agenda/AgendaPage.tsx`.
+- Backend: `backend/src/main/java/br/com/compasso/pagina_publica/controller/*`, `.../service/PerfilPublicoService.java`, `.../service/AnalyticsService.java`, `.../service/SlugsReservados.java`, `.../dto/*Public*|*Modalidade*|*Indicadores*|*Evento*`, `.../entity/PerfilPublico.java`, `.../entity/ModalidadeAula.java`, `.../entity/EventoAnalytics.java`, `.../entity/TipoEventoAnalytics.java`, `.../repository/EventoAnalyticsRepository.java`, `backend/src/main/java/br/com/compasso/application/usecase/PublicarPerfilPublicoUseCase.java`, `backend/src/main/java/br/com/compasso/application/security/SecurityConfig.java`, `backend/src/main/java/br/com/compasso/usuario/security/LegalAcceptanceFilter.java`.
+- Testes: `frontend/tests/public-page.test.tsx`, `frontend/tests/AgendaPage.c5.test.tsx`, `backend/src/test/java/br/com/compasso/pagina_publica/PublicPageApiTest.java`, `PerfilPublicoApiTest.java`, `PerfilPublicoPublicacaoApiTest.java`, `AnalyticsApiTest.java`.
+
+#### Matriz de compatibilidade
+
+| Item | Frontend | OpenAPI | Backend | Testes | Resultado | Evidência |
+|---|---|---|---|---|---|---|
+| Consulta administrativa do perfil público | `PublicEditorPage` carrega `getPublicProfile()` + `getProfessorProfile()` em paralelo; estados loading/erro/sucesso | `GET /publico/perfil` autenticado, schema `PublicProfile` | `PerfilPublicoController.consultar` → `PerfilPublicoService.consultarPorUsuario`; retorna DTO administrativo com modalidades publicadas/não publicadas e valores persistidos | `PerfilPublicoApiTest` cobre 401, contrato, dados, isolamento, `mostrarValores=false` com valores persistidos; frontend `public-page.test.tsx` cobre fluxo editor básico | **Compatível** | `PublicEditorPage.tsx` load/useEffect; `PerfilPublicoService.consultarPorUsuario`; `PerfilPublicoApiTest` |
+| Edição/validação/publicação administrativa | Validação local de campos/modos; submit chama `publishPublicProfile`; mapeia `problem.errors` por campo; atualiza estado com resposta | `POST /publico/perfil/publicacao` com `PublicProfilePublicationRequest` required/strict; 400/401/404/409 | `PublicarPerfilPublicoUseCase` coordena transação: `perfilPublicoService.publicar` + `professorService.atualizarCanaisPublicosContato`; deserializers rejeitam campos desconhecidos/ausentes; valida slug/formato/valor/duplicidade | `PerfilPublicoPublicacaoApiTest` cobre 401, sucesso, isolamento, modalidade de outro professor, unknown props, duplicidade, inexistente, formato/valor negativo, limites, rollback 409/falha modalidade; frontend testa publicação feliz | **Compatível com ressalva** | `PublicEditorPage.tsx` `validate/toPublicationRequest`; `PerfilPublicoService.publicar/validarCampos/aplicarModalidades`; `PublicProfilePublicationRequestDeserializer`; `PerfilPublicoPublicacaoApiTest` |
+| Regra `mostrarValores=false` x valores preenchidos no payload | **Frontend sempre envia `valor` numérico/null no snapshot**, mesmo com `mostrarValores=false` (`toPublicationRequest`); UI não limpa/omite valores nem avisa conflito local | OpenAPI diz que `valor`/`valorAtualizadoEm` são expostos como null na consulta pública quando `mostrarValores=false`; não detalha explicitamente a restrição de escrita no schema | Backend rejeita `modalidades[i].valor != null` quando `mostrarValores==false` com 400 (`INVALID_VALUE`) | `PerfilPublicoPublicacaoApiTest.publicacaoRejeitaValorQuandoMostrarValoresDesligado`; frontend não tem teste cobrindo esse caminho | **Divergente / Parcial** | `PublicEditorPage.tsx` `toPublicationRequest`: `valor: normalizedValor ? parseFloat(normalizedValor) : null`; `PerfilPublicoService.validarCampos`: "Valores de modalidade só podem ser publicados quando mostrarValores está ativado" |
+| Slugs reservados na edição | Help text cita apenas `'perfil'` reservado; validação local não bloqueia `indicadores` nem outros reservados futuros | Não há enum de slug no OpenAPI; SPEC define `perfil` e `indicadores` reservados, comparação após trim e case-sensitive conforme implementação atual | `SlugsReservados.RESERVADOS = {perfil, indicadores}`; `PerfilPublicoService.validarCampos` rejeita slug reservado; `LegalAcceptanceFilter` também trata `perfil/indicadores` como rotas fixas sob `/publico` | Sem teste frontend específico; backend cobre slug ocupado/conflito, mas não há teste nomeado explícito para `indicadores` reservado na publicação (lacuna de cobertura) | **Parcial** | `PublicEditorPage.tsx` helpText; `SlugsReservados.java`; `PerfilPublicoService.validarCampos`; `LegalAcceptanceFilter.isRotaPublicaPaginaOuEvento` |
+| Prévia local antes de publicar | Prévia construída apenas com estado local (`editor`), `professor` carregado e `previewModalidades`; botão fechar/ocultar não chama API; sem persistência | SPEC: prévia é estado temporário do frontend, não persistida, não chama endpoint de escrita, não gera evento | Não há endpoint de rascunho/prévia; publicação só por `POST /publico/perfil/publicacao` | `public-page.test.tsx` cobre prévia local e confirma que rejeitar não chama publicação (`publish calls remain 1`) | **Compatível** | `PublicEditorPage.tsx` `preview` state, `previewModalidades`, sem chamada em fechar; SPEC "Pré-visualização" |
+| Publicação atômica e coerência pós-publicação | Após sucesso usa resposta do backend para atualizar editor, fecha prévia, mostra sucesso; em erro mantém formulário e exibe mensagem | `POST /publico/perfil/publicacao` retorna `PublicProfile`; 409/400/401/404 documentados | `PublicarPerfilPublicoUseCase` `@Transactional` orquestra publicação de perfil/modalidades e atualização de canais públicos do professor; 409 por conflito de slug; rollback testado | `PerfilPublicoPublicacaoApiTest` cobre atomicidade/rollback e isolamento; frontend cobre sucesso/falha de rede | **Compatível** | `PublicarPerfilPublicoUseCase.java`; `PerfilPublicoService.aplicarPerfil/aplicarModalidades`; `PerfilPublicoPublicacaoApiTest` rollback/conflict |
+| Consulta pública por slug sem sessão | `PublicPageBySlug` busca por `getPublicPage(slug)`; trata loading/404/erro; não exige auth | `GET /publico/{slug}` com `security: []`, 200 `PublicPage`, 404 | `PublicPageController.consultar` público; `PerfilPublicoService.consultarPorSlug` só `findBySlugAndPublicadoTrue`; allowlist DTO pública; `mostrarValores=false` mascara valor/data | `PublicPageApiTest` cobre 200 sem auth, 404 inexistente/não publicado, slug errado, allowlist, campos nulos obrigatórios, não mutação; frontend cobre renderização pública e registro de evento | **Compatível** | `PublicPageBySlug.tsx`; `PublicPageController.java`; `PerfilPublicoService.consultarPorSlug`; `PublicPageApiTest` |
+| Isolamento público x dados administrativos/sensíveis | UI pública renderiza apenas campos recebidos do DTO público | `PublicPage` não inclui `id`, `slug`, `publicadoEm`, modalidades não publicadas, campos internos | `PublicPageResponse` allowlist; modalidades apenas publicadas; `ModalidadePublicadaResponse.publica` mascara valores quando `mostrarValores=false` | `PublicPageApiTest.consultaPublicaNaoExpoeCamposAdministrativosOuInternos` e contrato de campos | **Compatível** | `PublicPageResponse.java`; `ModalidadePublicadaResponse.java`; `PublicPageApiTest` |
+| Registro de visita à página pública | Efeito registra `VISITA` após carregar página com sucesso, guardado por `visitRegistered` ref por carregamento/slug; falha ignorada (`catch {}`) | `POST /publico/{slug}/eventos` público, CSRF global, body `tipo` VISITA/CLIQUE_WHATSAPP, 204 | `AnalyticsController` `@ResponseStatus(NO_CONTENT)`; `AnalyticsService.registrarEvento` resolve slug publicado e persiste `EventoAnalytics`; `SecurityConfig` permite POST público para eventos; `LegalAcceptanceFilter` isenta GET página/POST evento (slug não reservado) | `AnalyticsApiTest` cobre 204/persistência, contagem por recarga, isolamento, aceite pendente permitido; frontend testa 1 visita + 1 clique | **Compatível com ressalva operacional** | `PublicPageBySlug.tsx` `visitRegistered`; `AnalyticsService.registrarEvento`; `AnalyticsApiTest`; observação: sem retry/deduplicação server-side por "ação esperada" além do comportamento natural de 1 POST por carregamento |
+| Registro de clique CTA WhatsApp | `handleWhatsAppClick` dispara `void registerPublicEvent(slug, 'CLIQUE_WHATSAPP')` a cada clique; link WhatsApp abre em nova aba | Mesmo endpoint de eventos; SPEC diz cliques repetidos contabilizados individualmente | Backend aceita `CLIQUE_WHATSAPP` e persiste `clique_whatsapp` | Backend testa clique/persistência e contagem; frontend testa clique dispara POST | **Compatível** | `PublicPageBySlug.tsx` `handleWhatsAppClick`; `TipoEventoAnalytics`; `AnalyticsApiTest` |
+| Falha de analytics não bloqueia navegação pública | `registerPublicEvent(...).catch(() => {})`; renderização da página independe do POST de evento | SPEC: registro independente; não bloquear renderização além do comportamento definido | Endpoint retorna 204; falhas seriam erro de request separado, não acoplado ao GET da página | Não há teste frontend simulando falha do POST de evento mantendo página visível (lacuna) | **Parcial (lacuna de teste)** | `PublicPageBySlug.tsx` catch silencioso; SPEC RN87 |
+| Indicadores administrativos (escopo limitado) | `usePublicIndicators` consulta `GET /publico/indicadores`; `AgendaIndicators` exibe visitas, cliques e taxa de conversão; loading/erro/retry; sem outras métricas | `GET /publico/indicadores` autenticado, schema `totalVisitas`, `totalCliques`, `taxaConversao` | `AnalyticsController.consultarIndicadores` usa professor autenticado; `AnalyticsService.consultarIndicadores` agrega por professor com SQL agregado; arredondamento HALF_UP 2 casas; zero visitas => 0.00 | `AnalyticsApiTest` cobre sem sessão, totais, isolamento, aceite pendente 403, arredondamento; `AgendaPage.c5.test.tsx` cobre hook/integração, estados e refetch | **Compatível** | `usePublicIndicators.ts`; `AgendaIndicators.tsx`; `AnalyticsService.consultarIndicadores`; `EventoAnalyticsRepository.somarTotaisPorProfessor`; `AnalyticsApiTest` |
+| Segurança/autorização/CSRF/aceite legal | Cliente central envia credenciais/CSRF (base G2.0, não alterada aqui); rotas administrativas sob guards; página pública em layout público | Eventos públicos sem auth de usuário, mas sujeitos a CSRF global; indicadores/perfil autenticados | `SecurityConfig`: CSRF habilitado, GET `/publico/indicadores` e `/publico/perfil` authenticated, GET `/publico/*` permitAll, POST `/publico/*/eventos` permitAll; `LegalAcceptanceFilter` isenta página pública e evento por slug não reservado, mas não isenta perfil/indicadores | `AnalyticsApiTest` cobre aceite pendente: pode consultar página pública e registrar evento, não pode consultar indicadores; CORS preflight teste | **Compatível** | `SecurityConfig.java`; `LegalAcceptanceFilter.java`; `AnalyticsApiTest` |
+
+#### Lacunas / divergências comprovadas
+
+1. **G2.5-D1 (Média, Frontend/contrato de escrita): publicação pode falhar quando `mostrarValores=false` e valores estão preenchidos.**
+   - Evidência: `PublicEditorPage.toPublicationRequest` envia `valor` quando há valor normalizado, independentemente de `mostrarValores`; `PerfilPublicoService.validarCampos` rejeita com `INVALID_VALUE` quando `!mostrarValores && valor != null`; teste backend `publicacaoRejeitaValorQuandoMostrarValoresDesligado` confirma.
+   - Comportamento atual: usuário pode manter valores no formulário, desligar exibição pública e receber 400 ao publicar.
+   - Esperado: UX/contrato frontend deve impedir o erro localmente (limpar/omitir valores no payload ao desativar, ou bloquear com validação clara) sem apagar valores persistidos indevidamente no backend; decisão de produto/contrato deve ser explícita.
+   - Impacto: bloqueio de publicação em cenário válido de negócio (D-015 permite manter preços persistidos com exibição desligada).
+   - Correção recomendada (não implementada): alinhar frontend com regra de escrita do backend; adicionar validação/normalização no editor e teste de UI.
+
+2. **G2.5-D2 (Baixa, Frontend): validação/reserva de slug incompleta no editor.**
+   - Evidência: `PublicEditorPage` help text menciona apenas `perfil`; não há validação local para `indicadores` (reservado em `SlugsReservados`). Backend rejeita corretamente.
+   - Impacto: erro evitável só após round-trip ao backend.
+   - Correção recomendada: validar localmente slugs reservados conhecidos (`perfil`, `indicadores`) e tratar mensagem de backend.
+
+3. **G2.5-D3 (Baixa, cobertura): ausência de teste frontend para falha de `POST /eventos` sem impacto na página pública.**
+   - Evidência: `PublicPageBySlug` ignora erro de `registerPublicEvent`; `public-page.test.tsx` não cobre falha do endpoint de evento.
+   - Impacto: regressão poderia tornar analytics bloqueante.
+   - Correção recomendada: teste RTL/Vitest simulando reject em `registerPublicEvent` mantendo conteúdo/CTA renderizados.
+
+4. **G2.5-D4 (Informativa, contrato/semântica operacional): "uma única vez por ação/evento esperado" depende do comportamento do cliente; backend não deduplica.**
+   - Evidência: `AnalyticsService.registrarEvento` sempre insere novo `EventoAnalytics`; `PublicPageBySlug` usa `visitRegistered` ref para 1 VISITA por carregamento/slug; clique envia a cada clique (correto pela SPEC).
+   - Impacto: recarregamentos, múltiplas montagens ou clientes alternativos podem registrar visitas adicionais; isso é parcialmente consistente com SPEC ("recarregar gera nova visita"), mas "uma vez por ação esperada" precisa ser interpretado como uma ação de carregamento/clique, não dedupe global.
+   - Correção recomendada: documentar semântica no diagnóstico de G2.7; considerar idempotência técnica apenas se produto exigir.
+
+#### Testes existentes / executados / não executados
+
+**Executados (seguros, locais, sem Supabase/Backend real/Docker/Testcontainers):**
+- `frontend`: `npx vitest run tests/public-page.test.tsx tests/AgendaPage.c5.test.tsx` — **9 passed (2 files), exit 0**.
+- `frontend`: `npm run typecheck` (`tsc -b --pretty`) — **exit 0**.
+
+**Existentes (inspecionados, não executados nesta auditoria):**
+- Frontend: `frontend/tests/public-page.test.tsx` (editor/prévia/publicação/public page/visita+clique); `frontend/tests/AgendaPage.c5.test.tsx` (indicadores hook/UI/refetch/erro).
+- Backend: `PublicPageApiTest`, `PerfilPublicoApiTest`, `PerfilPublicoPublicacaoApiTest`, `AnalyticsApiTest` (JUnit/Spring/Testcontainers conforme padrão do projeto).
+
+**Não executados (limitação):**
+- Suíte backend Testcontainers/JUnit dos testes de página pública/analytics: **não executada**. Motivo: dependem de Docker/Testcontainers/ambiente de integração; execução não necessária para diagnóstico e não segura/viável sem confirmar infraestrutura de teste aprovada. Não houve tentativa de conexão com Supabase real.
+- `npm run test:run` completo, lint, build, E2E Playwright: **não executados** nesta auditoria para evitar custo/ruído fora do escopo diagnóstico; G2.4 já registrou baseline recente. Podem ser rodados em G2.7/homologação.
+
+#### Riscos e dependências
+
+- **Risco funcional (Médio):** D1 pode impedir publicação legítima quando professor desativa `mostrarValores` mantendo preços preenchidos.
+- **Risco de contrato UX (Baixo):** slug reservado `indicadores` não tratado no frontend antes do submit.
+- **Dependência de produto/contrato:** decidir comportamento canônico ao desligar `mostrarValores` com valores preenchidos (limpar payload, limpar campos, ou aceitar valores e mascarar no público). Backend atual já tem regra clara de escrita.
+- **Dependência G2.7:** validar integração real Vite↔Backend↔Supabase/local, CSRF/cookies reais, CORS, comportamento de falha de rede no POST de evento, e semântica operacional de contagem em uso real.
+- **Dependência de segurança/privacidade:** manter analytics anônimo sem IP/cookie/fingerprint/identificador de visitante; não ampliar métricas.
+
+#### Recomendação
+
+**Avançar para implementação G2.5 com ressalvas**, condicionado a tratar D1 antes ou junto da integração do fluxo de publicação. Demais itens são compatíveis no nível de código/contrato inspecionado, com lacunas de cobertura e validação operacional para G2.7.
+
+#### Escopo recomendado para eventual implementação G2.5
+
+- Corrigir D1: alinhar `PublicEditorPage` com a regra de escrita quando `mostrarValores=false` (normalização de payload e/ou validação UX clara), mantendo preços persistidos conforme D-015.
+- Corrigir D2: incluir `indicadores` e centralizar validação de slugs reservados no frontend conforme contrato/SPEC.
+- Adicionar testes frontend para D1 e D3; considerar teste backend explícito para slug reservado `indicadores` na publicação.
+- Não alterar OpenAPI/Backend sem divergência comprovada; se a decisão de produto for aceitar valor com `mostrarValores=false`, isso exigirá mudança contratual/backend coordenada.
+
+#### Itens para G2.7
+
+- Homologação real com Backend/Supabase local: publicação, consulta pública, eventos, indicadores, CSRF/cookies/CORS.
+- Validar comportamento real de falha do POST `/eventos` (rede/CSRF/404) sem degradar página pública.
+- Validar semântica de contagem em navegação real/reload/duplo clique/aba, conforme SPEC.
+- Validar acessibilidade/responsividade visual dos fluxos públicos/admin (não bloqueador funcional identificado aqui).
+- Rodar suíte backend Testcontainers dos módulos `pagina_publica` e regressão frontend completa.
+
+**Confirmação:** nenhuma mutação real foi realizada no Supabase; nenhuma migration, alteração de banco, configuração de infraestrutura, backend funcional, OpenAPI ou deploy foi executada nesta auditoria.
+
 
 ### Gate 2.6 — Privacidade e operações sensíveis
 
@@ -485,7 +581,7 @@ Não alterar arquivos de outras funcionalidades nesta correção G2.0.
 
 ### 12.6 Correção complementar — classificação estrita de sessão expirada
 
-**Data:** 28/11/2026.  
+**Data:** 28/11/2026.
 **Base revisada:** `d1c489c60b88455da82bac1f258e50cf661ef94c` (`fix/gate-2-g2-0-session-communication`).
 
 #### Problema encontrado na revisão
@@ -564,8 +660,8 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 ### 12.7 G2.1 — Identidade, professor e aceite legal (implementação inicial)
 
-**Data:** 28/11/2026.  
-**Branch:** `feat/gate-2-g2-1-identity-legal` (a partir de `origin/docs/gate-2-frontend-backend-integration-plan`, `c2bbd71282929939779846eb0362ea702f44a295`).  
+**Data:** 28/11/2026.
+**Branch:** `feat/gate-2-g2-1-identity-legal` (a partir de `origin/docs/gate-2-frontend-backend-integration-plan`, `c2bbd71282929939779846eb0362ea702f44a295`).
 **Escopo:** conexão frontend↔contrato/backend real para fluxos G2.1, com testes unitários/componentes mockados. Sem homologação HTTP integrada Vite↔Backend, sem Supabase real.
 
 #### O que foi conectado
@@ -648,8 +744,8 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 ### 12.8 G2.2 — Alunos e Planos (diagnóstico read-only, corrigido após revisão independente)
 
-**Data:** 28/11/2026.  
-**Branch/worktree de auditoria:** `audit/gate-2-g2-2-diagnosis` em `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-2-diagnosis`.  
+**Data:** 28/11/2026.
+**Branch/worktree de auditoria:** `audit/gate-2-g2-2-diagnosis` em `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-2-diagnosis`.
 **Base auditada:** `origin/docs/gate-2-frontend-backend-integration-plan` = `a3eec0f62901786cb21a81dfb41e34fc56fe887a` (PR #75). HEAD local da auditoria = mesmo SHA; `git status --short` limpo antes do diagnóstico.
 **Escopo:** diagnóstico e planejamento apenas. Nenhum código funcional, contrato, SPEC, migration, teste real HTTP/Supabase, deploy, PR ou merge foi alterado.
 
@@ -775,7 +871,7 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 
 #### Implementação G2.2 (incremental)
 
-**Data:** 28/11/2026.  
+**Data:** 28/11/2026.
 **Branch:** `feat/gate-2-g2-2-students-plans` (baseada em `origin/docs/gate-2-frontend-backend-integration-plan` já atualizada com a correção documental 12.8, HEAD base documental `a3eec0f62901786cb21a81dfb41e34fc56fe887a` + commit documental `02166ff`).
 **Escopo:** implementar apenas lacunas comprovadas do G2.2, preservando fluxos compatíveis já existentes.
 
@@ -819,10 +915,10 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 
 ### 12.9 G2.3 — Financeiro (diagnóstico read-only)
 
-**Data:** 28/11/2026.  
-**Worktree de auditoria:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.  
-**Branch:** `audit/gate-2-g2-3-finance-diagnosis` (tracking `origin/docs/gate-2-frontend-backend-integration-plan`).  
-**SHA auditado:** `e646d693f44a79864b80e92918c5bbf09d244a55` (merge PR #76 em `docs/gate-2-frontend-backend-integration-plan`, confirmado em `origin`).  
+**Data:** 28/11/2026.
+**Worktree de auditoria:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.
+**Branch:** `audit/gate-2-g2-3-finance-diagnosis` (tracking `origin/docs/gate-2-frontend-backend-integration-plan`).
+**SHA auditado:** `e646d693f44a79864b80e92918c5bbf09d244a55` (merge PR #76 em `docs/gate-2-frontend-backend-integration-plan`, confirmado em `origin`).
 **Estado Git inicial/final:** `git fetch origin` executado; `git status --short` limpo no início e no final, exceto este registro documental em `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`. Nenhum código, contrato, SPEC, migration, configuração, teste real, deploy, PR, merge ou push foi realizado.
 
 #### Fontes e arquivos inspecionados
