@@ -653,9 +653,22 @@ describe('Profile and account pages', () => {
       await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaExport')
       await user.click(screen.getByRole('button', { name: /exportar dados/i }))
 
+      // Verify export 429 POST called exactly once
+      await waitFor(() => {
+        const exportCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
+        expect(exportCalls).toHaveLength(1)
+      })
+
+      // Export button should be blocked
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
       })
+
+      // Attempt during cooldown - no second export call
+      const disabledExportButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
+      fireEvent.click(disabledExportButton)
+      const exportCallsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
+      expect(exportCallsBefore).toHaveLength(1)
 
       // Fill password and confirm for encerramento
       await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
@@ -667,11 +680,18 @@ describe('Profile and account pages', () => {
       // Execute encerramento
       await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
 
-      // Verify encerramento POST was called
+      // Verify encerramento POST called exactly once with correct payload and 204
       await waitFor(() => {
         const encerramentoCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
         expect(encerramentoCalls).toHaveLength(1)
+        const call = encerramentoCalls[0] as [unknown, RequestInit]
+        const body = JSON.parse(String(call[1].body))
+        expect(body).toEqual({ senha: 'SenhaCorreta1', confirmar: true })
       })
+
+      // Verify no second export call was made
+      const exportCallsAfter = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
+      expect(exportCallsAfter).toHaveLength(1)
     } finally {
       vi.unstubAllGlobals()
       vi.useRealTimers()
@@ -710,6 +730,16 @@ describe('Profile and account pages', () => {
         expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
       })
 
+      // Verify encerramento 429 POST called exactly once
+      const encerramentoCallsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
+      expect(encerramentoCallsBefore).toHaveLength(1)
+
+      // Attempt during cooldown - no second encerramento call
+      const disabledButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
+      fireEvent.click(disabledButton)
+      const encerramentoCallsAfterAttempt = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
+      expect(encerramentoCallsAfterAttempt).toHaveLength(1)
+
       // Fill password for export
       await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
 
@@ -719,10 +749,18 @@ describe('Profile and account pages', () => {
       // Execute export
       await user.click(screen.getByRole('button', { name: /exportar dados/i }))
 
+      // Verify export POST called exactly once
       await waitFor(() => {
         const exportCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
         expect(exportCalls).toHaveLength(1)
       })
+
+      // Verify download was created
+      expect(createObjectURL).toHaveBeenCalled()
+      const blobArg = (createObjectURL.mock.calls[0] as unknown[])[0] as { size: number; type: string }
+      expect(blobArg.size).toBeGreaterThan(0)
+      expect(blobArg.type).toContain('text/csv')
+      expect(revokeObjectURL).toHaveBeenCalled()
 
       createObjectURL.mockRestore()
       revokeObjectURL.mockRestore()
