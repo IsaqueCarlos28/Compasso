@@ -12,6 +12,9 @@ export interface AulaApi {
 
 export type { PageResponse } from '../../../types/api'
 
+export type AulaSortField = 'inicioEm' | 'fimEm' | 'status' | 'id'
+export type SortDirection = 'asc' | 'desc'
+
 export interface ListAulasParams {
   inicio: string
   fim: string
@@ -19,11 +22,13 @@ export interface ListAulasParams {
   status?: AgendaLessonStatus
   page?: number
   size?: number
+  sort?: `${AulaSortField},${SortDirection}`
 }
 
 export interface AlunoResumoApi {
   id: string
   nome: string
+  ativo?: boolean
 }
 
 export interface ModalidadeResumoApi {

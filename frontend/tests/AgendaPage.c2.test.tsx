@@ -63,6 +63,12 @@ beforeEach(() => {
     { id: 'aluno-1', nome: 'Aluno Real A' },
     { id: 'aluno-2', nome: 'Aluno Real B' },
   ])
+  mockedApi.listAlunos.mockResolvedValue(
+    page([
+      { id: 'aluno-1', nome: 'Aluno Real A' },
+      { id: 'aluno-2', nome: 'Aluno Real B' },
+    ]),
+  )
   mockedApi.listModalidadesResumo.mockResolvedValue([
     { id: 'mod-1', nome: 'Violão' },
     { id: 'mod-2', nome: 'Canto' },
@@ -87,8 +93,8 @@ describe('AgendaPage - C2 integração', () => {
     renderApiAgenda()
 
     expect(screen.getByText('Carregando aulas da agenda...')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
-    expect(screen.getByText('Aluno Real B')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
+    expect(screen.getAllByText('Aluno Real B').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Violão').length).toBeGreaterThanOrEqual(1)
     expect(mockedApi.listAulas).toHaveBeenCalled()
   })
@@ -156,15 +162,15 @@ describe('AgendaPage - C2 integração', () => {
 
     renderApiAgenda({ initialView: 'day' })
 
-    await waitFor(() => expect(screen.getByText('Erro ao carregar agenda')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Serviço indisponível')).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
   })
 
   it('abre detalhes da aula usando GET /aulas/{aulaId}', async () => {
     const user = userEvent.setup()
     renderApiAgenda({ initialView: 'day', initialDate: '2026-11-23' })
-    await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
 
     await user.click(screen.getByRole('button', { name: /Aluno Real A.*Abrir detalhes/i }))
     await waitFor(() => expect(mockedApi.getAula).toHaveBeenCalledWith('aula-1'))
@@ -178,7 +184,7 @@ describe('AgendaPage - C2 integração', () => {
       Object.assign(new Error('not found'), { status: 404, problem: null }),
     )
     renderApiAgenda({ initialView: 'day', initialDate: '2026-11-23' })
-    await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
 
     await user.click(screen.getByRole('button', { name: /Aluno Real A.*Abrir detalhes/i }))
     await waitFor(() => expect(screen.getByText('Aula não encontrada')).toBeInTheDocument())
@@ -202,7 +208,7 @@ describe('AgendaPage - C2 integração', () => {
       Object.assign(new Error('forbidden'), { status: 403, problem: null }),
     )
     renderApiAgenda({ initialView: 'day', initialDate: '2026-11-23' })
-    await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
 
     await user.click(screen.getByRole('button', { name: /Aluno Real A.*Abrir detalhes/i }))
     await waitFor(() => expect(screen.getByText('Acesso não autorizado')).toBeInTheDocument())
@@ -210,7 +216,7 @@ describe('AgendaPage - C2 integração', () => {
 
   it('não mistura fixtures com dados reais da API', async () => {
     renderApiAgenda({ initialView: 'day', initialDate: '2026-11-23' })
-    await waitFor(() => expect(screen.getByText('Aluno Real A')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
     expect(screen.queryByText('Aluno Exemplo A')).not.toBeInTheDocument()
     expect(
       screen.queryByText(/demonstração da estrutura da Agenda \(C1\)/i),

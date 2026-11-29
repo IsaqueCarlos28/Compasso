@@ -185,9 +185,9 @@ describe('AgendaPage - C1', () => {
     expect(screen.getAllByText('09:00 - 10:00').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Aluno Exemplo A')).toBeInTheDocument()
     expect(screen.getByText('Violão')).toBeInTheDocument()
-    expect(screen.getByText('Agendada')).toBeInTheDocument()
-    expect(screen.getByText('Dada')).toBeInTheDocument()
-    expect(screen.getByText('Falta')).toBeInTheDocument()
+    expect(screen.getAllByText('Agendada').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Dada').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Falta').length).toBeGreaterThanOrEqual(1)
   })
 
   it('exibe múltiplas aulas simultâneas no mesmo horário', () => {

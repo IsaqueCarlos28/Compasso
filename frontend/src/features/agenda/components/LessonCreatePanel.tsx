@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Button, Input, Notice } from '../../../components/ui'
+import { getRateLimitMessage } from '../../../services/api/errors'
 import type { ApiError } from '../../../types/api'
 import {
   createAulas,
@@ -58,8 +59,36 @@ function formatDate(value: string): string {
   return `${day}/${month}/${year}`
 }
 
+function isNetworkError(error: unknown): boolean {
+  if (error instanceof TypeError) return true
+  const message = (error as { message?: unknown } | null)?.message
+  return typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)
+}
+
 function getErrorMessage(error: unknown): string {
   const apiError = error as Partial<ApiError> | null
+  const status = apiError?.status
+  if (status === 409)
+    return (
+      apiError?.problem?.detail ??
+      apiError?.problem?.title ??
+      'Conflito ao processar a aula. Atualize os dados e tente novamente.'
+    )
+  if (status === 422)
+    return (
+      apiError?.problem?.detail ??
+      apiError?.problem?.title ??
+      'A operação não pôde ser concluída. Revise os dados e tente novamente.'
+    )
+  if (status === 429)
+    return getRateLimitMessage(
+      apiError,
+      'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
+    )
+  if (typeof status === 'number' && status >= 500)
+    return 'O serviço está temporariamente indisponível. Tente novamente em instantes.'
+  if (isNetworkError(error))
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.'
   const detail = apiError?.problem?.detail
   if (typeof detail === 'string' && detail.trim()) return detail
   const title = apiError?.problem?.title

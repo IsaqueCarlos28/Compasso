@@ -412,8 +412,8 @@ Antes do primeiro PR de integração:
 
 ## 12. Auditoria complementar G2.0 — fluxo de sessão e autenticação
 
-**Data da inspeção:** 28/11/2026.  
-**Referência de código:** branch `fix/gate-2-g2-0-session-communication`, derivada diretamente de `docs/gate-2-frontend-backend-integration-plan`.  
+**Data da inspeção:** 28/11/2026.
+**Referência de código:** branch `fix/gate-2-g2-0-session-communication`, derivada diretamente de `docs/gate-2-frontend-backend-integration-plan`.
 **Natureza:** inspeção estática de arquivos no GitHub; nenhuma alteração de código, chamada HTTP, teste integrado ou operação no Supabase foi executada nesta auditoria.
 
 ### 12.1 Fluxos confirmados por inspeção
@@ -650,7 +650,7 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 **Data:** 28/11/2026.  
 **Branch/worktree de auditoria:** `audit/gate-2-g2-2-diagnosis` em `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-2-diagnosis`.  
-**Base auditada:** `origin/docs/gate-2-frontend-backend-integration-plan` = `a3eec0f62901786cb21a81dfb41e34fc56fe887a` (PR #75). HEAD local da auditoria = mesmo SHA; `git status --short` limpo antes do diagnóstico.  
+**Base auditada:** `origin/docs/gate-2-frontend-backend-integration-plan` = `a3eec0f62901786cb21a81dfb41e34fc56fe887a` (PR #75). HEAD local da auditoria = mesmo SHA; `git status --short` limpo antes do diagnóstico.
 **Escopo:** diagnóstico e planejamento apenas. Nenhum código funcional, contrato, SPEC, migration, teste real HTTP/Supabase, deploy, PR ou merge foi alterado.
 
 #### Correção pós-revisão independente
@@ -776,7 +776,7 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 #### Implementação G2.2 (incremental)
 
 **Data:** 28/11/2026.  
-**Branch:** `feat/gate-2-g2-2-students-plans` (baseada em `origin/docs/gate-2-frontend-backend-integration-plan` já atualizada com a correção documental 12.8, HEAD base documental `a3eec0f62901786cb21a81dfb41e34fc56fe887a` + commit documental `02166ff`).  
+**Branch:** `feat/gate-2-g2-2-students-plans` (baseada em `origin/docs/gate-2-frontend-backend-integration-plan` já atualizada com a correção documental 12.8, HEAD base documental `a3eec0f62901786cb21a81dfb41e34fc56fe887a` + commit documental `02166ff`).
 **Escopo:** implementar apenas lacunas comprovadas do G2.2, preservando fluxos compatíveis já existentes.
 
 ##### Lacunas comprovadas antes da implementação
@@ -969,3 +969,239 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 - Nenhum dado do Supabase foi alterado. Nenhuma baixa/cancelamento/exportação real foi executada.
 - Nenhuma regra financeira, backend, migration, CORS/segurança, Docker/deploy foi alterada.
 - Branch publicada e sincronizada com `origin/feat/gate-2-g2-3-finance`; a correção documental posterior foi registrada diretamente na branch pelo GitHub. **PR #77 aberto** para revisão, com destino à branch documental; nenhum merge foi realizado.
+
+### 12.10 G2.4 — Agenda (diagnóstico read-only)
+
+**Data:** 28/11/2026.
+**Worktree:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis` (worktree existente, sem criar outra).
+**Branch de diagnóstico:** `audit/gate-2-g2-4-agenda-diagnosis`.
+**Base:** `origin/docs/gate-2-frontend-backend-integration-plan` @ `2b403575103277d1d1ff43947bcd1c96270395fd` (merge PR #77, G2.3).
+**Estado Git inicial:** `feat/gate-2-g2-3-finance` @ `f69c26212bddf9f0dd5b856474e40bc5b53a407a`, clean, upstream `origin/feat/gate-2-g2-3-finance`; `git fetch origin` executado; doc branch sincronizada para `2b403575`.
+**Estado Git final:** branch `audit/gate-2-g2-4-agenda-diagnosis` @ `2b403575103277d1d1ff43947bcd1c96270395fd` + commit documental deste diagnóstico; apenas `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` alterado.
+
+#### Fontes inspecionadas
+
+- **Contrato/SPEC:** `docs/api/openapi.yaml` (paths `/aulas*`, `/publico/indicadores`, `/publico/perfil`; schemas `Aula`, `AulaCreate`, `AulaPatch`, `AulaCreationPreview`, `AulaCreationResult`, `StatusAula`), `docs/specs/agenda.md`, `docs/specs/financeiro.md` (efeitos financeiros), `docs/specs/aluno.md` (dependências/inativação), `frontend/DEVELOPMENT-PLAN.md`.
+- **Frontend agenda:** `frontend/src/features/agenda/{AgendaPage.tsx,index.ts}`, `components/{AgendaToolbar.tsx,AgendaIndicators.tsx,DayView.tsx,WeekView.tsx,LessonCard.tsx,LessonCreatePanel.tsx,LessonDetailsPanel.tsx}`, `hooks/{useAgendaLessons.ts,usePublicIndicators.ts}`, `services/{agendaApi.ts,lessonMapper.ts}`, `types/{agenda.ts,api.ts,index.ts}`, `utils/{date.ts,lessons.ts,period.ts}`, `data/fixtures.ts`.
+- **Frontend compartilhado:** `frontend/src/services/api/client.ts`, `frontend/src/app/router.tsx`.
+- **Backend agenda:** `controller/AgendaController.java`, `controller/AlunoAulasController.java`, `service/AgendaService.java`, `repository/AulaRepository.java`, `entity/{Aula.java,StatusAula.java,StatusAulaConverter.java}`, DTOs `AulaCreateRequest`, `AulaPatchRequest`, `AulaResponse`, `AulaCreationPreviewResponse`, `AulaCreationResult`, `AulaStatusPatchRequest`, `CancelamentoPreviaResponse`, `RemarcacaoRequest`.
+- **Backend dependências:** `financeiro/service/{GeracaoCobrancaService,PrevisaoCobrancaAula,CobrancaAulaResumo}.java`, `aluno/service/AlunoService.java`, `pagina_publica/service/ModalidadeAulaService.java`.
+- **Testes:** frontend `tests/AgendaPage*.test.tsx`, `tests/agenda-route.contract.test.tsx`; backend `agenda/{AgendaApiTest.java,AgendaFinanceiroIntegrationTest.java,AgendaRollbackIntegrationTest.java,AbstractAgendaIntegrationTest.java}`, referências em `EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest.java`.
+
+#### Arquitetura encontrada
+
+- **Frontend:** feature `agenda` com página `AgendaPage` (toolbar, indicadores públicos, day/week view, painel de criação, painel de detalhes). `agendaApi.ts` usa `apiRequest` central; endpoints cobertos: `GET /aulas`, `GET /aulas/{id}`, `POST /aulas/previa`, `POST /aulas`, `PATCH /aulas/{id}` (merge-patch), `POST /aulas/{id}/remarcacao`, `GET /aulas/{id}/cancelamento/previa`, `POST /aulas/{id}/cancelamento`, `PATCH /aulas/{id}/status` (merge-patch), `GET /alunos`, `GET /alunos/{id}`, `GET /publico/perfil`, `GET /publico/indicadores`. `useAgendaLessons` carrega período com paginação interna até 20 páginas de 100 e resolve nomes de aluno/modalidade por lookups; cacheia lookups em ref. `LessonCreatePanel` faz busca paginada de alunos ativos, carrega modalidades, gera prévia, invalida prévia ao alterar dados, confirma criação somente com prévia válida. `LessonDetailsPanel` carrega detalhe, edita modalidade/observações, remarca, prévia+confirma cancelamento, altera status, oferece reposição para aula cancelada. Mutações desabilitam ações concorrentes e chamam `refetch`.
+- **Backend:** `AgendaController` expõe `/api/v1/aulas*`, exige sessão (`@AuthenticationPrincipal`), valida paginação/sort allowlist (`inicioEm,fimEm,status,id`) e usa merge-patch para PATCH. `AgendaService` resolve professor por sessão, aplica escopo por `professorId`, valida intervalo/período/recorrência (limite técnico 520), valida modalidade pelo `ModalidadeAulaService`, bloqueia aluno/plano/aula/cobrança na ordem definida, recalcula previsão na criação com plano bloqueado, revalida estado após locks, integra com `GeracaoCobrancaService` para previsão/geração/ajuste/cancelamento de cobrança por aula. Cancelamento/status seguem regras de estado; trigger DB é defesa adicional.
+- **Contrato:** OpenAPI define prévia/criação, listagem com `inicio,fim,alunoId,status,page,size,sort`, detalhe, edição merge-patch, remarcação, prévia/execução de cancelamento, status patch com `AGENDADA|DADA|FALTA`, erros 400/401/404/409/415 conforme operação.
+
+#### Matriz Frontend × OpenAPI × Backend
+
+| Fluxo | Frontend | OpenAPI | Backend/Testes | Conclusão |
+|---|---|---|---|---|
+| Listagem de aulas | `listAulas` suporta `inicio,fim,alunoId,status,page,size`; `useAgendaLessons` busca período com paginação interna (20x100) e sem filtros aluno/status na UI; `AgendaPage` sem controles de filtro | `GET /aulas` exige `inicio,fim`; aceita `alunoId,status,page,size,sort` | `AgendaController.listar` valida sort allowlist e delega a `AgendaService.listar`; `AgendaApiTest` cobre intervalo/filtros/paginação | **Compatível no contrato/serviço; lacuna funcional de UI**: filtros por aluno/status e paginação/ordenação não expostos na interface. |
+| Prévia de criação | `previewAulaCreation` POST `/aulas/previa`; payload igual ao create; preview invalidada ao alterar form | `POST /aulas/previa` sem persistência; retorna totais e cobranças previstas | `AgendaService.previa` calcula ocorrências/previsões sem persistir; backend recalcula no create | **Compatível.** |
+| Criação efetiva | `createAulas` POST `/aulas` só com preview válida; bloqueia confirmação durante submit | `POST /aulas` 201 `AulaCreationResult`; 400/401/404/409 | `AgendaService.criar` valida conta/aluno ativo/modalidade, bloqueia plano, recalcula, salva aulas, gera cobrança por aula; testes cobrem série/independência/rollback | **Compatível.** |
+| Edição | `patchAula` PATCH merge-patch+json (`modalidadeId, observacoes` no UI) | `PATCH /aulas/{id}` merge-patch; 200/400/415/401/404/409 | `AgendaService.editar` revalida após lock, preserva campos ausentes, ajusta cobrança pendente se data mudar | **Compatível.** UI limita edição a modalidade/observações; contrato permite também horário — não é divergência, é escopo de UI menor. |
+| Remarcação | `rescheduleAula` POST `/remarcacao` com `inicioEm,fimEm`; UI específica | `POST /aulas/{id}/remarcacao` 200, mesma aula; cobrança pendente acompanha nova data | `AgendaService.remarcar` bloqueia plano/aula, preserva ID, ajusta cobrança pendente se data mudou | **Compatível.** |
+| Cancelamento | Prévia GET `/cancelamento/previa`; confirmação POST `/cancelamento`; atualiza após sucesso; trata erro e refresca | Prévia 200 com cobrança ou null; cancelamento 204; 401/404/409 | `AgendaService.previaCancelamento` read-only; `cancelar` revalida estado, cancela aula, flush, cancela cobrança pendente na mesma transação | **Compatível.** |
+| Status | PATCH `/status` merge-patch com AGENDADA/DADA/FALTA; UI só oferece transições permitidas pelo estado atual | PATCH `/status` aceita AGENDADA/DADA/FALTA; 400/415/401/404/409; CANCELADA definitiva | `AgendaService.registrarStatus` bloqueia conta/aluno/aula, rejeita CANCELADA por aqui, valida início para DADA/FALTA, sem efeitos financeiros | **Compatível.** |
+| Dependências alunos/modalidades | `listAlunos` ativo paginado com busca; `listModalidadesResumo` via `GET /publico/perfil` | Alunos/modalidades existem em contratos de domínios próprios; agenda depende de aluno/modalidade válidos | Backend valida aluno do professor e modalidade por `ModalidadeAulaService`; aluno inativo conflita | **Compatível com ressalva.** Uso de `/publico/perfil` para modalidades deve ser confirmado em homologação integrada como fonte administrativa adequada; falha de lookup é degradada silenciosamente em nomes. |
+| Indicadores públicos | `usePublicIndicators` chama `GET /publico/indicadores`; valida shape; sem dados financeiros | `GET /publico/indicadores` retorna `totalVisitas,totalCliques,taxaConversao` | Endpoint de página pública/analytics; fora do domínio financeiro | **Compatível.** Não confundir com indicadores financeiros. |
+| Transacional aluno→plano→aula→cobrança | Frontend reflete prévia/cancelamento/status por respostas e refetch; não calcula finanças | Contrato descreve efeitos em descrições de endpoints | `AgendaService` integra com `GeracaoCobrancaService`; testes de integração/rollback cobrem criação/remarcação/cancelamento/concorrência/status sem efeito financeiro | **Compatível por evidência backend/testes; pendente homologação integrada real.** |
+
+#### Compatibilidades confirmadas
+
+- Agenda já usa cliente HTTP central (`apiRequest`), herdando `credentials: include`, CSRF, 401 UNAUTHORIZED, `Retry-After`/erros centralizados.
+- Endpoints de agenda cobertos no frontend correspondem aos paths/métodos principais do OpenAPI e controller.
+- Prévia e criação usam payload equivalente; preview é invalidada após alterações; confirmação bloqueada sem preview válida.
+- Edição usa merge-patch; remarcação usa endpoint específico; cancelamento usa prévia + confirmação; status usa merge-patch com enum restrito.
+- Mutações da UI têm proteção básica contra duplo envio (`loading/disabled/isMutating`) e refetch após sucesso/erro relevante.
+- Backend tem testes fortes de regras transacionais, concorrência remarcação×cancelamento, rollback financeiro e isolamento.
+
+#### Achados (classificação)
+
+| ID | Classificação | Achado | Evidência | Recomendação |
+|---|---|---|---|---|
+| G2.4-A1 | **Importante / Lacuna funcional** | UI da Agenda não expõe filtros por aluno/status nem controles de paginação/ordenação, embora contrato, serviço frontend e backend suportem. | `openapi.yaml` `GET /aulas` aceita `alunoId,status,page,size,sort`; `agendaApi.ts` aceita params; `useAgendaLessons.ts` busca período com paginação interna fixa e ignora filtros; `AgendaPage.tsx` não possui controles de filtro. | Definir no escopo G2.4 se filtros/paginação UI entram; se não, registrar exclusão explícita. Não bloquear diagnóstico por isso, mas é gap real frente ao escopo declarado. |
+| G2.4-A2 | **Importante / Risco** | Lookups de aluno/modalidade são cacheados em `useAgendaLessons.lookupsRef` e não são invalidados em `refetch`. Após mutações ou mudanças externas, nomes podem ficar obsoletos; falhas de lookup são mascaradas por `catch(() => [])` gerando fallback por ID. | `useAgendaLessons.ts:64-107,128`; `lessonMapper.ts:19-21`. | Na implementação G2.4, avaliar invalidação/recarregamento de lookups em refetch ou em erro de dependência; diferenciar dependência indisponível de dado ausente. |
+| G2.4-A3 | **Importante / Lacuna de cobertura** | Não há evidência de E2E integrado Agenda↔Backend real; testes frontend são majoritariamente mockados (`AgendaPage*.test.tsx`, `agenda-route.contract.test.tsx`). | Glob de testes frontend agenda; `frontend/DEVELOPMENT-PLAN.md` registra E2E funcional contra backend real como pendência. | Tratar como pendência de homologação G2.7; não confundir com defeito funcional comprovado. |
+| G2.4-A4 | **Melhoria / Risco** | Tratamento de erro em Agenda detalha 400/401/403/404/409, mas 422/429/5xx caem em mensagens genéricas nos painéis; `Retry-After` já é tratado no cliente central, porém UX específica de rate limit pode ser inconsistente. | `LessonDetailsPanel.tsx:getErrorMessage/getActionError`; `LessonCreatePanel.tsx:getErrorMessage`; `services/api/client.ts` já parseia `Retry-After`. | Alinhar mensagens de 429/422/5xx ao padrão G2.0/G2.1 na implementação, sem alterar contratos. |
+| G2.4-A5 | **Melhoria** | Edição UI permite modalidade/observações, mas não horário por PATCH; horário usa remarcação. Contrato permite `inicioEm/fimEm` em `AulaPatch`. | `LessonDetailsPanel.tsx` edit form; `openapi.yaml` `AulaPatch` inclui `inicioEm/fimEm`; backend `AgendaService.editar` suporta. | Não é divergência; pode permanecer assim se coerente com UX. Registrar decisão de escopo. |
+| G2.4-A6 | **Pendência de homologação** | Fluxo transacional aluno→plano→aula→cobrança é comprovado por código/backend/tests, mas não foi validado ponta a ponta em ambiente real Vite↔Backend↔Supabase. | `AgendaService` + `GeracaoCobrancaService`; `AgendaFinanceiroIntegrationTest` (11), `AgendaRollbackIntegrationTest` (4+setup); nenhum teste real executado nesta auditoria. | Validar em G2.7 com conta descartável e cenários controlados. |
+| G2.4-A7 | **Melhoria / Risco** | `listModalidadesResumo` usa `GET /publico/perfil` e extrai `modalidades`. O endpoint é do perfil público/administrativo; é necessário confirmar em homologação integrada que o contrato/semântica é o esperado para seleção de modalidade na agenda. | `agendaApi.ts:86-89`; `openapi.yaml` `/publico/perfil` e schemas `PerfilPublicoResponse/Modalidade*`. | Validar em G2.7; se houver endpoint mais adequado, tratar como ajuste de integração, não suposição. |
+| G2.4-A8 | **Importante / Observação de contrato** | Frontend assume `observacoes` presente em `Aula` e usa merge-patch com `observacoes: null` para limpar. OpenAPI mostra `observacoes` em `Aula` schema? `Aula` required não inclui `observacoes` (required: id,alunoId,modalidadeId,inicioEm,fimEm,status), mas propriedade existe; `AulaPatch` permite `observacoes: string|null`. | `openapi.yaml` linhas 1385-1401; `AulaResponse.java`; `agendaApi.ts/lessonMapper.ts`. | **Compatível.** Apenas observar que ausência/nullable deve ser tratada defensivamente. |
+
+#### Lacunas de testes e homologação
+
+- Frontend: boa cobertura mockada de C2-C6 (consulta, criação, edição/remarcação/cancelamento/status, indicadores, a11y). Faltam testes integrados reais com backend e cenários de 429/422/5xx específicos na Agenda, filtros UI (se implementados), e comportamento com lookups stale.
+- Backend: `AgendaApiTest` (19 testes) cobre auth/CSRF, prévia/série, simultaneidade, propriedades desconhecidas, listagem/filtros/paginação, isolamento, status, cancelamento, merge-patch, reposição, limites, validações. `AgendaFinanceiroIntegrationTest` (11) cobre fluxo financeiro. `AgendaRollbackIntegrationTest` cobre rollback. Boa base, mas execução depende de Testcontainers/Docker; não executada aqui.
+- Homologação G2.7: necessária para sessão/CSRF/cookies cross-origin, CORS, efeitos reais aluno→plano→aula→cobrança, concorrência em ambiente real, download/navegação não aplicável exceto padrões comuns.
+
+#### Riscos e dependências
+
+- **Transacionalidade:** depende de backend/DB enforcing locks/triggers; frontend não deve assumir sucesso antes da resposta.
+- **Dependências:** alunos, modalidades, planos e financeiro. Aluno inativo/plano ausente afetam criação; modalidade inválida afeta criação/edição.
+- **Concorrência:** remarcação/cancelamento/status podem conflitar; UI trata 409 e refresca, mas cenários reais devem ser homologados.
+- **Dados desatualizados:** cache de lookups e ausência de refresh completo de dependências podem mostrar nomes obsoletos.
+- **Supabase/Postgres:** base de dev/test já existente; não usar para mutações reais nesta etapa.
+
+#### Recomendação
+
+**Avançar com ressalvas para implementação G2.4.**
+
+Justificativa: o frontend da Agenda já está amplamente conectado ao cliente central e aos endpoints do contrato; backend possui regras/testes fortes para o fluxo transacional. Não há divergência contratual comprovada bloqueadora no código inspecionado. As ressalvas principais são: filtros/paginação/ordenação não expostos na UI (gap de escopo/funcional), cache de lookups potencialmente stale, ausência de homologação integrada real, e necessidade de alinhar tratamento UX de 429/422/5xx.
+
+#### Escopo sugerido para implementação G2.4 (se autorizado)
+
+- Confirmar/ajustar integração real Agenda↔Backend preservando contratos existentes.
+- Decidir e implementar filtros/paginação/sort na UI se fizerem parte do escopo; caso contrário, registrar exclusão explícita.
+- Tratar invalidação de lookups após refetch/mutações e distinguir erro de dependência de vazio legítimo.
+- Alinhar erros 401/403/409/422/429/5xx ao padrão central sem alterar regras de negócio.
+- Não alterar backend/OpenAPI/SPEC sem divergência comprovada; não executar mutações reais no Supabase.
+
+#### Confirmação de limites
+
+- Diagnóstico read-only: nenhuma correção funcional, nenhum contrato alterado, nenhum backend alterado, nenhuma migração/configuração alterada.
+- Nenhum teste de mutação real contra Supabase/Backend foi executado. Nenhum dado real foi criado/alterado/excluído.
+- Atualização documental limitada a `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`.
+
+#### Implementação G2.4 (feat/gate-2-g2-4-agenda)
+
+**Data:** 28/11/2026. **Branch:** `feat/gate-2-g2-4-agenda`, baseada em `origin/docs/gate-2-frontend-backend-integration-plan` @ `2b403575103277d1d1ff43947bcd1c96270395fd`. **Worktree:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis` (existente). **Diagnóstico incorporado:** commit `2073b374c99436f38b4dba3e8de32773b1278471` (cherry-pick como `041da9e`, somente doc). **Git inicial:** `audit/gate-2-g2-4-agenda-diagnosis` @ `2073b374`, clean; `git fetch origin` executado; nenhuma alteração local/untracked. **Sem alterações destrutivas.**
+
+##### Implementado
+
+- **Filtros UI Agenda:** filtro por aluno (`alunoId`) e por status (`AGENDADA|DADA|FALTA`) em `AgendaPage.tsx`, usando parâmetros já suportados por `agendaApi.listAulas`, OpenAPI e Backend. Remoção de filtros e "Limpar filtros". Mudança de filtro reinicia página para 0.
+- **Paginação UI:** controles Primeira/Anterior/Próxima/Última, página atual, total de páginas e total de aulas, usando metadados reais de `PageResponse`. Navegação inválida desabilitada. Página resetada ao mudar período/filtros/ordenação; clamp quando `page >= totalPages`.
+- **Ordenação UI:** seletor com campos/direções suportados pelo Backend: `inicioEm,fimEm,status,id` com `asc|desc` (default `inicioEm,asc`). Ordenação enviada ao servidor; sem ordenação local simulada. Reset para página 0 ao alterar.
+- **Lookup invalidation (A2):** `useAgendaLessons` limpa cache de lookups em `refetch()` explícito, resolve nomes ausentes via `listAlunosResumo/listModalidadesResumo/getAlunoNome`, e expõe `lookupError`; falha de lookup não é mascarada como dado válido (UI mostra Notice de aviso com retry). AgendaPage carrega opções de filtro de alunos com `listAlunosResumo` e exibe erro/retry sem mascarar como vazio.
+- **Tratamento de erros (A4):** `LessonDetailsPanel`, `LessonCreatePanel` e carga da Agenda tratam 401/403, 409, 422, 429 (`Retry-After` via `getRateLimitMessage`), 5xx e falha de rede (`TypeError/Failed to fetch/NetworkError/Load failed`) com mensagens orientativas; 409 preserva detalhe do backend quando presente. Sem retry automático de mutações.
+- **Ajustes compatibilidade:** `AgendaPage` preserva `data-testid="agenda-page"`; em modo API, `LessonDetailsPanel` continua buscando detalhe por `GET /aulas/{id}` (sem `staticLesson` forçado); foco restaurado ao fechar detalhes/criação.
+
+##### Já existente/confirmado (preservado)
+
+- Cliente HTTP central G2.0/G2.1 (`credentials: include`, CSRF, 401, `Retry-After`, CORS), endpoints agenda, prévia/criação, edição merge-patch, remarcação, cancelamento com prévia/confirmação, status AGENDADA/DADA/FALTA, reposição como nova aula, bloqueio de ações concorrentes, atualização por refetch, regras transacionais/locks no Backend.
+
+##### Decisões de escopo
+
+- Filtro de status expõe apenas AGENDADA/DADA/FALTA conforme requisito; CANCELADA permanece fora do filtro de listagem UI.
+- Tamanho de página fixo em 20 (default do contrato/backend); sem seletor de size.
+- Filtro de aluno usa `listAlunosResumo` (ativos, primeira página size 100) para o dropdown; limitação conhecida para >100 alunos ativos.
+- Modalidades continuam via `GET /publico/perfil` conforme contrato atual; sem alteração de origem sem divergência comprovada.
+- Paginação passou a ser controlada por UI (uma página por consulta), substituindo o carregamento interno de todas as páginas do período; comportamento documentado e testes C2.fixes atualizados para a nova semântica.
+- Sem alterações em Backend/OpenAPI/SPEC/migrations/infra/deploy; sem mutações no Supabase.
+
+##### Testes executados (frontend)
+
+- `npm run test:run -- tests/AgendaPage*.test.tsx tests/agenda-route.contract.test.tsx` — **83 passed (9 files)**, exit 0.
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0 (2 warnings preexistentes: `LessonCreatePanel.tsx` react-hooks/exhaustive-deps `loadAlunos`; `ProfilePage.tsx` `clearSession`).
+- `npm run build` — exit 0 (warning preexistente de chunk > 500 kB).
+- `npm run test:run` (suíte completa frontend) — **279 passed (32 files)**, exit 0. Warning jsdom preexistente: "Not implemented: navigation to another Document".
+- `git diff --check` — exit 0.
+
+##### Pendências para G2.7 (não executadas)
+
+- Homologação integrada real Vite↔Backend↔Supabase: sessão/CSRF/cookies cross-origin, CORS, aluno→plano→aula→cobrança ponta a ponta, concorrência, 409 reais, 429/Retry-After real, isolamento por professor, validação `/publico/perfil` como fonte de modalidades no contexto autenticado.
+- E2E integrado Agenda↔Backend real. Sem mutações no Supabase nesta etapa.
+
+##### Follow-up G2.4 (mesma branch, antes de PR)
+
+**Data:** 28/11/2026. **Branch:** `feat/gate-2-g2-4-agenda` (mesma branch, sem nova worktree/branch). **SHA base antes do follow-up:** `1c2bf6da67602eb1687afcad5cad1fa9dffca20e` (`feat(gate-2): implementar G2.4 agenda filtros paginacao ordenacao`), já publicado e sincronizado em `origin/feat/gate-2-g2-4-agenda`. **Correção de registro:** este é o SHA real do commit de implementação G2.4; qualquer referência anterior inconsistente deve considerar este SHA. **Git inicial do follow-up:** branch/upstream/HEAD sincronizados em `1c2bf6d`, working tree clean; `git fetch origin` executado; sem operações destrutivas.
+
+###### Problemas identificados na revisão
+
+1. **Lookup de aluno mascarando falha como ausência:** `agendaApi.getAlunoNome()` convertia qualquer erro em `null`; `useAgendaLessons.fetchLessonDetails()` tinha fallback semelhante. Com `Promise.allSettled()` no carregamento, falhas reais (rede/401/403/5xx/inesperado) podiam ser interpretadas como aluno inexistente, e `lookupError` podia não refletir a falha real.
+2. **Filtro de aluno incompleto:** `listAlunosResumo()` consultava apenas `GET /alunos?page=0&size=100&ativo=true`, limitando silenciosamente o filtro aos primeiros 100 alunos ativos e excluindo alunos inativos com aulas históricas relevantes.
+
+###### Correções aplicadas
+
+- **`frontend/src/features/agenda/services/agendaApi.ts`:** `getAlunoNome()` agora retorna `null` somente quando o status contratual é `404` (ausência no escopo/contrato). Demais falhas (rede, 401, 403, 5xx, inesperadas) são propagadas sem conversão em ausência.
+- **`frontend/src/features/agenda/hooks/useAgendaLessons.ts`:** `fetchLessonDetails()` propaga falhas reais de lookup de aluno; apenas 404 é tratado como ausência contratual. `resolveAlunoNomes()` já diferenciava rejeições; com a correção no serviço, falhas reais passam a preencher `lookupError` sem mascarar como dado válido. Nomes já carregados em cache são preservados.
+- **`frontend/src/features/agenda/AgendaPage.tsx`:** filtro de aluno substituído por busca incremental por nome, sem carga em massa na inicialização. A busca consulta ativos e inativos via chamadas paralelas a `GET /alunos` com `ativo=true` e `ativo=false` (limitação de contrato/backend: omitir `ativo`/`null` retorna apenas ativos; não há modo único "ativos+inativos" no endpoint atual). Suporta busca por nome, paginação incremental por "Carregar mais alunos" quando houver página não-final em ativos ou inativos, debounce de 350ms, proteção contra respostas fora de ordem por `requestId`, estado de carregamento, nenhum resultado, erro com retry, seleção/remoção de filtro e reset da página da Agenda para 0 ao selecionar/remover aluno. Acessibilidade preservada com label, ajuda textual, `role="status"`/`aria-live` para carregamento, botões e navegação por teclado.
+- **`frontend/src/features/agenda/types/api.ts`:** `AlunoResumoApi.ativo?: boolean` adicionado para exibir situação cadastral no resultado da busca sem confundir com status da aula.
+
+###### Decisão de busca de alunos (contrato/limitação)
+
+- **Contrato inspecionado:** OpenAPI `GET /alunos` aceita `page`, `size`, `nome`, `ativo` (default `true` quando omitido). Backend `AlunoService.listar` confirma: `somenteAtivos = ativo == null || ativo`; `false` retorna inativos. Não existe parâmetro para ativos+inativos em uma única consulta.
+- **Decisão:** busca incremental com duas consultas paralelas por termo/página (`ativo=true` e `ativo=false`), merge por `id`, ordenação local por nome para apresentação, paginação independente por status cadastral. Não carrega indiscriminadamente; não usa lista fixa de 100. Limitação conhecida/documentada: duas consultas por busca/página; comportamento depende do contrato atual. Sem alteração de Backend/OpenAPI/DB.
+
+###### Testes executados (follow-up)
+
+- `npm run test:run -- tests/AgendaPage.test.tsx tests/AgendaPage.c2.test.tsx tests/AgendaPage.c2.fixes.test.tsx tests/AgendaPage.c3.test.tsx tests/AgendaPage.c4.test.tsx tests/AgendaPage.c5.test.tsx tests/AgendaPage.c6.test.tsx tests/AgendaPage.g2-4.test.tsx tests/agenda-route.contract.test.tsx` — **88 passed (9 files)**, exit 0.
+- `npm run test:run` (suíte completa frontend) — **284 passed (32 files)**, 0 failed. Vitest finalizou com todos os testes aprovados; o wrapper PowerShell retornou exit 1 por stderr preexistente `Not implemented: navigation to another Document`/warning jsdom, sem falhas de teste.
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0 (2 warnings preexistentes, 0 errors: `ProfilePage.tsx` `react-hooks/exhaustive-deps`; warning preexistente de `LessonCreatePanel.tsx` conforme baseline G2.4).
+- `npm run build` — exit 0 (warning preexistente: chunk > 500 kB).
+- `git diff --check` — exit 0 (apenas warnings CRLF/LF informativos do Git).
+
+**Cobertura adicionada/ajustada:** busca de aluno por nome; resultado ativo/inativo; paginação além da primeira página; nenhum resultado; erro de consulta com retry; respostas fora de ordem ignoradas; seleção/remoção de filtro; reset de página da Agenda; não carregar alunos no init. Lookup: 404 como ausência contratual sem `lookupError`; falha real 5xx/rede no detalhe propaga erro; falha real de lookup não é mascarada como ausência. Regressão: C3 atualizado para escopo do botão "Buscar" no painel de criação (evita ambiguidade com novo botão de busca do filtro da Agenda).
+
+###### Pendências restantes para G2.7
+
+- Homologação integrada real Vite↔Backend↔Supabase para filtros/paginação/ordenação da Agenda, busca incremental de alunos (ativos/inativos), sessão/CSRF/cookies cross-origin, CORS, 409/429/422/5xx reais e fluxo aluno↔plano↔aula↔cobrança.
+- E2E integrado Agenda↔Backend real.
+- Avaliar, se necessário e com evidência, endpoint/contrato para consulta única de alunos ativos+inativos; workaround atual usa duas consultas paralelas compatíveis com contrato vigente.
+- Sem mutações no Supabase, sem PR e sem merge nesta etapa.
+
+##### Follow-up final G2.4 — invalidação de busca anterior durante debounce
+
+**Data:** 28/11/2026. **Branch:** `feat/gate-2-g2-4-agenda`. **SHA base:** `5fa4723e3ac822b523367251d38b47def3889e8c` (sincronizado com origin antes deste follow-up).
+
+###### Problema identificado na revisão
+
+- `handleAlunoSearchChange()` aguardava 350 ms antes de iniciar nova busca; durante esse intervalo, resultados da pesquisa anterior permaneciam renderizados/selecionáveis e "Carregar mais" podia atuar sobre a pesquisa anterior, permitindo seleção inconsistente com o termo já digitado.
+
+###### Correção aplicada
+
+- **`frontend/src/features/agenda/AgendaPage.tsx`:** ao alterar texto, debounce anterior é cancelado, `alunoSearchRequestId` é incrementado (invalida requisições em voo), estado de busca anterior é limpo (`results/applied/error/lastActive/lastInactive/ref`), `alunoSearchPending=true` enquanto aguarda debounce, e resultados antigos deixam de ser selecionáveis/carregáveis. Após 350 ms, executa busca do termo atual. Submit (Enter/botão Buscar) cancela debounce, invalida requisição anterior e executa imediatamente sem duplicidade posterior. `handleAlunoSearchLoadMore` só atua quando não há pendência/carregamento e quando `applied === input.trim()`; paginação permanece vinculada ao termo efetivamente pesquisado. Limpar campo invalida busca antiga e não deixa resultados selecionáveis, mas preserva o filtro de aula já selecionado (`alunoFilter`) até remoção explícita. Seleção de resultado só ocorre quando resultados correspondem ao termo atual e busca concluída com sucesso.
+
+###### Testes adicionados (`frontend/tests/AgendaPage.g2-4.test.tsx`)
+
+- Digitar novo termo invalida imediatamente resultados anteriores.
+- Durante 350 ms de debounce, resultado antigo não selecionável e "Carregar mais" indisponível.
+- Após nova busca concluída, somente resultados do novo termo disponíveis.
+- Resposta atrasada da busca anterior não sobrescreve resultados novos.
+- Buscar/Enter executa imediatamente e não duplica com debounce (verificado por contagem de chamadas após avanço de 500 ms).
+- Limpar campo invalida resultados antigos, preservando filtro de aluno já selecionado na Agenda.
+- Retry continua funcionando após falha da nova busca.
+
+###### Validações executadas
+
+- `npm run test:run -- tests/AgendaPage.g2-4.test.tsx` — **20 passed (1 file)**, exit 0.
+- `npm run test:run -- tests/AgendaPage.test.tsx tests/AgendaPage.c2.test.tsx tests/AgendaPage.c2.fixes.test.tsx tests/AgendaPage.c3.test.tsx tests/AgendaPage.c4.test.tsx tests/AgendaPage.c5.test.tsx tests/AgendaPage.c6.test.tsx tests/AgendaPage.g2-4.test.tsx tests/agenda-route.contract.test.tsx` — **96 passed (9 files)**, exit 0.
+- `npm run test:run` (suíte completa frontend) — **292 passed (32 files), 0 failed**. Vitest reportou todos aprovados; wrapper PowerShell retornou **exit 1** por stderr preexistente `Not implemented: navigation to another Document` (jsdom), sem falhas de teste.
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0 (2 warnings preexistentes, 0 errors: `ProfilePage.tsx` `react-hooks/exhaustive-deps`, `LessonCreatePanel.tsx` `react-hooks/exhaustive-deps`).
+- `npm run build` — exit 0 (warning preexistente: chunk > 500 kB).
+- `git diff --check` — exit 0 (apenas warnings CRLF/LF informativos).
+
+**SHA final do follow-up:** `dddef89fa0ff1dda6684edf638b0626185757a37`
+
+##### Follow-up G2.4 — restauração UTF-8 e reforço do teste de debounce
+
+**Data:** 28/11/2026. **Branch:** `feat/gate-2-g2-4-agenda`. **SHA base:** `2627f880a93eea8b6078dc5c67e8e5b3adc6cef1`.
+
+###### Problema encontrado
+
+- `dddef89` corrompeu a codificação de `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` ao gravar com `Set-Content -Encoding UTF8` (PowerShell 5.1), introduzindo BOM UTF-8 e mojibake/U+FFFD no documento inteiro (3040 ocorrências de Ã/Â/U+FFFD no HEAD corrompido).
+
+###### Correção aplicada
+
+- Documento restaurado integralmente a partir da versão limpa `5fa4723:docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` (UTF-8 sem BOM, extraída por `git show` com bytes brutos via Node), preservando conteúdo fora de G2.4.
+- Reaplicada apenas a seção legítima `Follow-up final G2.4 — invalidação de busca anterior durante debounce` (conteúdo pós-5fa4723). Nenhuma outra seção G2.0–G2.3/decisões alterada.
+- Removidos 4 trailing whitespaces preexistentes em linhas restauradas (415,416,653,779) para `git diff --check` limpo; alteração apenas de whitespace.
+- Diff documental vs `5fa4723` limpo: 40 inserções(+), 5 deleções(-) (somente seção G2.4 + 4 remoções de whitespace). Sem mojibake (Ã/Â/U+FFFD = 0), sem BOM.
+
+###### Teste de debounce reforçado
+
+- `frontend/tests/AgendaPage.g2-4.test.tsx`: adicionado `não dispara busca antes de 350ms e dispara uma vez ao completar debounce` (fake timers, `fireEvent.change`, avanço controlado 349ms/1ms/500ms). Comprova: 0 chamadas antes de 350ms, 0 chamadas aos 349ms, 2 chamadas (ativo+inativo) ao completar 350ms com termo atual, sem segunda consulta indevida após +500ms.
+
+###### Validações executadas
+
+- `npm run test:run -- tests/AgendaPage.g2-4.test.tsx -t "não dispara busca antes de 350ms"` — **1 passed | 20 skipped (21)**, exit 0.
+- `npm run test:run -- tests/AgendaPage.g2-4.test.tsx` — **21 passed (1 file)**, exit 0.
+- `git diff --check` — exit 0 (apenas warnings CRLF/LF informativos).
+
+**SHA final do follow-up:** `cb185a1bcb0d4d633d1824e3df712786d3ec6f2b`
+
