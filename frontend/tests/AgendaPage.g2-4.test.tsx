@@ -1,4 +1,4 @@
-﻿import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+﻿import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgendaPage } from '../src/features/agenda'
@@ -444,5 +444,40 @@ describe('Agenda G2.4 follow-up final - debounce/invalidação busca aluno', () 
 
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(await screen.findByRole('button', { name: /Ana Silva/ })).toBeInTheDocument()
+  })
+
+  it('não dispara busca antes de 350ms e dispara uma vez ao completar debounce', async () => {
+    vi.useFakeTimers()
+    mockedApi.listAlunos.mockImplementation(async (params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      if (params?.nome === 'Joao' && params?.ativo === true) return page([{ id: 'joao-1', nome: 'Joao Lima', ativo: true }])
+      if (params?.nome === 'Joao' && params?.ativo === false) return page([])
+      return page([])
+    })
+    renderAgenda()
+    await act(async () => {})
+
+    const input = screen.getByLabelText('Filtrar por aluno')
+    fireEvent.change(input, { target: { value: 'Joao' } })
+    const callsForTerm = () =>
+      mockedApi.listAlunos.mock.calls.filter((c: unknown[]) => (c[0] as { nome?: string } | undefined)?.nome === 'Joao')
+
+    expect(callsForTerm()).toHaveLength(0)
+
+    await act(async () => {
+      vi.advanceTimersByTime(349)
+    })
+    expect(callsForTerm()).toHaveLength(0)
+
+    await act(async () => {
+      vi.advanceTimersByTime(1)
+    })
+    await act(async () => {})
+    expect(callsForTerm()).toHaveLength(2)
+    expect(callsForTerm().every((c: unknown[]) => (c[0] as { nome?: string } | undefined)?.nome === 'Joao')).toBe(true)
+
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+    })
+    expect(callsForTerm()).toHaveLength(2)
   })
 })
