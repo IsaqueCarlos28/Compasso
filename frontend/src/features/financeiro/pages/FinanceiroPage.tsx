@@ -8,6 +8,8 @@ import { baixarCobranca, cancelarCobranca, exportarCobrancasCsv } from '../servi
 import type { CobrancaApi, StatusCobranca } from '../types'
 import { getApiErrorMessage, getApiFieldErrors } from '../utils/errors'
 import { formatCurrency, formatDate } from '../utils/format'
+import { getValidRetryAfterSeconds, isSensitiveReauthLockout } from '../../../services/api/errors'
+import { useSensitiveCooldown } from '../../../app/providers/sensitiveCooldownContext'
 
 const STATUS_OPTIONS: Array<{ value: '' | StatusCobranca; label: string }> = [
   { value: '', label: 'Todos os status' },
@@ -53,6 +55,7 @@ function currentMonth(): string {
 }
 
 export function FinanceiroPage() {
+  const { bloqueado, mensagem, ativarCooldownSensivel } = useSensitiveCooldown()
   const [page, setPage] = useState(0)
   const [mesFiltro, setMesFiltro] = useState('')
   const [statusFiltro, setStatusFiltro] = useState<'' | StatusCobranca>('')
@@ -219,6 +222,7 @@ export function FinanceiroPage() {
 
   async function handleExport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (bloqueado) return
     resetMessages()
     const fieldErrors: Record<string, string> = {}
     if (!exportMes) fieldErrors.mes = 'Selecione o mês de referência.'
@@ -236,9 +240,15 @@ export function FinanceiroPage() {
       setExportSenha('')
       setShowExport(false)
     } catch (err) {
-      const apiFieldErrors = getApiFieldErrors(err)
-      if (Object.keys(apiFieldErrors).length > 0) setExportFieldErrors(apiFieldErrors)
-      setActionError(getApiErrorMessage(err, 'Não foi possível exportar as cobranças.'))
+      if (isSensitiveReauthLockout(err)) {
+        const seconds = getValidRetryAfterSeconds(err)
+        ativarCooldownSensivel(seconds)
+        if (seconds === null) setActionError(getApiErrorMessage(err, 'Não foi possível exportar as cobranças.'))
+      } else {
+        const apiFieldErrors = getApiFieldErrors(err)
+        if (Object.keys(apiFieldErrors).length > 0) setExportFieldErrors(apiFieldErrors)
+        setActionError(getApiErrorMessage(err, 'Não foi possível exportar as cobranças.'))
+      }
     } finally {
       setExportSubmitting(false)
     }
@@ -326,6 +336,7 @@ export function FinanceiroPage() {
         actions={
           <Button
             variant="secondary"
+            disabled={bloqueado}
             onClick={() => {
               resetMessages()
               setShowExport((v) => {
@@ -402,7 +413,9 @@ export function FinanceiroPage() {
               required
             />
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" loading={exportSubmitting} disabled={exportSubmitting}>Exportar CSV</Button>
+              <Button type="submit" loading={exportSubmitting} disabled={exportSubmitting || bloqueado}>
+                {bloqueado ? 'Aguarde para tentar novamente' : 'Exportar CSV'}
+              </Button>
               <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); setExportFieldErrors({}); }} disabled={exportSubmitting}>Cancelar</Button>
             </div>
           </form>
@@ -410,7 +423,10 @@ export function FinanceiroPage() {
       ) : null}
 
       {notice ? <Notice variant="success" live="polite" title="Sucesso">{notice}</Notice> : null}
-      {actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
+      {bloqueado && mensagem ? (
+        <Notice variant="error" live="polite" title="Erro na operação">{mensagem}</Notice>
+      ) : null}
+      {!bloqueado && actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
 
       {baixaTarget ? (
         <Card title="Registrar baixa" description={`Cobrança ${baixaTarget.id} — ${formatCurrency(baixaTarget.valor)} — vencimento ${formatDate(baixaTarget.vencimentoEm)}.`}>

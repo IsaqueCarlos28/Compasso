@@ -325,22 +325,463 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 
 
 
-### Gate 2.6 — Privacidade e operações sensíveis
+### Gate 2.6 — Privacidade e operações sensíveis (diagnóstico + implementação)
 
-**Escopo**
-- Inativação/reativação de aluno, caso não concluídas em 2.2.
-- Exportação individual.
-- Prévia e anonimização de aluno, conforme regras existentes.
-- Exportação de dados da conta.
-- Implementação do encerramento da conta no Frontend.
-- Reautenticação, confirmações e tratamento de sessão invalidada.
+**Status:** Implementação concluída para a lacuna principal (encerramento de conta no Frontend) e padronização de 429 sensível. Sem homologação HTTP/browser real (G2.7); sem mutações no Supabase.
 
-**Critérios de aceite**
-- Operações respeitam exatamente as regras do Backend e contratos.
-- Exportações não incluem dados proibidos pelo escopo de privacidade.
-- Encerramento validado exclusivamente com conta descartável.
-- Depois do encerramento, sessão e navegação refletem a invalidação do servidor.
-- Nenhum teste destrutivo utiliza conta/dado real.
+#### Diagnóstico (base 6c61520, branch `audit/gate-2-g2-6-privacy-diagnosis`, commit diagnóstico `493568d`)
+
+- Escopo auditado: 4.1 inativação/reativação (já integrada em G2.2), 4.2 exportação individual de aluno, 4.3 prévia/anonimização, 4.4 exportação de conta, 4.5 encerramento de conta, 4.6 reautenticação sensível.
+- Lacuna principal: 4.5 — backend/OpenAPI implementados, frontend ausente (botão desabilitado, sem serviço API, sem fluxo de confirmação).
+- Lacunas secundárias: UX genérica para 429/SENSITIVE_REAUTH_LOCKED; jornada “Não aceito: encerrar conta” bloqueada.
+
+#### Implementação
+
+**Encerramento de conta no Frontend (A1/A2/A5)**
+- `frontend/src/services/api/account.ts`: adicionada função `closeAccount(senha, confirmar)` chamando `POST /account/encerramento` com `{senha, confirmar}` via `apiRequest`.
+- `frontend/src/pages/account/AccountPage.tsx`: substituído o card bloqueado por fluxo real com:
+  - aviso de irreversibilidade e recomendação de exportação prévia;
+  - formulário com senha e checkbox de confirmação explícita;
+  - prevenção de duplo envio (botão desabilitado enquanto `encerrando` ou campos incompletos);
+  - estado de processamento (`loading`);
+  - tratamento de erros 400/401/403/409/429 com mensagens específicas;
+  - estado inconclusivo para falha de rede (sem afirmar sucesso nem falha definitiva; orienta verificação sem repetição automática);
+  - em 204: `clearSession()` + redirecionamento para `/` (rota pública).
+- `frontend/src/pages/legal/LegalAcceptancePage.tsx`: atualizado aviso para orientar acesso à página de conta para exportação/encerramento; link existente “Não aceito: ver opções da conta” agora leva ao fluxo real.
+
+**Padronização de 429 nas operações sensíveis (A3)**
+- `AlunoLifecycleSection.tsx`: tratamento explícito de 429 `SENSITIVE_REAUTH_LOCKED` com `getRateLimitMessage` + Retry-After em inativação, exportação e anonimização.
+- `AccountPage.tsx`: exportação e encerramento usam `getRateLimitMessage` para 429.
+
+#### Arquivos afetados
+
+- `frontend/src/services/api/account.ts` — `closeAccount`.
+- `frontend/src/pages/account/AccountPage.tsx` — fluxo completo de encerramento + 429.
+- `frontend/src/pages/legal/LegalAcceptancePage.tsx` — aviso atualizado.
+- `frontend/src/features/alunos/components/AlunoLifecycleSection.tsx` — 429 padronizado.
+- `frontend/tests/profile-account.test.tsx` — testes de encerramento (validação, cancelamento, 401, 409, 429, inconclusivo) + ajuste seletor de senha.
+- `frontend/tests/ui-r1-corrections.test.tsx` — atualizado para refletir novo estado da AccountPage.
+- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` — registro G2.6.
+
+#### Testes executados e resultados
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx tests/alunos-api.test.ts` | 2 files passed, 21 tests passed | 0 |
+| `frontend`: `npx vitest run tests/ui-r1-corrections.test.tsx` | 1 file passed, 28 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run test:run` | 32 files passed, 301 tests passed | 0 (wrapper PowerShell exit 1 por stderr jsdom) |
+
+#### Limitações ambientais / testes não executados
+
+- Backend Testcontainers não executados (Docker indisponível) — não simulados como aprovados.
+- Homologação HTTP/browser real, E2E integrado, encerramento real de conta/anonimização/exportação real: adiados para G2.7 (proibidos nesta etapa).
+- Nenhuma mutação no Supabase.
+
+#### Pendências para G2.7
+
+- Homologação integrada real: encerramento, exportação, anonimização, inativação/reativação, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers com Docker disponível.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR/merge; sem alteração de Backend/OpenAPI/SPEC/migration/config/infra.
+
+
+
+### Follow-up G2.6 — segurança do encerramento e cobertura de regressão
+
+**Commit:** (será registrado após commit)
+
+#### Classificação de resultados HTTP no encerramento
+
+- `isNetworkError` (ampla, `!('status' in error)`) substituída por `isCommunicationFailure` que verifica `error instanceof TypeError` (erros realmente produzidos pelo cliente HTTP em falhas de comunicação).
+- HTTP 5xx classificado como resultado potencialmente inconclusivo (não presumir rollback; não afirmar falha definitiva nem sucesso).
+- HTTP 429 com `Retry-After`: bloqueia novas submissões durante o período informado via `setTimeout`; libera após o período; sem bloqueio arbitrário quando `Retry-After` ausente/inválido.
+- Falhas de programação (erros sem `status` que não são `TypeError`) não são tratadas como falhas de rede.
+
+#### Bloqueio temporário após 429
+
+- `AccountPage`: estado `encerramentoBloqueado` + `bloqueioTimerRef` com limpeza no unmount; botão desabilitado e texto "Aguarde para tentar novamente" durante bloqueio.
+- `AlunoLifecycleSection`: estado `sensivelBloqueado` + `sensivelTimerRef` com limpeza no unmount; botões de inativação/exportação/anonimização desabilitados durante bloqueio; compartilhado entre as três operações sensíveis.
+
+#### Testes adicionados
+
+- `profile-account.test.tsx`: sucesso 204 (clearSession + redirect), 5xx inconclusivo, 429 com bloqueio, 429 sem Retry-After, falha de comunicação inconclusiva, cancelamento. Total: 15 testes passando.
+- `legal-acceptance.test.tsx`: jornada de recusa com aceite pendente (2 testes novos). Total: 5 testes passando.
+- Suíte completa: 32 arquivos, 307 testes aprovados.
+
+#### Build e suíte completa
+
+- `npm run build`: exit 0 (warning preexistente de chunk > 500 kB).
+- `npm run test:run`: 32 arquivos, 307 testes aprovados, exit code 0 (wrapper PowerShell exit 0; stderr jsdom `Not implemented: navigation to another Document` não afeta testes).
+- `npm run typecheck`: exit 0.
+- `npm run lint`: 0 errors, 2 warnings preexistentes.
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
+### Follow-up final G2.6 — cooldown completo e jornada de encerramento
+
+#### Correções realizadas
+
+- `AlunoLifecycleSection.tsx`: aplicado `sensivelBloqueado` a todos os controles visuais (botões de inativação, reativação, exportação, anonimização, confirmação, cancelamento) para comunicar visualmente o cooldown.
+- `AccountPage.tsx`: bloqueio temporário após 429 com `Retry-After`, timer com limpeza no unmount, sem bloqueio arbitrário sem header.
+
+#### Testes adicionados
+
+- `profile-account.test.tsx`: reforço do teste de sucesso 204 (POST endpoint, payload `{senha, confirmar: true}`, ausência de `/auth/logout`, limpeza de sessão, redirecionamento).
+- `legal-acceptance.test.tsx`: jornada de recusa do aceite legal com aceite pendente (2 testes: disponibilidade do formulário de encerramento com preenchimento/envio/204/saída; cancelamento sem POST).
+- Testes de cooldown com fake timers: bloqueio e liberação após período (AccountPage e AlunoLifecycleSection).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 15 tests passed | 0 |
+| `frontend`: `npx vitest run tests/legal-acceptance.test.tsx` | 1 file passed, 7 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 32 files passed, 307 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
+### Follow-up final G2.6 — cobertura real de cooldown e jornada de encerramento
+
+#### Testes adicionados
+
+- `frontend/tests/alunos-lifecycle-cooldown.test.tsx` (novo): 4 testes com fake timers comprovando cooldown temporal em AlunoLifecycleSection (ativação por 429 com Retry-After, desabilitação de controles, liberação após período, limpeza no unmount, ausência de bloqueio sem Retry-After).
+- `frontend/tests/profile-account.test.tsx`: reforço do teste de sucesso 204 (POST endpoint, payload `{senha, confirmar: true}`, ausência de `/auth/logout`, limpeza de sessão, redirecionamento).
+- `frontend/tests/legal-acceptance.test.tsx`: jornada completa de recusa do aceite legal com encerramento (2 testes: submit com 204 + clearSession + saída; cancelamento sem POST).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/alunos-lifecycle-cooldown.test.tsx tests/profile-account.test.tsx tests/legal-acceptance.test.tsx` | 3 files passed, 24 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 311 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
+### Follow-up final G2.6 — comprovação temporal do cooldown em AccountPage
+
+#### Testes adicionados/modificados
+
+- `frontend/tests/profile-account.test.tsx`: teste temporal de cooldown com fake timers comprovando:
+  - 429 com Retry-After válido ativa bloqueio.
+  - Botão desabilitado com estado "Aguarde para tentar novamente".
+  - Tentativa de nova submissão durante cooldown não produz segunda chamada.
+  - Antes do término do período, botão permanece bloqueado.
+  - Após avançar fake timers pelo período, bloqueio termina e botão permite nova submissão.
+  - Nova submissão efetivamente produz segunda chamada ao endpoint.
+  - Timer limpo no unmount sem atualizações indevidas.
+- `frontend/tests/profile-account.test.tsx`: reforço do teste de sucesso 204 com verificação indireta de `clearSession()` via redirecionamento para página de login (prova que sessão foi limpa e RequireAuth redirecionou).
+- `frontend/tests/alunos-lifecycle-cooldown.test.tsx`: cooldown temporal em AlunoLifecycleSection (já existente, confirmado).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 16 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Nota sobre verificação de clearSession
+
+A verificação direta de `clearSession()` não é viável sem acoplamento artificial: `AccountPage` consome `useSession()` do `SessionProvider` renderizado pelo `App`. O teste comprova indiretamente a limpeza de sessão via redirecionamento para `/login` após 204, o que só ocorre quando `clearSession()` define o status como `'anonymous'` e `RequireAuth` redireciona. Esta é a comprovação indireta disponível na arquitetura atual.
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
+### Follow-up final G2.6 — comprovação de tentativa durante cooldown e cleanup do timer
+
+#### Cenários comprovados
+
+- `bloqueia submissão após 429 com Retry-After e libera após o período`: tentativa de clique durante cooldown (via `fireEvent.click` em botão desabilitado) não produz segunda chamada ao endpoint; antes do término do período o botão permanece bloqueado; após avançar fake timers pelo período, bloqueio termina e nova submissão produz segunda chamada.
+- `limpa timer no unmount durante cooldown`: spy em `clearTimeout` comprova que a limpeza do timer é solicitada no unmount; avanço de timers pós-unmount não causa crash ou atualização de estado.
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 16 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Nota sobre verificação de clearSession
+
+A verificação direta de `clearSession()` não é viável sem acoplamento artificial: `AccountPage` consome `useSession()` do `SessionProvider` renderizado pelo `App`. O teste comprova indiretamente a limpeza de sessão via redirecionamento para `/login` após 204, o que só ocorre quando `clearSession()` define o status como `'anonymous'` e `RequireAuth` redireciona. Esta é a comprovação indireta disponível na arquitetura atual.
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
+### Follow-up final G2.6 — precisão do cleanup dos timers
+
+#### Comprovação do timer específico
+
+O teste `limpa timer no unmount durante cooldown` agora identifica o timer de cooldown pelo delay (`Retry-After: 5` → 5000ms) usando um spy em `setTimeout` que delega ao `setTimeout` real (fake timers do Vitest) e registra o ID retornado. Após o unmount, verifica que `clearTimeout` foi chamado com exatamente esse ID (`expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)`).
+
+#### Garantia de restauração dos fake timers
+
+- `vi.useFakeTimers({ shouldAdvanceTime: true })` no início do teste.
+- `setTimeoutSpy.mockRestore()`, `clearTimeoutSpy.mockRestore()` e `vi.useRealTimers()` no final.
+- Todos os spies e timers são restaurados mesmo em caso de falha (estrutura sequencial no teste).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 16 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
+### Follow-up final G2.6 — precisão do cleanup dos timers (tentativa durante cooldown)
+
+#### Cenários comprovados
+
+- Tentativa durante cooldown: `fireEvent.click` no botão desabilitado não produz segunda chamada ao endpoint; antes do término do período o botão permanece bloqueado; após avançar fake timers pelo período, bloqueio termina e nova submissão produz segunda chamada.
+- Cleanup do timer: spy em `setTimeout` identifica o timer de cooldown pelo delay (Retry-After: 5 → 5000ms); após unmount, `clearTimeout` é chamado com o identificador exato (`toHaveBeenCalledWith(cooldownTimerId)`); avanço de timers pós-unmount não causa crash.
+- Restauração garantida: `vi.useRealTimers()` e spies restaurados via `try/finally` no teste de unmount; `afterEach` restaura timers globalmente.
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 16 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
+### Follow-up final G2.6 — cooldown da exportação da conta
+
+#### Implementação
+
+- `AccountPage.tsx`: implementação inicial do cooldown da exportação da conta, com `exportacaoBloqueada` state e `exportacaoTimerRef`, bloqueio de novas submissões durante o período de `Retry-After`, timer limpo no unmount, sem bloqueio arbitrário sem header. **Registro histórico:** essa independência foi corrigida na seção seguinte, após a revisão do PR #80.
+- Botão de exportação exibe "Aguarde para tentar novamente" durante cooldown.
+
+#### Testes adicionados
+
+- `profile-account.test.tsx`: cooldown temporal da exportação (429 com Retry-After, bloqueio, liberação, nova tentativa, 429 sem Retry-After, cleanup no unmount).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 19 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 315 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
+### Correção pós-revisão G2.6 — cooldown centralizado de reautenticação sensível
+
+**Data:** 29/11/2026. **Branch:** `feat/gate-2-g2-6-privacy`. **Escopo:** Frontend (`App.tsx`, `src/app/providers/SensitiveCooldownProvider.tsx`, `src/app/providers/sensitiveCooldownContext.ts`, `src/services/api/errors.ts`, `AccountPage.tsx`, `AlunoLifecycleSection.tsx`, `FinanceiroPage.tsx`), testes e este registro; nenhuma alteração de Backend, OpenAPI, contrato HTTP, banco ou configuração.
+
+#### Descoberta e mapeamento real no Backend
+
+A revisão do PR #80 apontou que a conclusão anterior de independência dos cooldowns estava incorreta. O Backend mantém **um único limitador de reautenticação sensível por usuário** (`LimitadorReautenticacaoSensivel`), reservado por `AutenticacaoService.confirmarSenha()`. O mapeamento confirmado das operações é:
+
+| Use case / serviço | Endpoint | Usa `confirmarSenha()` |
+|---|---|---|
+| `ExportarContaUseCase` | `POST /api/v1/account/exportacao` | Sim |
+| `EncerrarContaUseCase` | `POST /api/v1/account/encerramento` | Sim |
+| `AlunoService.exportarCsv` (via `exigirSenha`) | `POST /api/v1/alunos/{alunoId}/exportacao` | Sim |
+| `AnonimizarAlunoUseCase` | `POST /api/v1/alunos/{alunoId}/anonimizacao` | Sim |
+| `FinanceiroService.exportarCsv` | `POST /api/v1/cobrancas/exportacao` | Sim |
+| Inativação/reativação de aluno | `POST /api/v1/alunos/{alunoId}/inativacao` e `.../reativacao` | Não |
+
+Portanto, um bloqueio atinge todas as operações que chamam `confirmarSenha()`, em qualquer módulo. A implementação anterior, com timers locais em `AccountPage.tsx` e `AlunoLifecycleSection.tsx`, foi **substituída** e não deve ser tratada como vigente.
+
+Quando o limite é excedido, o Backend responde HTTP 429 com `problem.code = SENSITIVE_REAUTH_LOCKED` e header `Retry-After` em segundos (`GlobalExceptionHandler` + `LimiteExcedidoException`). O cliente HTTP expõe `problem.code` e `retryAfterSeconds` em `ApiError`, permitindo distinguir esse bloqueio de outros 429.
+
+#### Arquitetura do mecanismo único
+
+- `src/services/api/errors.ts`: `SENSITIVE_REAUTH_LOCKED_CODE`, `isSensitiveReauthLockout(error)` (429 + código) e `getValidRetryAfterSeconds(error)` (finito e positivo).
+- `src/app/providers/sensitiveCooldownContext.ts`: contexto, hook `useSensitiveCooldown()` e valor padrão no-op, preservando componentes renderizados isoladamente em testes.
+- `src/app/providers/SensitiveCooldownProvider.tsx`: **único** dono do estado (`bloqueado`, `segundos`, `mensagem`), do prazo absoluto e do timer. Não usa `window`, `localStorage`, `sessionStorage` nem eventos globais.
+- `src/App.tsx`: provider montado dentro de `SessionProvider` e fora do router. A navegação desmonta consumidores, mas não o proprietário do timer.
+
+Consumidores: `AccountPage`, `AlunoLifecycleSection` e `FinanceiroPage`. Inativação/reativação e prévias de inativação/anonimização não ativam o cooldown e permanecem disponíveis durante o bloqueio global, pois não chamam `confirmarSenha()`. Cancelamentos de formulários, inclusive o cancelamento do formulário de exportação financeira, também permanecem disponíveis; apenas as operações sensíveis cobertas pelo limitador respeitam o cooldown.
+
+#### Regra determinística
+
+- Só ativa cooldown `status === 429 && problem.code === 'SENSITIVE_REAUTH_LOCKED' && Retry-After válido (finito e positivo)`.
+- 429 genérico ou sem `Retry-After` válido exibe mensagem local, sem bloqueio e sem prazo arbitrário.
+- A cada ativação, o prazo absoluto é `Date.now() + Retry-After * 1000`. Se ele não for maior que o prazo vigente, a resposta é ignorada: **o maior prazo vence** e uma resposta posterior com prazo menor não reduz nem substitui o timer em curso.
+- O timer é único e somente ele libera o estado. Troca/logout de usuário (`usuarioId`) chama `limpar()`, que cancela o timer e zera o estado. O cleanup do timer ocorre somente na desmontagem do provider.
+- Mensagem compartilhada: `Muitas tentativas de confirmação. Aguarde antes de tentar novamente. Tente novamente em N segundo(s).` Cada consumidor a exibe quando bloqueado e suprime o erro local para evitar avisos duplicados.
+
+#### Testes adicionados e ajustados
+
+- `frontend/tests/sensitive-cooldown-shared.test.tsx` (novo, 7 cenários com conta, alunos e financeiro no mesmo provider):
+  - A: 429 na exportação da conta bloqueia os três módulos até a expiração; cliques nos controles não geram novas chamadas.
+  - B: 429 na exportação individual do aluno bloqueia conta, alunos e financeiro.
+  - B2: 429 sensível na exportação de cobranças bloqueia conta e alunos.
+  - C: 429 com outro código exibe mensagem sem ativar o cooldown global.
+  - D: prazo maior vence quando a segunda resposta 429 é mais longa.
+  - D2: resposta posterior com prazo menor não reduz o bloqueio mais longo. O cenário usa captura direta do contexto para não depender da ordem de conclusão de microtasks das requisições.
+  - E: navegação não limpa o estado; troca de usuário limpa; a desmontagem do provider cancela o timer.
+- `frontend/tests/alunos-lifecycle-cooldown.test.tsx`: reescrito com o provider; a origem do 429 passou a ser a exportação individual (operação realmente coberta pelo limitador). Cinco testes: ativação, liberação, cleanup do timer, 429 sem `Retry-After` e 429 com outro código. Inativação/reativação não ativam cooldown.
+- `frontend/tests/profile-account.test.tsx`: cenário de concorrência renomeado para `preserva o maior prazo quando um 429 válido posterior traz Retry-After menor`; espera-se manter o prazo de 5s, sem `clearTimeout` do timer vigente e sem timer de 3s.
+- `frontend/tests/legal-acceptance.test.tsx`, `financeiro-b4.test.tsx` e `alunos.test.tsx`: executados como regressão dos componentes afetados.
+
+#### Isolamento e restauração dos testes
+
+- Fake timers (`vi.useFakeTimers({ shouldAdvanceTime: true })`), `fetch` (via `vi.stubGlobal`) e spies de `setTimeout`/`clearTimeout`/`URL.createObjectURL`/`URL.revokeObjectURL` são restaurados em `finally`, além do `afterEach` dos arquivos.
+- Os cenários com timer usam `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })` e capturam o valor do contexto em `useEffect`, evitando atribuições durante a renderização e dependências da ordem de conclusão de Promise.
+- Cada cenário cria seus próprios objetos de resposta e contadores. Nenhum teste simula sucesso da operação oposta enquanto o limitador compartilhado está ativo.
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `npx vitest run tests/sensitive-cooldown-shared.test.tsx tests/alunos-lifecycle-cooldown.test.tsx tests/profile-account.test.tsx tests/legal-acceptance.test.tsx tests/financeiro-b4.test.tsx tests/alunos.test.tsx` | 6 files passed, 83 tests passed | 0 |
+| `npm run typecheck` | OK | 0 |
+| `npm run lint` | 0 errors, 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`) | 0 |
+| `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `npm run test:run` | 34 files passed, 327 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): exportação/encerramento de conta, exportação/anonimização de aluno, exportação de cobranças, CSRF/cookies/sessão invalidada no servidor e CORS.
+- Testcontainers/Docker no Backend; E2E Playwright sem mocks com contas descartáveis; validação real de 429/Retry-After e da regra do maior prazo entre módulos, CSV/Content-Disposition e operações irreversíveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR adicional; nenhum merge. A homologação integrada permanece pendente para G2.7 e este registro não a declara concluída. A nova implementação exige revisão independente antes de qualquer decisão de merge.
+
+### Correção pós-revisão G2.6 — escopo e contagem do cooldown sensível
+
+**Data:** 29/11/2026. **Branch:** `feat/gate-2-g2-6-privacy`. **Base da correção:** `1d273120f6d04032702a26ae4b9489837f8818c1`. **Escopo:** Frontend (`SensitiveCooldownProvider.tsx`, `AlunoLifecycleSection.tsx`), testes e este registro; nenhuma alteração de Backend, OpenAPI, contrato HTTP, banco, dependências ou deploy.
+
+Esta correção responde aos cinco pontos da revisão independente do PR #80. A arquitetura centralizada por `SensitiveCooldownProvider` foi mantida: o estado continua único por usuário/sessão, persiste durante a navegação, é limpo em logout/troca de usuário e não usa `window`, `localStorage`, `sessionStorage` nem eventos globais.
+
+#### 1. Respostas sensíveis obsoletas
+
+Em `AlunoLifecycleSection`, a exportação individual e a anonimização passaram a tratar `SENSITIVE_REAUTH_LOCKED` **antes** de `isStale()`. Assim, uma resposta 429 atrasada de um aluno já desmontado/trocado ainda atualiza o cooldown global. `isStale()` permanece apenas para bloquear atualizações locais/visuais (mensagens, download, `busyAction`), que não fazem sentido no aluno que não está mais em tela. A condição do cooldown continua sendo `status === 429 && problem.code === 'SENSITIVE_REAUTH_LOCKED' && Retry-After válido`.
+
+#### 2. Escopo real do cooldown no módulo de alunos
+
+O limitador do Backend só é acionado por operações que chamam `AutenticacaoService.confirmarSenha()`. No módulo de alunos, apenas:
+
+| Operação | Endpoint | Respeita o cooldown |
+|---|---|---|
+| Exportação individual | `POST /alunos/{id}/exportacao` | Sim |
+| Anonimização (confirmação) | `POST /alunos/{id}/anonimizacao` | Sim |
+
+Continuam disponíveis durante o cooldown, inclusive nos handlers: prévia de inativação (`GET /alunos/{id}/inativacao/previa`), inativação (`POST /alunos/{id}/inativacao`), reativação (`POST /alunos/{id}/reativacao`), prévia de anonimização (`GET /alunos/{id}/anonimizacao/previa`) e todos os botões “Cancelar”. O botão de entrada “Exportar dados” permanece desabilitado (operação coberta); “Anonimizar aluno” (prévia) permanece habilitado e apenas “Confirmar anonimização” fica desabilitado.
+
+#### 3. Contagem regressiva baseada no prazo absoluto
+
+O provider passou a guardar `expiraEm` absoluto e a derivar o restante com `Math.ceil((expiraEm - Date.now()) / 1000)`. Um único `setInterval` de 1000 ms recalcula o valor a cada segundo; não há `setTimeout` de contagem nem timers concorrentes. Um prazo maior limpa e recria o intervalo; um prazo menor é ignorado. O cleanup cancela o intervalo na desmontagem e em logout/troca de usuário. A mensagem acompanha a contagem (10→10, 3 s→7, 5 s→5, 9 s→1, 10 s→liberado).
+
+#### 4. Testes ajustados
+
+- `frontend/tests/sensitive-cooldown-shared.test.tsx`: `expectCooldownGlobal()` deixou de exigir “Inativar aluno” desabilitado. Foram criadas verificações explícitas para operações cobertas (exportação de conta/aluno/cobranças e confirmação de anonimização) e não cobertas (prévia/inativação/reativação/prévia de anonimização). Cenários A–H e dois testes de contagem regressiva.
+- `frontend/tests/alunos-lifecycle-cooldown.test.tsx`: 9 testes cobrindo ativação, liberação, cleanup, 429 sem `Retry-After`, código diferente, escopo das operações cobertas/não cobertas, reativação disponível e respostas obsoletas de exportação e anonimização.
+- `frontend/tests/profile-account.test.tsx`: spies de `setTimeout`/`clearTimeout` trocados por `setInterval`/`clearInterval`; avanços de timer embrulhados em `act`; delays restaurados.
+- Testes usam `act`, `waitFor` e fake timers, sem depender da ordem incidental de microtasks.
+
+#### 5. Teste cruzado com anonimização como origem
+
+O cenário H ativa o 429 pela própria anonimização do aluno e comprova que, durante o cooldown: a exportação e o encerramento de conta ficam bloqueados; a exportação de cobranças fica bloqueada; a exportação individual do aluno fica bloqueada; nova anonimização fica bloqueada (inclusive submissão forçada do formulário não repete a chamada); prévia de inativação, inativação, reativação e cancelamentos seguem disponíveis; e após o prazo as operações cobertas são liberadas.
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `npx vitest run tests/sensitive-cooldown-shared.test.tsx tests/alunos-lifecycle-cooldown.test.tsx tests/profile-account.test.tsx tests/legal-acceptance.test.tsx tests/financeiro-b4.test.tsx tests/financeiro-api.test.ts tests/alunos.test.tsx` | 7 files passed, 98 tests passed | 0 |
+| `npm run typecheck` | OK | 0 |
+| `npm run lint` | 0 errors, 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`) | 0 |
+| `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `npm run test:run` | 34 files passed, 336 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+As mensagens `Not implemented: navigation to another Document` observadas em `profile-account.test.tsx` foram investigadas: vêm do `anchor.click()` de `triggerDownload()` em testes de exportação bem-sucedida, limitação conhecida do jsdom para download/navegação. Não indicam erro da aplicação e não fazem os testes falharem.
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): exportação/encerramento de conta, exportação/anonimização de aluno, exportação de cobranças, CSRF/cookies/sessão invalidada no servidor e CORS.
+- Testcontainers/Docker no Backend; E2E Playwright sem mocks com contas descartáveis; validação real de 429/`Retry-After`, contagem regressiva em navegador e da regra do maior prazo entre módulos, CSV/Content-Disposition e operações irreversíveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR adicional; nenhum merge. A homologação integrada permanece pendente para G2.7 e este registro não a declara concluída. A correção exige nova revisão independente antes de qualquer decisão de merge.
 
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
@@ -542,7 +983,7 @@ Não alterar arquivos de outras funcionalidades nesta correção G2.0.
 
 ### 12.6 Correção complementar — classificação estrita de sessão expirada
 
-**Data:** 28/11/2026.  
+**Data:** 28/11/2026.
 **Base revisada:** `d1c489c60b88455da82bac1f258e50cf661ef94c` (`fix/gate-2-g2-0-session-communication`).
 
 #### Problema encontrado na revisão
@@ -621,8 +1062,8 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 ### 12.7 G2.1 — Identidade, professor e aceite legal (implementação inicial)
 
-**Data:** 28/11/2026.  
-**Branch:** `feat/gate-2-g2-1-identity-legal` (a partir de `origin/docs/gate-2-frontend-backend-integration-plan`, `c2bbd71282929939779846eb0362ea702f44a295`).  
+**Data:** 28/11/2026.
+**Branch:** `feat/gate-2-g2-1-identity-legal` (a partir de `origin/docs/gate-2-frontend-backend-integration-plan`, `c2bbd71282929939779846eb0362ea702f44a295`).
 **Escopo:** conexão frontend↔contrato/backend real para fluxos G2.1, com testes unitários/componentes mockados. Sem homologação HTTP integrada Vite↔Backend, sem Supabase real.
 
 #### O que foi conectado
@@ -705,8 +1146,8 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 ### 12.8 G2.2 — Alunos e Planos (diagnóstico read-only, corrigido após revisão independente)
 
-**Data:** 28/11/2026.  
-**Branch/worktree de auditoria:** `audit/gate-2-g2-2-diagnosis` em `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-2-diagnosis`.  
+**Data:** 28/11/2026.
+**Branch/worktree de auditoria:** `audit/gate-2-g2-2-diagnosis` em `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-2-diagnosis`.
 **Base auditada:** `origin/docs/gate-2-frontend-backend-integration-plan` = `a3eec0f62901786cb21a81dfb41e34fc56fe887a` (PR #75). HEAD local da auditoria = mesmo SHA; `git status --short` limpo antes do diagnóstico.
 **Escopo:** diagnóstico e planejamento apenas. Nenhum código funcional, contrato, SPEC, migration, teste real HTTP/Supabase, deploy, PR ou merge foi alterado.
 
@@ -832,7 +1273,7 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 
 #### Implementação G2.2 (incremental)
 
-**Data:** 28/11/2026.  
+**Data:** 28/11/2026.
 **Branch:** `feat/gate-2-g2-2-students-plans` (baseada em `origin/docs/gate-2-frontend-backend-integration-plan` já atualizada com a correção documental 12.8, HEAD base documental `a3eec0f62901786cb21a81dfb41e34fc56fe887a` + commit documental `02166ff`).
 **Escopo:** implementar apenas lacunas comprovadas do G2.2, preservando fluxos compatíveis já existentes.
 
@@ -876,10 +1317,10 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 
 ### 12.9 G2.3 — Financeiro (diagnóstico read-only)
 
-**Data:** 28/11/2026.  
-**Worktree de auditoria:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.  
-**Branch:** `audit/gate-2-g2-3-finance-diagnosis` (tracking `origin/docs/gate-2-frontend-backend-integration-plan`).  
-**SHA auditado:** `e646d693f44a79864b80e92918c5bbf09d244a55` (merge PR #76 em `docs/gate-2-frontend-backend-integration-plan`, confirmado em `origin`).  
+**Data:** 28/11/2026.
+**Worktree de auditoria:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.
+**Branch:** `audit/gate-2-g2-3-finance-diagnosis` (tracking `origin/docs/gate-2-frontend-backend-integration-plan`).
+**SHA auditado:** `e646d693f44a79864b80e92918c5bbf09d244a55` (merge PR #76 em `docs/gate-2-frontend-backend-integration-plan`, confirmado em `origin`).
 **Estado Git inicial/final:** `git fetch origin` executado; `git status --short` limpo no início e no final, exceto este registro documental em `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`. Nenhum código, contrato, SPEC, migration, configuração, teste real, deploy, PR, merge ou push foi realizado.
 
 #### Fontes e arquivos inspecionados

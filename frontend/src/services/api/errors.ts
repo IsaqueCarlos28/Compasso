@@ -1,5 +1,19 @@
 import type { ApiError } from '../../types/api'
 
+export const SENSITIVE_REAUTH_LOCKED_CODE = 'SENSITIVE_REAUTH_LOCKED'
+
+/** Identifica o bloqueio compartilhado do limitador de reautenticação sensível. */
+export function isSensitiveReauthLockout(error: unknown): boolean {
+  const apiError = error as Partial<ApiError> | null
+  return apiError?.status === 429 && apiError.problem?.code === SENSITIVE_REAUTH_LOCKED_CODE
+}
+
+/** Retry-After utilizável: finito, positivo e expresso em segundos. */
+export function getValidRetryAfterSeconds(error: unknown): number | null {
+  const seconds = (error as Partial<ApiError> | null)?.retryAfterSeconds
+  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds : null
+}
+
 export function getApiErrorMessage(error: unknown, fallback: string): string {
   const apiError = error as Partial<ApiError> | null
   const message = apiError?.problem?.detail ?? apiError?.problem?.title ?? apiError?.message
