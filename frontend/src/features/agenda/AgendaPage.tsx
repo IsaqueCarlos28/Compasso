@@ -137,6 +137,7 @@ export function AgendaPage({
   const [alunoSearchInput, setAlunoSearchInput] = useState('')
   const [alunoSearchResults, setAlunoSearchResults] = useState<AlunoResumoApi[]>([])
   const [alunoSearchLoading, setAlunoSearchLoading] = useState(false)
+  const [alunoSearchPending, setAlunoSearchPending] = useState(false)
   const [alunoSearchError, setAlunoSearchError] = useState<string | null>(null)
   const [alunoSearchApplied, setAlunoSearchApplied] = useState('')
   const [alunoSearchLastActive, setAlunoSearchLastActive] = useState(true)
@@ -161,6 +162,7 @@ export function AgendaPage({
   const loadAlunoSearch = useCallback(
     async (nome: string, pageActive: number, pageInactive: number, append: boolean) => {
       const requestId = ++alunoSearchRequestId.current
+      setAlunoSearchPending(false)
       setAlunoSearchLoading(true)
       setAlunoSearchError(null)
       try {
@@ -217,8 +219,19 @@ export function AgendaPage({
       } catch (err) {
         if (requestId !== alunoSearchRequestId.current) return
         if (!append) {
-          alunoSearchStateRef.current = { ...alunoSearchStateRef.current, results: [], applied: nome }
+          alunoSearchStateRef.current = {
+            ...alunoSearchStateRef.current,
+            results: [],
+            pageActive: 0,
+            pageInactive: 0,
+            lastActive: true,
+            lastInactive: true,
+            applied: nome,
+          }
           setAlunoSearchResults([])
+          setAlunoSearchApplied(nome)
+          setAlunoSearchLastActive(true)
+          setAlunoSearchLastInactive(true)
         }
         setAlunoSearchError(err instanceof Error ? err.message : 'Não foi possível buscar alunos.')
       } finally {
@@ -230,19 +243,70 @@ export function AgendaPage({
 
   function handleAlunoSearchChange(value: string) {
     setAlunoSearchInput(value)
-    if (alunoSearchDebounce.current) clearTimeout(alunoSearchDebounce.current)
+    if (alunoSearchDebounce.current) {
+      clearTimeout(alunoSearchDebounce.current)
+      alunoSearchDebounce.current = null
+    }
+    // Invalida imediatamente pesquisa anterior: resultados antigos não podem ser selecionados.
+    alunoSearchRequestId.current += 1
+    setAlunoSearchPending(value.trim() !== '')
+    setAlunoSearchLoading(false)
+    setAlunoSearchError(null)
+    setAlunoSearchResults([])
+    setAlunoSearchApplied('')
+    setAlunoSearchLastActive(true)
+    setAlunoSearchLastInactive(true)
+    alunoSearchStateRef.current = {
+      results: [],
+      pageActive: 0,
+      pageInactive: 0,
+      lastActive: true,
+      lastInactive: true,
+      applied: '',
+    }
+
+    const term = value.trim()
+    if (!term) return
     alunoSearchDebounce.current = setTimeout(() => {
-      void loadAlunoSearch(value.trim(), 0, 0, false)
+      alunoSearchDebounce.current = null
+      void loadAlunoSearch(term, 0, 0, false)
     }, 350)
   }
 
   function handleAlunoSearchSubmit() {
-    if (alunoSearchDebounce.current) clearTimeout(alunoSearchDebounce.current)
-    void loadAlunoSearch(alunoSearchInput.trim(), 0, 0, false)
+    const term = alunoSearchInput.trim()
+    if (alunoSearchDebounce.current) {
+      clearTimeout(alunoSearchDebounce.current)
+      alunoSearchDebounce.current = null
+    }
+    // Invalida requisição anterior e executa imediatamente para o texto atual.
+    alunoSearchRequestId.current += 1
+    setAlunoSearchPending(false)
+    setAlunoSearchLoading(false)
+    setAlunoSearchError(null)
+    if (!term) {
+      setAlunoSearchResults([])
+      setAlunoSearchApplied('')
+      setAlunoSearchLastActive(true)
+      setAlunoSearchLastInactive(true)
+      alunoSearchStateRef.current = {
+        results: [],
+        pageActive: 0,
+        pageInactive: 0,
+        lastActive: true,
+        lastInactive: true,
+        applied: '',
+      }
+      return
+    }
+    void loadAlunoSearch(term, 0, 0, false)
   }
 
   function handleAlunoSearchLoadMore() {
+    if (alunoSearchPending || alunoSearchLoading) return
     const prev = alunoSearchStateRef.current
+    const term = alunoSearchInput.trim()
+    if (!prev.applied || prev.applied !== term) return
     const nextActive = prev.lastActive ? -1 : prev.pageActive + 1
     const nextInactive = prev.lastInactive ? -1 : prev.pageInactive + 1
     if (nextActive < 0 && nextInactive < 0) return
@@ -433,7 +497,11 @@ export function AgendaPage({
                 </div>
               ) : null}
 
-              {!alunoSearchLoading && !alunoSearchError && alunoSearchApplied !== '' ? (
+              {!alunoSearchLoading &&
+              !alunoSearchPending &&
+              !alunoSearchError &&
+              alunoSearchApplied !== '' &&
+              alunoSearchApplied === alunoSearchInput.trim() ? (
                 alunoSearchResults.length > 0 ? (
                   <div className="space-y-2">
                     <ul className="max-h-48 overflow-auto rounded-[var(--radius-md)] border border-[var(--border)]">
@@ -452,7 +520,11 @@ export function AgendaPage({
                       ))}
                     </ul>
                     {alunoSearchHasMore ? (
-                      <Button variant="secondary" onClick={handleAlunoSearchLoadMore} disabled={alunoSearchLoading}>
+                      <Button
+                        variant="secondary"
+                        onClick={handleAlunoSearchLoadMore}
+                        disabled={alunoSearchLoading || alunoSearchPending}
+                      >
                         Carregar mais alunos
                       </Button>
                     ) : null}

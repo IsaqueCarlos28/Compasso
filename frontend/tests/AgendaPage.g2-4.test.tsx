@@ -1,4 +1,4 @@
-﻿import { cleanup, render, screen, waitFor } from '@testing-library/react'
+﻿import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgendaPage } from '../src/features/agenda'
@@ -57,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
@@ -257,5 +258,191 @@ describe('Agenda G2.4 follow-up - lookups e filtro alunos', () => {
     expect(await screen.findByRole('button', { name: /Aluno Novo/ })).toBeInTheDocument()
     resolvers['Antigo:true:0']!(page([{ id: 'antigo', nome: 'Aluno Antigo', ativo: true }]))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Aluno Antigo/ })).not.toBeInTheDocument())
+  })
+})
+
+describe('Agenda G2.4 follow-up final - debounce/invalidação busca aluno', () => {
+  it('ao digitar novo termo, resultados anteriores deixam de ser selecionáveis imediatamente', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockedApi.listAlunos.mockImplementation(async (params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      if (params?.nome === 'Ana' && params?.ativo === true) return page([{ id: 'ana-1', nome: 'Ana Silva', ativo: true }])
+      if (params?.nome === 'Ana' && params?.ativo === false) return page([])
+      if (params?.nome === 'Carlos' && params?.ativo === true) return page([{ id: 'carlos-1', nome: 'Carlos Souza', ativo: true }])
+      if (params?.nome === 'Carlos' && params?.ativo === false) return page([])
+      return page([])
+    })
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByRole('button', { name: /Ana Silva/ })).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Filtrar por aluno'))
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Carlos')
+    expect(screen.queryByRole('button', { name: /Ana Silva/ })).not.toBeInTheDocument()
+  })
+
+  it('durante 350ms de debounce não permite selecionar resultado antigo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockedApi.listAlunos.mockImplementation(async (params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      if (params?.nome === 'Ana' && params?.ativo === true) return page([{ id: 'ana-1', nome: 'Ana Silva', ativo: true }])
+      if (params?.ativo === false) return page([])
+      return page([])
+    })
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByRole('button', { name: /Ana Silva/ })).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Filtrar por aluno'))
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Car')
+    expect(screen.queryByRole('button', { name: /Ana Silva/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Carregar mais alunos/ })).not.toBeInTheDocument()
+  })
+
+  it('durante debounce não permite carregar mais resultados da pesquisa anterior', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockedApi.listAlunos.mockImplementation(async (params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      if (params?.nome === 'Ana' && params?.ativo === true) {
+        return page([{ id: 'ana-1', nome: 'Ana Silva', ativo: true }], { page: 0, last: false, totalPages: 2 })
+      }
+      if (params?.ativo === false) return page([], { last: true })
+      return page([])
+    })
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByRole('button', { name: 'Carregar mais alunos' })).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Filtrar por aluno'))
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Carlos')
+    expect(screen.queryByRole('button', { name: 'Carregar mais alunos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ana Silva/ })).not.toBeInTheDocument()
+  })
+
+  it('após concluir nova busca, somente resultados do novo termo ficam disponíveis', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockedApi.listAlunos.mockImplementation(async (params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      if (params?.nome === 'Ana' && params?.ativo === true) return page([{ id: 'ana-1', nome: 'Ana Silva', ativo: true }])
+      if (params?.nome === 'Carlos' && params?.ativo === true) return page([{ id: 'carlos-1', nome: 'Carlos Souza', ativo: true }])
+      if (params?.ativo === false) return page([])
+      return page([])
+    })
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByRole('button', { name: /Ana Silva/ })).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Filtrar por aluno'))
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Carlos')
+    await act(async () => { await vi.advanceTimersByTimeAsync(350) })
+    expect(await screen.findByRole('button', { name: /Carlos Souza/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ana Silva/ })).not.toBeInTheDocument()
+  })
+
+  it('resposta atrasada da busca anterior não sobrescreve resultados novos', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const resolvers: Record<string, (v: Awaited<ReturnType<typeof mockedApi.listAlunos>>) => void> = {}
+    mockedApi.listAlunos.mockImplementation((params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      const key = `${params?.nome}:${params?.ativo}:${params?.page}`
+      if (params?.nome === 'Ana' && params?.ativo === true) return new Promise((r) => { resolvers[key] = r })
+      if (params?.nome === 'Carlos' && params?.ativo === true) return new Promise((r) => { resolvers[key] = r })
+      return Promise.resolve(page([]))
+    })
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await waitFor(() => expect(resolvers['Ana:true:0']).toBeDefined())
+
+    await user.clear(screen.getByLabelText('Filtrar por aluno'))
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Carlos')
+    await act(async () => { await vi.advanceTimersByTimeAsync(350) })
+    await waitFor(() => expect(resolvers['Carlos:true:0']).toBeDefined())
+
+    resolvers['Carlos:true:0']!(page([{ id: 'carlos-1', nome: 'Carlos Souza', ativo: true }]))
+    expect(await screen.findByRole('button', { name: /Carlos Souza/ })).toBeInTheDocument()
+
+    resolvers['Ana:true:0']!(page([{ id: 'ana-1', nome: 'Ana Silva', ativo: true }]))
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    expect(screen.queryByRole('button', { name: /Ana Silva/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Carlos Souza/ })).toBeInTheDocument()
+  })
+
+  it('Buscar/Enter executa imediatamente e não duplica com debounce', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockedApi.listAlunos.mockImplementation(async (params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      if (params?.nome === 'Ana' && params?.ativo === true) return page([{ id: 'ana-1', nome: 'Ana Silva', ativo: true }])
+      if (params?.nome === 'Bia' && params?.ativo === true) return page([{ id: 'bia-1', nome: 'Bia Lima', ativo: true }])
+      if (params?.ativo === false) return page([])
+      return page([])
+    })
+    renderAgenda()
+
+    const input = screen.getByLabelText('Filtrar por aluno')
+    await user.type(input, 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByRole('button', { name: /Ana Silva/ })).toBeInTheDocument()
+    const callsAfterClick = mockedApi.listAlunos.mock.calls.filter((c: unknown[]) => (c[0] as { nome?: string } | undefined)?.nome === 'Ana').length
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    const callsAfterClickWait = mockedApi.listAlunos.mock.calls.filter((c: unknown[]) => (c[0] as { nome?: string } | undefined)?.nome === 'Ana').length
+    expect(callsAfterClickWait).toBe(callsAfterClick)
+
+    await user.clear(input)
+    await user.type(input, 'Bia')
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('button', { name: /Bia Lima/ })).toBeInTheDocument()
+    const callsAfterEnter = mockedApi.listAlunos.mock.calls.filter((c: unknown[]) => (c[0] as { nome?: string } | undefined)?.nome === 'Bia').length
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    const callsAfterEnterWait = mockedApi.listAlunos.mock.calls.filter((c: unknown[]) => (c[0] as { nome?: string } | undefined)?.nome === 'Bia').length
+    expect(callsAfterEnterWait).toBe(callsAfterEnter)
+  })
+
+  it('limpar campo invalida resultados antigos mas preserva filtro de aluno já selecionado', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockedApi.listAlunos.mockImplementation(async (params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      if (params?.nome === 'Ana' && params?.ativo === true) return page([{ id: 'ana-1', nome: 'Ana Silva', ativo: true }])
+      if (params?.ativo === false) return page([])
+      return page([])
+    })
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    await user.click(await screen.findByRole('button', { name: /Ana Silva/ }))
+    expect(screen.getByText(/Aluno selecionado:/)).toBeInTheDocument()
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ alunoId: 'ana-1' })))
+
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Outro')
+    await user.clear(screen.getByLabelText('Filtrar por aluno'))
+    expect(screen.queryByRole('button', { name: /Ana Silva/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Aluno selecionado:/)).toBeInTheDocument()
+    expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ alunoId: 'ana-1' }))
+  })
+
+  it('retry continua funcionando após falha da nova busca', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    let calls = 0
+    mockedApi.listAlunos.mockImplementation(async (params?: { nome?: string; ativo?: boolean; page?: number }) => {
+      if (params?.nome === 'Ana') {
+        calls += 1
+        if (calls <= 2) throw Object.assign(new Error('falha'), { status: 500 })
+        if (params?.ativo === true) return page([{ id: 'ana-1', nome: 'Ana Silva', ativo: true }])
+        return page([])
+      }
+      return page([])
+    })
+    renderAgenda()
+    await user.type(screen.getByLabelText('Filtrar por aluno'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByText('Erro ao carregar filtro de alunos')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByRole('button', { name: /Ana Silva/ })).toBeInTheDocument()
   })
 })
