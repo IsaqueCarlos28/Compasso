@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -397,7 +397,7 @@ describe('Profile and account pages', () => {
     expectCooldownCompartilhado()
 
     // Before period ends, still blocked
-    vi.advanceTimersByTime(1000)
+    act(() => vi.advanceTimersByTime(1000))
     expectCooldownCompartilhado()
 
     // Attempt to click both controls during cooldown (disabled, no submission occurs)
@@ -408,7 +408,7 @@ describe('Profile and account pages', () => {
     expect(callsBefore).toHaveLength(1)
 
     // Advance remaining time to release block
-    vi.advanceTimersByTime(1000)
+    act(() => vi.advanceTimersByTime(1000))
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
@@ -428,17 +428,17 @@ describe('Profile and account pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    // Spy on setTimeout to capture the cooldown timer ID
-    const setTimeoutCalls: Array<{ delay: number; id: ReturnType<typeof setTimeout> }> = []
-    const realSetTimeout = globalThis.setTimeout
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args: Parameters<typeof setTimeout>) => {
-      const id = realSetTimeout(...args)
+    // Spy on setInterval to capture the cooldown countdown timer ID
+    const setIntervalCalls: Array<{ delay: number; id: ReturnType<typeof setInterval> }> = []
+    const realSetInterval = globalThis.setInterval
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation((...args: Parameters<typeof setInterval>) => {
+      const id = realSetInterval(...args)
       const delay = typeof args[1] === 'number' ? args[1] : 0
-      setTimeoutCalls.push({ delay, id })
+      setIntervalCalls.push({ delay, id })
       return id
     })
 
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+    const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval')
 
     try {
       const fetchMock2 = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -462,22 +462,22 @@ describe('Profile and account pages', () => {
         expectCooldownCompartilhado()
       })
 
-      // Identify the cooldown timer: the setTimeout call with delay = 5000 (Retry-After: 5 * 1000)
-      const cooldownTimer = setTimeoutCalls.find((c) => c.delay === 5000)
+      // O contador usa um único intervalo de 1s governado pelo prazo absoluto.
+      const cooldownTimer = setIntervalCalls.find((c) => c.delay === 1000)
       expect(cooldownTimer).toBeDefined()
       const cooldownTimerId = cooldownTimer!.id
 
       unmount()
 
-      // Verify clearTimeout was called with the specific cooldown timer ID
-      expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)
+      // Verify clearInterval was called with the specific cooldown timer ID
+      expect(clearIntervalSpy).toHaveBeenCalledWith(cooldownTimerId)
 
       // Advance timers after unmount - should not throw
-      vi.advanceTimersByTime(5000)
+      act(() => vi.advanceTimersByTime(5000))
       // No crash = success
     } finally {
-      setTimeoutSpy.mockRestore()
-      clearTimeoutSpy.mockRestore()
+      setIntervalSpy.mockRestore()
+      clearIntervalSpy.mockRestore()
       vi.unstubAllGlobals()
       vi.useRealTimers()
     }
@@ -540,11 +540,11 @@ describe('Profile and account pages', () => {
     expect(callsEncerramento).toHaveLength(0)
 
     // Before period ends
-    vi.advanceTimersByTime(1000)
+    act(() => vi.advanceTimersByTime(1000))
     expectCooldownCompartilhado()
 
     // Release
-    vi.advanceTimersByTime(1000)
+    act(() => vi.advanceTimersByTime(1000))
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
       expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
@@ -586,17 +586,17 @@ describe('Profile and account pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    // Spy on setTimeout to capture the cooldown timer ID
-    const setTimeoutCalls: Array<{ delay: number; id: ReturnType<typeof setTimeout> }> = []
-    const realSetTimeout = globalThis.setTimeout
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args: Parameters<typeof setTimeout>) => {
-      const id = realSetTimeout(...args)
+    // Spy on setInterval to capture the cooldown countdown timer ID
+    const setIntervalCalls: Array<{ delay: number; id: ReturnType<typeof setInterval> }> = []
+    const realSetInterval = globalThis.setInterval
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation((...args: Parameters<typeof setInterval>) => {
+      const id = realSetInterval(...args)
       const delay = typeof args[1] === 'number' ? args[1] : 0
-      setTimeoutCalls.push({ delay, id })
+      setIntervalCalls.push({ delay, id })
       return id
     })
 
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+    const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval')
 
     try {
       const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -619,22 +619,22 @@ describe('Profile and account pages', () => {
         expectCooldownCompartilhado()
       })
 
-      // Identify the cooldown timer: setTimeout call with delay = 3000 (Retry-After: 3 * 1000)
-      const cooldownTimer = setTimeoutCalls.find((c) => c.delay === 3000)
+      // O contador usa um único intervalo de 1s governado pelo prazo absoluto.
+      const cooldownTimer = setIntervalCalls.find((c) => c.delay === 1000)
       expect(cooldownTimer).toBeDefined()
       const cooldownTimerId = cooldownTimer!.id
 
       unmount()
 
-      // Verify clearTimeout was called with the specific cooldown timer ID
-      expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)
+      // Verify clearInterval was called with the specific cooldown timer ID
+      expect(clearIntervalSpy).toHaveBeenCalledWith(cooldownTimerId)
 
       // Advance timers after unmount - should not throw
-      vi.advanceTimersByTime(3000)
+      act(() => vi.advanceTimersByTime(3000))
       // No crash = success
     } finally {
-      setTimeoutSpy.mockRestore()
-      clearTimeoutSpy.mockRestore()
+      setIntervalSpy.mockRestore()
+      clearIntervalSpy.mockRestore()
       vi.unstubAllGlobals()
       vi.useRealTimers()
     }
@@ -693,7 +693,7 @@ describe('Profile and account pages', () => {
       expectCooldownCompartilhado()
 
       // Após o Retry-After, ambos os controles voltam a ficar disponíveis.
-      vi.advanceTimersByTime(5000)
+      act(() => vi.advanceTimersByTime(5000))
       await waitFor(() => {
         expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
@@ -767,7 +767,7 @@ describe('Profile and account pages', () => {
       expectCooldownCompartilhado()
 
       // Após o Retry-After, ambos os controles voltam a ficar disponíveis.
-      vi.advanceTimersByTime(5000)
+      act(() => vi.advanceTimersByTime(5000))
       await waitFor(() => {
         expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
@@ -799,14 +799,14 @@ describe('Profile and account pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    const setTimeoutCalls: Array<{ delay: number; id: ReturnType<typeof setTimeout> }> = []
-    const realSetTimeout = globalThis.setTimeout
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args: Parameters<typeof setTimeout>) => {
-      const id = realSetTimeout(...args)
-      setTimeoutCalls.push({ delay: typeof args[1] === 'number' ? args[1] : 0, id })
+    const setIntervalCalls: Array<{ delay: number; id: ReturnType<typeof setInterval> }> = []
+    const realSetInterval = globalThis.setInterval
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation((...args: Parameters<typeof setInterval>) => {
+      const id = realSetInterval(...args)
+      setIntervalCalls.push({ delay: typeof args[1] === 'number' ? args[1] : 0, id })
       return id
     })
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+    const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval')
 
     try {
       let resolveExport!: (response: Response) => void
@@ -840,28 +840,29 @@ describe('Profile and account pages', () => {
       resolveExport(resposta429('5'))
       expect(await screen.findByText(/tente novamente em 5 segundos/i)).toBeInTheDocument()
       expectCooldownCompartilhado()
-      const primeiroTimer = setTimeoutCalls.find((chamada) => chamada.delay === 5000)
+      const primeiroTimer = setIntervalCalls.find((chamada) => chamada.delay === 1000)
       expect(primeiroTimer).toBeDefined()
+      const intervalosAposPrimeiro429 = setIntervalCalls.filter((chamada) => chamada.delay === 1000).length
 
       // Segundo 429 (requisição já em voo) traz prazo menor: não reduz o bloqueio vigente.
       resolveEncerramento(resposta429('3'))
       expect(await screen.findByText(/tente novamente em 5 segundos/i)).toBeInTheDocument()
       expectCooldownCompartilhado()
-      expect(clearTimeoutSpy).not.toHaveBeenCalledWith(primeiroTimer!.id)
-      expect(setTimeoutCalls.some((chamada) => chamada.delay === 3000)).toBe(false)
+      expect(clearIntervalSpy).not.toHaveBeenCalledWith(primeiroTimer!.id)
+      expect(setIntervalCalls.filter((chamada) => chamada.delay === 1000)).toHaveLength(intervalosAposPrimeiro429)
 
       // A liberação continua governada pelo timer de 5 segundos.
-      vi.advanceTimersByTime(2000)
+      act(() => vi.advanceTimersByTime(2000))
       expectCooldownCompartilhado()
-      vi.advanceTimersByTime(3000)
+      act(() => vi.advanceTimersByTime(3000))
       await waitFor(() => {
         expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
         expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
       })
     } finally {
-      setTimeoutSpy.mockRestore()
-      clearTimeoutSpy.mockRestore()
+      setIntervalSpy.mockRestore()
+      clearIntervalSpy.mockRestore()
       vi.unstubAllGlobals()
       vi.useRealTimers()
     }

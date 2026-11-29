@@ -727,6 +727,62 @@ Consumidores: `AccountPage`, `AlunoLifecycleSection` e `FinanceiroPage`. Inativa
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR adicional; nenhum merge. A homologação integrada permanece pendente para G2.7 e este registro não a declara concluída. A nova implementação exige revisão independente antes de qualquer decisão de merge.
 
+### Correção pós-revisão G2.6 — escopo e contagem do cooldown sensível
+
+**Data:** 29/11/2026. **Branch:** `feat/gate-2-g2-6-privacy`. **Base da correção:** `1d273120f6d04032702a26ae4b9489837f8818c1`. **Escopo:** Frontend (`SensitiveCooldownProvider.tsx`, `AlunoLifecycleSection.tsx`), testes e este registro; nenhuma alteração de Backend, OpenAPI, contrato HTTP, banco, dependências ou deploy.
+
+Esta correção responde aos cinco pontos da revisão independente do PR #80. A arquitetura centralizada por `SensitiveCooldownProvider` foi mantida: o estado continua único por usuário/sessão, persiste durante a navegação, é limpo em logout/troca de usuário e não usa `window`, `localStorage`, `sessionStorage` nem eventos globais.
+
+#### 1. Respostas sensíveis obsoletas
+
+Em `AlunoLifecycleSection`, a exportação individual e a anonimização passaram a tratar `SENSITIVE_REAUTH_LOCKED` **antes** de `isStale()`. Assim, uma resposta 429 atrasada de um aluno já desmontado/trocado ainda atualiza o cooldown global. `isStale()` permanece apenas para bloquear atualizações locais/visuais (mensagens, download, `busyAction`), que não fazem sentido no aluno que não está mais em tela. A condição do cooldown continua sendo `status === 429 && problem.code === 'SENSITIVE_REAUTH_LOCKED' && Retry-After válido`.
+
+#### 2. Escopo real do cooldown no módulo de alunos
+
+O limitador do Backend só é acionado por operações que chamam `AutenticacaoService.confirmarSenha()`. No módulo de alunos, apenas:
+
+| Operação | Endpoint | Respeita o cooldown |
+|---|---|---|
+| Exportação individual | `POST /alunos/{id}/exportacao` | Sim |
+| Anonimização (confirmação) | `POST /alunos/{id}/anonimizacao` | Sim |
+
+Continuam disponíveis durante o cooldown, inclusive nos handlers: prévia de inativação (`GET /alunos/{id}/inativacao/previa`), inativação (`POST /alunos/{id}/inativacao`), reativação (`POST /alunos/{id}/reativacao`), prévia de anonimização (`GET /alunos/{id}/anonimizacao/previa`) e todos os botões “Cancelar”. O botão de entrada “Exportar dados” permanece desabilitado (operação coberta); “Anonimizar aluno” (prévia) permanece habilitado e apenas “Confirmar anonimização” fica desabilitado.
+
+#### 3. Contagem regressiva baseada no prazo absoluto
+
+O provider passou a guardar `expiraEm` absoluto e a derivar o restante com `Math.ceil((expiraEm - Date.now()) / 1000)`. Um único `setInterval` de 1000 ms recalcula o valor a cada segundo; não há `setTimeout` de contagem nem timers concorrentes. Um prazo maior limpa e recria o intervalo; um prazo menor é ignorado. O cleanup cancela o intervalo na desmontagem e em logout/troca de usuário. A mensagem acompanha a contagem (10→10, 3 s→7, 5 s→5, 9 s→1, 10 s→liberado).
+
+#### 4. Testes ajustados
+
+- `frontend/tests/sensitive-cooldown-shared.test.tsx`: `expectCooldownGlobal()` deixou de exigir “Inativar aluno” desabilitado. Foram criadas verificações explícitas para operações cobertas (exportação de conta/aluno/cobranças e confirmação de anonimização) e não cobertas (prévia/inativação/reativação/prévia de anonimização). Cenários A–H e dois testes de contagem regressiva.
+- `frontend/tests/alunos-lifecycle-cooldown.test.tsx`: 9 testes cobrindo ativação, liberação, cleanup, 429 sem `Retry-After`, código diferente, escopo das operações cobertas/não cobertas, reativação disponível e respostas obsoletas de exportação e anonimização.
+- `frontend/tests/profile-account.test.tsx`: spies de `setTimeout`/`clearTimeout` trocados por `setInterval`/`clearInterval`; avanços de timer embrulhados em `act`; delays restaurados.
+- Testes usam `act`, `waitFor` e fake timers, sem depender da ordem incidental de microtasks.
+
+#### 5. Teste cruzado com anonimização como origem
+
+O cenário H ativa o 429 pela própria anonimização do aluno e comprova que, durante o cooldown: a exportação e o encerramento de conta ficam bloqueados; a exportação de cobranças fica bloqueada; a exportação individual do aluno fica bloqueada; nova anonimização fica bloqueada (inclusive submissão forçada do formulário não repete a chamada); prévia de inativação, inativação, reativação e cancelamentos seguem disponíveis; e após o prazo as operações cobertas são liberadas.
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `npx vitest run tests/sensitive-cooldown-shared.test.tsx tests/alunos-lifecycle-cooldown.test.tsx tests/profile-account.test.tsx tests/legal-acceptance.test.tsx tests/financeiro-b4.test.tsx tests/financeiro-api.test.ts tests/alunos.test.tsx` | 7 files passed, 98 tests passed | 0 |
+| `npm run typecheck` | OK | 0 |
+| `npm run lint` | 0 errors, 2 warnings preexistentes (`LessonCreatePanel.tsx`, `ProfilePage.tsx`) | 0 |
+| `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `npm run test:run` | 34 files passed, 336 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+As mensagens `Not implemented: navigation to another Document` observadas em `profile-account.test.tsx` foram investigadas: vêm do `anchor.click()` de `triggerDownload()` em testes de exportação bem-sucedida, limitação conhecida do jsdom para download/navegação. Não indicam erro da aplicação e não fazem os testes falharem.
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): exportação/encerramento de conta, exportação/anonimização de aluno, exportação de cobranças, CSRF/cookies/sessão invalidada no servidor e CORS.
+- Testcontainers/Docker no Backend; E2E Playwright sem mocks com contas descartáveis; validação real de 429/`Retry-After`, contagem regressiva em navegador e da regra do maior prazo entre módulos, CSV/Content-Disposition e operações irreversíveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR adicional; nenhum merge. A homologação integrada permanece pendente para G2.7 e este registro não a declara concluída. A correção exige nova revisão independente antes de qualquer decisão de merge.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**
