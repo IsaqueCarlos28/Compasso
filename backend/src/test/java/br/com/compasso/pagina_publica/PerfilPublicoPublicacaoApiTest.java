@@ -233,16 +233,32 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void publicacaoRejeitaValorQuandoMostrarValoresDesligado() throws Exception {
+    void publicacaoAceitaEPersisteValorQuandoMostrarValoresDesligado() throws Exception {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
 
         Map<String, Object> request = requestValido("slug-mv", List.of(
-                modalidade(null, "M", "INDIVIDUAL", null, new BigDecimal("10.00"), 30, true)));
+                modalidade(null, "M", "INDIVIDUAL", "Desc", new BigDecimal("10.00"), 30, true)));
         request.put("mostrarValores", false);
 
-        postJson(CAMINHO, request, conta.csrf(), conta.sessao())
-                .andExpect(status().isBadRequest());
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode body = json(resultado);
+        assertThat(body.get("mostrarValores").asBoolean()).isFalse();
+        JsonNode modalidadeResposta = body.get("modalidades").get(0);
+        assertThat(modalidadeResposta.get("valor").decimalValue()).isEqualByComparingTo("10.00");
+        assertThat(modalidadeResposta.get("valorAtualizadoEm").isNull()).isFalse();
+
+        UUID modalidadeId = UUID.fromString(modalidadeResposta.get("id").asText());
+        Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
+                "SELECT valor, valor_atualizado_em, publicada FROM modalidade_aula WHERE id_modalidade = ?",
+                modalidadeId);
+        assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("10.00");
+        assertThat(modalidadeDb.get("valor_atualizado_em")).isNotNull();
+        assertThat(modalidadeDb.get("publicada")).isEqualTo(true);
     }
 
     @Test
@@ -633,7 +649,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 new BigDecimal("90.00"), dataOriginal, 50, false);
 
         Map<String, Object> request = requestValido("slug-nao-publicada-preco", List.of(
-                modalidade(modalidadeId, "Canto", "INDIVIDUAL", "Desc", null, 50, false)));
+                modalidade(modalidadeId, "Canto", "INDIVIDUAL", "Desc", new BigDecimal("90.00"), 50, false)));
         request.put("mostrarValores", false);
 
         MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
@@ -720,7 +736,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void publicacaoComMostrarValoresFalsePreservaValoresPersistidos() throws Exception {
+    void publicacaoComMostrarValoresFalsePreservaValoresPersistidosQuandoEnviadosNoSnapshot() throws Exception {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
@@ -731,8 +747,9 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         UUID modalidadeNovaSemValor = inserirModalidade(professorId, "Teoria", "grupo", null,
                 null, null, 45, true);
 
-        // 1) Desativa exibição: snapshot envia valor=null, mas DB deve preservar.
-        Map<String, Object> modalidadeOculta = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", null, 60, true);
+        // Desativa exibição pública mantendo os preços no snapshot (D-015 / D1).
+        Map<String, Object> modalidadeOculta = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc",
+                new BigDecimal("150.00"), 60, true);
         Map<String, Object> modalidadeNovaOculta = modalidade(modalidadeNovaSemValor, "Teoria", "GRUPO", null, null, 45, true);
         Map<String, Object> requestOcultar = requestValido("slug-ocultar-valores", List.of(modalidadeOculta, modalidadeNovaOculta));
         requestOcultar.put("mostrarValores", false);
@@ -752,13 +769,13 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("150.00");
         assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
 
-        // 4) GET administrativo retorna valores persistidos independentemente de mostrarValores (D-015).
+        // GET administrativo retorna valores persistidos independentemente de mostrarValores (D-015).
         JsonNode getBody = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         JsonNode modalidadeGet = encontrarModalidade(getBody.get("modalidades"), modalidadeId);
         assertThat(modalidadeGet.get("valor").decimalValue()).isEqualByComparingTo("150.00");
         assertThat(Instant.parse(modalidadeGet.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
 
-        // 5) Reativa exibição: valores preservados voltam a ser exibidos.
+        // Reativa exibição sem recadastrar preços.
         Map<String, Object> modalidadeReativar = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc",
                 new BigDecimal("150.00"), 60, true);
         Map<String, Object> modalidadeNovaReativar = modalidade(modalidadeNovaSemValor, "Teoria", "GRUPO", null, null, 45, true);
@@ -772,11 +789,73 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         JsonNode modalidadeReativada = encontrarModalidade(json(resultadoReativar).get("modalidades"), modalidadeId);
         assertThat(modalidadeReativada.get("valor").decimalValue()).isEqualByComparingTo("150.00");
         assertThat(Instant.parse(modalidadeReativada.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+    }
 
-        Map<String, Object> modalidadeDbAposReativar = jdbcTemplate.queryForMap(
+    @Test
+    void d1CicloCompletoPreservaPrecosOcultaNoPublicoEReativa() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+        Instant dataOriginal = Instant.parse("2026-01-15T10:00:00Z");
+        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
+                new BigDecimal("150.00"), dataOriginal, 60, true);
+
+        // 1) Publicar com preços e mostrarValores=true.
+        Map<String, Object> requestVisivel = requestValido("slug-d1-ciclo", List.of(
+                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+        requestVisivel.put("mostrarValores", true);
+        postJson(CAMINHO, requestVisivel, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        // 2) Perfil administrativo confirma preços persistidos.
+        JsonNode adminAposVisivel = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
+        JsonNode modAdminVisivel = encontrarModalidade(adminAposVisivel.get("modalidades"), modalidadeId);
+        assertThat(adminAposVisivel.get("mostrarValores").asBoolean()).isTrue();
+        assertThat(modAdminVisivel.get("valor").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(Instant.parse(modAdminVisivel.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+
+        // 3) Desativar mostrarValores e publicar novamente, mantendo os preços no snapshot.
+        Map<String, Object> requestOculto = requestValido("slug-d1-ciclo", List.of(
+                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+        requestOculto.put("mostrarValores", false);
+        MvcResult resultadoOculto = postJson(CAMINHO, requestOculto, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk()).andReturn();
+        JsonNode bodyOculto = json(resultadoOculto);
+        assertThat(bodyOculto.get("mostrarValores").asBoolean()).isFalse();
+        JsonNode modOculto = encontrarModalidade(bodyOculto.get("modalidades"), modalidadeId);
+        assertThat(modOculto.get("valor").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(Instant.parse(modOculto.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+
+        // 4) Consultar novamente perfil administrativo: preços continuam persistidos.
+        JsonNode adminAposOcultar = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
+        JsonNode modAdminOculto = encontrarModalidade(adminAposOcultar.get("modalidades"), modalidadeId);
+        assertThat(adminAposOcultar.get("mostrarValores").asBoolean()).isFalse();
+        assertThat(modAdminOculto.get("valor").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(Instant.parse(modAdminOculto.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+
+        // 5) Página pública retorna valor e valorAtualizadoEm nulos enquanto flag desativada.
+        JsonNode publicoOculto = json(getJson("/api/v1/publico/slug-d1-ciclo", null).andExpect(status().isOk()).andReturn());
+        JsonNode modPublicoOculto = encontrarModalidade(publicoOculto.get("modalidades"), modalidadeId);
+        assertThat(publicoOculto.get("mostrarValores").asBoolean()).isFalse();
+        assertThat(modPublicoOculto.get("valor").isNull()).isTrue();
+        assertThat(modPublicoOculto.get("valorAtualizadoEm").isNull()).isTrue();
+
+        // 6) Reativar mostrarValores sem recadastrar os preços.
+        Map<String, Object> requestReativar = requestValido("slug-d1-ciclo", List.of(
+                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+        requestReativar.put("mostrarValores", true);
+        postJson(CAMINHO, requestReativar, conta.csrf(), conta.sessao()).andExpect(status().isOk());
+
+        // 7) Página pública volta a exibir os preços anteriormente cadastrados.
+        JsonNode publicoReativado = json(getJson("/api/v1/publico/slug-d1-ciclo", null).andExpect(status().isOk()).andReturn());
+        JsonNode modPublicoReativado = encontrarModalidade(publicoReativado.get("modalidades"), modalidadeId);
+        assertThat(publicoReativado.get("mostrarValores").asBoolean()).isTrue();
+        assertThat(modPublicoReativado.get("valor").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(Instant.parse(modPublicoReativado.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+
+        Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
                 "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
-        assertThat(((BigDecimal) modalidadeDbAposReativar.get("valor"))).isEqualByComparingTo("150.00");
-        assertThat(((Timestamp) modalidadeDbAposReativar.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
+        assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("150.00");
+        assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
     }
 
     @Test

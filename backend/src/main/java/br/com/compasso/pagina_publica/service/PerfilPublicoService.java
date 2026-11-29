@@ -165,10 +165,6 @@ public class PerfilPublicoService {
                 erros.add(new ValidationError(prefixo + ".formato", "INVALID_VALUE",
                         "O formato da modalidade é inválido."));
             }
-            if (Boolean.FALSE.equals(request.mostrarValores()) && modalidade.valor() != null) {
-                erros.add(new ValidationError(prefixo + ".valor", "INVALID_VALUE",
-                        "Valores de modalidade só podem ser publicados quando mostrarValores está ativado."));
-            }
         }
     }
 
@@ -231,7 +227,6 @@ public class PerfilPublicoService {
             existentesPorId.put(modalidade.getId(), modalidade);
         }
 
-        boolean exibirValores = Boolean.TRUE.equals(request.mostrarValores());
         Set<UUID> idsNoSnapshot = new HashSet<>();
         List<ModalidadeAula> paraSalvar = new ArrayList<>();
         List<ModalidadePublicacaoRequest> modalidades = request.modalidades() == null ? List.of() : request.modalidades();
@@ -242,7 +237,7 @@ public class PerfilPublicoService {
             boolean publicada = Boolean.TRUE.equals(item.publicada());
 
             if (item.id() == null) {
-                BigDecimal valorAplicar = exibirValores ? item.valor() : null;
+                BigDecimal valorAplicar = item.valor();
                 Instant valorAtualizadoEm = valorAplicar != null ? agora : null;
                 ModalidadeAula nova = new ModalidadeAula(professorId, item.nome().trim(), formato,
                         normalizarOpcional(item.descricao()), valorAplicar, valorAtualizadoEm, duracaoMinutos, publicada);
@@ -257,16 +252,8 @@ public class PerfilPublicoService {
             }
             idsNoSnapshot.add(item.id());
 
-            BigDecimal valorAplicar;
-            Instant valorAtualizadoEm;
-            if (exibirValores) {
-                valorAplicar = item.valor();
-                valorAtualizadoEm = calcularValorAtualizadoEm(existente, valorAplicar, agora);
-            } else {
-                // Exibição desativada: preserva preço e data persistidos; o snapshot envia valor null.
-                valorAplicar = existente.getValor();
-                valorAtualizadoEm = existente.getValorAtualizadoEm();
-            }
+            BigDecimal valorAplicar = item.valor();
+            Instant valorAtualizadoEm = calcularValorAtualizadoEm(existente, valorAplicar, agora);
 
             existente.atualizar(item.nome().trim(), formato, normalizarOpcional(item.descricao()), valorAplicar,
                     valorAtualizadoEm, duracaoMinutos, publicada);

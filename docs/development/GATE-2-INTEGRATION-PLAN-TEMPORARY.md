@@ -253,20 +253,77 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 - Erros de dependências não são ocultados.
 - Operações concorrentes e repetidas têm comportamento previsível.
 
-### Gate 2.5 — Página pública e indicadores
+### Gate 2.5 — Página pública e indicadores (diagnóstico + implementação)
 
-**Escopo**
-- Consultar/editar perfil público.
-- Prévia local e publicação.
-- Consulta pública por slug.
-- Registro de visitas e cliques no CTA WhatsApp.
-- Indicadores administrativos.
+**Status:** Implementação concluída para D1-D3 no escopo de integração Frontend↔contrato/Backend (sem homologação HTTP/browser real G2.7; sem mutações no Supabase).
 
-**Critérios de aceite**
-- Página pública é acessível sem sessão quando previsto.
-- Operações administrativas continuam protegidas.
-- Métricas limitadas ao escopo aprovado: visitas à página e cliques no CTA WhatsApp.
-- Não introduzir analytics de outras categorias.
+#### Diagnóstico (base 4f79713, branch `audit/gate-2-g2-5-public-diagnosis`, commit diagnóstico `845ce36`)
+
+- Escopo auditado: perfil público admin (consulta/edição/validação/estados/sessão/autorização), prévia local e publicação, consulta pública por slug, registro VISITA/CLIQUE_WHATSAPP, indicadores admin limitados a visitas/cliques/taxa de conversão.
+- Fontes: OpenAPI `docs/api/openapi.yaml`, SPEC `docs/specs/pagina-publica.md`, frontend `PublicEditorPage.tsx`, `PublicPageBySlug.tsx`, `public-page.ts`, `public-page.ts`, `usePublicIndicators.ts`, `AgendaIndicators.tsx`, rotas/layouts; backend controllers/services/DTOs/entidades/repos de `pagina_publica`, `PublicarPerfilPublicoUseCase`, `SecurityConfig`, `LegalAcceptanceFilter`; testes frontend/backend do domínio.
+- Matriz: fluxos principais compatíveis; lacunas comprovadas D1-D4 registradas abaixo.
+
+| ID | Severidade | Resumo | Resultado |
+|---|---|---|---|
+| D1 | Média | Backend rejeitava valor em snapshot quando `mostrarValores=false`, contrariando D-015/SPEC/OpenAPI | **Corrigido** |
+| D2 | Baixa | Editor informava/validava apenas slug reservado `perfil`; faltava `indicadores` | **Corrigido** |
+| D3 | Baixa | Faltava teste de regressão para falha de POST `/eventos` sem bloquear página pública/CTA | **Coberto por teste** |
+| D4 | Informativa | Deduplicação de visita é por carregamento no cliente; backend não deduplica; recarga gera novo evento conforme SPEC | **Mantido (sem alteração de semântica)** |
+
+#### Implementação
+
+**D1 — Correção de persistência/ocultação de preços (Backend, correção obrigatória)**
+- Causa raiz: `PerfilPublicoService.validarCampos` rejeitava `modalidades[i].valor != null` quando `mostrarValores=false`; `aplicarModalidades` ignorava o valor do snapshot e preservava valor antigo quando exibição desativada (semântica antiga incompatível com SPEC).
+- Correção: removida a rejeição de valor quando `mostrarValores=false`; `aplicarModalidades` passou a persistir o valor enviado no snapshot para modalidades novas e existentes, sempre calculando `valorAtualizadoEm` por alteração efetiva (`calcularValorAtualizadoEm`), independentemente de `mostrarValores`. A ocultação pública permanece exclusivamente em `ModalidadePublicadaResponse.publica(..., perfil.isMostrarValores())`/consulta pública.
+- Semântica preservada: snapshot completo continua autoritativo; enviar `valor=null` remove o preço quando permitido pelo fluxo administrativo (não há preservação automática genérica por null). Admin GET/publicação continuam retornando preços persistidos independentemente de `mostrarValores`.
+- Frontend não foi alterado para enviar `valor=null` ao desativar `mostrarValores`.
+
+**D2 — Validação local de slugs reservados (Frontend)**
+- `PublicEditorPage.tsx`: validação local adicionada para `perfil` e `indicadores`, com semântica alinhada ao backend: `trim()` nas extremidades e comparação case-sensitive exata (`Set(['perfil','indicadores'])`).
+- Mensagem de ajuda atualizada para informar os dois slugs reservados.
+- Backend permanece autoridade final.
+
+**D3 — Cobertura de regressão de analytics (Frontend)**
+- Adicionado teste em `frontend/tests/public-page.test.tsx` comprovando que falha no `POST /publico/{slug}/eventos` (500) não impede renderização da página pública, mantém CTA do WhatsApp disponível e não converte em falha geral de carregamento.
+- Implementação existente já capturava falha (`catch(() => {})`); não houve mudança de comportamento.
+
+#### Arquivos/áreas afetados
+
+- `backend/src/main/java/br/com/compasso/pagina_publica/service/PerfilPublicoService.java` — D1 validação/aplicação de modalidades.
+- `backend/src/test/java/br/com/compasso/pagina_publica/PerfilPublicoPublicacaoApiTest.java` — atualização de testes para semântica correta + ciclo completo D1.
+- `frontend/src/pages/public-page/PublicEditorPage.tsx` — D2 validação/help text de slugs reservados.
+- `frontend/tests/public-page.test.tsx` — D2 validação de slugs e D3 falha de analytics.
+- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` — registro G2.5.
+
+#### Testes executados e resultados
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/public-page.test.tsx tests/AgendaPage.c5.test.tsx` | 2 files passed, 11 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK (`tsc -b --pretty`) | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes (`ProfilePage.tsx`, `LessonCreatePanel.tsx` react-hooks/exhaustive-deps) | 0 |
+| `frontend`: `npm run build` | build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 32 files passed, 295 tests passed | 0 |
+| `backend`: `.\mvnw.cmd -q -DskipTests test-compile` | compilação backend + testes compilados OK | 0 |
+| `backend`: `.\mvnw.cmd -Dtest="br.com.compasso.pagina_publica.*ApiTest" test` | **Falha ambiental**: Docker/Testcontainers indisponível (`Could not find a valid Docker environment`) — 4 errors, 0 failures | 1 |
+
+#### Limitações ambientais / testes não executados
+
+- Testes de integração backend `pagina_publica` (PublicPageApiTest, PerfilPublicoApiTest, PerfilPublicoPublicacaoApiTest, AnalyticsApiTest) não executados com sucesso por ausência de Docker/Testcontainers no ambiente. Não foram simulados como aprovados.
+- Não houve homologação HTTP/browser real Vite↔Backend↔Supabase (G2.7).
+- Não houve mutações no Supabase, migrations, deploy, PR ou merge.
+
+#### Pendências remanescentes para G2.7
+
+- Executar suíte backend Testcontainers do módulo `pagina_publica` em ambiente com Docker disponível e validar ciclo D1 ponta a ponta no backend real.
+- Homologação integrada real: publicação/consulta pública/eventos/indicadores com Vite↔Backend↔Supabase, CSRF/cookies/CORS, sessão/aceite legal.
+- Validar em navegador real que falha de POST `/eventos` não degrada UX pública e que semântica de contagem (reload/duplo clique) segue SPEC.
+- D4 permanece observação operacional: dedupe de visita por carregamento no cliente; sem dedupe server-side (conforme semântica atual).
+- Acessibilidade/responsividade visual e regressão E2E completa.
+
+**Confirmação:** nenhuma mutação real foi realizada no Supabase; nenhuma migration/alteração de banco/configuração de infra/deploy foi executada. OpenAPI/SPEC não foram alterados para acomodar bug; correção seguiu contrato existente.
+
+
 
 ### Gate 2.6 — Privacidade e operações sensíveis
 

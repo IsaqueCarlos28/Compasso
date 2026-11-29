@@ -109,10 +109,13 @@ function parseOptionalInt(value: string): number | null | 'invalid' {
   return parsed
 }
 
+const RESERVED_PUBLIC_SLUGS = new Set(['perfil', 'indicadores'])
+
 function validate(state: EditorState) {
   const errors: Record<string, string> = {}
-  if (!state.slug.trim()) errors.slug = 'Informe o slug.'
-  if (state.slug.trim() === 'perfil') errors.slug = 'O slug "perfil" é reservado.'
+  const slug = state.slug.trim()
+  if (!slug) errors.slug = 'Informe o slug.'
+  else if (RESERVED_PUBLIC_SLUGS.has(slug)) errors.slug = `O slug "${slug}" é reservado.`
   if (state.whatsappNumero.trim() && !/^\d+$/.test(state.whatsappNumero.trim())) {
     errors.whatsappNumero = 'Use apenas dígitos no número do WhatsApp.'
   }
@@ -259,7 +262,7 @@ export function PublicEditorPage() {
       <Card title="Página pública" description="Edite, pré-visualize e publique sua página. A prévia é local e não altera o conteúdo publicado até você confirmar a publicação.">
         <form className="space-y-6" onSubmit={handlePublish} noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Slug público" value={editor.slug} onChange={(e) => updateField('slug', e.target.value)} error={fieldErrors.slug} required maxLength={120} helpText="Usado em /p/:slug. O valor 'perfil' é reservado." />
+            <Input label="Slug público" value={editor.slug} onChange={(e) => updateField('slug', e.target.value)} error={fieldErrors.slug} required maxLength={120} helpText="Usado em /p/:slug. Os valores 'perfil' e 'indicadores' são reservados." />
             <Input label="Título" value={editor.titulo} onChange={(e) => updateField('titulo', e.target.value)} maxLength={150} />
           </div>
           <label className="block">
