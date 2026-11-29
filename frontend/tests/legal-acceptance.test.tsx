@@ -121,4 +121,66 @@ describe('G2.1 legal acceptance', () => {
 
     expect(await screen.findByText(/não está vigente/i)).toBeInTheDocument()
   })
+  it('permite jornada de recusa do aceite até a página de conta com encerramento disponível', async () => {
+    const user = userEvent.setup()
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) {
+        return new Response(JSON.stringify(PENDING_USER), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.includes('/account/encerramento')) {
+        return new Response(null, { status: 204 })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/perfil')
+    expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
+
+    // Click "Não aceito: ver opções da conta"
+    await user.click(screen.getByRole('link', { name: /não aceito/i }))
+
+    // Should navigate to /app/conta
+    expect(await screen.findByRole('heading', { name: /encerramento de conta/i })).toBeInTheDocument()
+
+    // Closure flow should be available with password and confirmation
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    const button = screen.getByRole('button', { name: /encerrar conta/i })
+    expect(button).not.toBeDisabled()
+
+    // Cancel: uncheck confirmation
+    await user.click(screen.getByRole('checkbox'))
+    expect(button).toBeDisabled()
+  })
+
+  it('não executa POST de encerramento ao cancelar na jornada de recusa', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      void init
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.endsWith('/auth/me')) {
+        return Promise.resolve(new Response(JSON.stringify(PENDING_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }
+      return Promise.resolve(new Response(null, { status: 404 }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderAt('/app/perfil')
+    expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: /não aceito/i }))
+    expect(await screen.findByRole('heading', { name: /encerramento de conta/i })).toBeInTheDocument()
+
+    // Type password but don't confirm
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    // Button should be disabled (no confirmation)
+    expect(screen.getByRole('button', { name: /encerrar conta/i })).toBeDisabled()
+
+    // No POST to encerramento should have been made
+    expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes('/account/encerramento') && ((init as RequestInit | undefined)?.method === 'POST'))).toBe(false)
+  })
+
 })

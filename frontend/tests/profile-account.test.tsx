@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -286,6 +286,98 @@ describe('Profile and account pages', () => {
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
     expect(await screen.findByText(/resultado não confirmado/i)).toBeInTheDocument()
+  })
+
+  it('encerra conta com 204, limpa sessão e redireciona', async () => {
+    const user = userEvent.setup()
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/encerramento') && init?.method === 'POST') {
+        return new Response(null, { status: 204 })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+    // Redirect to / (root redirects to /login) after successful closure
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /encerramento de conta/i })).not.toBeInTheDocument()
+    })
+  })
+
+  it('trata HTTP 5xx como resultado inconclusivo sem limpar sessão', async () => {
+    const user = userEvent.setup()
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/encerramento') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ title: 'Internal Server Error', status: 500 }), { status: 500, headers: { 'Content-Type': 'application/problem+json' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+    expect(await screen.findByText(/resultado não confirmado/i)).toBeInTheDocument()
+    // Form should be hidden (inconclusive state)
+    expect(screen.queryByRole('button', { name: /encerrar conta/i })).not.toBeInTheDocument()
+  })
+
+  it('bloqueia submissão após 429 com Retry-After', async () => {
+    const user = userEvent.setup()
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/encerramento') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '60' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+    expect(await screen.findByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
+    // Button should show blocked state
+    expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+
+    // Verify button remains disabled (block not released immediately)
+    expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+  })
+
+  it('429 sem Retry-After não gera bloqueio arbitrário', async () => {
+    const user = userEvent.setup()
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/encerramento') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+    expect(await screen.findByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
+    // Button should still be enabled (no arbitrary block, no Retry-After)
+    expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
   })
 
 })

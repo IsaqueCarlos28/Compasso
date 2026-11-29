@@ -390,6 +390,44 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 
 
 
+### Follow-up G2.6 — segurança do encerramento e cobertura de regressão
+
+**Commit:** (será registrado após commit)
+
+#### Classificação de resultados HTTP no encerramento
+
+- `isNetworkError` (ampla, `!('status' in error)`) substituída por `isCommunicationFailure` que verifica `error instanceof TypeError` (erros realmente produzidos pelo cliente HTTP em falhas de comunicação).
+- HTTP 5xx classificado como resultado potencialmente inconclusivo (não presumir rollback; não afirmar falha definitiva nem sucesso).
+- HTTP 429 com `Retry-After`: bloqueia novas submissões durante o período informado via `setTimeout`; libera após o período; sem bloqueio arbitrário quando `Retry-After` ausente/inválido.
+- Falhas de programação (erros sem `status` que não são `TypeError`) não são tratadas como falhas de rede.
+
+#### Bloqueio temporário após 429
+
+- `AccountPage`: estado `encerramentoBloqueado` + `bloqueioTimerRef` com limpeza no unmount; botão desabilitado e texto "Aguarde para tentar novamente" durante bloqueio.
+- `AlunoLifecycleSection`: estado `sensivelBloqueado` + `sensivelTimerRef` com limpeza no unmount; botões de inativação/exportação/anonimização desabilitados durante bloqueio; compartilhado entre as três operações sensíveis.
+
+#### Testes adicionados
+
+- `profile-account.test.tsx`: sucesso 204 (clearSession + redirect), 5xx inconclusivo, 429 com bloqueio, 429 sem Retry-After, falha de comunicação inconclusiva, cancelamento. Total: 15 testes passando.
+- `legal-acceptance.test.tsx`: jornada de recusa com aceite pendente (2 testes novos). Total: 5 testes passando.
+- Suíte completa: 32 arquivos, 307 testes aprovados.
+
+#### Build e suíte completa
+
+- `npm run build`: exit 0 (warning preexistente de chunk > 500 kB).
+- `npm run test:run`: 32 arquivos, 307 testes aprovados, exit code 0 (wrapper PowerShell exit 0; stderr jsdom `Not implemented: navigation to another Document` não afeta testes).
+- `npm run typecheck`: exit 0.
+- `npm run lint`: 0 errors, 2 warnings preexistentes.
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**

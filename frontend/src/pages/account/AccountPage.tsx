@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, Input, Notice } from '../../components/ui'
 import { closeAccount, exportAccount } from '../../services/api/account'
@@ -16,8 +16,8 @@ function getExportError(error: unknown) {
   return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível exportar os dados.'
 }
 
-function isNetworkError(error: unknown): boolean {
-  return !(error && typeof error === 'object' && 'status' in error)
+function isCommunicationFailure(error: unknown): boolean {
+  return error instanceof TypeError
 }
 
 function getCloseAccountError(error: unknown): string {
@@ -45,6 +45,17 @@ export function AccountPage() {
   const [encerramentoError, setEncerramentoError] = useState<string | null>(null)
   const [encerramentoInconclusivo, setEncerramentoInconclusivo] = useState(false)
   const [encerramentoSucesso, setEncerramentoSucesso] = useState(false)
+  const [encerramentoBloqueado, setEncerramentoBloqueado] = useState(false)
+  const bloqueioTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (bloqueioTimerRef.current) {
+        clearTimeout(bloqueioTimerRef.current)
+        bloqueioTimerRef.current = null
+      }
+    }
+  }, [])
 
   async function handleExport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -74,6 +85,10 @@ export function AccountPage() {
     setEncerramentoInconclusivo(false)
     setEncerramentoSucesso(false)
 
+    if (encerramentoBloqueado) {
+      return
+    }
+
     if (!encerrarSenha) {
       setEncerramentoError('Informe sua senha para confirmar o encerramento.')
       return
@@ -90,7 +105,24 @@ export function AccountPage() {
       clearSession()
       navigate('/', { replace: true })
     } catch (err) {
-      if (isNetworkError(err)) {
+      const apiError = err as ApiError
+      const status = apiError?.status
+
+      if (status === 429) {
+        setEncerramentoError(getCloseAccountError(err))
+        const seconds = apiError?.retryAfterSeconds
+        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
+          setEncerramentoBloqueado(true)
+          if (bloqueioTimerRef.current) clearTimeout(bloqueioTimerRef.current)
+          bloqueioTimerRef.current = setTimeout(() => {
+            setEncerramentoBloqueado(false)
+            bloqueioTimerRef.current = null
+          }, seconds * 1000)
+        }
+      } else if (isCommunicationFailure(err)) {
+        setEncerramentoInconclusivo(true)
+      } else if (typeof status === 'number' && status >= 500) {
+        // HTTP 5xx: resultado potencialmente inconclusivo — não presumir rollback.
         setEncerramentoInconclusivo(true)
       } else {
         setEncerramentoError(getCloseAccountError(err))
@@ -143,8 +175,9 @@ export function AccountPage() {
           {encerramentoInconclusivo ? (
             <Notice variant="warning" title="Resultado não confirmado">
               Não foi possível confirmar se o encerramento foi concluído. A operação pode ter sido
-              processada mesmo sem resposta. Não repita automaticamente. Verifique se consegue acessar
-              sua conta em outra aba; se não conseguir, o encerramento provavelmente foi concluído.
+              processada mesmo sem resposta. Não repita imediatamente a operação. Verifique se consegue
+              acessar sua conta em outra aba ou tente novamente mais tarde; se não conseguir acessar,
+              o encerramento provavelmente foi concluído.
             </Notice>
           ) : null}
 
@@ -178,9 +211,9 @@ export function AccountPage() {
                   type="submit"
                   variant="danger"
                   loading={encerrando}
-                  disabled={encerrando || !encerrarSenha || !encerrarConfirmar}
+                  disabled={encerrando || encerramentoBloqueado || !encerrarSenha || !encerrarConfirmar}
                 >
-                  Encerrar conta
+                  {encerramentoBloqueado ? 'Aguarde para tentar novamente' : 'Encerrar conta'}
                 </Button>
               </div>
             </form>

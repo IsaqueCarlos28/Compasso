@@ -21,6 +21,8 @@ interface Props {
 
 export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   const [busyAction, setBusyAction] = useState<string | null>(null)
+  const [sensivelBloqueado, setSensivelBloqueado] = useState(false)
+  const sensivelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -49,6 +51,10 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      if (sensivelTimerRef.current) {
+        clearTimeout(sensivelTimerRef.current)
+        sensivelTimerRef.current = null
+      }
     }
   }, [])
 
@@ -76,6 +82,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   async function handlePreviewInativacao() {
+    if (sensivelBloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     setShowExport(false)
@@ -99,6 +106,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   async function handleInativar() {
+    if (sensivelBloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     setBusyAction('inativar')
@@ -111,9 +119,18 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       onRefresh()
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      const apiError = err as { status?: number }
+      const apiError = err as { status?: number; retryAfterSeconds?: number | null }
       if (apiError?.status === 429) {
         setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
+        const seconds = apiError?.retryAfterSeconds
+        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
+          setSensivelBloqueado(true)
+          if (sensivelTimerRef.current) clearTimeout(sensivelTimerRef.current)
+          sensivelTimerRef.current = setTimeout(() => {
+            setSensivelBloqueado(false)
+            sensivelTimerRef.current = null
+          }, seconds * 1000)
+        }
       } else {
         setActionError(getApiErrorMessage(err, 'Não foi possível inativar o aluno.'))
       }
@@ -141,6 +158,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
 
   async function handleExport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (sensivelBloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     if (!exportSenha) {
@@ -157,9 +175,18 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       setShowExport(false)
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      const apiError = err as { status?: number }
+      const apiError = err as { status?: number; retryAfterSeconds?: number | null }
       if (apiError?.status === 429) {
         setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
+        const seconds = apiError?.retryAfterSeconds
+        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
+          setSensivelBloqueado(true)
+          if (sensivelTimerRef.current) clearTimeout(sensivelTimerRef.current)
+          sensivelTimerRef.current = setTimeout(() => {
+            setSensivelBloqueado(false)
+            sensivelTimerRef.current = null
+          }, seconds * 1000)
+        }
       } else {
         setActionError(getApiErrorMessage(err, 'Não foi possível exportar os dados do aluno.'))
       }
@@ -169,6 +196,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   async function handlePreviewAnonimizacao() {
+    if (sensivelBloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     setShowInativacao(false)
@@ -193,6 +221,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
 
   async function handleAnonimizar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (sensivelBloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     if (!anonSenha) {
@@ -215,9 +244,18 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       onRefresh()
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      const apiError = err as { status?: number }
+      const apiError = err as { status?: number; retryAfterSeconds?: number | null }
       if (apiError?.status === 429) {
         setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
+        const seconds = apiError?.retryAfterSeconds
+        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
+          setSensivelBloqueado(true)
+          if (sensivelTimerRef.current) clearTimeout(sensivelTimerRef.current)
+          sensivelTimerRef.current = setTimeout(() => {
+            setSensivelBloqueado(false)
+            sensivelTimerRef.current = null
+          }, seconds * 1000)
+        }
       } else {
         setActionError(getApiErrorMessage(err, 'Não foi possível anonimizar o aluno.'))
       }
@@ -240,12 +278,12 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
 
         <div className="flex flex-wrap gap-2">
           {aluno.ativo && !anon ? (
-            <Button variant="secondary" onClick={() => void handlePreviewInativacao()} loading={busyAction === 'preview-inativacao'} disabled={busyAction !== null}>
+            <Button variant="secondary" onClick={() => void handlePreviewInativacao()} loading={busyAction === 'preview-inativacao'} disabled={busyAction !== null || sensivelBloqueado}>
               Inativar aluno
             </Button>
           ) : null}
           {!aluno.ativo && !anon ? (
-            <Button variant="secondary" onClick={() => void handleReativar()} loading={busyAction === 'reativar'} disabled={busyAction !== null}>
+            <Button variant="secondary" onClick={() => void handleReativar()} loading={busyAction === 'reativar'} disabled={busyAction !== null || sensivelBloqueado}>
               Reativar aluno
             </Button>
           ) : null}
