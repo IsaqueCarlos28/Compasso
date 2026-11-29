@@ -40,6 +40,7 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('Profile and account pages', () => {
@@ -462,13 +463,15 @@ describe('Profile and account pages', () => {
     // Verify clearTimeout was called with the specific cooldown timer ID
     expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)
 
-    // Advance timers after unmount - should not throw
-    vi.advanceTimersByTime(5000)
-    // No crash = success
-
-    setTimeoutSpy.mockRestore()
-    clearTimeoutSpy.mockRestore()
-    vi.useRealTimers()
+    try {
+      // Advance timers after unmount - should not throw
+      vi.advanceTimersByTime(5000)
+      // No crash = success
+    } finally {
+      setTimeoutSpy.mockRestore()
+      clearTimeoutSpy.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('429 sem Retry-After não gera bloqueio arbitrário', async () => {
@@ -491,6 +494,119 @@ describe('Profile and account pages', () => {
     expect(await screen.findByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
     // Button should still be enabled (no arbitrary block, no Retry-After)
     expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
+  })
+
+  it('bloqueia exportação após 429 com Retry-After e libera após o período', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    let callCount = 0
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      if (url.includes('/account/exportacao') && init?.method === 'POST') {
+        callCount++
+        if (callCount === 1) {
+          return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '2' } }))
+        }
+        return Promise.resolve(new Response('tipoRegistro,id\nPROFESSOR_CONTA,1', { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="compasso-exportacao-conta-20261123.csv"' } }))
+      }
+      return Promise.resolve(new Response(null, { status: 404 }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /exportação de dados da conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+
+    expect(await screen.findByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+
+    // Attempt during cooldown
+    const disabledButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
+    fireEvent.click(disabledButton)
+    const callsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
+    expect(callsBefore).toHaveLength(1)
+
+    // Before period ends
+    vi.advanceTimersByTime(1000)
+    expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+
+    // Release
+    vi.advanceTimersByTime(1000)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+    })
+
+    // New submission produces second call
+    await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+    await waitFor(() => {
+      const callsAfter = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
+      expect(callsAfter).toHaveLength(2)
+    })
+
+    vi.useRealTimers()
+  })
+
+  it('exportação 429 sem Retry-After não gera bloqueio arbitrário', async () => {
+    const user = userEvent.setup()
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/exportacao') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /exportação de dados da conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+
+    expect(await screen.findByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
+    // Button should still be enabled (no arbitrary block)
+    expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+  })
+
+  it('limpa timer de exportação no unmount durante cooldown', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const realSetTimeout = globalThis.setTimeout
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args: Parameters<typeof setTimeout>) => {
+      return realSetTimeout(...args) as ReturnType<typeof setTimeout>
+    })
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      if (url.includes('/account/exportacao') && init?.method === 'POST') {
+        return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '3' } }))
+      }
+      return Promise.resolve(new Response(null, { status: 404 }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { unmount } = renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /exportação de dados da conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+    })
+
+    unmount()
+    expect(clearTimeoutSpy).toHaveBeenCalled()
+
+    vi.advanceTimersByTime(3000)
+    clearTimeoutSpy.mockRestore()
+    setTimeoutSpy.mockRestore()
+    vi.useRealTimers()
   })
 
 })

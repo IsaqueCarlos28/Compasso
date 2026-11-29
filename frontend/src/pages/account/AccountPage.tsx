@@ -38,6 +38,8 @@ export function AccountPage() {
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
   const [exportSuccess, setExportSuccess] = useState(false)
+  const [exportacaoBloqueada, setExportacaoBloqueada] = useState(false)
+  const exportacaoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [encerrarSenha, setEncerrarSenha] = useState('')
   const [encerrarConfirmar, setEncerrarConfirmar] = useState(false)
@@ -46,13 +48,17 @@ export function AccountPage() {
   const [encerramentoInconclusivo, setEncerramentoInconclusivo] = useState(false)
   const [encerramentoSucesso, setEncerramentoSucesso] = useState(false)
   const [encerramentoBloqueado, setEncerramentoBloqueado] = useState(false)
-  const bloqueioTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const encerramentoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     return () => {
-      if (bloqueioTimerRef.current) {
-        clearTimeout(bloqueioTimerRef.current)
-        bloqueioTimerRef.current = null
+      if (exportacaoTimerRef.current) {
+        clearTimeout(exportacaoTimerRef.current)
+        exportacaoTimerRef.current = null
+      }
+      if (encerramentoTimerRef.current) {
+        clearTimeout(encerramentoTimerRef.current)
+        encerramentoTimerRef.current = null
       }
     }
   }, [])
@@ -61,6 +67,11 @@ export function AccountPage() {
     event.preventDefault()
     setExportError(null)
     setExportSuccess(false)
+
+    if (exportacaoBloqueada) {
+      return
+    }
+
     if (!senha) {
       setExportError('Informe sua senha para confirmar a exportação.')
       return
@@ -74,6 +85,18 @@ export function AccountPage() {
       setSenha('')
     } catch (err) {
       setExportError(getExportError(err))
+      const apiError = err as ApiError
+      if (apiError?.status === 429) {
+        const seconds = apiError?.retryAfterSeconds
+        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
+          setExportacaoBloqueada(true)
+          if (exportacaoTimerRef.current) clearTimeout(exportacaoTimerRef.current)
+          exportacaoTimerRef.current = setTimeout(() => {
+            setExportacaoBloqueada(false)
+            exportacaoTimerRef.current = null
+          }, seconds * 1000)
+        }
+      }
     } finally {
       setExporting(false)
     }
@@ -113,16 +136,15 @@ export function AccountPage() {
         const seconds = apiError?.retryAfterSeconds
         if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
           setEncerramentoBloqueado(true)
-          if (bloqueioTimerRef.current) clearTimeout(bloqueioTimerRef.current)
-          bloqueioTimerRef.current = setTimeout(() => {
+          if (encerramentoTimerRef.current) clearTimeout(encerramentoTimerRef.current)
+          encerramentoTimerRef.current = setTimeout(() => {
             setEncerramentoBloqueado(false)
-            bloqueioTimerRef.current = null
+            encerramentoTimerRef.current = null
           }, seconds * 1000)
         }
       } else if (isCommunicationFailure(err)) {
         setEncerramentoInconclusivo(true)
       } else if (typeof status === 'number' && status >= 500) {
-        // HTTP 5xx: resultado potencialmente inconclusivo — não presumir rollback.
         setEncerramentoInconclusivo(true)
       } else {
         setEncerramentoError(getCloseAccountError(err))
@@ -154,7 +176,13 @@ export function AccountPage() {
           />
           {exportError ? <Notice variant="error" title="Não foi possível exportar">{exportError}</Notice> : null}
           {exportSuccess ? <Notice variant="success">Exportação concluída. Verifique o arquivo baixado.</Notice> : null}
-          <Button type="submit" loading={exporting}>Exportar dados</Button>
+          <Button
+            type="submit"
+            loading={exporting}
+            disabled={exporting || exportacaoBloqueada || !senha}
+          >
+            {exportacaoBloqueada ? 'Aguarde para tentar novamente' : 'Exportar dados'}
+          </Button>
         </form>
       </Card>
 

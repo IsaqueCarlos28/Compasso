@@ -592,6 +592,34 @@ O teste `limpa timer no unmount durante cooldown` agora identifica o timer de co
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
 
+### Follow-up final G2.6 — precisão do cleanup dos timers (tentativa durante cooldown)
+
+#### Cenários comprovados
+
+- Tentativa durante cooldown: `fireEvent.click` no botão desabilitado não produz segunda chamada ao endpoint; antes do término do período o botão permanece bloqueado; após avançar fake timers pelo período, bloqueio termina e nova submissão produz segunda chamada.
+- Cleanup do timer: spy em `setTimeout` identifica o timer de cooldown pelo delay (Retry-After: 5 → 5000ms); após unmount, `clearTimeout` é chamado com o identificador exato (`toHaveBeenCalledWith(cooldownTimerId)`); avanço de timers pós-unmount não causa crash.
+- Restauração garantida: `vi.useRealTimers()` e spies restaurados via `try/finally` no teste de unmount; `afterEach` restaura timers globalmente.
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 16 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**
