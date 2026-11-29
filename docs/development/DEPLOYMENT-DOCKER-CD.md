@@ -218,18 +218,15 @@ A topologia candidata é Frontend na Vercel, Backend no Render e PostgreSQL em p
 - Manter instância única enquanto sessões e limitadores permanecerem em memória.
 - Configurar health/readiness, graceful shutdown e logs sem dados pessoais, tokens ou segredos.
 
-### Frontend / Vercel e proxy same-origin
+### Frontend / Vercel e proxy same-origin (topologia escolhida: proxy)
 
-- Root Directory: `frontend`; build: `npm run build`; output: `dist`; Node conforme `frontend/.nvmrc`.
-- Manter `VITE_API_BASE_URL=/api/v1`; a variável é pública e não pode conter segredos.
-- Configurar rewrite/proxy de `/api/:path*` para o Backend, preservando método, path, query, body, status, headers relevantes, cookies, `Set-Cookie` e `X-XSRF-TOKEN`.
-- Preservar headers encaminhados e validar `Origin`, `Host`, `X-Forwarded-*`, `request.isSecure()` e downloads com `Content-Disposition`.
-- Preferir same-origin. Chamada direta do navegador entre domínios Vercel/Render exige revisão própria de CORS com credenciais, `SameSite` e cookies cross-site; não tratar como equivalente.
-- Não cachear respostas autenticadas/API.
-- Aplicar `Referrer-Policy: strict-origin-when-cross-origin` e uma `Permissions-Policy` restritiva.
-- Iniciar CSP em `Report-Only`, após inventário dos recursos (incluindo script inline de tema e Google Fonts); não aplicar política bloqueante sem teste.
-- HSTS somente após confirmar HTTPS ponta a ponta; iniciar com `max-age=300`, sem `includeSubDomains` e sem `preload`.
-- Não comprar domínio próprio para o MVP; usar inicialmente as origens dos provedores.
+- Arquivo no repositorio: `frontend/vercel.json` com rewrites de exemplo usando placeholder `https://REPLACE_WITH_RENDER_BACKEND_URL`. **Antes do deploy**, substitua esse valor pela URL publica HTTPS do backend no Render (mantendo `/api` e `/api/:path*`).
+- Comportamento do `vercel.json` atual: reescreve `/api` e `/api/:path*` para o destino configurado; inclui fallback SPA para rotas nao-API sem extensao de arquivo (ajustar se necessario). O navegador chama a mesma origem da Vercel com `VITE_API_BASE_URL=/api/v1`.
+- Projeto Vercel: Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, Node 22.x (`frontend/.nvmrc`).
+- Variavel de build `VITE_API_BASE_URL=/api/v1` (recomendado com proxy). `VITE_*` e publico.
+- Cliente envia cookies (`credentials: 'include'`) e `X-XSRF-TOKEN` quando o cookie `XSRF-TOKEN` existir. O proxy deve preservar `Set-Cookie` e headers; validar em ambiente real.
+- Se a Vercel encaminhar `Origin` ao Render, o backend ainda aplica CORS por `CORS_ALLOWED_ORIGINS` (origens canonicas). Inclua a origem da Vercel (ex.: `https://seu-app.vercel.app`). Nao assumir que proxy remove a necessidade de CORS.
+- Evitar cache de respostas autenticadas/API. Headers de seguranca (ex.: `Referrer-Policy`, `Permissions-Policy`) podem ser ajustados na Vercel com cuidado; CSP Report-Only e HSTS so apos validacao HTTPS.
 
 ### Banco hospedado / Supabase
 
