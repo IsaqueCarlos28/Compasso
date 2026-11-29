@@ -432,44 +432,45 @@ describe('Profile and account pages', () => {
 
     const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
 
-    const fetchMock2 = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString()
-      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-      if (url.includes('/account/encerramento') && init?.method === 'POST') {
-        return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' } }))
-      }
-      return Promise.resolve(new Response(null, { status: 404 }))
-    })
-    vi.stubGlobal('fetch', fetchMock2)
-
-    const { unmount } = renderAt('/app/conta')
-    await screen.findByRole('heading', { name: /encerramento de conta/i })
-
-    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
-    await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
-    })
-
-    // Identify the cooldown timer: the setTimeout call with delay = 5000 (Retry-After: 5 * 1000)
-    const cooldownTimer = setTimeoutCalls.find((c) => c.delay === 5000)
-    expect(cooldownTimer).toBeDefined()
-    const cooldownTimerId = cooldownTimer!.id
-
-    unmount()
-
-    // Verify clearTimeout was called with the specific cooldown timer ID
-    expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)
-
     try {
+      const fetchMock2 = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.includes('/account/encerramento') && init?.method === 'POST') {
+          return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' } }))
+        }
+        return Promise.resolve(new Response(null, { status: 404 }))
+      })
+      vi.stubGlobal('fetch', fetchMock2)
+
+      const { unmount } = renderAt('/app/conta')
+      await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+      await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+      await user.click(screen.getByRole('checkbox'))
+      await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+      })
+
+      // Identify the cooldown timer: the setTimeout call with delay = 5000 (Retry-After: 5 * 1000)
+      const cooldownTimer = setTimeoutCalls.find((c) => c.delay === 5000)
+      expect(cooldownTimer).toBeDefined()
+      const cooldownTimerId = cooldownTimer!.id
+
+      unmount()
+
+      // Verify clearTimeout was called with the specific cooldown timer ID
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)
+
       // Advance timers after unmount - should not throw
       vi.advanceTimersByTime(5000)
       // No crash = success
     } finally {
       setTimeoutSpy.mockRestore()
       clearTimeoutSpy.mockRestore()
+      vi.unstubAllGlobals()
       vi.useRealTimers()
     }
   })
@@ -628,4 +629,107 @@ describe('Profile and account pages', () => {
       vi.useRealTimers()
     }
   })
+  it('cenário A: exportação bloqueada não bloqueia encerramento', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    try {
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.includes('/account/exportacao') && init?.method === 'POST') {
+          return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' } }))
+        }
+        if (url.includes('/account/encerramento') && init?.method === 'POST') {
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
+        return Promise.resolve(new Response(null, { status: 404 }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      renderAt('/app/conta')
+      await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+      // Trigger export 429
+      await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaExport')
+      await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+      })
+
+      // Fill password and confirm for encerramento
+      await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+      await user.click(screen.getByRole('checkbox'))
+
+      // Encerramento button should still be enabled (not blocked by export cooldown)
+      expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
+
+      // Execute encerramento
+      await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+      // Verify encerramento POST was called
+      await waitFor(() => {
+        const encerramentoCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
+        expect(encerramentoCalls).toHaveLength(1)
+      })
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it('cenário B: encerramento bloqueado não bloqueia exportação', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    try {
+      const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
+      const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.includes('/account/encerramento') && init?.method === 'POST') {
+          return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' } }))
+        }
+        if (url.includes('/account/exportacao') && init?.method === 'POST') {
+          return Promise.resolve(new Response('tipoRegistro,id\nPROFESSOR_CONTA,1', { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="compasso-exportacao-conta-20261123.csv"' } }))
+        }
+        return Promise.resolve(new Response(null, { status: 404 }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      renderAt('/app/conta')
+      await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+      // Trigger encerramento 429
+      await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+      await user.click(screen.getByRole('checkbox'))
+      await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+      })
+
+      // Fill password for export
+      await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
+
+      // Export button should still be enabled (not blocked by encerramento cooldown)
+      expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+
+      // Execute export
+      await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+
+      await waitFor(() => {
+        const exportCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
+        expect(exportCalls).toHaveLength(1)
+      })
+
+      createObjectURL.mockRestore()
+      revokeObjectURL.mockRestore()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
 })
