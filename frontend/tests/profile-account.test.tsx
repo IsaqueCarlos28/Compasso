@@ -795,7 +795,7 @@ describe('Profile and account pages', () => {
     }
   })
 
-  it('substitui o timer compartilhado quando outro 429 válido chega antes da liberação', async () => {
+  it('preserva o maior prazo quando um 429 válido posterior traz Retry-After menor', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
@@ -843,18 +843,17 @@ describe('Profile and account pages', () => {
       const primeiroTimer = setTimeoutCalls.find((chamada) => chamada.delay === 5000)
       expect(primeiroTimer).toBeDefined()
 
-      // Segundo 429 (requisição já em voo) reinicia o mesmo cooldown com Retry-After 3.
+      // Segundo 429 (requisição já em voo) traz prazo menor: não reduz o bloqueio vigente.
       resolveEncerramento(resposta429('3'))
-      expect(await screen.findByText(/tente novamente em 3 segundos/i)).toBeInTheDocument()
+      expect(await screen.findByText(/tente novamente em 5 segundos/i)).toBeInTheDocument()
       expectCooldownCompartilhado()
-      expect(clearTimeoutSpy).toHaveBeenCalledWith(primeiroTimer!.id)
-      const segundoTimer = setTimeoutCalls.find((chamada) => chamada.delay === 3000)
-      expect(segundoTimer).toBeDefined()
+      expect(clearTimeoutSpy).not.toHaveBeenCalledWith(primeiroTimer!.id)
+      expect(setTimeoutCalls.some((chamada) => chamada.delay === 3000)).toBe(false)
 
-      // A liberação é governada pelo segundo timer, não pelo primeiro.
+      // A liberação continua governada pelo timer de 5 segundos.
       vi.advanceTimersByTime(2000)
       expectCooldownCompartilhado()
-      vi.advanceTimersByTime(1000)
+      vi.advanceTimersByTime(3000)
       await waitFor(() => {
         expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()

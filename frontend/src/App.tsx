@@ -1,5 +1,6 @@
 import { RouterProvider, type RouterProviderProps } from 'react-router-dom'
 import { SessionProvider } from './app/providers/SessionProvider'
+import { SensitiveCooldownProvider } from './app/providers/SensitiveCooldownProvider'
 import { router as appRouter } from './app/router'
 
 interface AppProps {
@@ -9,7 +10,9 @@ interface AppProps {
 function App({ router = appRouter }: AppProps) {
   return (
     <SessionProvider>
-      <RouterProvider router={router} />
+      <SensitiveCooldownProvider>
+        <RouterProvider router={router} />
+      </SensitiveCooldownProvider>
     </SessionProvider>
   )
 }

@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlunoLifecycleSection } from '../src/features/alunos/components/AlunoLifecycleSection'
+import { SensitiveCooldownProvider } from '../src/app/providers/SensitiveCooldownProvider'
 
 const mockApiRequest = vi.fn()
 const mockApiDownload = vi.fn()
@@ -22,13 +23,27 @@ const aluno = {
   ativo: true,
 }
 
-function makeRateLimitError(seconds: number) {
+function makeRateLimitError(seconds: number, code = 'SENSITIVE_REAUTH_LOCKED') {
   return Object.assign(new Error('Too many requests'), {
     status: 429,
-    problem: { title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' },
+    problem: { title: 'Too Many Requests', status: 429, code },
     headers: new Headers({ 'Retry-After': String(seconds) }),
     retryAfterSeconds: seconds,
   })
+}
+
+function renderSection() {
+  return render(
+    <SensitiveCooldownProvider>
+      <AlunoLifecycleSection aluno={aluno} onRefresh={vi.fn()} />
+    </SensitiveCooldownProvider>,
+  )
+}
+
+async function submitExport(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+  await user.type(screen.getByLabelText(/senha atual/i), 'SenhaCorreta1')
+  await user.click(screen.getByRole('button', { name: /exportar csv/i }))
 }
 
 beforeEach(() => {
@@ -42,141 +57,100 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('AlunoLifecycleSection cooldown', () => {
-  it('ativa cooldown após 429 e desabilita controles sensíveis', async () => {
+describe('AlunoLifecycleSection cooldown compartilhado', () => {
+  it('ativa cooldown após 429 sensível na exportação e desabilita controles sensíveis', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const onRefresh = vi.fn()
+    mockApiDownload.mockRejectedValueOnce(makeRateLimitError(2))
 
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === `/alunos/${aluno.id}/inativacao/previa`) {
-        return Promise.resolve({ aulasFuturas: 1, cobrancasPendentesCancelaveis: 0, cobrancasPagasRelacionadas: 0 })
-      }
-      if (path === `/alunos/${aluno.id}/inativacao` && init?.method === 'POST') {
-        return Promise.reject(makeRateLimitError(2))
-      }
-      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
-    })
-
-    render(<AlunoLifecycleSection aluno={aluno} onRefresh={onRefresh} />)
-
-    // Preview inativação
-    await user.click(screen.getByRole('button', { name: /inativar aluno/i }))
-    expect(await screen.findByText(/prévia de inativação/i)).toBeInTheDocument()
-
-    // Confirm inativação -> 429
-    await user.click(screen.getByRole('button', { name: /confirmar inativação/i }))
+    renderSection()
+    await submitExport(user)
 
     await waitFor(() => {
       expect(screen.getByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
     })
-
-    // Controls should be disabled during cooldown
     expect(screen.getByRole('button', { name: /inativar aluno/i })).toBeDisabled()
     expect(screen.getByRole('button', { name: /exportar dados/i })).toBeDisabled()
     expect(screen.getByRole('button', { name: /anonimizar aluno/i })).toBeDisabled()
-
-    // Verify no second call was made
-    const inativarCalls = mockApiRequest.mock.calls.filter(
-      ([p, i]) => p === `/alunos/${aluno.id}/inativacao` && (i as RequestInit | undefined)?.method === 'POST',
-    )
-    expect(inativarCalls).toHaveLength(1)
+    expect(mockApiDownload).toHaveBeenCalledTimes(1)
   })
 
   it('libera controles após o período de Retry-After', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const onRefresh = vi.fn()
+    mockApiDownload.mockRejectedValueOnce(makeRateLimitError(2))
 
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === `/alunos/${aluno.id}/inativacao/previa`) {
-        return Promise.resolve({ aulasFuturas: 1, cobrancasPendentesCancelaveis: 0, cobrancasPagasRelacionadas: 0 })
-      }
-      if (path === `/alunos/${aluno.id}/inativacao` && init?.method === 'POST') {
-        return Promise.reject(makeRateLimitError(2))
-      }
-      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
-    })
-
-    render(<AlunoLifecycleSection aluno={aluno} onRefresh={onRefresh} />)
-
-    await user.click(screen.getByRole('button', { name: /inativar aluno/i }))
-    expect(await screen.findByText(/prévia de inativação/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /confirmar inativação/i }))
-
+    renderSection()
+    await submitExport(user)
     await waitFor(() => {
       expect(screen.getByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
     })
 
-    // Still blocked before full period
     vi.advanceTimersByTime(1000)
     expect(screen.getByRole('button', { name: /inativar aluno/i })).toBeDisabled()
-
-    // Advance remaining time
     vi.advanceTimersByTime(1000)
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /inativar aluno/i })).not.toBeDisabled()
     })
   })
 
-  it('limpa timer no unmount sem atualizações indevidas', async () => {
+  it('limpa o timer do provider no unmount sem atualizações indevidas', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const onRefresh = vi.fn()
-
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === `/alunos/${aluno.id}/inativacao/previa`) {
-        return Promise.resolve({ aulasFuturas: 1, cobrancasPendentesCancelaveis: 0, cobrancasPagasRelacionadas: 0 })
-      }
-      if (path === `/alunos/${aluno.id}/inativacao` && init?.method === 'POST') {
-        return Promise.reject(makeRateLimitError(5))
-      }
-      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
+    const realSetTimeout = globalThis.setTimeout
+    const timeouts: Array<{ delay: number; id: ReturnType<typeof setTimeout> }> = []
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args: Parameters<typeof setTimeout>) => {
+      const id = realSetTimeout(...args)
+      timeouts.push({ delay: typeof args[1] === 'number' ? args[1] : 0, id })
+      return id
     })
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
 
-    const { unmount } = render(<AlunoLifecycleSection aluno={aluno} onRefresh={onRefresh} />)
+    try {
+      mockApiDownload.mockRejectedValueOnce(makeRateLimitError(5))
+      const { unmount } = renderSection()
+      await submitExport(user)
+      await waitFor(() => {
+        expect(screen.getByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
+      })
 
-    await user.click(screen.getByRole('button', { name: /inativar aluno/i }))
-    expect(await screen.findByText(/prévia de inativação/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /confirmar inativação/i }))
-
-    await waitFor(() => {
-      expect(screen.getByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
-    })
-
-    unmount()
-    // Advance timers after unmount - should not throw
-    vi.advanceTimersByTime(5000)
-    // No crash = success
+      const cooldownTimer = timeouts.find((chamada) => chamada.delay === 5000)
+      expect(cooldownTimer).toBeDefined()
+      unmount()
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimer!.id)
+      vi.advanceTimersByTime(5000)
+    } finally {
+      setTimeoutSpy.mockRestore()
+      clearTimeoutSpy.mockRestore()
+    }
   })
 
   it('429 sem Retry-After não gera bloqueio arbitrário', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const onRefresh = vi.fn()
+    mockApiDownload.mockRejectedValueOnce(Object.assign(new Error('Too many'), {
+      status: 429,
+      problem: { title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' },
+      headers: new Headers(),
+      retryAfterSeconds: null,
+    }))
 
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === `/alunos/${aluno.id}/inativacao/previa`) {
-        return Promise.resolve({ aulasFuturas: 1, cobrancasPendentesCancelaveis: 0, cobrancasPagasRelacionadas: 0 })
-      }
-      if (path === `/alunos/${aluno.id}/inativacao` && init?.method === 'POST') {
-        return Promise.reject(Object.assign(new Error('Too many'), {
-          status: 429,
-          problem: { title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' },
-          headers: new Headers(),
-          retryAfterSeconds: null,
-        }))
-      }
-      return Promise.reject(new Error(`unexpected ${String(init?.method ?? 'GET')} ${path}`))
-    })
-
-    render(<AlunoLifecycleSection aluno={aluno} onRefresh={onRefresh} />)
-
-    await user.click(screen.getByRole('button', { name: /inativar aluno/i }))
-    expect(await screen.findByText(/prévia de inativação/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /confirmar inativação/i }))
+    renderSection()
+    await submitExport(user)
 
     await waitFor(() => {
       expect(screen.getByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
     })
-
-    // Controls should NOT be blocked (no Retry-After)
     expect(screen.getByRole('button', { name: /inativar aluno/i })).not.toBeDisabled()
+  })
+
+  it('429 com código diferente não ativa o cooldown sensível', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mockApiDownload.mockRejectedValueOnce(makeRateLimitError(10, 'ALUNO_LIMIT_EXCEEDED'))
+
+    renderSection()
+    await submitExport(user)
+
+    await waitFor(() => {
+      expect(screen.getByText(/tente novamente em 10 segundos/i)).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: /inativar aluno/i })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: /anonimizar aluno/i })).not.toBeDisabled()
   })
 })

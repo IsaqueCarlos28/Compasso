@@ -1,18 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, Input, Notice } from '../../components/ui'
 import { closeAccount, exportAccount } from '../../services/api/account'
 import type { ApiError } from '../../types/api'
-import { getRateLimitMessage } from '../../services/api/errors'
+import {
+  getRateLimitMessage,
+  getValidRetryAfterSeconds,
+  isSensitiveReauthLockout,
+} from '../../services/api/errors'
 import { triggerDownload } from '../../utils/download'
 import { useSession } from '../../app/providers/sessionContext'
-
-const CODIGO_BLOQUEIO_REAUTENTICACAO = 'SENSITIVE_REAUTH_LOCKED'
-
-function isBloqueioReautenticacaoSensivel(error: unknown): boolean {
-  const apiError = error as ApiError | null
-  return apiError?.status === 429 && apiError.problem?.code === CODIGO_BLOQUEIO_REAUTENTICACAO
-}
+import { useSensitiveCooldown } from '../../app/providers/sensitiveCooldownContext'
 
 function getExportError(error: unknown) {
   const apiError = error as ApiError
@@ -40,11 +38,9 @@ function getCloseAccountError(error: unknown): string {
 export function AccountPage() {
   const navigate = useNavigate()
   const { clearSession } = useSession()
-
-  // O Backend usa um único limitador de reautenticação sensível por usuário.
-  // Exportação e encerramento compartilham, portanto, o mesmo bloqueio e timer.
-  const [reautenticacaoBloqueada, setReautenticacaoBloqueada] = useState(false)
-  const reautenticacaoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // O limitador do Backend é por usuário e compartilhado entre módulos; o estado
+  // e o timer pertencem ao SensitiveCooldownProvider, não a esta página.
+  const { bloqueado, mensagem, ativarCooldownSensivel } = useSensitiveCooldown()
 
   const [senha, setSenha] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -58,35 +54,12 @@ export function AccountPage() {
   const [encerramentoInconclusivo, setEncerramentoInconclusivo] = useState(false)
   const [encerramentoSucesso, setEncerramentoSucesso] = useState(false)
 
-  useEffect(() => {
-    return () => {
-      if (reautenticacaoTimerRef.current) {
-        clearTimeout(reautenticacaoTimerRef.current)
-        reautenticacaoTimerRef.current = null
-      }
-    }
-  }, [])
-
-  function ativarCooldownCompartilhado(seconds: number | null | undefined) {
-    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
-      return
-    }
-    if (reautenticacaoTimerRef.current) {
-      clearTimeout(reautenticacaoTimerRef.current)
-    }
-    setReautenticacaoBloqueada(true)
-    reautenticacaoTimerRef.current = setTimeout(() => {
-      setReautenticacaoBloqueada(false)
-      reautenticacaoTimerRef.current = null
-    }, seconds * 1000)
-  }
-
   async function handleExport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setExportError(null)
     setExportSuccess(false)
 
-    if (reautenticacaoBloqueada) {
+    if (bloqueado) {
       return
     }
 
@@ -102,9 +75,14 @@ export function AccountPage() {
       setExportSuccess(true)
       setSenha('')
     } catch (err) {
-      setExportError(getExportError(err))
-      if (isBloqueioReautenticacaoSensivel(err)) {
-        ativarCooldownCompartilhado((err as ApiError).retryAfterSeconds)
+      if (isSensitiveReauthLockout(err)) {
+        const seconds = getValidRetryAfterSeconds(err)
+        ativarCooldownSensivel(seconds)
+        // A mensagem do cooldown é exibida pelo estado compartilhado; sem
+        // Retry-After válido não há bloqueio e o erro local permanece.
+        if (seconds === null) setExportError(getExportError(err))
+      } else {
+        setExportError(getExportError(err))
       }
     } finally {
       setExporting(false)
@@ -117,7 +95,7 @@ export function AccountPage() {
     setEncerramentoInconclusivo(false)
     setEncerramentoSucesso(false)
 
-    if (reautenticacaoBloqueada) {
+    if (bloqueado) {
       return
     }
 
@@ -140,9 +118,10 @@ export function AccountPage() {
       const apiError = err as ApiError
       const status = apiError?.status
 
-      if (isBloqueioReautenticacaoSensivel(err)) {
-        setEncerramentoError(getCloseAccountError(err))
-        ativarCooldownCompartilhado(apiError.retryAfterSeconds)
+      if (isSensitiveReauthLockout(err)) {
+        const seconds = getValidRetryAfterSeconds(err)
+        ativarCooldownSensivel(seconds)
+        if (seconds === null) setEncerramentoError(getCloseAccountError(err))
       } else if (isCommunicationFailure(err)) {
         setEncerramentoInconclusivo(true)
       } else if (typeof status === 'number' && status >= 500) {
@@ -157,6 +136,9 @@ export function AccountPage() {
 
   return (
     <div className="space-y-4">
+      {bloqueado && mensagem ? (
+        <Notice variant="error" title="Reautenticação temporariamente bloqueada">{mensagem}</Notice>
+      ) : null}
       <Card
         title="Exportação de dados da conta"
         description="Exporte os dados essenciais da sua conta em CSV. A exportação não encerra a conta nem invalida sua sessão."
@@ -180,9 +162,9 @@ export function AccountPage() {
           <Button
             type="submit"
             loading={exporting}
-            disabled={exporting || reautenticacaoBloqueada || !senha}
+            disabled={exporting || bloqueado || !senha}
           >
-            {reautenticacaoBloqueada ? 'Aguarde para tentar novamente' : 'Exportar dados'}
+            {bloqueado ? 'Aguarde para tentar novamente' : 'Exportar dados'}
           </Button>
         </form>
       </Card>
@@ -240,9 +222,9 @@ export function AccountPage() {
                   type="submit"
                   variant="danger"
                   loading={encerrando}
-                  disabled={encerrando || reautenticacaoBloqueada || !encerrarSenha || !encerrarConfirmar}
+                  disabled={encerrando || bloqueado || !encerrarSenha || !encerrarConfirmar}
                 >
-                  {reautenticacaoBloqueada ? 'Aguarde para tentar novamente' : 'Encerrar conta'}
+                  {bloqueado ? 'Aguarde para tentar novamente' : 'Encerrar conta'}
                 </Button>
               </div>
             </form>

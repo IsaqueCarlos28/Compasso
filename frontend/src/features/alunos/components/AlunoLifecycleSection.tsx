@@ -12,7 +12,12 @@ import {
 import type { AlunoApi, AnonimizacaoPreviaApi, InativacaoPreviaApi } from '../types'
 import { isAlunoAnonimizado } from '../utils/aluno'
 import { getApiErrorMessage } from '../utils/errors'
-import { getRateLimitMessage } from '../../../services/api/errors'
+import {
+  getRateLimitMessage,
+  getValidRetryAfterSeconds,
+  isSensitiveReauthLockout,
+} from '../../../services/api/errors'
+import { useSensitiveCooldown } from '../../../app/providers/sensitiveCooldownContext'
 
 interface Props {
   aluno: AlunoApi
@@ -21,8 +26,7 @@ interface Props {
 
 export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   const [busyAction, setBusyAction] = useState<string | null>(null)
-  const [sensivelBloqueado, setSensivelBloqueado] = useState(false)
-  const sensivelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { bloqueado, mensagem, ativarCooldownSensivel } = useSensitiveCooldown()
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -51,10 +55,6 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
-      if (sensivelTimerRef.current) {
-        clearTimeout(sensivelTimerRef.current)
-        sensivelTimerRef.current = null
-      }
     }
   }, [])
 
@@ -82,7 +82,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   async function handlePreviewInativacao() {
-    if (sensivelBloqueado) return
+    if (bloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     setShowExport(false)
@@ -106,7 +106,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   async function handleInativar() {
-    if (sensivelBloqueado) return
+    if (bloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     setBusyAction('inativar')
@@ -119,18 +119,10 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       onRefresh()
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      const apiError = err as { status?: number; retryAfterSeconds?: number | null }
+      const apiError = err as { status?: number }
+      // Inativação não chama confirmarSenha(): um 429 aqui não é o limitador sensível.
       if (apiError?.status === 429) {
-        setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
-        const seconds = apiError?.retryAfterSeconds
-        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
-          setSensivelBloqueado(true)
-          if (sensivelTimerRef.current) clearTimeout(sensivelTimerRef.current)
-          sensivelTimerRef.current = setTimeout(() => {
-            setSensivelBloqueado(false)
-            sensivelTimerRef.current = null
-          }, seconds * 1000)
-        }
+        setActionError(getRateLimitMessage(err, 'Muitas tentativas. Aguarde antes de tentar novamente.'))
       } else {
         setActionError(getApiErrorMessage(err, 'Não foi possível inativar o aluno.'))
       }
@@ -140,6 +132,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   async function handleReativar() {
+    if (bloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     setBusyAction('reativar')
@@ -158,7 +151,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
 
   async function handleExport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (sensivelBloqueado) return
+    if (bloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     if (!exportSenha) {
@@ -175,20 +168,17 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       setShowExport(false)
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      const apiError = err as { status?: number; retryAfterSeconds?: number | null }
-      if (apiError?.status === 429) {
-        setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
-        const seconds = apiError?.retryAfterSeconds
-        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
-          setSensivelBloqueado(true)
-          if (sensivelTimerRef.current) clearTimeout(sensivelTimerRef.current)
-          sensivelTimerRef.current = setTimeout(() => {
-            setSensivelBloqueado(false)
-            sensivelTimerRef.current = null
-          }, seconds * 1000)
-        }
+      if (isSensitiveReauthLockout(err)) {
+        const seconds = getValidRetryAfterSeconds(err)
+        ativarCooldownSensivel(seconds)
+        if (seconds === null) setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
       } else {
-        setActionError(getApiErrorMessage(err, 'Não foi possível exportar os dados do aluno.'))
+        const apiError = err as { status?: number }
+        if (apiError?.status === 429) {
+          setActionError(getRateLimitMessage(err, 'Muitas tentativas. Aguarde antes de tentar novamente.'))
+        } else {
+          setActionError(getApiErrorMessage(err, 'Não foi possível exportar os dados do aluno.'))
+        }
       }
     } finally {
       if (!isStale(actionAlunoId)) setBusyAction(null)
@@ -196,7 +186,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   async function handlePreviewAnonimizacao() {
-    if (sensivelBloqueado) return
+    if (bloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     setShowInativacao(false)
@@ -221,7 +211,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
 
   async function handleAnonimizar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (sensivelBloqueado) return
+    if (bloqueado) return
     const actionAlunoId = aluno.id
     resetMessages()
     if (!anonSenha) {
@@ -244,20 +234,17 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       onRefresh()
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      const apiError = err as { status?: number; retryAfterSeconds?: number | null }
-      if (apiError?.status === 429) {
-        setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
-        const seconds = apiError?.retryAfterSeconds
-        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
-          setSensivelBloqueado(true)
-          if (sensivelTimerRef.current) clearTimeout(sensivelTimerRef.current)
-          sensivelTimerRef.current = setTimeout(() => {
-            setSensivelBloqueado(false)
-            sensivelTimerRef.current = null
-          }, seconds * 1000)
-        }
+      if (isSensitiveReauthLockout(err)) {
+        const seconds = getValidRetryAfterSeconds(err)
+        ativarCooldownSensivel(seconds)
+        if (seconds === null) setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
       } else {
-        setActionError(getApiErrorMessage(err, 'Não foi possível anonimizar o aluno.'))
+        const apiError = err as { status?: number }
+        if (apiError?.status === 429) {
+          setActionError(getRateLimitMessage(err, 'Muitas tentativas. Aguarde antes de tentar novamente.'))
+        } else {
+          setActionError(getApiErrorMessage(err, 'Não foi possível anonimizar o aluno.'))
+        }
       }
     } finally {
       if (!isStale(actionAlunoId)) setBusyAction(null)
@@ -268,7 +255,10 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     <Card title="Ciclo de vida e privacidade" description="Ações sensíveis do aluno. Operações só são concluídas após resposta válida da API.">
       <div className="space-y-4">
         {notice ? <Notice variant="success" live="polite">{notice}</Notice> : null}
-        {actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
+        {bloqueado && mensagem ? (
+          <Notice variant="error" live="polite" title="Erro na operação">{mensagem}</Notice>
+        ) : null}
+        {!bloqueado && actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
 
         {anon && !notice ? (
           <Notice variant="info" title="Aluno anonimizado">
@@ -278,12 +268,12 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
 
         <div className="flex flex-wrap gap-2">
           {aluno.ativo && !anon ? (
-            <Button variant="secondary" onClick={() => void handlePreviewInativacao()} loading={busyAction === 'preview-inativacao'} disabled={busyAction !== null || sensivelBloqueado}>
+            <Button variant="secondary" onClick={() => void handlePreviewInativacao()} loading={busyAction === 'preview-inativacao'} disabled={busyAction !== null || bloqueado}>
               Inativar aluno
             </Button>
           ) : null}
           {!aluno.ativo && !anon ? (
-            <Button variant="secondary" onClick={() => void handleReativar()} loading={busyAction === 'reativar'} disabled={busyAction !== null || sensivelBloqueado}>
+            <Button variant="secondary" onClick={() => void handleReativar()} loading={busyAction === 'reativar'} disabled={busyAction !== null || bloqueado}>
               Reativar aluno
             </Button>
           ) : null}
@@ -304,12 +294,12 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
                 return next
               })
             }}
-            disabled={busyAction !== null || sensivelBloqueado}
+            disabled={busyAction !== null || bloqueado}
           >
             Exportar dados
           </Button>
           {!anon ? (
-            <Button variant="danger" onClick={() => void handlePreviewAnonimizacao()} loading={busyAction === 'preview-anonimizacao'} disabled={busyAction !== null || sensivelBloqueado}>
+            <Button variant="danger" onClick={() => void handlePreviewAnonimizacao()} loading={busyAction === 'preview-anonimizacao'} disabled={busyAction !== null || bloqueado}>
               Anonimizar aluno
             </Button>
           ) : null}
@@ -325,8 +315,8 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
             </ul>
             <p className="text-sm text-[var(--muted)]">A inativação encerrará o plano, cancelará aulas futuras e cobranças pendentes ligadas a essas aulas. Cobranças pagas relacionadas não serão alteradas.</p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="danger" onClick={() => void handleInativar()} loading={busyAction === 'inativar'} disabled={busyAction !== null || sensivelBloqueado}>Confirmar inativação</Button>
-              <Button variant="secondary" onClick={() => { setShowInativacao(false); setInativacaoPrevia(null); }} disabled={busyAction !== null || sensivelBloqueado}>Cancelar</Button>
+              <Button variant="danger" onClick={() => void handleInativar()} loading={busyAction === 'inativar'} disabled={busyAction !== null || bloqueado}>Confirmar inativação</Button>
+              <Button variant="secondary" onClick={() => { setShowInativacao(false); setInativacaoPrevia(null); }} disabled={busyAction !== null || bloqueado}>Cancelar</Button>
             </div>
           </div>
         ) : null}
@@ -337,8 +327,8 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
             <p className="text-sm text-[var(--muted)]">Confirme sua senha para baixar o CSV. O arquivo pode conter dados pessoais; armazene-o com cuidado.</p>
             <Input label="Senha atual" type="password" name="senha-exportacao-aluno" autoComplete="current-password" value={exportSenha} onChange={(e) => setExportSenha(e.target.value)} required />
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" loading={busyAction === 'exportar'} disabled={busyAction !== null || sensivelBloqueado}>Exportar CSV</Button>
-              <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); }} disabled={busyAction !== null || sensivelBloqueado}>Cancelar</Button>
+              <Button type="submit" loading={busyAction === 'exportar'} disabled={busyAction !== null || bloqueado}>Exportar CSV</Button>
+              <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); }} disabled={busyAction !== null || bloqueado}>Cancelar</Button>
             </div>
           </form>
         ) : null}
@@ -368,8 +358,8 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
               <span>Entendo que esta anonimização é irreversível e que os dados pessoais identificáveis serão removidos.</span>
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="danger" loading={busyAction === 'anonimizar'} disabled={busyAction !== null || sensivelBloqueado}>Confirmar anonimização</Button>
-              <Button type="button" variant="secondary" onClick={() => { setShowAnonimizacao(false); setAnonimizacaoPrevia(null); setAnonSenha(''); setAnonConfirmar(false); }} disabled={busyAction !== null || sensivelBloqueado}>Cancelar</Button>
+              <Button type="submit" variant="danger" loading={busyAction === 'anonimizar'} disabled={busyAction !== null || bloqueado}>Confirmar anonimização</Button>
+              <Button type="button" variant="secondary" onClick={() => { setShowAnonimizacao(false); setAnonimizacaoPrevia(null); setAnonSenha(''); setAnonConfirmar(false); }} disabled={busyAction !== null || bloqueado}>Cancelar</Button>
             </div>
           </form>
         ) : null}
