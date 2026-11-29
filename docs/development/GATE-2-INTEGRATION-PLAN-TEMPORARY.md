@@ -462,6 +462,34 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
 
+### Follow-up final G2.6 — cobertura real de cooldown e jornada de encerramento
+
+#### Testes adicionados
+
+- `frontend/tests/alunos-lifecycle-cooldown.test.tsx` (novo): 4 testes com fake timers comprovando cooldown temporal em AlunoLifecycleSection (ativação por 429 com Retry-After, desabilitação de controles, liberação após período, limpeza no unmount, ausência de bloqueio sem Retry-After).
+- `frontend/tests/profile-account.test.tsx`: reforço do teste de sucesso 204 (POST endpoint, payload `{senha, confirmar: true}`, ausência de `/auth/logout`, limpeza de sessão, redirecionamento).
+- `frontend/tests/legal-acceptance.test.tsx`: jornada completa de recusa do aceite legal com encerramento (2 testes: submit com 204 + clearSession + saída; cancelamento sem POST).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/alunos-lifecycle-cooldown.test.tsx tests/profile-account.test.tsx tests/legal-acceptance.test.tsx` | 3 files passed, 24 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 311 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**

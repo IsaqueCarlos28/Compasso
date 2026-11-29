@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -121,20 +121,22 @@ describe('G2.1 legal acceptance', () => {
 
     expect(await screen.findByText(/não está vigente/i)).toBeInTheDocument()
   })
-  it('permite jornada de recusa do aceite até a página de conta com encerramento disponível', async () => {
+  it('permite jornada completa de recusa do aceite até encerramento com 204', async () => {
     const user = userEvent.setup()
-    mockFetch((url) => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
       if (url.endsWith('/auth/me')) {
-        return new Response(JSON.stringify(PENDING_USER), {
+        return Promise.resolve(new Response(JSON.stringify(PENDING_USER), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
-        })
+        }))
       }
-      if (url.includes('/account/encerramento')) {
-        return new Response(null, { status: 204 })
+      if (url.includes('/account/encerramento') && init?.method === 'POST') {
+        return Promise.resolve(new Response(null, { status: 204 }))
       }
-      return new Response(null, { status: 404 })
+      return Promise.resolve(new Response(null, { status: 404 }))
     })
+    vi.stubGlobal('fetch', fetchMock)
 
     renderAt('/app/perfil')
     expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
@@ -151,9 +153,24 @@ describe('G2.1 legal acceptance', () => {
     const button = screen.getByRole('button', { name: /encerrar conta/i })
     expect(button).not.toBeDisabled()
 
-    // Cancel: uncheck confirmation
-    await user.click(screen.getByRole('checkbox'))
-    expect(button).toBeDisabled()
+    // Submit the closure form
+    await user.click(button)
+
+    // Verify POST to encerramento with correct payload
+    await waitFor(() => {
+      const encerramentoCall = fetchMock.mock.calls.find(([input, init]) => String(input).includes('/account/encerramento') && (init as RequestInit)?.method === 'POST')
+      expect(encerramentoCall).toBeDefined()
+      const body = JSON.parse(String((encerramentoCall![1] as RequestInit).body))
+      expect(body).toEqual({ senha: 'SenhaCorreta1', confirmar: true })
+    })
+
+    // No additional logout call
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/auth/logout'))).toBe(false)
+
+    // Should exit authenticated area (redirect to /login)
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /encerramento de conta/i })).not.toBeInTheDocument()
+    })
   })
 
   it('não executa POST de encerramento ao cancelar na jornada de recusa', async () => {
