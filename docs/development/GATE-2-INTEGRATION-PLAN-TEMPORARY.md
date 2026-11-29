@@ -620,6 +620,37 @@ O teste `limpa timer no unmount durante cooldown` agora identifica o timer de co
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
 
+### Follow-up final G2.6 — cooldown da exportação da conta
+
+#### Implementação
+
+- `AccountPage.tsx`: cooldown independente para exportação da conta, com `exportacaoBloqueada` state e `exportacaoTimerRef`, bloqueio de novas submissões durante o período de `Retry-After`, timer limpo no unmount, sem bloqueio arbitrário sem header.
+- Botão de exportação exibe "Aguarde para tentar novamente" durante cooldown.
+
+#### Testes adicionados
+
+- `profile-account.test.tsx`: cooldown temporal da exportação (429 com Retry-After, bloqueio, liberação, nova tentativa, 429 sem Retry-After, cleanup no unmount).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 19 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 315 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**
