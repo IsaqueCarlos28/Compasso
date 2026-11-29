@@ -326,10 +326,14 @@ describe('Profile and account pages', () => {
     // No additional logout call
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/auth/logout'))).toBe(false)
 
-    // Redirect to / (root redirects to /login) after successful closure
+    // Redirect to / (root redirects to /login) after successful closure.
+    // The redirect to login proves clearSession() was called (RequireAuth redirects
+    // to /login when session status becomes 'anonymous' after clearSession).
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: /encerramento de conta/i })).not.toBeInTheDocument()
     })
+    // Verify login page is shown (proves session was cleared and redirect happened)
+    expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
   })
 
   it('trata HTTP 5xx como resultado inconclusivo sem limpar sessão', async () => {
@@ -354,15 +358,23 @@ describe('Profile and account pages', () => {
     expect(screen.queryByRole('button', { name: /encerrar conta/i })).not.toBeInTheDocument()
   })
 
-  it('bloqueia submissão após 429 com Retry-After', async () => {
-    const user = userEvent.setup()
-    mockFetch((url, init) => {
-      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  it('bloqueia submissão após 429 com Retry-After e libera após o período', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    let callCount = 0
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       if (url.includes('/account/encerramento') && init?.method === 'POST') {
-        return new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '60' } })
+        callCount++
+        if (callCount === 1) {
+          return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '2' } }))
+        }
+        return Promise.resolve(new Response(null, { status: 204 }))
       }
-      return new Response(null, { status: 404 })
+      return Promise.resolve(new Response(null, { status: 404 }))
     })
+    vi.stubGlobal('fetch', fetchMock)
 
     renderAt('/app/conta')
     await screen.findByRole('heading', { name: /encerramento de conta/i })
@@ -375,8 +387,59 @@ describe('Profile and account pages', () => {
     // Button should show blocked state
     expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
 
-    // Verify button remains disabled (block not released immediately)
+    // Before period ends, still blocked
+    vi.advanceTimersByTime(1000)
     expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+
+    // No second call should have been made
+    const callsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
+    expect(callsBefore).toHaveLength(1)
+
+    // Advance remaining time to release block
+    vi.advanceTimersByTime(1000)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
+    })
+
+    // New submission should produce another call
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+    await waitFor(() => {
+      const callsAfter = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
+      expect(callsAfter).toHaveLength(2)
+    })
+
+    vi.useRealTimers()
+  })
+
+  it('limpa timer no unmount durante cooldown', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const fetchMock2 = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      if (url.includes('/account/encerramento') && init?.method === 'POST') {
+        return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' } }))
+      }
+      return Promise.resolve(new Response(null, { status: 404 }))
+    })
+    vi.stubGlobal('fetch', fetchMock2)
+
+    const { unmount } = renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+    })
+
+    unmount()
+    // Advance timers after unmount - should not throw
+    vi.advanceTimersByTime(5000)
+    // No crash = success
+    vi.useRealTimers()
   })
 
   it('429 sem Retry-After não gera bloqueio arbitrário', async () => {
