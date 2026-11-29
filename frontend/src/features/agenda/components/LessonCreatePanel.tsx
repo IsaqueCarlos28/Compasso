@@ -194,7 +194,7 @@ export function LessonCreatePanel({
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  async function loadAlunos(page: number, nome: string, append: boolean) {
+  const loadAlunos = async (page: number, nome: string, append: boolean) => {
     const requestId = ++alunosRequestRef.current
     setAlunosLoading(true)
     setAlunosError(null)
@@ -226,6 +226,7 @@ export function LessonCreatePanel({
 
   useEffect(() => {
     void loadAlunos(0, '', false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
