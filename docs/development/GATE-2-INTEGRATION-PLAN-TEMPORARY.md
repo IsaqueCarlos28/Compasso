@@ -1203,5 +1203,5 @@ Justificativa: o frontend da Agenda já está amplamente conectado ao cliente ce
 - `npm run test:run -- tests/AgendaPage.g2-4.test.tsx` — **21 passed (1 file)**, exit 0.
 - `git diff --check` — exit 0 (apenas warnings CRLF/LF informativos).
 
-**SHA final do follow-up:** `PENDING_SHA`
+**SHA final do follow-up:** `cb185a1bcb0d4d633d1824e3df712786d3ec6f2b`
 
