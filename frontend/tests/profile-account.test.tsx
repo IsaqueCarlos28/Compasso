@@ -574,39 +574,58 @@ describe('Profile and account pages', () => {
   it('limpa timer de exportação no unmount durante cooldown', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    // Spy on setTimeout to capture the cooldown timer ID
+    const setTimeoutCalls: Array<{ delay: number; id: ReturnType<typeof setTimeout> }> = []
     const realSetTimeout = globalThis.setTimeout
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
     const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args: Parameters<typeof setTimeout>) => {
-      return realSetTimeout(...args) as ReturnType<typeof setTimeout>
+      const id = realSetTimeout(...args)
+      const delay = typeof args[1] === 'number' ? args[1] : 0
+      setTimeoutCalls.push({ delay, id })
+      return id
     })
 
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString()
-      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-      if (url.includes('/account/exportacao') && init?.method === 'POST') {
-        return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '3' } }))
-      }
-      return Promise.resolve(new Response(null, { status: 404 }))
-    })
-    vi.stubGlobal('fetch', fetchMock)
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
 
-    const { unmount } = renderAt('/app/conta')
-    await screen.findByRole('heading', { name: /exportação de dados da conta/i })
+    try {
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.includes('/account/exportacao') && init?.method === 'POST') {
+          return Promise.resolve(new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '3' } }))
+        }
+        return Promise.resolve(new Response(null, { status: 404 }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
 
-    await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
-    await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+      const { unmount } = renderAt('/app/conta')
+      await screen.findByRole('heading', { name: /exportação de dados da conta/i })
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
-    })
+      await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
+      await user.click(screen.getByRole('button', { name: /exportar dados/i }))
 
-    unmount()
-    expect(clearTimeoutSpy).toHaveBeenCalled()
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+      })
 
-    vi.advanceTimersByTime(3000)
-    clearTimeoutSpy.mockRestore()
-    setTimeoutSpy.mockRestore()
-    vi.useRealTimers()
+      // Identify the cooldown timer: setTimeout call with delay = 3000 (Retry-After: 3 * 1000)
+      const cooldownTimer = setTimeoutCalls.find((c) => c.delay === 3000)
+      expect(cooldownTimer).toBeDefined()
+      const cooldownTimerId = cooldownTimer!.id
+
+      unmount()
+
+      // Verify clearTimeout was called with the specific cooldown timer ID
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)
+
+      // Advance timers after unmount - should not throw
+      vi.advanceTimersByTime(3000)
+      // No crash = success
+    } finally {
+      setTimeoutSpy.mockRestore()
+      clearTimeoutSpy.mockRestore()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
   })
-
 })
