@@ -781,7 +781,7 @@ As mensagens `Not implemented: navigation to another Document` observadas em `pr
 - Homologação integrada real (Vite↔Backend↔Supabase): exportação/encerramento de conta, exportação/anonimização de aluno, exportação de cobranças, CSRF/cookies/sessão invalidada no servidor e CORS.
 - Testcontainers/Docker no Backend; E2E Playwright sem mocks com contas descartáveis; validação real de 429/`Retry-After`, contagem regressiva em navegador e da regra do maior prazo entre módulos, CSV/Content-Disposition e operações irreversíveis.
 
-**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR adicional; nenhum merge. A homologação integrada permanece pendente para G2.7 e este registro não a declara concluída. A correção exige nova revisão independente antes de qualquer decisão de merge.
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação. A revisão independente final do head `4f54ab1a18a5517722ce9b35b35a92bc67dc1dca` foi concluída sem bloqueadores, e o PR #80 foi mesclado em 29/11/2026 na branch `docs/gate-2-frontend-backend-integration-plan` pelo merge commit `63f262178735dd2029ec40cc636065e4dee68451`. A homologação integrada permanece pendente para G2.7 e não é declarada concluída.
 
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
