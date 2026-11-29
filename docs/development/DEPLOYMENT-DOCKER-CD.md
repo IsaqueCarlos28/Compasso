@@ -218,15 +218,15 @@ A topologia candidata é Frontend na Vercel, Backend no Render e PostgreSQL em p
 - Manter instância única enquanto sessões e limitadores permanecerem em memória.
 - Configurar health/readiness, graceful shutdown e logs sem dados pessoais, tokens ou segredos.
 
-### Frontend / Vercel e proxy same-origin (topologia escolhida: proxy)
+### Frontend / Vercel e proxy same-origin (config programática via vercel.js)
 
-- Arquivo no repositorio: `frontend/vercel.json` com rewrites de exemplo usando placeholder `https://REPLACE_WITH_RENDER_BACKEND_URL`. **Antes do deploy**, substitua esse valor pela URL publica HTTPS do backend no Render (mantendo `/api` e `/api/:path*`).
-- Comportamento do `vercel.json` atual: reescreve `/api` e `/api/:path*` para o destino configurado; inclui fallback SPA para rotas nao-API sem extensao de arquivo (ajustar se necessario). O navegador chama a mesma origem da Vercel com `VITE_API_BASE_URL=/api/v1`.
-- Projeto Vercel: Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, Node 22.x (`frontend/.nvmrc`).
-- Variavel de build `VITE_API_BASE_URL=/api/v1` (recomendado com proxy). `VITE_*` e publico.
-- Cliente envia cookies (`credentials: 'include'`) e `X-XSRF-TOKEN` quando o cookie `XSRF-TOKEN` existir. O proxy deve preservar `Set-Cookie` e headers; validar em ambiente real.
-- Se a Vercel encaminhar `Origin` ao Render, o backend ainda aplica CORS por `CORS_ALLOWED_ORIGINS` (origens canonicas). Inclua a origem da Vercel (ex.: `https://seu-app.vercel.app`). Nao assumir que proxy remove a necessidade de CORS.
-- Evitar cache de respostas autenticadas/API. Headers de seguranca (ex.: `Referrer-Policy`, `Permissions-Policy`) podem ser ajustados na Vercel com cuidado; CSP Report-Only e HSTS so apos validacao HTTPS.
+- Configuração: `frontend/vercel.js` (programática). Não usar `vercel.json` estático para o proxy.
+- Variável de ambiente (Vercel, server-side, não `VITE_*`): `BACKEND_URL` (obrigatória). Exemplo: `https://compasso-3t0f.onrender.com` (origem HTTPS do backend, sem caminho, sem query, sem fragmento; barra final tolerada). Não incluir `/api`.
+- Onde configurar: Project Settings → Environment Variables na Vercel (Production e Preview conforme necessário); novo deploy é requerido após alteração.
+- Rewrites: `/api` e `/api/:path*` encaminhados para `${BACKEND_URL}/api...`; fallback SPA mantido conforme regra atual. Navegador usa `VITE_API_BASE_URL=/api/v1` na mesma origem da Vercel.
+- `vercel.js` valida `BACKEND_URL` (obrigatória, URL absoluta HTTPS, sem path/query/fragment) e falha claramente se inválida.
+- Projeto Vercel: Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, Node 22.x (`frontend/.nvmrc`); build pode usar `VITE_API_BASE_URL=/api/v1`.
+- Cookies/sessão/CSRF: cliente usa `credentials: 'include'` e envia `X-XSRF-TOKEN` quando existir; validar preservação de `Set-Cookie` e fluxo no preview/deploy real. Se `Origin` for encaminhado ao Render, `CORS_ALLOWED_ORIGINS` ainda pode ser aplicado.
 
 ### Banco hospedado / Supabase
 
