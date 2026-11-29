@@ -624,7 +624,7 @@ O teste `limpa timer no unmount durante cooldown` agora identifica o timer de co
 
 #### Implementação
 
-- `AccountPage.tsx`: cooldown independente para exportação da conta, com `exportacaoBloqueada` state e `exportacaoTimerRef`, bloqueio de novas submissões durante o período de `Retry-After`, timer limpo no unmount, sem bloqueio arbitrário sem header.
+- `AccountPage.tsx`: implementação inicial do cooldown da exportação da conta, com `exportacaoBloqueada` state e `exportacaoTimerRef`, bloqueio de novas submissões durante o período de `Retry-After`, timer limpo no unmount, sem bloqueio arbitrário sem header. **Registro histórico:** essa independência foi corrigida na seção seguinte, após a revisão do PR #80.
 - Botão de exportação exibe "Aguarde para tentar novamente" durante cooldown.
 
 #### Testes adicionados
@@ -651,33 +651,50 @@ O teste `limpa timer no unmount durante cooldown` agora identifica o timer de co
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
 
-### Follow-up final G2.6 — independência dos cooldowns e verificação explícita de 429
+### Correção pós-revisão G2.6 — cooldown compartilhado de reautenticação sensível
 
-**Data:** 29/11/2026. **Branch:** `feat/gate-2-g2-6-privacy`. **Escopo:** exclusivamente `frontend/tests/profile-account.test.tsx` e este registro; nenhuma alteração de implementação.
+**Data:** 29/11/2026. **Branch:** `feat/gate-2-g2-6-privacy`. **Escopo:** `AccountPage.tsx`, `profile-account.test.tsx` e este registro; nenhuma alteração de Backend, OpenAPI, contrato ou configuração.
 
-#### Cenários cruzados com mocks HTTP
+#### Descoberta e alinhamento com o Backend
 
-- `cenário A: exportação bloqueada não bloqueia encerramento`: a resposta HTTP 429 com `Retry-After: 5` é construída explicitamente e devolvida somente por `POST /account/exportacao`, com asserção de `status === 429` e do cabeçalho. O cliente interpreta o header (mensagem "Tente novamente em 5 segundos"), o botão de exportação entra em cooldown desabilitado e uma nova tentativa durante o período não gera segunda chamada. O encerramento permanece habilitado, executa `POST /account/encerramento` exatamente uma vez com payload `{ senha: 'SenhaCorreta1', confirmar: true }` e recebe HTTP 204, comprovado pelo redirect para `/login` sem chamada adicional a `/auth/logout`.
-- `cenário B: encerramento bloqueado não bloqueia exportação`: a resposta HTTP 429 com `Retry-After: 5` é construída explicitamente e devolvida somente por `POST /account/encerramento`, com asserção de `status === 429` e do cabeçalho. O botão de encerramento entra em cooldown desabilitado e nova tentativa não gera segunda chamada. A exportação permanece executável, realiza `POST /account/exportacao` exatamente uma vez e o download é concluído: `URL.createObjectURL` recebe um Blob com `size > 0`, tipo MIME `text/csv` e conteúdo `PROFESSOR_CONTA,1`; `URL.revokeObjectURL` é chamado uma vez e a confirmação "Exportação concluída" é exibida.
+A revisão do PR #80 apontou que a conclusão anterior de independência dos cooldowns estava incorreta. O Backend mantém **um único limitador de reautenticação sensível por usuário** (`LimitadorReautenticacaoSensivel`), reservado por `AutenticacaoService.confirmarSenha()`. Tanto `ExportarContaUseCase` quanto `EncerrarContaUseCase` chamam esse mesmo método. Portanto, um bloqueio atinge as duas operações: não existe cooldown de exportação independente do cooldown de encerramento.
 
-Assim, o 429 de uma operação não bloqueia a outra, e ambas as requisições são efetivadas no ambiente de teste com mocks — não apenas o estado visual dos botões.
+Quando o limite é excedido, o Backend responde HTTP 429 com `problem.code = SENSITIVE_REAUTH_LOCKED` e header `Retry-After` em segundos (`GlobalExceptionHandler` + `LimiteExcedidoException`). O cliente HTTP expõe `problem.code` e `retryAfterSeconds` em `ApiError`, permitindo distinguir esse bloqueio de outros 429.
+
+#### Implementação
+
+- `AccountPage.tsx`: os estados `exportacaoBloqueada`/`encerramentoBloqueado` e os timers correspondentes foram substituídos por **um único estado compartilhado** (`reautenticacaoBloqueada`) e **um único timer** (`reautenticacaoTimerRef`).
+- `ativarCooldownCompartilhado(seconds)` valida `Retry-After` (número finito e positivo), limpa qualquer timer anterior antes de reiniciar e agenda a liberação. O cleanup na desmontagem cancela o timer pendente, evitando atualização de estado após desmontagem.
+- O cooldown só é ativado quando `status === 429` **e** `problem.code === 'SENSITIVE_REAUTH_LOCKED'`. A mensagem exibe o tempo restante com base em `Retry-After` via `getRateLimitMessage`.
+- Ambos os botões consultam o mesmo estado e exibem "Aguarde para tentar novamente" durante o bloqueio. Os estados individuais de carregamento (`exporting`/`encerrando`) permanecem independentes.
+
+#### Testes adicionados e ajustados
+
+- `cenário A: 429 na exportação bloqueia exportação e encerramento até expirar`: 429 com `Retry-After: 5` apenas em `POST /account/exportacao`; ambos os controles desabilitados e cliques nos dois controles não geram novas chamadas; nenhuma chamada de encerramento é feita durante o bloqueio. Após a liberação, o encerramento é executado uma vez com payload `{ senha: 'SenhaCorreta1', confirmar: true }`, responde 204 e redireciona para `/login`.
+- `cenário B: 429 no encerramento bloqueia encerramento e exportação até expirar`: 429 com `Retry-After: 5` apenas em `POST /account/encerramento`; ambos os controles desabilitados e cliques nos dois controles não geram novas chamadas; nenhuma chamada de exportação é feita durante o bloqueio. Após a liberação, a exportação é executada uma vez e o CSV gera Blob `text/csv` com `PROFESSOR_CONTA,1`, com `URL.createObjectURL`/`URL.revokeObjectURL` chamados uma vez e confirmação "Exportação concluída".
+- `substitui o timer compartilhado quando outro 429 válido chega antes da liberação`: duas requisições iniciadas antes das respostas; o segundo 429 (Retry-After 3) chama `clearTimeout` com o ID do timer de 5s e passa a governar a liberação.
+- `429 com código diferente não ativa o cooldown compartilhado`: 429 com `code: 'ACCOUNT_LOCKED'` e `Retry-After: 10` exibe a mensagem de limite, mas nenhum botão entra em cooldown.
+- Testes temporais e de cleanup atualizados para o estado compartilhado (dois botões em cooldown), incluindo limpeza no desmonte e ausência de cooldown em 409 e 5xx.
+
+#### Distinção entre o cooldown compartilhado e outros erros HTTP
+
+Somente `429 + SENSITIVE_REAUTH_LOCKED` inicia o cooldown. Um 429 com outro código (por exemplo, `ACCOUNT_LOCKED`) continua exibindo a mensagem de limite, porém não bloqueia exportação nem encerramento. Erros de rede e 5xx no encerramento permanecem como resultado inconclusivo; 400/401/403/409 mantêm mensagens específicas, sem cooldown.
 
 #### Isolamento e restauração
 
-- Fake timers ativados com `vi.useFakeTimers({ shouldAdvanceTime: true })` e restaurados em `finally` com `vi.useRealTimers()`, além do `afterEach` existente no arquivo.
-- `fetch` substituído por `vi.stubGlobal` e restaurado por `vi.unstubAllGlobals()` em `finally`.
-- No cenário B, `createObjectURL.mockRestore()` e `revokeObjectURL.mockRestore()` estão no `finally`, garantindo restauração incondicional mesmo se uma asserção falhar; o cenário A não cria spies de `URL`.
-- Os cenários não compartilham estado mutável: cada um cria seus próprios objetos de resposta e contadores de chamada. O teste de cleanup do timer de exportação (identificação por delay de 3000 ms, `Retry-After: 3`) e o de encerramento permanecem intactos.
+- Fake timers (`vi.useFakeTimers({ shouldAdvanceTime: true })`), `fetch` (via `vi.stubGlobal`) e spies de `setTimeout`/`clearTimeout`/`URL.createObjectURL`/`URL.revokeObjectURL` são restaurados em `finally`, além do `afterEach` do arquivo.
+- Cada cenário cria seus próprios objetos de resposta e contadores. Nenhum teste simula sucesso da operação oposta enquanto o limitador compartilhado está ativo.
 
 #### Validações executadas
 
 | Comando | Resultado | Exit |
 |---|---|---:|
-| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 21 tests passed | 0 |
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 23 tests passed | 0 |
+| `frontend`: `npx vitest run tests/profile-account.test.tsx tests/alunos-lifecycle-cooldown.test.tsx tests/legal-acceptance.test.tsx` | 3 files passed, 32 tests passed | 0 |
 | `frontend`: `npm run typecheck` | OK | 0 |
 | `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
 | `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
-| `frontend`: `npm run test:run` | 33 files passed, 317 tests passed | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 319 tests passed | 0 |
 | `git diff --check` | Limpo | 0 |
 
 #### Pendências para G2.7
@@ -685,7 +702,7 @@ Assim, o 429 de uma operação não bloqueia a outra, e ambas as requisições s
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada no servidor e CORS.
 - Testcontainers/Docker no Backend; E2E Playwright sem mocks com contas descartáveis; validação real de 429/Retry-After, CSV/Content-Disposition e operações irreversíveis.
 
-**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge. Homologação integrada permanece pendente para G2.7 e este follow-up não a declara concluída.
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR adicional; nenhum merge. A homologação integrada permanece pendente para G2.7 e este registro não a declara concluída. A nova implementação exige revisão independente antes de qualquer decisão de merge.
 
 ### Gate 2.7 — Homologação integrada ponta a ponta
 

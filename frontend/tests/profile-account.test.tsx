@@ -37,6 +37,12 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
   )
 }
 
+function expectCooldownCompartilhado() {
+  const botoes = screen.getAllByRole('button', { name: /aguarde para tentar novamente/i })
+  expect(botoes).toHaveLength(2)
+  botoes.forEach((botao) => expect(botao).toBeDisabled())
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -251,6 +257,7 @@ describe('Profile and account pages', () => {
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
     expect(await screen.findByText(/conta já encerrada/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
   })
 
   it('handles 429 on closure with rate limit message', async () => {
@@ -357,6 +364,7 @@ describe('Profile and account pages', () => {
     expect(await screen.findByText(/resultado não confirmado/i)).toBeInTheDocument()
     // Form should be hidden (inconclusive state)
     expect(screen.queryByRole('button', { name: /encerrar conta/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
   })
 
   it('bloqueia submissão após 429 com Retry-After e libera após o período', async () => {
@@ -385,16 +393,15 @@ describe('Profile and account pages', () => {
     await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
 
     expect(await screen.findByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
-    // Button should show blocked state
-    expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+    // Um 429 de reautenticação sensível bloqueia exportação e encerramento juntos.
+    expectCooldownCompartilhado()
 
     // Before period ends, still blocked
     vi.advanceTimersByTime(1000)
-    expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+    expectCooldownCompartilhado()
 
-    // Attempt to click during cooldown (button is disabled, no submission occurs)
-    const disabledButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
-    fireEvent.click(disabledButton)
+    // Attempt to click both controls during cooldown (disabled, no submission occurs)
+    screen.getAllByRole('button', { name: /aguarde para tentar novamente/i }).forEach((botao) => fireEvent.click(botao))
 
     // No second call should have been made
     const callsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
@@ -403,6 +410,7 @@ describe('Profile and account pages', () => {
     // Advance remaining time to release block
     vi.advanceTimersByTime(1000)
     await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
     })
 
@@ -451,7 +459,7 @@ describe('Profile and account pages', () => {
       await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+        expectCooldownCompartilhado()
       })
 
       // Identify the cooldown timer: the setTimeout call with delay = 5000 (Retry-After: 5 * 1000)
@@ -522,22 +530,24 @@ describe('Profile and account pages', () => {
     await user.click(screen.getByRole('button', { name: /exportar dados/i }))
 
     expect(await screen.findByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+    expectCooldownCompartilhado()
 
-    // Attempt during cooldown
-    const disabledButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
-    fireEvent.click(disabledButton)
+    // Attempt during cooldown on both controls
+    screen.getAllByRole('button', { name: /aguarde para tentar novamente/i }).forEach((botao) => fireEvent.click(botao))
     const callsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
     expect(callsBefore).toHaveLength(1)
+    const callsEncerramento = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
+    expect(callsEncerramento).toHaveLength(0)
 
     // Before period ends
     vi.advanceTimersByTime(1000)
-    expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+    expectCooldownCompartilhado()
 
     // Release
     vi.advanceTimersByTime(1000)
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+      expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
     })
 
     // New submission produces second call
@@ -606,7 +616,7 @@ describe('Profile and account pages', () => {
       await user.click(screen.getByRole('button', { name: /exportar dados/i }))
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
+        expectCooldownCompartilhado()
       })
 
       // Identify the cooldown timer: setTimeout call with delay = 3000 (Retry-After: 3 * 1000)
@@ -629,7 +639,7 @@ describe('Profile and account pages', () => {
       vi.useRealTimers()
     }
   })
-  it('cenário A: exportação bloqueada não bloqueia encerramento', async () => {
+  it('cenário A: 429 na exportação bloqueia exportação e encerramento até expirar', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     try {
@@ -644,7 +654,7 @@ describe('Profile and account pages', () => {
       expect(exportacao429Response.status).toBe(429)
       expect(exportacao429Response.headers.get('Retry-After')).toBe('5')
 
-      // Resposta HTTP 204 usada explicitamente pelo encerramento independente.
+      // Resposta 204 usada apenas na jornada válida posterior à liberação.
       const encerramento204Response = new Response(null, { status: 204 })
       expect(encerramento204Response.status).toBe(204)
 
@@ -660,7 +670,7 @@ describe('Profile and account pages', () => {
       renderAt('/app/conta')
       await screen.findByRole('heading', { name: /encerramento de conta/i })
 
-      // Somente a exportação recebe 429: o cliente interpreta o Retry-After e aplica o cooldown.
+      // Somente a exportação recebe 429; o limitador é compartilhado com o encerramento.
       await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaExport')
       await user.click(screen.getByRole('button', { name: /exportar dados/i }))
 
@@ -669,38 +679,42 @@ describe('Profile and account pages', () => {
         expect(exportCalls).toHaveLength(1)
       })
       expect(await screen.findByText(/tente novamente em 5 segundos/i)).toBeInTheDocument()
-      const exportacaoCooldownButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
-      expect(exportacaoCooldownButton).toBeDisabled()
+      // Ambos os controles entram em cooldown, independentemente da operação de origem.
+      expectCooldownCompartilhado()
 
-      // Tentativa de exportação durante o cooldown não gera nova requisição.
-      fireEvent.click(exportacaoCooldownButton)
-      const exportCallsDuringCooldown = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
-      expect(exportCallsDuringCooldown).toHaveLength(1)
+      // Tentativas em ambos os controles durante o bloqueio não geram novas requisições.
+      screen.getAllByRole('button', { name: /aguarde para tentar novamente/i }).forEach((botao) => fireEvent.click(botao))
+      expect(fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')).toHaveLength(1)
+      expect(fetchMock.mock.calls.some(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')).toBe(false)
 
-      // O encerramento continua disponível e independente do bloqueio da exportação.
+      // Prepara o encerramento durante o bloqueio, mas não o submete.
       await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
       await user.click(screen.getByRole('checkbox'))
-      expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
-      await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+      expectCooldownCompartilhado()
 
+      // Após o Retry-After, ambos os controles voltam a ficar disponíveis.
+      vi.advanceTimersByTime(5000)
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+        expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
+      })
+
+      // Jornada válida apenas após a liberação: encerramento com 204 e payload correto.
+      await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
       await waitFor(() => {
         const encerramentoCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
         expect(encerramentoCalls).toHaveLength(1)
-        const call = encerramentoCalls[0] as [unknown, RequestInit]
-        expect(JSON.parse(String(call[1].body))).toEqual({ senha: 'SenhaCorreta1', confirmar: true })
+        expect(JSON.parse(String((encerramentoCalls[0]![1] as RequestInit).body))).toEqual({ senha: 'SenhaCorreta1', confirmar: true })
       })
-      // A resposta 204 do encerramento é processada: sessão limpa e redirect para /login.
       expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
-
-      const exportCallsAfterEncerramento = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
-      expect(exportCallsAfterEncerramento).toHaveLength(1)
     } finally {
       vi.unstubAllGlobals()
       vi.useRealTimers()
     }
   })
 
-  it('cenário B: encerramento bloqueado não bloqueia exportação', async () => {
+  it('cenário B: 429 no encerramento bloqueia encerramento e exportação até expirar', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
@@ -731,7 +745,7 @@ describe('Profile and account pages', () => {
       renderAt('/app/conta')
       await screen.findByRole('heading', { name: /encerramento de conta/i })
 
-      // Somente o encerramento recebe 429: o cliente interpreta o Retry-After e aplica o cooldown.
+      // Somente o encerramento recebe 429; o limitador é compartilhado com a exportação.
       await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
       await user.click(screen.getByRole('checkbox'))
       await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
@@ -741,24 +755,31 @@ describe('Profile and account pages', () => {
         expect(encerramentoCalls).toHaveLength(1)
       })
       expect(await screen.findByText(/tente novamente em 5 segundos/i)).toBeInTheDocument()
-      const encerramentoCooldownButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
-      expect(encerramentoCooldownButton).toBeDisabled()
+      expectCooldownCompartilhado()
 
-      // Tentativa de encerramento durante o cooldown não gera nova requisição.
-      fireEvent.click(encerramentoCooldownButton)
-      const encerramentoCallsDuringCooldown = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
-      expect(encerramentoCallsDuringCooldown).toHaveLength(1)
+      // Tentativas em ambos os controles durante o bloqueio não geram novas requisições.
+      screen.getAllByRole('button', { name: /aguarde para tentar novamente/i }).forEach((botao) => fireEvent.click(botao))
+      expect(fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')).toHaveLength(1)
+      expect(fetchMock.mock.calls.some(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')).toBe(false)
 
-      // A exportação continua disponível e executável apesar do bloqueio do encerramento.
-      await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
-      expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+      // Prepara a exportação durante o bloqueio, mas não a submete.
+      await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaExport')
+      expectCooldownCompartilhado()
+
+      // Após o Retry-After, ambos os controles voltam a ficar disponíveis.
+      vi.advanceTimersByTime(5000)
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
+        expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+      })
+
+      // Jornada válida apenas após a liberação: exportação com CSV, Blob e revogação.
       await user.click(screen.getByRole('button', { name: /exportar dados/i }))
-
       await waitFor(() => {
         const exportCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/exportacao') && (i as RequestInit)?.method === 'POST')
         expect(exportCalls).toHaveLength(1)
       })
-      // O CSV é processado até o download: Blob com tipo MIME e conteúdo válidos.
       expect(createObjectURL).toHaveBeenCalledTimes(1)
       const blobArg = (createObjectURL.mock.calls[0] as unknown[])[0] as Blob
       expect(blobArg.size).toBeGreaterThan(0)
@@ -772,6 +793,109 @@ describe('Profile and account pages', () => {
       vi.unstubAllGlobals()
       vi.useRealTimers()
     }
+  })
+
+  it('substitui o timer compartilhado quando outro 429 válido chega antes da liberação', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    const setTimeoutCalls: Array<{ delay: number; id: ReturnType<typeof setTimeout> }> = []
+    const realSetTimeout = globalThis.setTimeout
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args: Parameters<typeof setTimeout>) => {
+      const id = realSetTimeout(...args)
+      setTimeoutCalls.push({ delay: typeof args[1] === 'number' ? args[1] : 0, id })
+      return id
+    })
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+
+    try {
+      let resolveExport!: (response: Response) => void
+      let resolveEncerramento!: (response: Response) => void
+      const exportPromise = new Promise<Response>((resolve) => { resolveExport = resolve })
+      const encerramentoPromise = new Promise<Response>((resolve) => { resolveEncerramento = resolve })
+
+      const resposta429 = (retryAfter: string) => new Response(
+        JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }),
+        { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': retryAfter } },
+      )
+
+      mockFetch((url, init) => {
+        if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        if (url.includes('/account/exportacao') && init?.method === 'POST') return exportPromise
+        if (url.includes('/account/encerramento') && init?.method === 'POST') return encerramentoPromise
+        return new Response(null, { status: 404 })
+      })
+
+      renderAt('/app/conta')
+      await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+      // Duas operações são iniciadas antes de qualquer resposta 429 chegar.
+      await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaExport')
+      await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+      await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+      await user.click(screen.getByRole('checkbox'))
+      await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+      // Primeiro 429 inicia o cooldown compartilhado com Retry-After 5.
+      resolveExport(resposta429('5'))
+      expect(await screen.findByText(/tente novamente em 5 segundos/i)).toBeInTheDocument()
+      expectCooldownCompartilhado()
+      const primeiroTimer = setTimeoutCalls.find((chamada) => chamada.delay === 5000)
+      expect(primeiroTimer).toBeDefined()
+
+      // Segundo 429 (requisição já em voo) reinicia o mesmo cooldown com Retry-After 3.
+      resolveEncerramento(resposta429('3'))
+      expect(await screen.findByText(/tente novamente em 3 segundos/i)).toBeInTheDocument()
+      expectCooldownCompartilhado()
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(primeiroTimer!.id)
+      const segundoTimer = setTimeoutCalls.find((chamada) => chamada.delay === 3000)
+      expect(segundoTimer).toBeDefined()
+
+      // A liberação é governada pelo segundo timer, não pelo primeiro.
+      vi.advanceTimersByTime(2000)
+      expectCooldownCompartilhado()
+      vi.advanceTimersByTime(1000)
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+        expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
+      })
+    } finally {
+      setTimeoutSpy.mockRestore()
+      clearTimeoutSpy.mockRestore()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it('429 com código diferente não ativa o cooldown compartilhado', async () => {
+    const user = userEvent.setup()
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/exportacao') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'ACCOUNT_LOCKED' }),
+          { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '10' } },
+        )
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('button', { name: /exportar dados/i }))
+
+    // O erro 429 é exibido, mas não é o bloqueio de reautenticação sensível.
+    expect(await screen.findByText(/tente novamente em 10 segundos/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /aguarde para tentar novamente/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
+
+    // O encerramento também permanece disponível: nenhum cooldown compartilhado foi ativado.
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
   })
 
 })
