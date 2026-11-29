@@ -325,94 +325,68 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 
 
 
-### Gate 2.6 — Privacidade e operações sensíveis (diagnóstico técnico, read-only)
+### Gate 2.6 — Privacidade e operações sensíveis (diagnóstico + implementação)
 
-**Status:** Diagnóstico concluído (sem implementação funcional; sem PR/merge; sem mutações no Supabase).
+**Status:** Implementação concluída para a lacuna principal (encerramento de conta no Frontend) e padronização de 429 sensível. Sem homologação HTTP/browser real (G2.7); sem mutações no Supabase.
 
-#### Estado Git
+#### Diagnóstico (base 6c61520, branch `audit/gate-2-g2-6-privacy-diagnosis`, commit diagnóstico `493568d`)
 
-- **Inicial**: worktree `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`; branch `feat/gate-2-g2-5-public` @ `327e353d8c75e97e09f167449cbc4425a77c999c` (upstream `origin/feat/gate-2-g2-5-public`, behind 1 no momento do fetch); working tree limpa.
-- **Fetch/inspeção**: `git fetch origin` executado. `origin/docs/gate-2-frontend-backend-integration-plan` em `6c61520b30695acd0cbd09b6f1ab485998fc09c7` (merge PR #79, G2.5). `origin/feat/gate-2-g2-5-public` continha commit adicional `67f38c0 docs(gate-2): preservar whitespace histórico no plano`, já incorporado no merge do PR #79.
-- **Final**: branch de diagnóstico `audit/gate-2-g2-6-privacy-diagnosis` criada a partir de `origin/docs/gate-2-frontend-backend-integration-plan` @ `6c61520b30695acd0cbd09b6f1ab485998fc09c7`; upstream `origin/docs/gate-2-frontend-backend-integration-plan`; working tree limpa antes das alterações documentais deste diagnóstico.
+- Escopo auditado: 4.1 inativação/reativação (já integrada em G2.2), 4.2 exportação individual de aluno, 4.3 prévia/anonimização, 4.4 exportação de conta, 4.5 encerramento de conta, 4.6 reautenticação sensível.
+- Lacuna principal: 4.5 — backend/OpenAPI implementados, frontend ausente (botão desabilitado, sem serviço API, sem fluxo de confirmação).
+- Lacunas secundárias: UX genérica para 429/SENSITIVE_REAUTH_LOCKED; jornada “Não aceito: encerrar conta” bloqueada.
 
-#### Fontes inspecionadas
+#### Implementação
 
-- **Contrato/OpenAPI**: `docs/api/openapi.yaml` — `/account/exportacao`, `/account/encerramento`, `/alunos/{alunoId}/inativacao`, `/inativacao/previa`, `/reativacao`, `/exportacao`, `/anonimizacao/previa`, `/anonimizacao`.
-- **SPECs**: `docs/specs/aluno.md` (RF15/RF39/RF40, ordem anonimização aluno→plano→aula→cobrança), `docs/specs/usuario.md` (RF44, exportação conta, encerramento, aceite legal pendente, reautenticação/sessão), `docs/specs/financeiro.md` (encerramento plano/inativação efeitos).
-- **Arquitetura/segurança**: `docs/architecture/BACKEND-ARCHITECTURE.md`, `docs/security/SECURITY-CHECKLIST.md`, SDAs citadas (SDA-002/003/007/009).
-- **Frontend**: `frontend/src/services/api/account.ts`, `frontend/src/services/api/auth.ts`, `frontend/src/features/alunos/services/alunosApi.ts`, `frontend/src/features/alunos/components/AlunoLifecycleSection.tsx`, `frontend/src/features/alunos/pages/AlunoDetailPage.tsx`, `frontend/src/pages/account/AccountPage.tsx`, `frontend/src/pages/legal/LegalAcceptancePage.tsx`, `frontend/src/app/router.tsx`, guards/layouts; testes `frontend/tests/profile-account.test.tsx`, `frontend/tests/alunos-api.test.ts`, `frontend/tests/alunos*.test.tsx`, `frontend/tests/session-g2-0.test.tsx`.
-- **Backend**: `AccountExportacaoController`, `AccountEncerramentoController`, `AlunoController`, `AlunoInativacaoController`, `ExportarContaUseCase`, `EncerrarContaUseCase`, `InativarAlunoUseCase`, `AnonimizarAlunoUseCase`, `AutenticacaoService.confirmarSenha`, `LimitadorReautenticacaoSensivel`, DTOs `ExportacaoContaRequest`, `EncerramentoContaRequest`, `AlunoAnonimizacaoRequest`; testes `ReautenticacaoSensivelApiIntegrationTest`, `EncerrarConta*IntegrationTest`, `ExportarContaUseCaseIntegrationTest`, `AlunoOperacoesApiTest`, `AlunoApiTest`.
+**Encerramento de conta no Frontend (A1/A2/A5)**
+- `frontend/src/services/api/account.ts`: adicionada função `closeAccount(senha, confirmar)` chamando `POST /account/encerramento` com `{senha, confirmar}` via `apiRequest`.
+- `frontend/src/pages/account/AccountPage.tsx`: substituído o card bloqueado por fluxo real com:
+  - aviso de irreversibilidade e recomendação de exportação prévia;
+  - formulário com senha e checkbox de confirmação explícita;
+  - prevenção de duplo envio (botão desabilitado enquanto `encerrando` ou campos incompletos);
+  - estado de processamento (`loading`);
+  - tratamento de erros 400/401/403/409/429 com mensagens específicas;
+  - estado inconclusivo para falha de rede (sem afirmar sucesso nem falha definitiva; orienta verificação sem repetição automática);
+  - em 204: `clearSession()` + redirecionamento para `/` (rota pública).
+- `frontend/src/pages/legal/LegalAcceptancePage.tsx`: atualizado aviso para orientar acesso à página de conta para exportação/encerramento; link existente “Não aceito: ver opções da conta” agora leva ao fluxo real.
 
-#### Matriz de diagnóstico
+**Padronização de 429 nas operações sensíveis (A3)**
+- `AlunoLifecycleSection.tsx`: tratamento explícito de 429 `SENSITIVE_REAUTH_LOCKED` com `getRateLimitMessage` + Retry-After em inativação, exportação e anonimização.
+- `AccountPage.tsx`: exportação e encerramento usam `getRateLimitMessage` para 429.
 
-| Item | Situação atual | Contrato/OpenAPI | Backend | Lacuna identificada | Recomendação | Severidade |
-|---|---|---|---|---|---|---|
-| 4.1 Inativação/reativação de alunos | **Já integrado no G2.2**. Frontend: `alunosApi.ts` (`previewInativacaoAluno`, `inativarAluno`, `reativarAluno`), `AlunoLifecycleSection.tsx` com prévia, confirmação, busy, erros, refresh, guards stale/unmount/StrictMode; `AlunoDetailPage.tsx` integra lifecycle. | `GET/POST /alunos/{alunoId}/inativacao/previa|inativacao`, `POST /alunos/{alunoId}/reativacao` (204). | `AlunoInativacaoController`, `InativarAlunoUseCase` (ordem aluno→planos→aulas→cobranças→plano ativo→aluno; atômico), `AlunoController.reativar`. | Nenhuma lacuna funcional comprovada no escopo G2.6. Manter somente homologação G2.7. | Informativo |
-| 4.2 Exportação individual de aluno | Frontend integrado: `exportarAlunoCsv` envia `{senha}`, usa `apiDownload`, UI com senha, loading, erro, download, limpa senha; guards stale/unmount. | `POST /alunos/{alunoId}/exportacao` body `{senha}`, 200 `text/csv`, 400/401/403/404/429. | `AlunoController.exportar` + `AlunoService.exportarCsv`; `AutenticacaoService.confirmarSenha` aplica limitador sensível. | Sem lacuna funcional comprovada no código. Cobertura de 429/SENSITIVE_REAUTH_LOCKED na UI é genérica (mensagem via `getApiErrorMessage`), aceitável se consistente com G2.0; validar em G2.7. | Informativo / melhoria baixa |
-| 4.3 Prévia e anonimização de aluno | Frontend integrado: prévia (`previewAnonimizacaoAluno`), exibição dados pessoais/registros preservados/totais, senha + checkbox `confirmar` explícito, envia `{senha, confirmar:true}`, loading/erro/sucesso, refresh; bloqueia edição/reativação/anonimização após anonimizado. | `GET /alunos/{alunoId}/anonimizacao/previa`; `POST /alunos/{alunoId}/anonimizacao` body `{senha, confirmar:true}`, 204, 400/401/403/404. | `AnonimizarAlunoUseCase`: read-only prévia; anonimização atômica com senha, ordem aluno→plano→aula→cobrança, limpa observações/descrições, preserva registros. | Sem lacuna funcional comprovada. Verificar em G2.7 comportamento real de 401/403/429/reautenticação e isolamento. | Informativo |
-| 4.4 Exportação de dados da conta | Frontend parcialmente integrado: `account.ts` tem `exportAccount(senha)`; `AccountPage.tsx` coleta senha, chama API, baixa CSV via `triggerDownload`, trata 400/401/403, sucesso limpa senha. | `POST /account/exportacao` body `{senha}`, 200 `text/csv; charset=utf-8`, Content-Disposition, 400/401/403/429. | `AccountExportacaoController` + `ExportarContaUseCase` (REPEATABLE_READ, reauth por senha, serialização CSV completa antes da resposta). | **Lacunas de UX/contrato**: (a) UI não trata 429/Retry-After/SENSITIVE_REAUTH_LOCKED explicitamente; cai em mensagem genérica. (b) Não há indicação explícita de que exportação é pré-requisito operacional do encerramento no fluxo atual (encerramento frontend ausente). (c) Sem testes frontend cobrindo 429/403 específico além de 401. | Importante |
-| 4.5 Encerramento da conta | **Lacuna principal**. Frontend: `AccountPage.tsx` exibe card "Encerramento bloqueado nesta fase" com botão desabilitado "Encerrar conta (indisponível)" e texto citando "Fase 2.7 do Backend..."; `LegalAcceptancePage.tsx` também informa bloqueio e não oferece fluxo real de "Não aceito: encerrar conta". Não existe `encerrarConta`/`closeAccount` em `frontend/src/services/api`. | `POST /account/encerramento` body `{senha, confirmar:true}`, 204; exige reauth+confirmação explícita; acessível com aceite pendente; invalida sessões; 400/401/403/409/429. | Backend implementado: `AccountEncerramentoController` (204, expira cookie JSESSIONID), `EncerrarContaUseCase` (reauth, anonimiza alunos ativos/inativos não anonimizados aplicando RF15, remove analytics/perfil/tokens, anonimiza professor/usuário, pós-commit invalida sessões e envia confirmação), testes de concorrência/atomicidade/cookies/reauth. | **Ausente no frontend**: serviço API, UI de confirmação explícita, coleta de senha/confirmar, chamada, tratamento de 204 (limpar sessão/estado auth e redirecionar), tratamento 401/403/409/429, integração com aceite legal pendente ("Não aceito: encerrar conta"), testes. | Bloqueador (para conclusão G2.6) |
-| 4.6 Reautenticação e operações sensíveis | Parcial. Senha é enviada no corpo das operações sensíveis (exportação conta/aluno, anonimização aluno, encerramento conta). Backend aplica `AutenticacaoService.confirmarSenha` + `LimitadorReautenticacaoSensivel` (5 tentativas, janela 15 min, 429 `SENSITIVE_REAUTH_LOCKED`, compartilhado entre operações sensíveis, independente de login). | OpenAPI modela senha em cada endpoint sensível; 429/401/403 presentes. Não há endpoint separado `/auth/reauth`. | Implementado e coberto por `ReautenticacaoSensivelApiIntegrationTest` (bloqueio, compartilhamento, senha correta após bloqueio continua bloqueada, login normal funciona, concorrência). | Frontend não tem abstração/UX específica para `SENSITIVE_REAUTH_LOCKED`/429 com `Retry-After` nas telas sensíveis; mensagens são genéricas. Encerramento ausente impede cobertura completa. Necessário validar em G2.7 o comportamento real de sessão expirada pós-encerramento. | Importante |
+#### Arquivos afetados
 
-#### Achados detalhados
+- `frontend/src/services/api/account.ts` — `closeAccount`.
+- `frontend/src/pages/account/AccountPage.tsx` — fluxo completo de encerramento + 429.
+- `frontend/src/pages/legal/LegalAcceptancePage.tsx` — aviso atualizado.
+- `frontend/src/features/alunos/components/AlunoLifecycleSection.tsx` — 429 padronizado.
+- `frontend/tests/profile-account.test.tsx` — testes de encerramento (validação, cancelamento, 401, 409, 429, inconclusivo) + ajuste seletor de senha.
+- `frontend/tests/ui-r1-corrections.test.tsx` — atualizado para refletir novo estado da AccountPage.
+- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` — registro G2.6.
 
-1. **A1 — Encerramento de conta ausente no frontend (Bloqueador).**
-   - Evidência: `frontend/src/services/api/account.ts` expõe apenas `exportAccount`; busca por `encerrarConta|/account/encerramento|EncerramentoConta` em `frontend/src` não retorna implementação de fluxo; `AccountPage.tsx:76-87` desabilita ação com texto "Fase 2.7 do Backend..."; `LegalAcceptancePage.tsx:159` repete bloqueio.
-   - Contrato/backend: `POST /account/encerramento` implementado e documentado; `EncerrarContaUseCase` e testes abrangentes existem.
-   - Impacto: G2.6 não pode ser considerada integrada sem fluxo frontend de encerramento.
-   - Recomendação: implementar serviço, UI com confirmação explícita + senha, chamar endpoint, em 204 executar limpeza de estado de autenticação local e redirecionar para rota pública/login conforme comportamento esperado; tratar 400/401/403/409/429; manter acessível no contexto de aceite pendente.
-
-2. **A2 — Fluxo “Não aceito: encerrar conta” não leva a encerramento real (Importante).**
-   - Evidência: `LegalAcceptancePage.tsx` oferece link "Não aceito: ver opções da conta" e aviso de bloqueio; não inicia fluxo RF44.
-   - SPEC: "A opção 'Não aceito: encerrar conta' direciona ao mesmo fluxo de encerramento..." e deve permanecer acessível com aceite pendente.
-   - Recomendação: ao implementar A1, conectar a jornada de recusa de aceite ao mesmo fluxo de encerramento, sem pular exportação/confirmação/reauth.
-
-3. **A3 — Tratamento de 429/SENSITIVE_REAUTH_LOCKED genérico nas operações sensíveis (Importante).**
-   - Evidência: `AccountPage.tsx` trata 400/401/403 explicitamente; demais caem em mensagem genérica. `AlunoLifecycleSection.tsx` usa `getApiErrorMessage`. Backend pode retornar 429 `SENSITIVE_REAUTH_LOCKED` com `Retry-After`.
-   - Impacto: usuário pode não entender bloqueio temporário de reautenticação sensível.
-   - Recomendação: padronizar mensagem/UX para 429 sensível, respeitando `Retry-After` já suportado pelo cliente G2.0; não expor detalhes internos.
-
-4. **A4 — 4.1/4.2/4.3 já integrados em G2.2 (Informativo, sem reimplementação).**
-   - Evidência: `alunosApi.ts`, `AlunoLifecycleSection.tsx`, `AlunoDetailPage.tsx`, testes `alunos-api.test.ts`, `alunos*.test.tsx`, plano G2.2 seção 12.8/implementação. Backend/controllers/usecases/testes presentes.
-   - Recomendação: não reimplementar em G2.6; apenas validar regressão/homologação.
-
-5. **A5 — Cobertura de testes frontend para encerramento de conta inexistente (Bloqueador para implementação G2.6).**
-   - Evidência: `profile-account.test.tsx` cobre exportação e afirma botão de encerramento desabilitado; não há testes de fluxo de encerramento.
-   - Recomendação: na implementação, adicionar testes de UI/serviço para 204, 401, 403, 409, 429, falha de rede, confirmação obrigatória e limpeza de sessão/redirecionamento.
-
-#### Testes executados (seguros, read-only)
+#### Testes executados e resultados
 
 | Comando | Resultado | Exit |
 |---|---|---:|
-| `cd frontend; npx vitest run tests/profile-account.test.tsx tests/alunos-api.test.ts` | 2 files passed, 15 tests passed. Observação: wrapper PowerShell retornou exit 1 por stderr `Not implemented: navigation to another Document`; sem falhas de teste. | 1 (wrapper) / testes OK |
+| `frontend`: `npx vitest run tests/profile-account.test.tsx tests/alunos-api.test.ts` | 2 files passed, 21 tests passed | 0 |
+| `frontend`: `npx vitest run tests/ui-r1-corrections.test.tsx` | 1 file passed, 28 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run test:run` | 32 files passed, 301 tests passed | 0 (wrapper PowerShell exit 1 por stderr jsdom) |
 
-#### Testes inspecionados (não executados)
+#### Limitações ambientais / testes não executados
 
-- Frontend: `tests/alunos.test.tsx`, `tests/alunos-b2.test.tsx`, `tests/alunos-b3.test.tsx`, `tests/session-g2-0.test.tsx`, `tests/profile-account.test.tsx`, `tests/alunos-api.test.ts`.
-- Backend: `ReautenticacaoSensivelApiIntegrationTest`, `EncerrarContaAtomicidadeIntegrationTest`, `EncerrarContaConcorrenciaIntegrationTest`, `ExportarContaUseCaseIntegrationTest`, `AlunoOperacoesApiTest`, `AlunoApiTest`, testes de cookie/sessão/recuperação relacionados a encerramento.
+- Backend Testcontainers não executados (Docker indisponível) — não simulados como aprovados.
+- Homologação HTTP/browser real, E2E integrado, encerramento real de conta/anonimização/exportação real: adiados para G2.7 (proibidos nesta etapa).
+- Nenhuma mutação no Supabase.
 
-#### Testes adiados para G2.7 / limitações
+#### Pendências para G2.7
 
-- Suíte backend Testcontainers/JUnit e integração real: não executados (dependem de Docker/Testcontainers/ambiente). Não simulados como aprovados.
-- Homologação HTTP/browser real Vite↔Backend↔Supabase: adiada para G2.7.
-- E2E Playwright integrado e fluxos com credenciais/tokens reais: adiados.
-- Encerramento/anonimização/exportação com dados reais: **não executados** (proibidos). Nenhuma mutação no Supabase.
+- Homologação integrada real: encerramento, exportação, anonimização, inativação/reativação, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers com Docker disponível.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
 
-#### Escopo recomendado para implementação G2.6
-
-1. **Implementar encerramento de conta no frontend (A1/A2/A5)**: serviço `closeAccount` em `frontend/src/services/api/account.ts` (ou módulo dedicado) chamando `POST /account/encerramento` com `{senha, confirmar:true}`; UI em `AccountPage` com confirmação explícita, senha, avisos de irreversibilidade, busy, erros; em sucesso, limpar estado de sessão/autenticação e redirecionar para login/home pública; suportar jornada "Não aceito: encerrar conta" da aceitação legal.
-2. **Melhorar tratamento 429 reauth sensível (A3)** nas telas sensíveis (account export/closure, aluno export/anonimização) com mensagem clara e respeito a `Retry-After`.
-3. **Não reimplementar 4.1-4.3**; apenas regressão direcionada.
-4. **Testes**: unit/componentes frontend para closure e 429; manter backend como autoridade; adiar Testcontainers/E2E real para G2.7.
-
-#### Pendências que permanecem para G2.7
-
-- Homologação integrada real com Backend/Supabase local: exportações, anonimização, inativação/reativação, encerramento, reautenticação sensível, CSRF/cookies/sessão invalidada.
-- Verificação de que sessão é invalidada no servidor e cliente reflete corretamente após encerramento.
-- Execução de testes backend Testcontainers dependentes de Docker.
-- E2E integrado com contas descartáveis para operações irreversíveis.
-
-**Confirmação:** diagnóstico read-only; nenhuma alteração funcional/backend/OpenAPI/SPEC/migration/config/infra/banco/Supabase/deploy; nenhuma correção implementada.
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR/merge; sem alteração de Backend/OpenAPI/SPEC/migration/config/infra.
 
 
 

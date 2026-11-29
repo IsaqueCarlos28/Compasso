@@ -8,6 +8,7 @@ import { routes } from '../src/app/router'
 import { VerifyEmailPage } from '../src/pages/auth/VerifyEmailPage'
 import { PrivacyPolicyPage } from '../src/pages/legal/PrivacyPolicyPage'
 import { AccountPage } from '../src/pages/account/AccountPage'
+import { SessionProvider } from '../src/app/providers/SessionProvider'
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -700,18 +701,23 @@ describe('UI-R1-06: identificadores internos não expostos na interface', () => 
     ).toBeInTheDocument()
   })
 
-  it('AccountPage não exibe RF35/RF44 e preserva informações funcionais e bloqueio', () => {
+  it('AccountPage não exibe RF35/RF44 e preserva informações funcionais', () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify({ id: '1', email: 'test@test.com', emailVerificado: true, termosAceitos: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      return Promise.resolve(new Response(null, { status: 404 }))
+    }))
     render(
       <MemoryRouter>
-        <AccountPage />
+        <SessionProvider>
+          <AccountPage />
+        </SessionProvider>
       </MemoryRouter>,
     )
     expect(screen.queryByText(/RF35/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/RF44/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/exportação prévia dos dados/i)).toBeInTheDocument()
-    expect(screen.getByText(/nova\s+autenticação por senha/i)).toBeInTheDocument()
-    expect(screen.getByText(/confirmação explícita do encerramento/i)).toBeInTheDocument()
-    expect(screen.getByText(/Encerramento bloqueado nesta fase/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Encerrar conta \(indisponível\)/i })).toBeDisabled()
+    expect(screen.getByText(/recomenda-se exportar os dados/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /encerrar conta/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /encerramento de conta/i })).toBeInTheDocument()
   })
 })

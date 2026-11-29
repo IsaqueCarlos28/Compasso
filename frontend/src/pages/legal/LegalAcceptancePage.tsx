@@ -156,9 +156,9 @@ export function LegalAcceptancePage() {
         </form>
 
         <Notice variant="warning" title="Encerramento de conta">
-          A opção de recusa com encerramento de conta depende da Fase 2.7 do Backend e da decisão
-          normativa aprovada. Até lá, não executamos encerramento automático; você pode acessar a
-          página de conta para logout e, quando disponível, exportação/encerramento.
+          Se você não aceitar os documentos vigentes, pode encerrar sua conta. O encerramento é
+          irreversível e anonimiza seus dados. Acesse a página de conta para exportar seus dados e,
+          se desejar, encerrar a conta com confirmação explícita e senha.
         </Notice>
       </div>
     </Card>

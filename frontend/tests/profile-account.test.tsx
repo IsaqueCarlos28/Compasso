@@ -144,14 +144,13 @@ describe('Profile and account pages', () => {
 
     renderAt('/app/conta')
     await screen.findByRole('heading', { name: /exportação de dados da conta/i })
-    expect(screen.getByRole('button', { name: /encerrar conta \(indisponível\)/i })).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/senha atual/i), 'SenhaErrada1')
+    await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaErrada1')
     await user.click(screen.getByRole('button', { name: /exportar dados/i }))
     expect(await screen.findByText(/senha inválida ou sessão expirada/i)).toBeInTheDocument()
 
-    await user.clear(screen.getByLabelText(/senha atual/i))
-    await user.type(screen.getByLabelText(/senha atual/i), 'SenhaCorreta1')
+    await user.clear(screen.getAllByLabelText(/senha atual/i)[0]!)
+    await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
     await user.click(screen.getByRole('button', { name: /exportar dados/i }))
     expect(await screen.findByText(/exportação concluída/i)).toBeInTheDocument()
     expect(createObjectURL).toHaveBeenCalled()
@@ -174,4 +173,119 @@ describe('Profile and account pages', () => {
     expect(await screen.findByText(/não foi possível carregar o perfil/i)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /entrar/i, level: 1 })).not.toBeInTheDocument()
   })
+  it('shows closure flow and requires password and confirmation', async () => {
+    const user = userEvent.setup()
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    const button = screen.getByRole('button', { name: /encerrar conta/i })
+    expect(button).toBeDisabled()
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    expect(button).toBeDisabled()
+
+    await user.click(screen.getByRole('checkbox'))
+    expect(button).not.toBeDisabled()
+  })
+
+  it('cancels closure flow without calling API', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      void init
+      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      return Promise.resolve(new Response(null, { status: 404 }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    // Cancel by clearing confirmation
+    await user.click(screen.getByRole('checkbox'))
+    // Should not have called encerramento
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/account/encerramento'))).toBe(false)
+  })
+
+  it('handles 401 on closure', async () => {
+    const user = userEvent.setup()
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/encerramento')) {
+        return new Response(JSON.stringify({ title: 'Unauthorized', status: 401 }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaErrada1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+    expect(await screen.findByText(/senha inválida ou sessão expirada/i)).toBeInTheDocument()
+  })
+
+  it('handles 409 on closure', async () => {
+    const user = userEvent.setup()
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/encerramento')) {
+        return new Response(JSON.stringify({ title: 'Conflict', status: 409, detail: 'Conta já encerrada.' }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+    expect(await screen.findByText(/conta já encerrada/i)).toBeInTheDocument()
+  })
+
+  it('handles 429 on closure with rate limit message', async () => {
+    const user = userEvent.setup()
+    mockFetch((url, init) => {
+      void init
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/account/encerramento')) {
+        return new Response(JSON.stringify({ title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' }), { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '30' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+    expect(await screen.findByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
+  })
+
+  it('shows inconclusive state on network error during closure', async () => {
+    const user = userEvent.setup()
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return Promise.reject(new TypeError('Failed to fetch')) as unknown as Response
+    })
+
+    renderAt('/app/conta')
+    await screen.findByRole('heading', { name: /encerramento de conta/i })
+
+    await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+    expect(await screen.findByText(/resultado não confirmado/i)).toBeInTheDocument()
+  })
+
 })

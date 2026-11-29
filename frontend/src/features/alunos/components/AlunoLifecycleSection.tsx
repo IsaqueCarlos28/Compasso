@@ -12,6 +12,7 @@ import {
 import type { AlunoApi, AnonimizacaoPreviaApi, InativacaoPreviaApi } from '../types'
 import { isAlunoAnonimizado } from '../utils/aluno'
 import { getApiErrorMessage } from '../utils/errors'
+import { getRateLimitMessage } from '../../../services/api/errors'
 
 interface Props {
   aluno: AlunoApi
@@ -110,7 +111,12 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       onRefresh()
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      setActionError(getApiErrorMessage(err, 'Não foi possível inativar o aluno.'))
+      const apiError = err as { status?: number }
+      if (apiError?.status === 429) {
+        setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
+      } else {
+        setActionError(getApiErrorMessage(err, 'Não foi possível inativar o aluno.'))
+      }
     } finally {
       if (!isStale(actionAlunoId)) setBusyAction(null)
     }
@@ -151,7 +157,12 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       setShowExport(false)
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      setActionError(getApiErrorMessage(err, 'Não foi possível exportar os dados do aluno.'))
+      const apiError = err as { status?: number }
+      if (apiError?.status === 429) {
+        setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
+      } else {
+        setActionError(getApiErrorMessage(err, 'Não foi possível exportar os dados do aluno.'))
+      }
     } finally {
       if (!isStale(actionAlunoId)) setBusyAction(null)
     }
@@ -204,7 +215,12 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       onRefresh()
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      setActionError(getApiErrorMessage(err, 'Não foi possível anonimizar o aluno.'))
+      const apiError = err as { status?: number }
+      if (apiError?.status === 429) {
+        setActionError(getRateLimitMessage(err, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.'))
+      } else {
+        setActionError(getApiErrorMessage(err, 'Não foi possível anonimizar o aluno.'))
+      }
     } finally {
       if (!isStale(actionAlunoId)) setBusyAction(null)
     }
