@@ -416,7 +416,7 @@ export function FinanceiroPage() {
               <Button type="submit" loading={exportSubmitting} disabled={exportSubmitting || bloqueado}>
                 {bloqueado ? 'Aguarde para tentar novamente' : 'Exportar CSV'}
               </Button>
-              <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); setExportFieldErrors({}); }} disabled={exportSubmitting || bloqueado}>Cancelar</Button>
+              <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); setExportFieldErrors({}); }} disabled={exportSubmitting}>Cancelar</Button>
             </div>
           </form>
         </Card>

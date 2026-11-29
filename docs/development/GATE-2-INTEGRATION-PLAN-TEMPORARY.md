@@ -679,7 +679,7 @@ Quando o limite é excedido, o Backend responde HTTP 429 com `problem.code = SEN
 - `src/app/providers/SensitiveCooldownProvider.tsx`: **único** dono do estado (`bloqueado`, `segundos`, `mensagem`), do prazo absoluto e do timer. Não usa `window`, `localStorage`, `sessionStorage` nem eventos globais.
 - `src/App.tsx`: provider montado dentro de `SessionProvider` e fora do router. A navegação desmonta consumidores, mas não o proprietário do timer.
 
-Consumidores: `AccountPage`, `AlunoLifecycleSection` e `FinanceiroPage`. Inativação/reativação não ativam o cooldown, mas permanecem desabilitadas enquanto o bloqueio global vigora, preservando a cobertura existente.
+Consumidores: `AccountPage`, `AlunoLifecycleSection` e `FinanceiroPage`. Inativação/reativação e prévias de inativação/anonimização não ativam o cooldown e permanecem disponíveis durante o bloqueio global, pois não chamam `confirmarSenha()`. Cancelamentos de formulários, inclusive o cancelamento do formulário de exportação financeira, também permanecem disponíveis; apenas as operações sensíveis cobertas pelo limitador respeitam o cooldown.
 
 #### Regra determinística
 
