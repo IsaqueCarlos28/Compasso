@@ -418,7 +418,19 @@ describe('Profile and account pages', () => {
   it('limpa timer no unmount durante cooldown', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    // Spy on setTimeout to capture the cooldown timer ID
+    const setTimeoutCalls: Array<{ delay: number; id: ReturnType<typeof setTimeout> }> = []
+    const realSetTimeout = globalThis.setTimeout
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args: Parameters<typeof setTimeout>) => {
+      const id = realSetTimeout(...args)
+      const delay = typeof args[1] === 'number' ? args[1] : 0
+      setTimeoutCalls.push({ delay, id })
+      return id
+    })
+
     const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+
     const fetchMock2 = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString()
       if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
@@ -440,14 +452,21 @@ describe('Profile and account pages', () => {
       expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
     })
 
+    // Identify the cooldown timer: the setTimeout call with delay = 5000 (Retry-After: 5 * 1000)
+    const cooldownTimer = setTimeoutCalls.find((c) => c.delay === 5000)
+    expect(cooldownTimer).toBeDefined()
+    const cooldownTimerId = cooldownTimer!.id
+
     unmount()
-    // Verify clearTimeout was called (timer cleanup on unmount)
-    expect(clearTimeoutSpy).toHaveBeenCalled()
+
+    // Verify clearTimeout was called with the specific cooldown timer ID
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)
 
     // Advance timers after unmount - should not throw
     vi.advanceTimersByTime(5000)
     // No crash = success
 
+    setTimeoutSpy.mockRestore()
     clearTimeoutSpy.mockRestore()
     vi.useRealTimers()
   })

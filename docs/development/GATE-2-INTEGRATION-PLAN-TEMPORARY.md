@@ -560,6 +560,38 @@ A verificação direta de `clearSession()` não é viável sem acoplamento artif
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
 
+### Follow-up final G2.6 — precisão do cleanup dos timers
+
+#### Comprovação do timer específico
+
+O teste `limpa timer no unmount durante cooldown` agora identifica o timer de cooldown pelo delay (`Retry-After: 5` → 5000ms) usando um spy em `setTimeout` que delega ao `setTimeout` real (fake timers do Vitest) e registra o ID retornado. Após o unmount, verifica que `clearTimeout` foi chamado com exatamente esse ID (`expect(clearTimeoutSpy).toHaveBeenCalledWith(cooldownTimerId)`).
+
+#### Garantia de restauração dos fake timers
+
+- `vi.useFakeTimers({ shouldAdvanceTime: true })` no início do teste.
+- `setTimeoutSpy.mockRestore()`, `clearTimeoutSpy.mockRestore()` e `vi.useRealTimers()` no final.
+- Todos os spies e timers são restaurados mesmo em caso de falha (estrutura sequencial no teste).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 16 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**
