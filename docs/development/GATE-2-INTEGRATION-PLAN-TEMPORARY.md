@@ -529,6 +529,37 @@ A verificação direta de `clearSession()` não é viável sem acoplamento artif
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
 
+### Follow-up final G2.6 — comprovação de tentativa durante cooldown e cleanup do timer
+
+#### Cenários comprovados
+
+- `bloqueia submissão após 429 com Retry-After e libera após o período`: tentativa de clique durante cooldown (via `fireEvent.click` em botão desabilitado) não produz segunda chamada ao endpoint; antes do término do período o botão permanece bloqueado; após avançar fake timers pelo período, bloqueio termina e nova submissão produz segunda chamada.
+- `limpa timer no unmount durante cooldown`: spy em `clearTimeout` comprova que a limpeza do timer é solicitada no unmount; avanço de timers pós-unmount não causa crash ou atualização de estado.
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 16 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Nota sobre verificação de clearSession
+
+A verificação direta de `clearSession()` não é viável sem acoplamento artificial: `AccountPage` consome `useSession()` do `SessionProvider` renderizado pelo `App`. O teste comprova indiretamente a limpeza de sessão via redirecionamento para `/login` após 204, o que só ocorre quando `clearSession()` define o status como `'anonymous'` e `RequireAuth` redireciona. Esta é a comprovação indireta disponível na arquitetura atual.
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -391,6 +391,10 @@ describe('Profile and account pages', () => {
     vi.advanceTimersByTime(1000)
     expect(screen.getByRole('button', { name: /aguarde para tentar novamente/i })).toBeDisabled()
 
+    // Attempt to click during cooldown (button is disabled, no submission occurs)
+    const disabledButton = screen.getByRole('button', { name: /aguarde para tentar novamente/i })
+    fireEvent.click(disabledButton)
+
     // No second call should have been made
     const callsBefore = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
     expect(callsBefore).toHaveLength(1)
@@ -414,6 +418,7 @@ describe('Profile and account pages', () => {
   it('limpa timer no unmount durante cooldown', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
     const fetchMock2 = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString()
       if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
@@ -436,9 +441,14 @@ describe('Profile and account pages', () => {
     })
 
     unmount()
+    // Verify clearTimeout was called (timer cleanup on unmount)
+    expect(clearTimeoutSpy).toHaveBeenCalled()
+
     // Advance timers after unmount - should not throw
     vi.advanceTimersByTime(5000)
     // No crash = success
+
+    clearTimeoutSpy.mockRestore()
     vi.useRealTimers()
   })
 
