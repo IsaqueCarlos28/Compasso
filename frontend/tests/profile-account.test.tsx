@@ -298,12 +298,33 @@ describe('Profile and account pages', () => {
       return new Response(null, { status: 404 })
     })
 
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      if (url.includes('/account/encerramento') && init?.method === 'POST') {
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      return Promise.resolve(new Response(null, { status: 404 }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
     renderAt('/app/conta')
     await screen.findByRole('heading', { name: /encerramento de conta/i })
 
     await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaCorreta1')
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
+
+    // Verify POST to encerramento with correct payload
+    await waitFor(() => {
+      const encerramentoCall = fetchMock.mock.calls.find(([input, init]) => String(input).includes('/account/encerramento') && (init as RequestInit)?.method === 'POST')
+      expect(encerramentoCall).toBeDefined()
+      const body = JSON.parse(String((encerramentoCall![1] as RequestInit).body))
+      expect(body).toEqual({ senha: 'SenhaCorreta1', confirmar: true })
+    })
+
+    // No additional logout call
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/auth/logout'))).toBe(false)
 
     // Redirect to / (root redirects to /login) after successful closure
     await waitFor(() => {

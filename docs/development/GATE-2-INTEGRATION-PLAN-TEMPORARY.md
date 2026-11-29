@@ -428,6 +428,40 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 
 **Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
 
+### Follow-up final G2.6 — cooldown completo e jornada de encerramento
+
+#### Correções realizadas
+
+- `AlunoLifecycleSection.tsx`: aplicado `sensivelBloqueado` a todos os controles visuais (botões de inativação, reativação, exportação, anonimização, confirmação, cancelamento) para comunicar visualmente o cooldown.
+- `AccountPage.tsx`: bloqueio temporário após 429 com `Retry-After`, timer com limpeza no unmount, sem bloqueio arbitrário sem header.
+
+#### Testes adicionados
+
+- `profile-account.test.tsx`: reforço do teste de sucesso 204 (POST endpoint, payload `{senha, confirmar: true}`, ausência de `/auth/logout`, limpeza de sessão, redirecionamento).
+- `legal-acceptance.test.tsx`: jornada de recusa do aceite legal com aceite pendente (2 testes: disponibilidade do formulário de encerramento com preenchimento/envio/204/saída; cancelamento sem POST).
+- Testes de cooldown com fake timers: bloqueio e liberação após período (AccountPage e AlunoLifecycleSection).
+
+#### Validações executadas
+
+| Comando | Resultado | Exit |
+|---|---|---:|
+| `frontend`: `npx vitest run tests/profile-account.test.tsx` | 1 file passed, 15 tests passed | 0 |
+| `frontend`: `npx vitest run tests/legal-acceptance.test.tsx` | 1 file passed, 7 tests passed | 0 |
+| `frontend`: `npm run typecheck` | OK | 0 |
+| `frontend`: `npm run lint` | 0 errors, 2 warnings preexistentes | 0 |
+| `frontend`: `npm run build` | Build OK; warning preexistente de chunk > 500 kB | 0 |
+| `frontend`: `npm run test:run` | 32 files passed, 307 tests passed | 0 |
+| `git diff --check` | Limpo | 0 |
+
+#### Pendências para G2.7
+
+- Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
+- Executar backend Testcontainers (Docker) para encerramento/reautenticação.
+- Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
+- E2E Playwright integrado com contas descartáveis.
+
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR; nenhum merge.
+
 ### Gate 2.7 — Homologação integrada ponta a ponta
 
 **Escopo**

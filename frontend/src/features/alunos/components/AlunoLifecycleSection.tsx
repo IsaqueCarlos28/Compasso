@@ -304,12 +304,12 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
                 return next
               })
             }}
-            disabled={busyAction !== null}
+            disabled={busyAction !== null || sensivelBloqueado}
           >
             Exportar dados
           </Button>
           {!anon ? (
-            <Button variant="danger" onClick={() => void handlePreviewAnonimizacao()} loading={busyAction === 'preview-anonimizacao'} disabled={busyAction !== null}>
+            <Button variant="danger" onClick={() => void handlePreviewAnonimizacao()} loading={busyAction === 'preview-anonimizacao'} disabled={busyAction !== null || sensivelBloqueado}>
               Anonimizar aluno
             </Button>
           ) : null}
@@ -325,8 +325,8 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
             </ul>
             <p className="text-sm text-[var(--muted)]">A inativação encerrará o plano, cancelará aulas futuras e cobranças pendentes ligadas a essas aulas. Cobranças pagas relacionadas não serão alteradas.</p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="danger" onClick={() => void handleInativar()} loading={busyAction === 'inativar'} disabled={busyAction !== null}>Confirmar inativação</Button>
-              <Button variant="secondary" onClick={() => { setShowInativacao(false); setInativacaoPrevia(null); }} disabled={busyAction !== null}>Cancelar</Button>
+              <Button variant="danger" onClick={() => void handleInativar()} loading={busyAction === 'inativar'} disabled={busyAction !== null || sensivelBloqueado}>Confirmar inativação</Button>
+              <Button variant="secondary" onClick={() => { setShowInativacao(false); setInativacaoPrevia(null); }} disabled={busyAction !== null || sensivelBloqueado}>Cancelar</Button>
             </div>
           </div>
         ) : null}
@@ -337,8 +337,8 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
             <p className="text-sm text-[var(--muted)]">Confirme sua senha para baixar o CSV. O arquivo pode conter dados pessoais; armazene-o com cuidado.</p>
             <Input label="Senha atual" type="password" name="senha-exportacao-aluno" autoComplete="current-password" value={exportSenha} onChange={(e) => setExportSenha(e.target.value)} required />
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" loading={busyAction === 'exportar'} disabled={busyAction !== null}>Exportar CSV</Button>
-              <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); }} disabled={busyAction !== null}>Cancelar</Button>
+              <Button type="submit" loading={busyAction === 'exportar'} disabled={busyAction !== null || sensivelBloqueado}>Exportar CSV</Button>
+              <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); }} disabled={busyAction !== null || sensivelBloqueado}>Cancelar</Button>
             </div>
           </form>
         ) : null}
@@ -368,8 +368,8 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
               <span>Entendo que esta anonimização é irreversível e que os dados pessoais identificáveis serão removidos.</span>
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="danger" loading={busyAction === 'anonimizar'} disabled={busyAction !== null}>Confirmar anonimização</Button>
-              <Button type="button" variant="secondary" onClick={() => { setShowAnonimizacao(false); setAnonimizacaoPrevia(null); setAnonSenha(''); setAnonConfirmar(false); }} disabled={busyAction !== null}>Cancelar</Button>
+              <Button type="submit" variant="danger" loading={busyAction === 'anonimizar'} disabled={busyAction !== null || sensivelBloqueado}>Confirmar anonimização</Button>
+              <Button type="button" variant="secondary" onClick={() => { setShowAnonimizacao(false); setAnonimizacaoPrevia(null); setAnonSenha(''); setAnonConfirmar(false); }} disabled={busyAction !== null || sensivelBloqueado}>Cancelar</Button>
             </div>
           </form>
         ) : null}
