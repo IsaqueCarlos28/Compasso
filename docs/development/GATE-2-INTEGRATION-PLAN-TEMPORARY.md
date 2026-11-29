@@ -1175,4 +1175,5 @@ Justificativa: o frontend da Agenda jÃ¡ estÃ¡ amplamente conectado ao client
 - `npm run build` â€” exit 0 (warning preexistente: chunk > 500 kB).
 - `git diff --check` â€” exit 0 (apenas warnings CRLF/LF informativos).
 
-**SHA final do follow-up:** `e090cc3` (pre-amend; ver SHA final publicado abaixo)
+**SHA final do follow-up:** `dddef89fa0ff1dda6684edf638b0626185757a37`
+
