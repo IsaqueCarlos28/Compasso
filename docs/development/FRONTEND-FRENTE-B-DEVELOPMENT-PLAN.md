@@ -547,7 +547,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **Correção StrictMode `mountedRef`:** aplicada e publicada em `5b818a2` (validada localmente com typecheck/lint/testes/build/E2E).
 - **P28:** implementada no frontend (contrato agregado), com P28-01/P28-02 corrigidos; sem validação Backend real.
 - **Gate 1:** **NÃO aprovado** nesta rodada corretiva até nova validação/CI do SHA atual.
-- **Gate 2:** pendente (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
+- **Gate 2 — registro histórico:** pendente naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 
 ## 2.8 Correção QA — `mountedRef` e `React.StrictMode` — 27/11/2026
 
@@ -618,7 +618,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 - Flakiness/instabilidade observada em `guards.test.tsx` em execução completa da suíte permaneceu intermitente; reruns direcionados passaram. Não foram removidos testes nem ajustados timeouts indiscriminadamente.
 - CI remota não verificada nesta rodada.
-- Gate 1 permanece **NÃO aprovado**. P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Gate 2 não iniciado (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
+- Gate 1 permanece **NÃO aprovado**. P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Registro histórico: Gate 2 ainda não iniciado naquela etapa. Estado vigente (30/11/2026): Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 
 ## 2.10 Rodada corretiva final — documentação, flakiness e CI — 27/11/2026
 
@@ -787,7 +787,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-003:** normalização mínima aplicada.
 - **F-005:** corrigido com testes.
 - **F-006:** corrigido.
-- **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Gate 2 pendente (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
+- **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Registro histórico: Gate 2 ainda pendente naquela etapa. Estado vigente (30/11/2026): Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 - **Gate 1:** NÃO APROVADO.
 - **Gate 2 — registro histórico:** NÃO INICIADO naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 - **Push/PR/merge:** não realizados.
