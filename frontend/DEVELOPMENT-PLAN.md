@@ -459,7 +459,7 @@ Playwright MCP pode apoiar inspeção visual e interação real no Chromium; nã
 
 Atualizar a tabela após cada entrega integrada ou mudança relevante de dependência. Estados permitidos: **Não iniciada**, **Em análise**, **Em implementação**, **Em QA**, **Aguardando dependência**, **Aguardando decisão**, **Concluída** e **Bloqueada**.
 
-| Etapa | Frente | Estado em 26/11/2026 | Evidência/PR/commit | Próxima condição |
+| Etapa | Frente | Estado registrado em 26/11/2026 (histórico) | Evidência/PR/commit | Próxima condição |
 | --- | --- | --- | --- | --- |
 | Base comum / shell | A | Concluída e integrada | PR #56; merge `79fc957146b2cae927702d1bffb24d9ac0505736`; CI aprovado | Nenhuma; preservar contrato de propriedade do shell |
 | Frente A — acesso, estrutura, professor e página pública | A | Concluída e integrada no escopo Frontend | PR #62; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`; CI verde no SHA `80861e2dcbd2231d803a14424d4aa1ed3e515edf` | `AppHomePage` é estrutura preparatória; Frente B conclui a prévia financeira em coordenação com C, sem reabrir A |
@@ -472,6 +472,8 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 | C6 — QA da Agenda | C | Concluída com ressalvas e integrada | PR #60; merge `0ae7620e123fe40ed87eb166136c72642ff48f68`; correções de foco/Escape; CI integrado | Complementar a11y manual na estabilização, se ainda aplicável; integração real/G2.7 concluída na branch da PR #81 (ver registro consolidado) |
 | Integração E2E global | Todas | Aguardando conclusão da Frente B e gate de estabilização | — | Executar jornada global com Backend real quando autorizado e ambiente disponível |
 | Estabilização e entrega | Todas | Pendente | — | E2E integrado, acessibilidade complementar, segurança de interface e validação de hospedagem |
+
+**Estado vigente da Frente B (30/11/2026):** B1–B5/P28 concluídas e integradas pela PR #68; Gate 1 aprovado explicitamente pelo usuário em 27/11/2026. A tabela acima preserva o planejamento/estado de 26/11/2026, anterior à conclusão e aprovação da Frente B. Gate 2/G2.7 concluído na branch da PR #81, ainda sem merge na `main`. F-001 permanece como ressalva inconclusiva; acessibilidade manual complementar é atividade independente.
 
 
 
