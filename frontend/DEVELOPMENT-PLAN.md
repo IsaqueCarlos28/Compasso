@@ -561,7 +561,7 @@ UX01/UX02 definem P21 (Agenda) como a experiência inicial do professor, compost
 
 ## 15. Frente B — Alunos e Financeiro (planejamento documental de 26/11/2026)
 
-> **Estado atualizado em 28/11/2026:** escopo e implementação B1–B5 + P28 integrados à `main` pela PR #68 (merge commit `30362aeb65a0cd288f5314e8910a7318f4e3d253`). Gate 1 continua aguardando aprovação explícita da revisão final de UI/UX; Gate 2 permanece reservado à integração real com o Backend. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
+> **Estado atualizado em 28/11/2026:** escopo e implementação B1–B5 + P28 integrados à `main` pela PR #68 (merge commit `30362aeb65a0cd288f5314e8910a7318f4e3d253`). Gate 1 continua aguardando aprovação explícita da revisão final de UI/UX. **Estado vigente do Gate 2:** integração real e homologação concluídas na branch da PR #81 (G2.0–G2.7; ver estado consolidado de 30/11/2026 em `docs/development/GATE-2-INTEGRATION-RECORD.md`); a PR #81 permanece aberta, sem merge na `main`. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
 
 ### 15.1 Diagnóstico confirmado na main após PR #62
 
@@ -586,7 +586,7 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 15.4 Pendências de contrato e alinhamento antes da implementação
 
-- **B-DEC-01 - Decisão confirmada (histórico + estado atual):** P28 exige total recebido pela data efetiva de recebimento e situação das cobranças pelo mês de vencimento. O contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` já está disponível no OpenAPI/main e é consumido pelo frontend. O índice composto permanece não criado e condicionado a evidência de desempenho (`EXPLAIN`), não sendo pré-requisito automático para a integração frontend. Gate 2/validação real permanecem pendentes.
+- **B-DEC-01 - Decisão confirmada (histórico + estado atual):** P28 exige total recebido pela data efetiva de recebimento e situação das cobranças pelo mês de vencimento. O contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` já está disponível no OpenAPI/main e é consumido pelo frontend. O índice composto permanece não criado e condicionado a evidência de desempenho (`EXPLAIN`), não sendo pré-requisito automático para a integração frontend. **Registro histórico:** a validação integrada do Gate 2 permanecia pendente no momento daquela decisão. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main`.
 - **B-DEC-02 — Decisão confirmada:** P32 deve usar confirmação N3, com senha, conforme o contrato atual do OpenAPI (`POST /cobrancas/exportacao`). O OpenAPI está correto; o escopo/documentação de UX do Frontend deve ser alinhado para N3. Não remover a exigência de senha.
 - G01/P21 inclui total recebido no mês e cobranças em atraso na prévia da Agenda. A Frente B fornece os dados do domínio Financeiro; a composição visual ocorre em B5, em coordenação com C e o responsável pelo shell. Esses indicadores continuam pertencendo ao Financeiro, não ao escopo de Analytics/C5.
 - A `AppHomePage` é a estrutura preparatória entregue pela Frente A para a composição da experiência inicial; não é um dashboard independente nem divergência que reabra A. B5 completa a prévia financeira e coordena com C a composição G01/P21, preservando a Agenda como experiência inicial prevista no UX01.
