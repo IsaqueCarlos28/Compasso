@@ -1,5 +1,5 @@
-﻿/**
- * Programmatic Vercel config. Requires BACKEND_URL (server-side) set in Vercel project env.
+/**
+ * Programmatic Vercel config (CommonJS). Requires BACKEND_URL (server-side) set in Vercel project env.
  * BACKEND_URL must be an absolute HTTPS origin, e.g. https://compasso-3t0f.onrender.com
  * (no path, no query, no fragment). Trailing slash is tolerated and normalized.
  */
@@ -34,7 +34,7 @@ if (url.hash) {
 
 const origin = url.origin;
 
-export const config = {
+module.exports = {
   rewrites: [
     { source: "/api", destination: origin + "/api" },
     { source: "/api/:path*", destination: origin + "/api/:path*" },
