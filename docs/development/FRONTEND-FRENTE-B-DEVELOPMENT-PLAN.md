@@ -666,7 +666,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 - **Gate 1:** NÃO aprovado.
 - **P28:** implementada no frontend (contrato agregado); P28-01/P28-02 corrigidos. Registro histórico: Gate 2/integração real pendente naquele momento; **estado vigente (30/11/2026):** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`).
-- **Gate 2:** não iniciado (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
+- **Gate 2 — registro histórico:** ainda não iniciado naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 - **CI remota:** sem execução observada (check-runs/workflow runs ausentes para os SHAs consultados).
 
 ## 2.11 Rodada final QA — investigação residual e consistência documental — 27/11/2026
@@ -714,7 +714,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 - **Gate 1:** NÃO aprovado (suíte completa sem confiabilidade verde em execução única; auditoria independente e aprovação explícita pendentes).
 - **P28:** implementada no frontend (contrato agregado); P28-01/P28-02 corrigidos. Registro histórico: Gate 2/integração real pendente naquele momento; **estado vigente (30/11/2026):** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`).
-- **Gate 2:** não iniciado (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
+- **Gate 2 — registro histórico:** ainda não iniciado naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 
 
 ## 2.12 Correções pós-auditoria completa (F-001–F-006) — 27/11/2026
@@ -789,7 +789,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-006:** corrigido.
 - **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Gate 2 pendente (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
 - **Gate 1:** NÃO APROVADO.
-- **Gate 2:** NÃO INICIADO (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
+- **Gate 2 — registro histórico:** NÃO INICIADO naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 - **Push/PR/merge:** não realizados.
 
 
@@ -836,7 +836,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-004:** revisado, sem defeito concreto identificado.
 - **F-003:** cobertura focada adicionada.
 - **Gate 1:** NÃO APROVADO (F-001 inconclusivo; CI sem execução observada; sem push).
-- **Gate 2:** NÃO INICIADO (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`). **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado).
+- **Gate 2 — registro histórico:** NÃO INICIADO naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`). **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado).
 
 
 ## 2.14 P28 — resumo financeiro mensal agregado — 27/11/2026
@@ -878,5 +878,5 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 ### Limitações / gates
 
 - **Gate 1:** NÃO APROVADO. Flakiness residual da suíte completa (F-001 classe) permanece; falhas observadas em runs não relacionadas a P28, mas não há evidência de estabilidade completa. CI remota pendente.
-- **Gate 2:** NÃO INICIADO (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`). Sem validação integrada com Backend real/sessão/CSRF/CORS/HTTPS.
+- **Gate 2 — registro histórico:** NÃO INICIADO naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`). Sem validação integrada com Backend real/sessão/CSRF/CORS/HTTPS.
 - **Home:** mantida preparatória; sem indicadores financeiros agregados extras além do direcionamento para Financeiro.
