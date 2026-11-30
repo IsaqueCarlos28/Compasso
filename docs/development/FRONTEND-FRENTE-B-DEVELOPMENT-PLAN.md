@@ -471,14 +471,14 @@ Após cada fatia, apresentar:
 8. Correções pós-QA aplicadas anteriormente: vazamento por troca de `:alunoId` na ficha principal, teste de regressão de rota, concorrência `refetch`, alinhamento de tipos ao OpenAPI, documentação e validação local.
 9. Correção bloqueante 27/11/2026: isolamento completo de identidade ao trocar `:alunoId` (subárvore por key, hooks filtrados por settled, guards de mutação, 6 regressões A→B). Validação local executada; após a revisão final, o usuário aprovou o Gate 1 em 27/11/2026.
 
-### Próximos passos (aguardando usuário)
+### Encerramento da sequência operacional (estado vigente)
 
-1. Revisão de QA independente sobre a correção de isolamento A→B (edição, lifecycle, histórico, cobranças, planos, mutações tardias).
-2. Confirmar decisão sobre divergência `Cobranca.situacao` (OpenAPI x achado) se necessário.
-3. Fazer push (quando autorizado) e verificar CI remota da branch.
-4. Etapa concluída: após aprovação explícita do usuário em 27/11/2026, Gate 1 declarado aprovado e PR #68 integrada à `main`.
+1. Revisão de QA da correção de isolamento A→B (edição, lifecycle, histórico, cobranças, planos e mutações tardias): concluída antes da aprovação do Gate 1.
+2. Divergência `Cobranca.situacao`: conferida na seção 2.3; o OpenAPI não exige esse campo, portanto o tipo opcional está alinhado ao contrato e não havia alteração contratual pendente.
+3. Publicação e CI: branch/PR #68 publicadas; Frontend CI e Infra CI aprovadas no SHA funcional `96af1cd625d72b70e9cfc12e61c2ae120c428b08`.
+4. Gate 1: aprovado explicitamente pelo usuário em 27/11/2026; PR #68 integrada à `main` pelo merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`.
 
-Não começar nova etapa funcional enquanto a revisão de QA/correções pós-QA não for concluída.
+A Frente B está concluída no escopo do Gate 1. Não reabrir B1–B5 sem evidência concreta. F-001 permanece como ressalva inconclusiva documentada, e a complementação manual de acessibilidade continua independente; nenhuma dessas observações altera retroativamente a aprovação concedida.
 
 ## 11. Riscos e decisões registradas
 
