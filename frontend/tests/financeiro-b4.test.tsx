@@ -103,7 +103,7 @@ describe('B4 Financeiro', () => {
     expect(screen.getAllByText('Em atraso').length).toBeGreaterThan(0)
     expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas?page=0&size=20')
 
-    await user.type(screen.getByLabelText('Mês'), '2026-05')
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
     await user.selectOptions(screen.getByLabelText('Status'), 'PENDENTE')
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
@@ -229,8 +229,7 @@ describe('B4 Financeiro', () => {
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    await user.clear(screen.getByLabelText('Mês de referência'))
-    await user.type(screen.getByLabelText('Mês de referência'), '2026-05')
+    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-05' } })
     await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     expect(await screen.findByText('Informe sua senha para confirmar a exportação.')).toBeInTheDocument()
     expect(mockApiDownload).not.toHaveBeenCalled()
@@ -259,8 +258,7 @@ describe('B4 Financeiro', () => {
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    await user.clear(screen.getByLabelText('Mês de referência'))
-    await user.type(screen.getByLabelText('Mês de referência'), '2026-05')
+    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-05' } })
     await user.type(screen.getByLabelText('Senha atual'), 'errada')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
 
@@ -304,7 +302,7 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.type(screen.getByLabelText('ID do aluno (opcional)'), alunoId)
+    fireEvent.change(screen.getByLabelText('ID do aluno (opcional)'), { target: { value: alunoId } })
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
     await waitFor(() => {
@@ -350,7 +348,7 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.type(screen.getByLabelText('ID do aluno (opcional)'), alunoId)
+    fireEvent.change(screen.getByLabelText('ID do aluno (opcional)'), { target: { value: alunoId } })
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
     await waitFor(() => {
