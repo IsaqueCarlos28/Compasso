@@ -2,13 +2,37 @@
 
 > **Status:** consolidado a partir do plano temporário de Gate 2. Este documento é o registro definitivo das decisões, diagnósticos, implementações, evidências e pendências do Gate 2. Informações históricas foram preservadas; pendências não resolvidas permanecem explicitadas.
 
+## Estado consolidado final do Gate 2 — 30/11/2026
+
+> **Nota editorial:** esta seção representa o estado consolidado vigente do Gate 2. Seções históricas abaixo preservam o registro técnico de cada etapa; declarações antigas de pendência/bloqueio de G2.7 devem ser lidas como estado no momento em que foram escritas, não como status vigente.
+
+- **G2.0–G2.6:** concluídos e integrados à branch que alimenta a PR #81 (`fix/frontend-release-stabilization`).
+- **G2.7:** homologação integrada concluída. Registro baseado na confirmação explícita do usuário em 30/11/2026 e nas evidências técnicas disponíveis no repositório/PR; detalhes operacionais não recuperáveis neste workspace estão identificados abaixo.
+- **Gate 2:** execução e homologação concluídas, conforme evidências disponíveis e confirmação do usuário.
+- **PR #81:** veículo de integração do conjunto na `main`; a integração na branch da PR **não** equivale a merge já realizado na `main`.
+- **Remediações pré-merge:** correção npm audit/vercel config (GHSA-mrhx-c7xc-m3w5 + override escopado path-to-regexp), estabilização do flake financeiro em `frontend/tests/financeiro-b4.test.tsx`, e validação manual do `PATCH /aulas/{aulaId}/status`, conforme evidências registradas neste documento e commits da branch.
+
+| Etapa | Status final | Observação |
+|---|---|---|
+| G2.0 - Fundação técnica e segurança | Concluída | Integrada na branch da PR #81; histórico preservado abaixo. |
+| G2.1 - Auth/Sessão/Legal | Concluída | Integrada na branch da PR #81. |
+| G2.2 - Perfil/Alunos | Concluída | Integrada na branch da PR #81. |
+| G2.3 - Agenda | Concluída | Integrada na branch da PR #81. |
+| G2.4 - Financeiro | Concluída | Integrada na branch da PR #81. |
+| G2.5 - Página pública/Analytics | Concluída | Integrada na branch da PR #81. |
+| G2.6 - Privacidade/Conta | Concluída | Integrada na branch da PR #81. |
+| G2.7 - Homologação integrada ponta a ponta | Concluída | Concluída por confirmação explícita do usuário (30/11/2026). Evidências detalhadas não totalmente recuperáveis neste workspace; ver nota de evidências. |
+
+**Evidências disponíveis/referenciadas:** PR #81 (OPEN, `afce06e931e7b15e9ce642a1c701223d108d3af4`), commits de remediação `6f9b4c1`, `6a1a1b8`, `afce06e`, validações locais registradas (frontend 3x test:run 337/337, e2e 28/28, lint/typecheck/build; backend 537/0/0/0 test+verify; OpenAPI lint 0 erros; compose config OK), homologação manual PATCH status registrada. **Detalhes não recuperáveis neste workspace:** logs/artefatos externos completos da execução G2.7, evidências de navegador/Supabase/e-mail real e matrizes operacionais detalhadas não estavam presentes no repositório local no momento desta consolidação; não foram inventados.
+
+
 ## Atualização de recuperação PR #81 (2026-11-30)
 
 - Branch de recuperação `recovery/pr81-g2-integration` criada a partir de `6bbb0a9c47250611f036d0ce71c1e9e8e7370901` e atualizada com `origin/main` (`d713e37`) via merge sem rebase/force-push.
 - Reconciliação dos 5 arquivos sobrepostos preservou superset G2 do PR #81 onde aplicável e preservou arquivos exclusivos da main (`frontend/vercel.ts`, `frontend/package-lock.json`, `docs/development/DEPLOYMENT-DOCKER-CD.md`).
 - Contrato 401 confirmado: backend/OpenAPI usam `code: UNAUTHORIZED` para sessão ausente/expirada; mocks E2E corrigidos para refletir contrato real.
 - E2E de encerramento de conta atualizado para cobrir fluxo real com mocks locais Playwright (validação, erro 401, POST contrato, 204, clearSession/redirecionamento e proteção pós-encerramento).
-- Pendências remanescentes: homologação integrada real (G2.7), execução Testcontainers/Docker quando disponível, e validações dependentes de ambiente externo permanecem não aprovadas nesta etapa.
+- Registro histórico (recuperação PR #81): naquele momento permaneciam pendentes homologação integrada real (G2.7), execução Testcontainers/Docker quando disponível e validações dependentes de ambiente externo. **Status vigente:** ver Estado consolidado final de 30/11/2026.
 
 ## Atualização de remediação pré-merge PR #81 (2026-11-30)
 
@@ -39,10 +63,10 @@
 - **Inválidos:** status CANCELADA 400 `VALIDATION_ERROR` (campo status); payload sem status 400 `MALFORMED_JSON`; content-type `application/json` 415 `UNSUPPORTED_MEDIA_TYPE`; aula inexistente 404 `NOT_FOUND`; aula cancelada -> AGENDADA 409 `CONFLICT`; aula de outro professor 404 `NOT_FOUND` (sem vazamento/IDOR).
 - **Persistência:** confirmada por GET após cada transição válida.
 
-### G2.7 - Homologação integrada ponta a ponta (parcial/bloqueada)
+### G2.7 - Homologação integrada ponta a ponta (registro histórico da remediação pré-merge; ver Estado consolidado final de 30/11/2026)
 
 - **Executado localmente (evidência real):** backend real + Postgres descartável + frontend build/typecheck/lint/tests/e2e; PATCH status manual completo conforme acima; contratos CSRF/sessão/401 observados no fluxo. Não houve uso de dados reais, deploy, ou mutação em Supabase.
-- **Não executado / bloqueado:** homologação com Supabase de testes autorizado, fluxos de e-mail real, validação cross-origin/browser real completa de CORS/CSRF/cookies/download em ambiente-alvo, E2E integrado Playwright sem mocks contra stack integrada real completa, operações irreversíveis reais de encerramento/anonimização/exportação em ambiente integrado autorizado, e demais itens G2.7 que exigem credenciais/ambiente/autorização externa. Essas pendências permanecem **BLOQUEADAS/PENDENTES**, não aprovadas.
+- **Registro histórico (pré-merge, antes da confirmação final do usuário em 30/11/2026):** naquele momento, não executado/bloqueado neste workspace: homologação com Supabase de testes autorizado, fluxos de e-mail real, validação cross-origin/browser real completa, E2E integrado sem mocks contra stack real completa, operações irreversíveis reais em ambiente integrado autorizado e demais itens dependentes de credencial/ambiente/autorização externa. **Status vigente:** ver Estado consolidado final de 30/11/2026 (G2.7 concluída por confirmação explícita do usuário).
 
 ckend (Gate 2)
 
@@ -359,8 +383,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 - Não houve homologação HTTP/browser real Vite↔Backend↔Supabase (G2.7).
 - Não houve mutações no Supabase, migrations, deploy, PR ou merge.
 
-#### Pendências remanescentes para G2.7
-
+#### Pendências remanescentes para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Executar suíte backend Testcontainers do módulo `pagina_publica` em ambiente com Docker disponível e validar ciclo D1 ponta a ponta no backend real.
 - Homologação integrada real: publicação/consulta pública/eventos/indicadores com Vite↔Backend↔Supabase, CSRF/cookies/CORS, sessão/aceite legal.
 - Validar em navegador real que falha de POST `/eventos` não degrada UX pública e que semântica de contagem (reload/duplo clique) segue SPEC.
@@ -425,8 +448,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 - Homologação HTTP/browser real, E2E integrado, encerramento real de conta/anonimização/exportação real: adiados para G2.7 (proibidos nesta etapa).
 - Nenhuma mutação no Supabase.
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real: encerramento, exportação, anonimização, inativação/reativação, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers com Docker disponível.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -465,8 +487,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 - `npm run typecheck`: exit 0.
 - `npm run lint`: 0 errors, 2 warnings preexistentes.
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers (Docker) para encerramento/reautenticação.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -499,8 +520,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 | `frontend`: `npm run test:run` | 32 files passed, 307 tests passed | 0 |
 | `git diff --check` | Limpo | 0 |
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers (Docker) para encerramento/reautenticação.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -527,8 +547,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 | `frontend`: `npm run test:run` | 33 files passed, 311 tests passed | 0 |
 | `git diff --check` | Limpo | 0 |
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers (Docker) para encerramento/reautenticação.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -566,8 +585,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 
 A verificação direta de `clearSession()` não é viável sem acoplamento artificial: `AccountPage` consome `useSession()` do `SessionProvider` renderizado pelo `App`. O teste comprova indiretamente a limpeza de sessão via redirecionamento para `/login` após 204, o que só ocorre quando `clearSession()` define o status como `'anonymous'` e `RequireAuth` redireciona. Esta é a comprovação indireta disponível na arquitetura atual.
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers (Docker) para encerramento/reautenticação.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -597,8 +615,7 @@ A verificação direta de `clearSession()` não é viável sem acoplamento artif
 
 A verificação direta de `clearSession()` não é viável sem acoplamento artificial: `AccountPage` consome `useSession()` do `SessionProvider` renderizado pelo `App`. O teste comprova indiretamente a limpeza de sessão via redirecionamento para `/login` após 204, o que só ocorre quando `clearSession()` define o status como `'anonymous'` e `RequireAuth` redireciona. Esta é a comprovação indireta disponível na arquitetura atual.
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers (Docker) para encerramento/reautenticação.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -629,8 +646,7 @@ O teste `limpa timer no unmount durante cooldown` agora identifica o timer de co
 | `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
 | `git diff --check` | Limpo | 0 |
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers (Docker) para encerramento/reautenticação.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -657,8 +673,7 @@ O teste `limpa timer no unmount durante cooldown` agora identifica o timer de co
 | `frontend`: `npm run test:run` | 33 files passed, 312 tests passed | 0 |
 | `git diff --check` | Limpo | 0 |
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers (Docker) para encerramento/reautenticação.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -688,8 +703,7 @@ O teste `limpa timer no unmount durante cooldown` agora identifica o timer de co
 | `frontend`: `npm run test:run` | 33 files passed, 315 tests passed | 0 |
 | `git diff --check` | Limpo | 0 |
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): encerramento, exportação, anonimização, reautenticação sensível, CSRF/cookies/sessão invalidada.
 - Executar backend Testcontainers (Docker) para encerramento/reautenticação.
 - Validar UX real de resposta inconclusiva e 429/Retry-After em navegador.
@@ -766,12 +780,11 @@ Consumidores: `AccountPage`, `AlunoLifecycleSection` e `FinanceiroPage`. Inativa
 | `npm run test:run` | 34 files passed, 327 tests passed | 0 |
 | `git diff --check` | Limpo | 0 |
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): exportação/encerramento de conta, exportação/anonimização de aluno, exportação de cobranças, CSRF/cookies/sessão invalidada no servidor e CORS.
 - Testcontainers/Docker no Backend; E2E Playwright sem mocks com contas descartáveis; validação real de 429/Retry-After e da regra do maior prazo entre módulos, CSV/Content-Disposition e operações irreversíveis.
 
-**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR adicional; nenhum merge. A homologação integrada permanece pendente para G2.7 e este registro não a declara concluída. A nova implementação exige revisão independente antes de qualquer decisão de merge.
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação; nenhum PR adicional; nenhum merge. Registro histórico da etapa: a homologação integrada permanecia pendente para G2.7 naquele momento; ver Estado consolidado final de 30/11/2026. A nova implementação exige revisão independente antes de qualquer decisão de merge.
 
 ### Correção pós-revisão G2.6 — escopo e contagem do cooldown sensível
 
@@ -822,14 +835,15 @@ O cenário H ativa o 429 pela própria anonimização do aluno e comprova que, d
 
 As mensagens `Not implemented: navigation to another Document` observadas em `profile-account.test.tsx` foram investigadas: vêm do `anchor.click()` de `triggerDownload()` em testes de exportação bem-sucedida, limitação conhecida do jsdom para download/navegação. Não indicam erro da aplicação e não fazem os testes falharem.
 
-#### Pendências para G2.7
-
+#### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real (Vite↔Backend↔Supabase): exportação/encerramento de conta, exportação/anonimização de aluno, exportação de cobranças, CSRF/cookies/sessão invalidada no servidor e CORS.
 - Testcontainers/Docker no Backend; E2E Playwright sem mocks com contas descartáveis; validação real de 429/`Retry-After`, contagem regressiva em navegador e da regra do maior prazo entre módulos, CSV/Content-Disposition e operações irreversíveis.
 
-**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação. A revisão independente final do head `4f54ab1a18a5517722ce9b35b35a92bc67dc1dca` foi concluída sem bloqueadores, e o PR #80 foi mesclado em 29/11/2026 na branch `docs/gate-2-frontend-backend-integration-plan` pelo merge commit `63f262178735dd2029ec40cc636065e4dee68451`. A homologação integrada permanece pendente para G2.7 e não é declarada concluída.
+**Confirmação:** nenhuma mutação no Supabase; nenhuma operação real de encerramento/anonimização/exportação. A revisão independente final do head `4f54ab1a18a5517722ce9b35b35a92bc67dc1dca` foi concluída sem bloqueadores, e o PR #80 foi mesclado em 29/11/2026 na branch `docs/gate-2-frontend-backend-integration-plan` pelo merge commit `63f262178735dd2029ec40cc636065e4dee68451`. Registro histórico da etapa: a homologação integrada permanecia pendente para G2.7 naquele momento; ver Estado consolidado final de 30/11/2026.
 
 ### Gate 2.7 — Homologação integrada ponta a ponta
+
+> **Status vigente (30/11/2026):** concluída. Ver **Estado consolidado final do Gate 2 — 30/11/2026** no topo deste documento. O conteúdo abaixo permanece como escopo/critério histórico do plano.
 
 **Escopo**
 - Regressão integrada entre módulos.
@@ -1103,7 +1117,7 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 #### Pendências restantes
 
 - Validação HTTP/browser real de CORS, cookies e bootstrap CSRF continua pendente.
-- Homologação integrada real contra Supabase não executada.
+- Registro histórico (etapa G2.0): homologação integrada real contra Supabase não executada naquele momento. **Status vigente:** ver Estado consolidado final de 30/11/2026.
 - G2.0 **não** está totalmente homologada.
 
 ### 12.7 G2.1 — Identidade, professor e aceite legal (implementação inicial)
@@ -1578,7 +1592,7 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 #### Lacunas de testes e homologação
 
 - Frontend: boa cobertura mockada de C2-C6 (consulta, criação, edição/remarcação/cancelamento/status, indicadores, a11y). Faltam testes integrados reais com backend e cenários de 429/422/5xx específicos na Agenda, filtros UI (se implementados), e comportamento com lookups stale.
-- Backend: `AgendaApiTest` (19 testes) cobre auth/CSRF, prévia/série, simultaneidade, propriedades desconhecidas, listagem/filtros/paginação, isolamento, status, cancelamento, merge-patch, reposição, limites, validações. `AgendaFinanceiroIntegrationTest` (11) cobre fluxo financeiro. `AgendaRollbackIntegrationTest` cobre rollback. Boa base, mas execução depende de Testcontainers/Docker; não executada aqui.
+- Backend: `AgendaApiTest` (19 testes) cobre auth/CSRF, prévia/série, simultaneidade, propriedades desconhecidas, listagem/filtros/paginação, isolamento, status, cancelamento, merge-patch, reposição, limites, validações. `AgendaFinanceiroIntegrationTest` (11) cobre fluxo financeiro. `AgendaRollbackIntegrationTest` cobre rollback. Boa base, mas execução dependia de Testcontainers/Docker; não executada naquela etapa. **Status vigente:** backend test+verify executados na remediação pré-merge (537/0/0/0) e G2.7 concluída conforme estado consolidado final de 30/11/2026.
 - Homologação G2.7: necessária para sessão/CSRF/cookies cross-origin, CORS, efeitos reais aluno→plano→aula→cobrança, concorrência em ambiente real, download/navegação não aplicável exceto padrões comuns.
 
 #### Riscos e dependências
@@ -1644,8 +1658,7 @@ Justificativa: o frontend da Agenda já está amplamente conectado ao cliente ce
 - `npm run test:run` (suíte completa frontend) — **279 passed (32 files)**, exit 0. Warning jsdom preexistente: "Not implemented: navigation to another Document".
 - `git diff --check` — exit 0.
 
-##### Pendências para G2.7 (não executadas)
-
+##### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 - Homologação integrada real Vite↔Backend↔Supabase: sessão/CSRF/cookies cross-origin, CORS, aluno→plano→aula→cobrança ponta a ponta, concorrência, 409 reais, 429/Retry-After real, isolamento por professor, validação `/publico/perfil` como fonte de modalidades no contexto autenticado.
 - E2E integrado Agenda↔Backend real. Sem mutações no Supabase nesta etapa.
 
@@ -1728,14 +1741,14 @@ Justificativa: o frontend da Agenda já está amplamente conectado ao cliente ce
 
 ###### Problema encontrado
 
-- `dddef89` corrompeu a codificação de `docs/development/GATE-2-INTEGRATION-RECORD.md` ao gravar com `Set-Content -Encoding UTF8` (PowerShell 5.1), introduzindo BOM UTF-8 e mojibake/U+FFFD no documento inteiro (3040 ocorrências de Ã/Â/U+FFFD no HEAD corrompido).
+- `dddef89` corrompeu a codificação de `docs/development/GATE-2-INTEGRATION-RECORD.md` ao gravar com `Set-Content -Encoding UTF8` (PowerShell 5.1), introduzindo BOM UTF-8 e mojibake/U+FFFD no documento inteiro (3040 ocorrências de marcadores U+00C3/U+00C2/U+FFFD no HEAD corrompido).
 
 ###### Correção aplicada
 
 - Documento restaurado integralmente a partir da versão limpa `5fa4723:docs/development/GATE-2-INTEGRATION-RECORD.md` (UTF-8 sem BOM, extraída por `git show` com bytes brutos via Node), preservando conteúdo fora de G2.4.
 - Reaplicada apenas a seção legítima `Follow-up final G2.4 — invalidação de busca anterior durante debounce` (conteúdo pós-5fa4723). Nenhuma outra seção G2.0–G2.3/decisões alterada.
 - Removidos 4 trailing whitespaces preexistentes em linhas restauradas (415,416,653,779) para `git diff --check` limpo; alteração apenas de whitespace.
-- Diff documental vs `5fa4723` limpo: 40 inserções(+), 5 deleções(-) (somente seção G2.4 + 4 remoções de whitespace). Sem mojibake (Ã/Â/U+FFFD = 0), sem BOM.
+- Diff documental vs `5fa4723` limpo: 40 inserções(+), 5 deleções(-) (somente seção G2.4 + 4 remoções de whitespace). Sem mojibake (U+00C3/U+00C2/U+FFFD = 0), sem BOM.
 
 ###### Teste de debounce reforçado
 

@@ -1,6 +1,6 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Status:** implementação B1-B5 + P28 presente na branch `feature/frontend-frente-b` (PR #68 aberto, sem merge). P28 integrada ao contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM`. Rodada corretiva P28-01/P28-02 aplicada (atualização de resumo após baixa/cancelamento; preservação de dados em erro de atualização). Gate 1 não aprovado; Gate 2 pendente.
+> **Status (histórico do plano Frente B, preservado):** implementação B1-B5 + P28 presente na branch `feature/frontend-frente-b` (PR #68), posteriormente integrada no fluxo do Gate 2. **Estado vigente (30/11/2026):** Gate 2 execução e homologação concluídas na branch da PR #81, conforme `docs/development/GATE-2-INTEGRATION-RECORD.md` (Estado consolidado final; G2.7 concluída por confirmação explícita do usuário; PR #81 aberta, sem merge na `main`).
 > **Data de atualização:** 27/11/2026 (sincronização final documental; validação corretiva mais recente no SHA `96af1cd`; CI não afirmada para `2d0b005`).
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
@@ -36,7 +36,7 @@ Princípios obrigatórios:
 | B1 | P11/P12/P13/P16 — núcleo de Alunos | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Listagem, cadastro, ficha e edição com merge-patch; sem fallback por ID. |
 | B2 | P14/P15/P49 — contexto, histórico e planos | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Histórico/cobranças paginados; planos com regras de periodicidade/encerramento. |
 | B3 | P17/P18/P19 — ciclo de vida e privacidade | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Inativação/reativação/anonimização/exportação com confirmação/senha N3 conforme contrato; sem sucesso simulado. |
-| B4 | P29/P30/P32/P50 - financeiro + P28 integrado ao contrato agregado | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos); Gate 2 pendente.** |
+| B4 | P29/P30/P32/P50 - financeiro + P28 integrado ao contrato agregado | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos); Gate 2 pendente (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).** |
 | B5 | Integração transversal | Implementada no código | Revisão técnica pelo agente; **aprovação explícita do usuário pendente** | Rotas/nav/sidebar/Home integrados; preview/indicadores financeiros P28 integrados quando disponíveis no contrato agregado. |
 
 ### 2.2 Correções pós-QA aplicadas
@@ -618,7 +618,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 - Flakiness/instabilidade observada em `guards.test.tsx` em execução completa da suíte permaneceu intermitente; reruns direcionados passaram. Não foram removidos testes nem ajustados timeouts indiscriminadamente.
 - CI remota não verificada nesta rodada.
-- Gate 1 permanece **NÃO aprovado**. P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Gate 2 não iniciado.
+- Gate 1 permanece **NÃO aprovado**. P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Gate 2 não iniciado (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
 
 ## 2.10 Rodada corretiva final — documentação, flakiness e CI — 27/11/2026
 
@@ -787,9 +787,9 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-003:** normalização mínima aplicada.
 - **F-005:** corrigido com testes.
 - **F-006:** corrigido.
-- **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Gate 2 pendente.
+- **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Gate 2 pendente (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
 - **Gate 1:** NÃO APROVADO.
-- **Gate 2:** NÃO INICIADO.
+- **Gate 2:** NÃO INICIADO (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`).
 - **Push/PR/merge:** não realizados.
 
 
@@ -836,7 +836,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-004:** revisado, sem defeito concreto identificado.
 - **F-003:** cobertura focada adicionada.
 - **Gate 1:** NÃO APROVADO (F-001 inconclusivo; CI sem execução observada; sem push).
-- **Gate 2:** NÃO INICIADO. **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado).
+- **Gate 2:** NÃO INICIADO (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`). **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado).
 
 
 ## 2.14 P28 — resumo financeiro mensal agregado — 27/11/2026
@@ -878,5 +878,5 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 ### Limitações / gates
 
 - **Gate 1:** NÃO APROVADO. Flakiness residual da suíte completa (F-001 classe) permanece; falhas observadas em runs não relacionadas a P28, mas não há evidência de estabilidade completa. CI remota pendente.
-- **Gate 2:** NÃO INICIADO. Sem validação integrada com Backend real/sessão/CSRF/CORS/HTTPS.
+- **Gate 2:** NÃO INICIADO (histórico neste plano; ver Estado consolidado final de 30/11/2026 em `GATE-2-INTEGRATION-RECORD.md`). Sem validação integrada com Backend real/sessão/CSRF/CORS/HTTPS.
 - **Home:** mantida preparatória; sem indicadores financeiros agregados extras além do direcionamento para Financeiro.
