@@ -1,6 +1,6 @@
 # Registro de integração Gate 2 — Compasso
 
-> **Status:** consolidado a partir do plano temporário de Gate 2. Este documento é o registro definitivo das decisões, diagnósticos, implementações, evidências e pendências do Gate 2. Informações históricas foram preservadas; pendências não resolvidas permanecem explicitadas.
+> **Status:** consolidado a partir do plano temporário de Gate 2. Este documento é o registro definitivo das decisões, diagnósticos, implementações, evidências e pendências do Gate 2. **Estado vigente:** G2.0–G2.7 concluídos (ver “Estado consolidado final do Gate 2 — 30/11/2026”). Não existem etapas ou pendências vigentes de execução/homologação do Gate 2. Informações históricas foram preservadas; pendências registradas em seções posteriores são históricas da etapa em que foram anotadas ou pertencem a outros escopos, e não reabrem G2.7.
 
 ## Estado consolidado final do Gate 2 — 30/11/2026
 
@@ -445,7 +445,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 #### Limitações ambientais / testes não executados
 
 - Backend Testcontainers não executados (Docker indisponível) — não simulados como aprovados.
-- Homologação HTTP/browser real, E2E integrado, encerramento real de conta/anonimização/exportação real: adiados para G2.7 (proibidos nesta etapa).
+- Homologação HTTP/browser real, E2E integrado, encerramento real de conta/anonimização/exportação real: adiados para G2.7 naquele momento (proibidos naquela etapa). **Status vigente:** G2.7 concluída; ver Estado consolidado final de 30/11/2026.
 - Nenhuma mutação no Supabase.
 
 #### Pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
@@ -917,7 +917,7 @@ A atualização documental deve acontecer após aprovação do plano, sem duplic
 | Documento existente | Atualização proposta |
 |---|---|
 | frontend/DEVELOPMENT-PLAN.md | Fonte operacional principal: registrar implementações A/B/C integradas, preparação com mocks, Gate 1 ainda pendente de aprovação formal, Gate 2, ordem, critérios, dependências e pendências |
-| docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md | Corrigir o status da PR #68 (integrada), preservar os SHAs/evidências históricas e distinguir claramente preparação com mocks de integração real pendente; não declarar Gate 1 aprovado |
+| docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md | Corrigir o status da PR #68 (integrada), preservar os SHAs/evidências históricas e distinguir claramente preparação com mocks de integração real pendente naquele momento (histórico; ver Estado consolidado final de 30/11/2026); não declarar Gate 1 aprovado |
 | docs/api/README.md | Atualizar apenas se a auditoria endpoint a endpoint confirmar discrepância documental |
 | docs/api/openapi.yaml | Não alterar preventivamente; só modificar mediante divergência comprovada entre requisito, contrato e implementação, com aprovação |
 | docs/development/DEPLOYMENT-DOCKER-CD.md | Atualizar quando a topologia de hospedagem for decidida e testada |
@@ -1116,9 +1116,7 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 #### Pendências restantes
 
-- Validação HTTP/browser real de CORS, cookies e bootstrap CSRF continua pendente.
-- Registro histórico (etapa G2.0): homologação integrada real contra Supabase não executada naquele momento. **Status vigente:** ver Estado consolidado final de 30/11/2026.
-- G2.0 **não** está totalmente homologada.
+- Registro histórico (etapa G2.0): validação HTTP/browser real de CORS, cookies e bootstrap CSRF permanecia pendente naquele momento; homologação integrada real contra Supabase não executada naquele momento. **Estado vigente:** ver Estado consolidado final de 30/11/2026 (G2.0–G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main`).
 
 ### 12.7 G2.1 — Identidade, professor e aceite legal (implementação inicial)
 
@@ -1178,13 +1176,13 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 - `npm run lint` — **exit 0**, 2 warnings preexistentes (`react-hooks/exhaustive-deps` em `frontend/src/features/agenda/components/LessonCreatePanel.tsx` e `frontend/src/pages/professor/ProfilePage.tsx`).
 - `npm run build` — **exit 0** (warning preexistente de chunk grande).
 
-#### Limitações / pendências para G2.7
+#### Limitações / pendências para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 
 - Sem homologação HTTP integrada real Vite↔Backend; sem cookies/CSRF/CORS reais no navegador contra backend rodando.
 - Sem testes contra Supabase real; nenhuma operação real no Supabase.
 - G2.2+ não implementados (alunos, planos, financeiro, agenda, página pública, analytics, exportação/encerramento).
 - E2E/Playwright integrados não executados nesta etapa.
-- G2.1 não deve ser declarada homologada ponta a ponta antes de G2.7.
+- Registro histórico da etapa: G2.1 não deveria ser declarada homologada ponta a ponta antes de G2.7 naquele momento. **Status vigente:** G2.7 concluída; ver Estado consolidado final de 30/11/2026.
 
 #### Follow-up de revisão G2.1 (CORS / Retry-After / cobertura)
 
@@ -1202,7 +1200,7 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
   - `frontend`: `npm run build` — exit 0, warning preexistente de chunk grande.
   - `backend`: `.\mvnw.cmd -Dtest=SecurityConfigCorsValidationTest test` — **1 classe, 5 testes, 0 falhas, 0 erros** (exit 0).
   - `backend`: `.\mvnw.cmd -Dtest="br.com.compasso.application.security.*Test" test` — **13 testes, 0 falhas, 6 erros, 2 classes passaram** (`SecurityConfigCorsValidationTest` 5/5, `SessionCookieSameSiteConfigurationBindingTest` 2/2). Os 6 erros foram em testes de integração dependentes de Docker/Testcontainers (`ActuatorSecurityApiTest`, `CookieSecurityAttributesApiTest`, `CookieSecurityAttributesSecureNoneApiTest`, `CookieSecurityAttributesSecureStrictApiTest`, `SecurityHeadersApiIntegrationTest`, `SecurityHeadersApiTest`) com `IllegalStateException: Could not find a valid Docker environment`; limitação de ambiente, não causada pela alteração CORS. Testes não substituídos por versões mais fracas.
-- **Limitação:** integração HTTP real Vite↔Backend e testes reais contra Supabase continuam pendentes para G2.7.
+- **Limitação (histórico no momento da etapa):** integração HTTP real Vite↔Backend e testes reais contra Supabase permaneciam pendentes para G2.7 naquele momento. **Status vigente:** ver Estado consolidado final de 30/11/2026.
 
 ### 12.8 G2.2 — Alunos e Planos (diagnóstico read-only, corrigido após revisão independente)
 
@@ -1367,7 +1365,7 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 - Sem integração HTTP real Vite↔Backend; sem validação contra Supabase real; sem mutações reais.
 - D3 permanece: imutabilidade de plano após primeira cobrança (inclusive cancelada) é protegida por 409 no backend; não há campo contratual confiável para pré-bloqueio em UX.
 - D4 permanece como limite de escopo: G2.3 não implementado (baixa/cancelamento/resumo/exportação mensal/listagem operacional).
-- Homologação ponta a ponta reservada para G2.7.
+- Homologação ponta a ponta reservada para G2.7 naquele momento (registro histórico). **Status vigente:** G2.7 concluída; ver Estado consolidado final de 30/11/2026.
 
 #### Confirmação de limites
 
@@ -1453,14 +1451,14 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 - G2.4 Agenda e G2.6 privacidade/encerramento de conta.
 - Alterações de backend, OpenAPI, SPEC, migrations, CORS/segurança, Docker/deploy.
 - Execução de baixa/cancelamento/exportação reais contra Supabase/dados reais.
-- Remoção de mocks/fixtures; integração HTTP real fica para G2.7.
+- Remoção de mocks/fixtures; integração HTTP real ficava para G2.7 naquele momento (registro histórico). **Status vigente:** G2.7 concluída; ver Estado consolidado final de 30/11/2026.
 - Criação de outro projeto Supabase ou banco local/descartável.
 
 #### Limitações do diagnóstico
 
 - Diagnóstico baseado em inspeção estática de código, contrato, SPEC e testes existentes; **nenhum teste foi executado** nesta etapa.
 - Não houve chamadas HTTP reais ao backend, nem conexão/operação real no Supabase.
-- Não foi possível validar em navegador real o comportamento de download CSV, CORS preflight e headers expostos; isso permanece para G2.7.
+- Registro histórico da etapa: não foi possível validar em navegador real o comportamento de download CSV, CORS preflight e headers expostos naquele momento; isso permanecia para G2.7. **Status vigente:** G2.7 concluída; ver Estado consolidado final de 30/11/2026.
 - Alguns testes backend referenciados podem depender de Docker/Testcontainers; sua executabilidade não foi verificada aqui.
 
 #### Implementação G2.3
@@ -1511,7 +1509,7 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 - Ordenação configurável na UI permanece fora do escopo (D1/G2.3 diagnóstico): backend/OpenAPI suportam `sort`, UI não expõe controle.
 - R5 documental corrigido para a exportação de cobranças nesta etapa; outros endpoints de exportação não foram auditados quanto à documentação de headers e permanecem fora do escopo G2.3.
 
-##### O que permanece para G2.7
+##### O que permanece para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 
 - Homologação integrada real: login/sessão/CSRF/cookies, listagem/resumo/baixa/cancelamento/exportação CSV contra backend real, validação de `Content-Disposition`/download em navegador, 401/403/429/Retry-After, isolamento por professor, e smoke com Supabase existente sem mutações indevidas.
 
@@ -1694,7 +1692,7 @@ Justificativa: o frontend da Agenda já está amplamente conectado ao cliente ce
 
 **Cobertura adicionada/ajustada:** busca de aluno por nome; resultado ativo/inativo; paginação além da primeira página; nenhum resultado; erro de consulta com retry; respostas fora de ordem ignoradas; seleção/remoção de filtro; reset de página da Agenda; não carregar alunos no init. Lookup: 404 como ausência contratual sem `lookupError`; falha real 5xx/rede no detalhe propaga erro; falha real de lookup não é mascarada como ausência. Regressão: C3 atualizado para escopo do botão "Buscar" no painel de criação (evita ambiguidade com novo botão de busca do filtro da Agenda).
 
-###### Pendências restantes para G2.7
+###### Pendências restantes para G2.7 (histórico no momento da etapa; ver Estado consolidado final de 30/11/2026)
 
 - Homologação integrada real Vite↔Backend↔Supabase para filtros/paginação/ordenação da Agenda, busca incremental de alunos (ativos/inativos), sessão/CSRF/cookies cross-origin, CORS, 409/429/422/5xx reais e fluxo aluno↔plano↔aula↔cobrança.
 - E2E integrado Agenda↔Backend real.
