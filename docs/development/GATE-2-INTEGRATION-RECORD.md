@@ -1,6 +1,6 @@
 # Registro de integração Gate 2 — Compasso
 
-> **Status:** consolidado a partir do plano temporário de Gate 2. Este documento é o registro definitivo das decisões, diagnósticos, implementações, evidências e pendências do Gate 2. **Estado vigente:** G2.0–G2.7 concluídos (ver “Estado consolidado final do Gate 2 — 30/11/2026”). Não existem etapas ou pendências vigentes de execução/homologação do Gate 2. Informações históricas foram preservadas; pendências registradas em seções posteriores são históricas da etapa em que foram anotadas ou pertencem a outros escopos, e não reabrem G2.7.
+> **Status:** consolidado a partir do plano temporário de Gate 2. Este documento é o registro definitivo das decisões, diagnósticos, implementações, evidências e pendências do Gate 2. **Estado vigente:** G2.0–G2.7 concluídos (ver “Estado consolidado final do Gate 2 — 30/11/2026”). O Gate 1 da Frente B também foi aprovado explicitamente pelo usuário em 27/11/2026 e a PR #68 foi integrada à `main`; Gate 1 e Gate 2 são aprovações distintas. Não existem etapas ou pendências vigentes de execução/homologação do Gate 2. Informações históricas foram preservadas; pendências registradas em seções posteriores são históricas da etapa em que foram anotadas ou pertencem a outros escopos, e não reabrem G2.7.
 
 ## Estado consolidado final do Gate 2 — 30/11/2026
 
