@@ -81,7 +81,7 @@ ckend (Gate 2)
 ## 1. Contexto e decisões estabelecidas
 
 - As implementações das Frentes A, B e C estão integradas à main e foram validadas no escopo de preparação com mocks.
-- Isso não equivale à aprovação formal do Gate 1: frontend/DEVELOPMENT-PLAN.md mantém essa aprovação pendente, e o plano específico da Frente B também registra Gate 1 como não aprovado. O avanço do planejamento do Gate 2 não altera esse status.
+- **Registro histórico do planejamento inicial:** naquela etapa, a aprovação formal do Gate 1 ainda não havia sido concedida. **Estado vigente:** o Gate 1 da Frente B foi aprovado explicitamente pelo usuário em 27/11/2026 e B1–B5/P28 foram integradas pela PR #68 (merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`). A conclusão do Gate 2 permanece uma etapa distinta.
 - O Backend está concluído para o MVP e possui endpoints, segurança, regras de negócio e contrato OpenAPI no repositório.
 - A homologação anterior com mocks não comprova integração real Frontend–Backend.
 - A prioridade passa a ser funcionamento ponta a ponta com dados reais.
@@ -916,8 +916,8 @@ A atualização documental deve acontecer após aprovação do plano, sem duplic
 
 | Documento existente | Atualização proposta |
 |---|---|
-| frontend/DEVELOPMENT-PLAN.md | Fonte operacional principal: registrar implementações A/B/C integradas, preparação com mocks, Gate 1 ainda pendente de aprovação formal, Gate 2, ordem, critérios, dependências e pendências |
-| docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md | Corrigir o status da PR #68 (integrada), preservar os SHAs/evidências históricas e distinguir claramente preparação com mocks de integração real pendente naquele momento (histórico; ver Estado consolidado final de 30/11/2026); não declarar Gate 1 aprovado |
+| frontend/DEVELOPMENT-PLAN.md | Registro histórico da proposta documental; estado atual corrigido para Gate 1 da Frente B aprovado em 27/11/2026 e Gate 2 concluído na branch da PR #81 |
+| docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md | Atualização executada: PR #68 integrada; Gate 1 aprovado explicitamente em 27/11/2026; Gate 2 concluído na branch da PR #81. Os registros de pendência anteriores permanecem apenas como histórico |
 | docs/api/README.md | Atualizar apenas se a auditoria endpoint a endpoint confirmar discrepância documental |
 | docs/api/openapi.yaml | Não alterar preventivamente; só modificar mediante divergência comprovada entre requisito, contrato e implementação, com aprovação |
 | docs/development/DEPLOYMENT-DOCKER-CD.md | Atualizar quando a topologia de hospedagem for decidida e testada |
