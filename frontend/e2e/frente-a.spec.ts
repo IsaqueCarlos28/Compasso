@@ -145,21 +145,32 @@ test.describe('Frente A E2E (mocks locais)', () => {
   test('sessão expirada simulada em ação protegida mostra erro e redireciona', async ({ page }) => {
     await page.unroute('**/api/v1/**')
     let authenticated = true
+    const unauthorized = { title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }
     await page.route('**/api/v1/**', async (route) => {
       const req = route.request()
       const url = req.url()
       if (url.endsWith('/auth/me')) {
-        return route.fulfill({ status: authenticated ? 200 : 401, contentType: 'application/json', body: authenticated ? JSON.stringify(USER) : '{}' })
+        return route.fulfill({
+          status: authenticated ? 200 : 401,
+          contentType: authenticated ? 'application/json' : 'application/problem+json',
+          body: JSON.stringify(authenticated ? USER : unauthorized),
+        })
       }
       if (url.endsWith('/professor') && req.method() === 'GET') {
-        if (!authenticated) return route.fulfill({ status: 401, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Unauthorized', status: 401 }) })
-        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'p1', nome: 'Maria', razaoSocial: 'Maria ME', cnpj: '12345678000195', emailContato: null, telefoneContato: null, instagramUrl: null }) })
+        if (!authenticated) {
+          return route.fulfill({ status: 401, contentType: 'application/problem+json', body: JSON.stringify(unauthorized) })
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'p1', nome: 'Maria', razaoSocial: 'Maria ME', cnpj: '12345678000195', emailContato: null, telefoneContato: null, instagramUrl: null }),
+        })
       }
       if (url.endsWith('/professor') && req.method() === 'PATCH') {
         authenticated = false
-        return route.fulfill({ status: 401, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Unauthorized', status: 401 }) })
+        return route.fulfill({ status: 401, contentType: 'application/problem+json', body: JSON.stringify(unauthorized) })
       }
-      return route.fulfill({ status: 404, body: '{}' })
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Not Found', status: 404 }) })
     })
     await page.goto('/app/perfil')
     await expect(page.getByLabel(/^Nome$/)).toHaveValue('Maria')
@@ -256,27 +267,94 @@ test.describe('Frente A E2E (mocks locais)', () => {
       if (url.includes('/account/exportacao') && req.method() === 'POST') {
         return route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', headers: { 'Content-Disposition': 'attachment; filename="compasso-exportacao-conta-20261126.csv"' }, body: 'tipoRegistro,id\nPROFESSOR_CONTA,1' })
       }
-      return route.fulfill({ status: 404, body: '{}' })
+      if (url.includes('/account/encerramento')) {
+        return route.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Unexpected', status: 500 }) })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Not Found', status: 404 }) })
     })
     await page.goto('/app/conta')
     await expect(page.getByRole('heading', { name: /Exportação de dados da conta/i })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Encerrar conta \(indisponível\)/i })).toBeDisabled()
-    await page.getByLabel(/Senha atual/i).fill('SenhaCorreta1')
+    await expect(page.getByRole('heading', { name: /Encerramento de conta/i })).toBeVisible()
+    await page.getByLabel('Senha atual').first().fill('SenhaCorreta1')
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: /Exportar dados/i }).click()
+    await page.getByRole('button', { name: /^Exportar dados$/i }).click()
     const download = await downloadPromise
     expect(download.suggestedFilename()).toContain('compasso-exportacao-conta')
     await expect(page.getByText(/Exportação concluída/i)).toBeVisible()
   })
 
+  test('encerramento de conta valida contrato, encerra sessão e protege rota após encerramento', async ({ page }) => {
+    await page.unroute('**/api/v1/**')
+    let loggedIn = true
+    let encerramentoBody: unknown = null
+    const unauthorized = { title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }
+    await page.route('**/api/v1/**', async (route) => {
+      const req = route.request()
+      const url = req.url()
+      const method = req.method()
+      if (url.endsWith('/auth/me')) {
+        return route.fulfill({
+          status: loggedIn ? 200 : 401,
+          contentType: loggedIn ? 'application/json' : 'application/problem+json',
+          body: JSON.stringify(loggedIn ? USER : unauthorized),
+        })
+      }
+      if (url.includes('/account/encerramento') && method === 'POST') {
+        encerramentoBody = req.postDataJSON()
+        if (encerramentoBody && (encerramentoBody as { senha?: string }).senha === 'SenhaErrada1') {
+          return route.fulfill({ status: 403, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Forbidden', status: 403, code: 'FORBIDDEN', detail: 'Senha inválida.' }) })
+        }
+        loggedIn = false
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Not Found', status: 404 }) })
+    })
+
+    await page.goto('/app/conta')
+    await expect(page.getByRole('heading', { name: /Encerramento de conta/i })).toBeVisible()
+    const encerrarButton = page.getByRole('button', { name: /^Encerrar conta$/i })
+    await expect(encerrarButton).toBeDisabled()
+
+    await page.getByLabel('Senha atual').nth(1).fill('SenhaErrada1')
+    await page.getByRole('checkbox', { name: /irreversível/i }).check()
+    await expect(encerrarButton).toBeEnabled()
+    await encerrarButton.click()
+    await expect(page.getByText(/Senha inválida/i)).toBeVisible()
+    expect(encerramentoBody).toEqual({ senha: 'SenhaErrada1', confirmar: true })
+
+    await page.getByLabel('Senha atual').nth(1).fill('SenhaCorreta1')
+    await encerrarButton.click()
+
+    await expect(page).toHaveURL(/\/login$/)
+    await page.goto('/app/conta')
+    await expect(page).toHaveURL(/\/login$/)
+  })
+
   test('rota protegida sem sessão redireciona para login com redirect', async ({ page }) => {
     await page.unroute('**/api/v1/**')
+    const unauthorized = { title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }
+    let loggedIn = false
     await page.route('**/api/v1/**', async (route) => {
-      const url = route.request().url()
-      if (url.endsWith('/auth/me')) return route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{}' })
-      return route.fulfill({ status: 404, body: '{}' })
+      const req = route.request()
+      const url = req.url()
+      if (url.endsWith('/auth/me')) {
+        return route.fulfill({
+          status: loggedIn ? 200 : 401,
+          contentType: loggedIn ? 'application/json' : 'application/problem+json',
+          body: JSON.stringify(loggedIn ? USER : unauthorized),
+        })
+      }
+      if (url.endsWith('/auth/login') && req.method() === 'POST') {
+        loggedIn = true
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Not Found', status: 404 }) })
     })
     await page.goto('/app/conta')
     await expect(page).toHaveURL(/\/login$/)
+    await page.getByLabel('E-mail').fill('professor@exemplo.test')
+    await page.getByLabel('Senha').fill('SenhaCorreta1')
+    await page.getByRole('button', { name: 'Entrar' }).click()
+    await expect(page).toHaveURL(/\/app\/conta$/)
   })
 })

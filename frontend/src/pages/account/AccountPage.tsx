@@ -14,8 +14,8 @@ import { useSensitiveCooldown } from '../../app/providers/sensitiveCooldownConte
 
 function getExportError(error: unknown) {
   const apiError = error as ApiError
-  if (apiError?.status === 401) return 'Senha inválida ou sessão expirada. Verifique a senha e tente novamente.'
-  if (apiError?.status === 403) return 'Você não tem permissão para exportar esta conta.'
+  if (apiError?.status === 401) return 'Sessão expirada. Faça login novamente para continuar.'
+  if (apiError?.status === 403) return apiError.problem?.detail ?? 'Senha inválida ou operação não permitida.'
   if (apiError?.status === 400) return apiError.problem?.detail ?? 'Verifique os dados informados.'
   if (apiError?.status === 429) return getRateLimitMessage(error, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.')
   return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível exportar os dados.'
@@ -27,8 +27,8 @@ function isCommunicationFailure(error: unknown): boolean {
 
 function getCloseAccountError(error: unknown): string {
   const apiError = error as ApiError
-  if (apiError?.status === 401) return 'Senha inválida ou sessão expirada. Verifique a senha e tente novamente.'
-  if (apiError?.status === 403) return 'Você não tem permissão para encerrar esta conta.'
+  if (apiError?.status === 401) return 'Sessão expirada. Faça login novamente para continuar.'
+  if (apiError?.status === 403) return apiError.problem?.detail ?? 'Senha inválida ou operação não permitida.'
   if (apiError?.status === 409) return apiError.problem?.detail ?? 'A conta já foi encerrada ou não pode ser encerrada no estado atual.'
   if (apiError?.status === 429) return getRateLimitMessage(error, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.')
   if (apiError?.status === 400) return apiError.problem?.detail ?? 'Verifique os dados informados.'

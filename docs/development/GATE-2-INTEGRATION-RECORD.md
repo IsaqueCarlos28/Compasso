@@ -1,4 +1,15 @@
-# Plano temporário — Integração real Frontend + Backend (Gate 2)
+# Registro de integração Gate 2 — Compasso
+
+> **Status:** consolidado a partir do plano temporário de Gate 2. Este documento é o registro definitivo das decisões, diagnósticos, implementações, evidências e pendências do Gate 2. Informações históricas foram preservadas; pendências não resolvidas permanecem explicitadas.
+
+## Atualização de recuperação PR #81 (2026-11-30)
+
+- Branch de recuperação `recovery/pr81-g2-integration` criada a partir de `6bbb0a9c47250611f036d0ce71c1e9e8e7370901` e atualizada com `origin/main` (`d713e37`) via merge sem rebase/force-push.
+- Reconciliação dos 5 arquivos sobrepostos preservou superset G2 do PR #81 onde aplicável e preservou arquivos exclusivos da main (`frontend/vercel.ts`, `frontend/package-lock.json`, `docs/development/DEPLOYMENT-DOCKER-CD.md`).
+- Contrato 401 confirmado: backend/OpenAPI usam `code: UNAUTHORIZED` para sessão ausente/expirada; mocks E2E corrigidos para refletir contrato real.
+- E2E de encerramento de conta atualizado para cobrir fluxo real com mocks locais Playwright (validação, erro 401, POST contrato, 204, clearSession/redirecionamento e proteção pós-encerramento).
+- Pendências remanescentes: homologação integrada real (G2.7), execução Testcontainers/Docker quando disponível, e validações dependentes de ambiente externo permanecem não aprovadas nesta etapa.
+ckend (Gate 2)
 
 > **Status:** documento temporário de planejamento; não autoriza implementação nem substitui as fontes de verdade do projeto.
 > **Data-base:** 28/11/2026.
@@ -293,7 +304,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 - `backend/src/test/java/br/com/compasso/pagina_publica/PerfilPublicoPublicacaoApiTest.java` — atualização de testes para semântica correta + ciclo completo D1.
 - `frontend/src/pages/public-page/PublicEditorPage.tsx` — D2 validação/help text de slugs reservados.
 - `frontend/tests/public-page.test.tsx` — D2 validação de slugs e D3 falha de analytics.
-- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` — registro G2.5.
+- `docs/development/GATE-2-INTEGRATION-RECORD.md` — registro G2.5.
 
 #### Testes executados e resultados
 
@@ -361,7 +372,7 @@ Classificações devem ser revisadas com inspeção local do código e evidênci
 - `frontend/src/features/alunos/components/AlunoLifecycleSection.tsx` — 429 padronizado.
 - `frontend/tests/profile-account.test.tsx` — testes de encerramento (validação, cancelamento, 401, 409, 429, inconclusivo) + ajuste seletor de senha.
 - `frontend/tests/ui-r1-corrections.test.tsx` — atualizado para refletir novo estado da AccountPage.
-- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` — registro G2.6.
+- `docs/development/GATE-2-INTEGRATION-RECORD.md` — registro G2.6.
 
 #### Testes executados e resultados
 
@@ -1108,7 +1119,7 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 - `frontend/tests/client-retry-after.test.ts` (novo, follow-up)
 - `backend/src/main/java/br/com/compasso/application/security/SecurityConfig.java` (follow-up CORS)
 - `backend/src/test/java/br/com/compasso/application/security/SecurityConfigCorsValidationTest.java` (follow-up CORS)
-- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`
+- `docs/development/GATE-2-INTEGRATION-RECORD.md`
 
 #### Testes executados
 
@@ -1164,7 +1175,7 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 | Branch auditada | `audit/gate-2-g2-2-diagnosis` |
 | Upstream | `origin/docs/gate-2-frontend-backend-integration-plan` |
 | HEAD inicial/final | `a3eec0f62901786cb21a81dfb41e34fc56fe887a` / `a3eec0f62901786cb21a81dfb41e34fc56fe887a` |
-| Working tree final | apenas `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` modificado (registro documental) |
+| Working tree final | apenas `docs/development/GATE-2-INTEGRATION-RECORD.md` modificado (registro documental) |
 
 #### Fontes e módulos inspecionados
 
@@ -1321,7 +1332,7 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 **Worktree de auditoria:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-g2-3-diagnosis`.
 **Branch:** `audit/gate-2-g2-3-finance-diagnosis` (tracking `origin/docs/gate-2-frontend-backend-integration-plan`).
 **SHA auditado:** `e646d693f44a79864b80e92918c5bbf09d244a55` (merge PR #76 em `docs/gate-2-frontend-backend-integration-plan`, confirmado em `origin`).
-**Estado Git inicial/final:** `git fetch origin` executado; `git status --short` limpo no início e no final, exceto este registro documental em `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`. Nenhum código, contrato, SPEC, migration, configuração, teste real, deploy, PR, merge ou push foi realizado.
+**Estado Git inicial/final:** `git fetch origin` executado; `git status --short` limpo no início e no final, exceto este registro documental em `docs/development/GATE-2-INTEGRATION-RECORD.md`. Nenhum código, contrato, SPEC, migration, configuração, teste real, deploy, PR, merge ou push foi realizado.
 
 #### Fontes e arquivos inspecionados
 
@@ -1429,7 +1440,7 @@ A revisão independente apontou divergências entre o relatório inicial e o có
 ##### Arquivos alterados
 
 - `docs/api/openapi.yaml` — adiciona `headers.Content-Disposition` na resposta 200 de `/cobrancas/exportacao`.
-- `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` — registro de diagnóstico 12.9 e implementação G2.3.
+- `docs/development/GATE-2-INTEGRATION-RECORD.md` — registro de diagnóstico 12.9 e implementação G2.3.
 
 ##### Ajustes contratuais/documentais
 
@@ -1475,7 +1486,7 @@ Executados em `frontend/` (`npm ci` executado antes por ausência de `node_modul
 **Branch de diagnóstico:** `audit/gate-2-g2-4-agenda-diagnosis`.
 **Base:** `origin/docs/gate-2-frontend-backend-integration-plan` @ `2b403575103277d1d1ff43947bcd1c96270395fd` (merge PR #77, G2.3).
 **Estado Git inicial:** `feat/gate-2-g2-3-finance` @ `f69c26212bddf9f0dd5b856474e40bc5b53a407a`, clean, upstream `origin/feat/gate-2-g2-3-finance`; `git fetch origin` executado; doc branch sincronizada para `2b403575`.
-**Estado Git final:** branch `audit/gate-2-g2-4-agenda-diagnosis` @ `2b403575103277d1d1ff43947bcd1c96270395fd` + commit documental deste diagnóstico; apenas `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` alterado.
+**Estado Git final:** branch `audit/gate-2-g2-4-agenda-diagnosis` @ `2b403575103277d1d1ff43947bcd1c96270395fd` + commit documental deste diagnóstico; apenas `docs/development/GATE-2-INTEGRATION-RECORD.md` alterado.
 
 #### Fontes inspecionadas
 
@@ -1561,7 +1572,7 @@ Justificativa: o frontend da Agenda já está amplamente conectado ao cliente ce
 
 - Diagnóstico read-only: nenhuma correção funcional, nenhum contrato alterado, nenhum backend alterado, nenhuma migração/configuração alterada.
 - Nenhum teste de mutação real contra Supabase/Backend foi executado. Nenhum dado real foi criado/alterado/excluído.
-- Atualização documental limitada a `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`.
+- Atualização documental limitada a `docs/development/GATE-2-INTEGRATION-RECORD.md`.
 
 #### Implementação G2.4 (feat/gate-2-g2-4-agenda)
 
@@ -1682,11 +1693,11 @@ Justificativa: o frontend da Agenda já está amplamente conectado ao cliente ce
 
 ###### Problema encontrado
 
-- `dddef89` corrompeu a codificação de `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` ao gravar com `Set-Content -Encoding UTF8` (PowerShell 5.1), introduzindo BOM UTF-8 e mojibake/U+FFFD no documento inteiro (3040 ocorrências de Ã/Â/U+FFFD no HEAD corrompido).
+- `dddef89` corrompeu a codificação de `docs/development/GATE-2-INTEGRATION-RECORD.md` ao gravar com `Set-Content -Encoding UTF8` (PowerShell 5.1), introduzindo BOM UTF-8 e mojibake/U+FFFD no documento inteiro (3040 ocorrências de Ã/Â/U+FFFD no HEAD corrompido).
 
 ###### Correção aplicada
 
-- Documento restaurado integralmente a partir da versão limpa `5fa4723:docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md` (UTF-8 sem BOM, extraída por `git show` com bytes brutos via Node), preservando conteúdo fora de G2.4.
+- Documento restaurado integralmente a partir da versão limpa `5fa4723:docs/development/GATE-2-INTEGRATION-RECORD.md` (UTF-8 sem BOM, extraída por `git show` com bytes brutos via Node), preservando conteúdo fora de G2.4.
 - Reaplicada apenas a seção legítima `Follow-up final G2.4 — invalidação de busca anterior durante debounce` (conteúdo pós-5fa4723). Nenhuma outra seção G2.0–G2.3/decisões alterada.
 - Removidos 4 trailing whitespaces preexistentes em linhas restauradas (415,416,653,779) para `git diff --check` limpo; alteração apenas de whitespace.
 - Diff documental vs `5fa4723` limpo: 40 inserções(+), 5 deleções(-) (somente seção G2.4 + 4 remoções de whitespace). Sem mojibake (Ã/Â/U+FFFD = 0), sem BOM.

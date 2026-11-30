@@ -139,7 +139,7 @@ describe('Profile and account pages', () => {
       if (url.includes('/account/exportacao')) {
         if (exportShouldFail) {
           exportShouldFail = false
-          return new Response(JSON.stringify({ title: 'Unauthorized', status: 401 }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
+          return new Response(JSON.stringify({ title: 'Forbidden', status: 403, code: 'FORBIDDEN', detail: 'Senha inválida.' }), { status: 403, headers: { 'Content-Type': 'application/problem+json' } })
         }
         return new Response('tipoRegistro,id\nPROFESSOR_CONTA,1', {
           status: 200,
@@ -154,7 +154,7 @@ describe('Profile and account pages', () => {
 
     await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaErrada1')
     await user.click(screen.getByRole('button', { name: /exportar dados/i }))
-    expect(await screen.findByText(/senha inválida ou sessão expirada/i)).toBeInTheDocument()
+    expect(await screen.findByText(/senha inválida/i)).toBeInTheDocument()
 
     await user.clear(screen.getAllByLabelText(/senha atual/i)[0]!)
     await user.type(screen.getAllByLabelText(/senha atual/i)[0]!, 'SenhaCorreta1')
@@ -221,12 +221,12 @@ describe('Profile and account pages', () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/account/encerramento'))).toBe(false)
   })
 
-  it('handles 401 on closure', async () => {
+  it('handles 403 on closure for invalid password', async () => {
     const user = userEvent.setup()
     mockFetch((url) => {
       if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
       if (url.includes('/account/encerramento')) {
-        return new Response(JSON.stringify({ title: 'Unauthorized', status: 401 }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } })
+        return new Response(JSON.stringify({ title: 'Forbidden', status: 403, code: 'FORBIDDEN', detail: 'Senha inválida.' }), { status: 403, headers: { 'Content-Type': 'application/problem+json' } })
       }
       return new Response(null, { status: 404 })
     })
@@ -237,7 +237,7 @@ describe('Profile and account pages', () => {
     await user.type(screen.getAllByLabelText(/senha atual/i)[1]!, 'SenhaErrada1')
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
-    expect(await screen.findByText(/senha inválida ou sessão expirada/i)).toBeInTheDocument()
+    expect(await screen.findByText(/senha inválida/i)).toBeInTheDocument()
   })
 
   it('handles 409 on closure', async () => {
