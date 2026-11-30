@@ -34,7 +34,7 @@ if (url.hash) {
 
 const origin = url.origin;
 
-export default {
+export const config = {
   rewrites: [
     { source: "/api", destination: origin + "/api" },
     { source: "/api/:path*", destination: origin + "/api/:path*" },
