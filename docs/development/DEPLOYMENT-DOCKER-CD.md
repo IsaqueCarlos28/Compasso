@@ -218,18 +218,15 @@ A topologia candidata é Frontend na Vercel, Backend no Render e PostgreSQL em p
 - Manter instância única enquanto sessões e limitadores permanecerem em memória.
 - Configurar health/readiness, graceful shutdown e logs sem dados pessoais, tokens ou segredos.
 
-### Frontend / Vercel e proxy same-origin
+### Frontend / Vercel e proxy same-origin (config programática via vercel.js)
 
-- Root Directory: `frontend`; build: `npm run build`; output: `dist`; Node conforme `frontend/.nvmrc`.
-- Manter `VITE_API_BASE_URL=/api/v1`; a variável é pública e não pode conter segredos.
-- Configurar rewrite/proxy de `/api/:path*` para o Backend, preservando método, path, query, body, status, headers relevantes, cookies, `Set-Cookie` e `X-XSRF-TOKEN`.
-- Preservar headers encaminhados e validar `Origin`, `Host`, `X-Forwarded-*`, `request.isSecure()` e downloads com `Content-Disposition`.
-- Preferir same-origin. Chamada direta do navegador entre domínios Vercel/Render exige revisão própria de CORS com credenciais, `SameSite` e cookies cross-site; não tratar como equivalente.
-- Não cachear respostas autenticadas/API.
-- Aplicar `Referrer-Policy: strict-origin-when-cross-origin` e uma `Permissions-Policy` restritiva.
-- Iniciar CSP em `Report-Only`, após inventário dos recursos (incluindo script inline de tema e Google Fonts); não aplicar política bloqueante sem teste.
-- HSTS somente após confirmar HTTPS ponta a ponta; iniciar com `max-age=300`, sem `includeSubDomains` e sem `preload`.
-- Não comprar domínio próprio para o MVP; usar inicialmente as origens dos provedores.
+- Configuração: `frontend/vercel.js` (programática). Não usar `vercel.json` estático para o proxy.
+- Variável de ambiente (Vercel, server-side, não `VITE_*`): `BACKEND_URL` (obrigatória). Exemplo: `https://compasso-3t0f.onrender.com` (origem HTTPS do backend, sem caminho, sem query, sem fragmento; barra final tolerada). Não incluir `/api`.
+- Onde configurar: Project Settings → Environment Variables na Vercel (Production e Preview conforme necessário); novo deploy é requerido após alteração.
+- Rewrites: `/api` e `/api/:path*` encaminhados para `${BACKEND_URL}/api...`; fallback SPA mantido conforme regra atual. Navegador usa `VITE_API_BASE_URL=/api/v1` na mesma origem da Vercel.
+- `vercel.js` valida `BACKEND_URL` (obrigatória, URL absoluta HTTPS, sem path/query/fragment) e falha claramente se inválida.
+- Projeto Vercel: Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, Node 22.x (`frontend/.nvmrc`); build pode usar `VITE_API_BASE_URL=/api/v1`.
+- Cookies/sessão/CSRF: cliente usa `credentials: 'include'` e envia `X-XSRF-TOKEN` quando existir; validar preservação de `Set-Cookie` e fluxo no preview/deploy real. Se `Origin` for encaminhado ao Render, `CORS_ALLOWED_ORIGINS` ainda pode ser aplicado.
 
 ### Banco hospedado / Supabase
 
