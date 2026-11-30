@@ -9,6 +9,41 @@
 - Contrato 401 confirmado: backend/OpenAPI usam `code: UNAUTHORIZED` para sessão ausente/expirada; mocks E2E corrigidos para refletir contrato real.
 - E2E de encerramento de conta atualizado para cobrir fluxo real com mocks locais Playwright (validação, erro 401, POST contrato, 204, clearSession/redirecionamento e proteção pós-encerramento).
 - Pendências remanescentes: homologação integrada real (G2.7), execução Testcontainers/Docker quando disponível, e validações dependentes de ambiente externo permanecem não aprovadas nesta etapa.
+
+## Atualização de remediação pré-merge PR #81 (2026-11-30)
+
+- **Worktree/branch:** `C:\Users\jcmusic\Desktop\Isaque\Projetos\compasso-bootstrap-pr81-remediation`, branch `fix/pr81-premerge-remediation` (tracking `origin/fix/frontend-release-stabilization`), base `e2ec916bd5e385746ffcb0a57db66a4aaab1c7cb`.
+- **SHA remoto confirmado:** `origin/fix/frontend-release-stabilization=e2ec916...`, `origin/main=d713e3710557ce96e945382ea45f2efa47b5654c`. Worktrees existentes preservadas.
+
+### NPM-001 - Vulnerabilidade High em zod via @vercel/config (corrigida)
+
+- **Causa raiz:** `@vercel/config@0.0.24` (devDependency direta) dependia de `zod@^3.22.0` resolvido para `zod@3.25.76`, afetado por GHSA-mrhx-c7xc-m3w5 (CWE-770, High, `<4.6.6`).
+- **Correção:** upgrade direcionado `@vercel/config` `0.0.24` -> `0.15.1` (zod `^4.6.7`). O upgrade trouxe `@vercel/routing-utils@6.6.1` com `path-to-regexp@6.1.0` (GHSA-9wv6-86v2-598j, High); aplicado override escopado `overrides.@vercel/routing-utils.path-to-regexp = "6.3.0"`, mesma versão corrigida já usada por `path-to-regexp-updated` no próprio pacote. Override justificado e mínimo; sem `npm audit fix --force`.
+- **Compatibilidade `frontend/vercel.ts`:** arquivo usa `routes, type VercelConfig` de `@vercel/config/v1`; exports confirmados no pacote 0.15.1. `npm run typecheck` e `npm run build` passaram.
+- **Validação:** `npm install` ok; `npm audit` = 0 vulnerabilidades; `npm run lint` ok; `npm run typecheck` ok; `npm run build` ok; `npm run test:run` 3x ok (34 arquivos, 337 testes, 0 falhas); `npm run test:e2e` ok (28/28).
+
+### TEST-001 - Flake financeiro (estabilizado)
+
+- **Arquivo:** `frontend/tests/financeiro-b4.test.tsx`.
+- **Causa raiz:** os testes usavam `userEvent.type` em inputs `type="month"` e em UUID de 36 caracteres; sob contenção de CPU/jsdom na suíte completa, a digitação caractere a caractere levou a timeouts intermitentes de 5s. Não foi identificado defeito funcional no componente/hook de produção.
+- **Correção:** substituição por `fireEvent.change` nos pontos de preenchimento determinístico de valor (mês/filtro alunoId/referência de exportação), preservando asserções e comportamento esperado. Sem aumento de timeout global, sem remoção de asserções, sem `skip`.
+- **Evidência:** arquivo isolado 21/21; `npm run test:run` completo executado 3x: 34 arquivos/337 testes passados em todas as execuções (exit 0).
+
+### Homologação manual PATCH /aulas/{aulaId}/status (local integrada, DB descartável)
+
+- **Ambiente:** backend real (`.mvnw.cmd spring-boot:run`) + PostgreSQL descartável local Docker `postgres:17.11` (`compasso-pr81-remediation-pg`, porta 54329), `EMAIL_PROVIDER=noop`, CORS localhost:5173. Dados fictícios; sem Supabase/produção.
+- **Preparação registrada:** migrations Flyway aplicadas após criar role `compasso_runtime` no DB descartável (necessária pelos grants da V1); seed legal V3 presente. Inserções diretas no DB descartável apenas para setup de teste: token de verificação de e-mail com hash SHA-256 conhecido (mesmo algoritmo de `TokenContaService.hash`), modalidade de aula (obrigatória para criação de aula), e ajuste de horário de aula passada para corrigir formatação UTC/offset no script de setup.
+- **Contrato confirmado:** `PATCH /api/v1/aulas/{aulaId}/status`, `Content-Type: application/merge-patch+json`, body `{"status":"AGENDADA|DADA|FALTA"}`. OpenAPI/AgendaController/AgendaService coerentes.
+- **Transições válidas (aula passada, início já ocorrido):** AGENDADA->DADA 200 + GET persiste DADA; DADA->FALTA 200 + GET persiste FALTA; FALTA->AGENDADA 200 + GET persiste AGENDADA.
+- **Restrições temporais:** aula futura AGENDADA->DADA 409 `CONFLICT` "Dada/falta só pode ser registrada a partir do horário de início da aula"; AGENDADA->FALTA 409 mesma regra.
+- **Inválidos:** status CANCELADA 400 `VALIDATION_ERROR` (campo status); payload sem status 400 `MALFORMED_JSON`; content-type `application/json` 415 `UNSUPPORTED_MEDIA_TYPE`; aula inexistente 404 `NOT_FOUND`; aula cancelada -> AGENDADA 409 `CONFLICT`; aula de outro professor 404 `NOT_FOUND` (sem vazamento/IDOR).
+- **Persistência:** confirmada por GET após cada transição válida.
+
+### G2.7 - Homologação integrada ponta a ponta (parcial/bloqueada)
+
+- **Executado localmente (evidência real):** backend real + Postgres descartável + frontend build/typecheck/lint/tests/e2e; PATCH status manual completo conforme acima; contratos CSRF/sessão/401 observados no fluxo. Não houve uso de dados reais, deploy, ou mutação em Supabase.
+- **Não executado / bloqueado:** homologação com Supabase de testes autorizado, fluxos de e-mail real, validação cross-origin/browser real completa de CORS/CSRF/cookies/download em ambiente-alvo, E2E integrado Playwright sem mocks contra stack integrada real completa, operações irreversíveis reais de encerramento/anonimização/exportação em ambiente integrado autorizado, e demais itens G2.7 que exigem credenciais/ambiente/autorização externa. Essas pendências permanecem **BLOQUEADAS/PENDENTES**, não aprovadas.
+
 ckend (Gate 2)
 
 > **Status:** documento temporário de planejamento; não autoriza implementação nem substitui as fontes de verdade do projeto.
