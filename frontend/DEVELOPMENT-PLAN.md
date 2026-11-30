@@ -1,9 +1,9 @@
 # Plano de desenvolvimento — Frontend Compasso
 
-> **Status:** Frentes A, B e C integradas à `main` no escopo de implementação do Frontend (Frente A: PR #62; Frente B: PR #68; Frente C: PRs #36–#40, #59 e #60). A revisão final de funcionamento e UX permanece em andamento; a integração funcional real com o Backend continua reservada ao Gate 2.
+> **Status:** Frentes A, B e C integradas à `main` no escopo de implementação do Frontend (Frente A: PR #62; Frente B: PR #68; Frente C: PRs #36–#40, #59 e #60). A revisão final de funcionamento e UX permanece em andamento. A integração funcional real com o Backend e a homologação do Gate 2 foram concluídas na branch da PR #81 (ver `docs/development/GATE-2-INTEGRATION-RECORD.md`, Estado consolidado final de 30/11/2026); a PR #81 permanece aberta para integração na `main`. A conclusão do Gate 2 não implica automaticamente aprovação do Gate 1; no caso da Frente B, o Gate 1 foi aprovado explicitamente pelo usuário em 27/11/2026 e a PR #68 foi integrada à `main`.
 > **Data de atualização:** 28/11/2026 (após integração da PR #68).
 > **Validação funcional da implementação da Frente B (rodada corretiva, SHA `96af1cd625d72b70e9cfc12e61c2ae120c428b08`):** Vitest 204/204 PASS; Playwright E2E 22/22 PASS; typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; Frontend CI PASS; Infra CI PASS. A PR #68 foi integrada à `main`; os resultados desta linha permanecem vinculados ao SHA funcional indicado, não ao merge commit.
-> **Gates:** Gate 1 aguarda revisão final/aprovação explícita (não declarar estabilidade histórica comprovada apenas pela última execução verde). Gate 2 permanece pendente (integração real com Backend). F-001 continua inconclusiva.
+> **Gates — estado vigente:** Gate 1 da Frente B **aprovado explicitamente pelo usuário em 27/11/2026**, após QA final, e integrado pela PR #68 (merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`). Gate 2 (G2.0–G2.7) concluído na branch da PR #81, ainda aberta e sem merge na `main`. F-001 permanece registrada como ressalva inconclusiva, não como bloqueio vigente do Gate 1 aprovado. A complementação manual de acessibilidade permanece uma atividade independente.
 > **Base técnica:** branch `feature/frontend-integracao-contribuicao-externa`, PR #31, commit de referência `7e68171d6f3ff25bc9e3d758be117af1d513697a`.
 > **Escopo:** trilha coletiva de implementação funcional do Frontend, organizada em três frentes de trabalho.
 > **Equipe:** Isaque Carlos, Caue Rodrigues e Lise Hevellin Fliess Chaves.
@@ -425,7 +425,9 @@ A conclusão frontend não exige autenticação com contas reais, envio real de 
 
 ### Gate 2 — estabilização integrada do produto
 
-Após a conclusão das frentes funcionais, a estabilização global deverá validar:
+> **Estado vigente (30/11/2026):** Gate 2 concluído na branch da PR #81, conforme `docs/development/GATE-2-INTEGRATION-RECORD.md` (Estado consolidado final; G2.7 concluída por confirmação explícita do usuário). A PR #81 permanece aberta enquanto não houver evidência de merge na `main`. Os critérios abaixo permanecem como referência histórica do escopo validado.
+
+Após a conclusão das frentes funcionais, a estabilização global deveria validar:
 
 - Sessão, cookies, CSRF e autorização contra Backend real.
 - Persistência, respostas HTTP reais, erros, conflitos e operações transacionais.
@@ -457,19 +459,21 @@ Playwright MCP pode apoiar inspeção visual e interação real no Chromium; nã
 
 Atualizar a tabela após cada entrega integrada ou mudança relevante de dependência. Estados permitidos: **Não iniciada**, **Em análise**, **Em implementação**, **Em QA**, **Aguardando dependência**, **Aguardando decisão**, **Concluída** e **Bloqueada**.
 
-| Etapa | Frente | Estado em 26/11/2026 | Evidência/PR/commit | Próxima condição |
+| Etapa | Frente | Estado registrado em 26/11/2026 (histórico) | Evidência/PR/commit | Próxima condição |
 | --- | --- | --- | --- | --- |
 | Base comum / shell | A | Concluída e integrada | PR #56; merge `79fc957146b2cae927702d1bffb24d9ac0505736`; CI aprovado | Nenhuma; preservar contrato de propriedade do shell |
 | Frente A — acesso, estrutura, professor e página pública | A | Concluída e integrada no escopo Frontend | PR #62; merge `e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`; CI verde no SHA `80861e2dcbd2231d803a14424d4aa1ed3e515edf` | `AppHomePage` é estrutura preparatória; Frente B conclui a prévia financeira em coordenação com C, sem reabrir A |
 | B1 — Núcleo de alunos | B | Planejada; planejamento documental concluído | Auditoria e plano em `FRONTEND-FRENTE-B-PLAN.md` | Aprovar plano e iniciar implementação em branch própria |
 | B2 — Contexto do aluno, histórico e plano | B | Planejada | UX01 P13–P15/P49; RF14/RF25/RF57; SPEC Aluno/Financeiro | Depende de B1 e contratos de Agenda/Financeiro |
 | B3 — Ciclo de vida e privacidade do aluno | B | Planejada | UX01 P17–P19; RF15/RF39/RF40; SPEC Aluno | Implementar prévias, confirmação por senha e efeitos transversais conforme contrato |
-| B4 — Operações financeiras | B | Implementada no frontend (P28 integrada ao contrato agregado; P28-01/P28-02 corrigidos) | UX01 P28–P30/P32/P50; RF22–RF24/RF42/RF58/RF59; SPEC Financeiro | Gate 1 não aprovado; Gate 2/integração real pendente; F-001 inconclusiva |
+| B4 — Operações financeiras | B | Implementada no frontend (P28 integrada ao contrato agregado; P28-01/P28-02 corrigidos) | UX01 P28–P30/P32/P50; RF22–RF24/RF42/RF58/RF59; SPEC Financeiro | Gate 1 não aprovado; Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge); F-001 inconclusiva |
 | C1–C4 — Agenda | C | Concluídas e integradas | PRs #36–#40 | Não reabrir sem evidência |
 | C5 — Analytics | C | Concluída e integrada | PR #59; merge `296c55b2f572ee8b6f66f5000d8ebcdc8011fde5`; RF26–RF29; RF30 M3 | Manter escopo Analytics-only |
-| C6 — QA da Agenda | C | Concluída com ressalvas e integrada | PR #60; merge `0ae7620e123fe40ed87eb166136c72642ff48f68`; correções de foco/Escape; CI integrado | Complementar a11y manual e integração real na estabilização |
+| C6 — QA da Agenda | C | Concluída com ressalvas e integrada | PR #60; merge `0ae7620e123fe40ed87eb166136c72642ff48f68`; correções de foco/Escape; CI integrado | Complementar a11y manual na estabilização, se ainda aplicável; integração real/G2.7 concluída na branch da PR #81 (ver registro consolidado) |
 | Integração E2E global | Todas | Aguardando conclusão da Frente B e gate de estabilização | — | Executar jornada global com Backend real quando autorizado e ambiente disponível |
 | Estabilização e entrega | Todas | Pendente | — | E2E integrado, acessibilidade complementar, segurança de interface e validação de hospedagem |
+
+**Estado vigente da Frente B (30/11/2026):** B1–B5/P28 concluídas e integradas pela PR #68; Gate 1 aprovado explicitamente pelo usuário em 27/11/2026. A tabela acima preserva o planejamento/estado de 26/11/2026, anterior à conclusão e aprovação da Frente B. Gate 2/G2.7 concluído na branch da PR #81, ainda sem merge na `main`. F-001 permanece como ressalva inconclusiva; acessibilidade manual complementar é atividade independente.
 
 
 
@@ -487,7 +491,7 @@ Atualizar a tabela após cada entrega integrada ou mudança relevante de depend�
 10. Não fazer merge, deploy ou alteração de infraestrutura sem autorização explícita.
 11. Atualizar o quadro de progresso com evidências concretas ao concluir cada etapa.
 
-**Estado das Frentes A e C:** Frente A concluída no escopo Frontend e integrada pela PR #62 (`e10df8d59c18e8dc8b655da10c89bfcb2f944cf7`); C1–C6 concluídas e integradas pelas PRs #36–#40, #59 e #60. Não reabrir essas frentes sem evidência. **Próxima frente priorizada: Frente B — Alunos e Financeiro**, conforme a auditoria e o plano em `frontend/FRONTEND-FRENTE-B-PLAN.md`. A integração real com Backend, E2E global e complementação manual de acessibilidade pertencem ao Gate 2 da seção 10. A `AppHomePage` entregue pela Frente A é a estrutura preparatória da experiência inicial, a ser completada transversalmente pela Frente B (dados financeiros) e Frente C (Agenda/Analytics); não é um dashboard independente nem uma divergência que exija reabrir a Frente A.
+**Estado das Frentes A, B e C:** Frente A concluída e integrada pela PR #62; Frente B (B1–B5/P28) concluída, com Gate 1 aprovado explicitamente em 27/11/2026 e integrada pela PR #68; C1–C6 concluídas e integradas pelas PRs #36–#40, #59 e #60. Gate 2 concluído na branch da PR #81, ainda sem merge na `main`. A complementação manual de acessibilidade permanece como atividade independente; não registrar o Gate 1 da Frente B como pendente. A `AppHomePage` entregue pela Frente A é a estrutura preparatória da experiência inicial, a ser completada transversalmente pela Frente B (dados financeiros) e Frente C (Agenda/Analytics); não é um dashboard independente nem uma divergência que exija reabrir a Frente A.
 
 ## 14. Frente A — conclusão funcional do Frontend (escopo revisado em 26/11/2026)
 
@@ -550,7 +554,7 @@ Os serviços e adaptadores do Frontend devem continuar respeitando OpenAPI/SPEC.
 - **A1 — auditoria:** rotas, guards, sessão, layouts, auth, aceite legal, perfil, página pública, exportação e `AppHomePage` auditados contra `DEVELOPMENT-PLAN.md` §14, `docs/api/openapi.yaml`, `docs/api/README.md`, `docs/specs/usuario.md`, `docs/specs/professor.md` e `docs/specs/pagina-publica.md`. Lacunas comprovadas tratadas: `AppHomePage` deixou de ser placeholder e passou a página inicial simples de atalhos (sem dashboard/métricas), alinhada ao MVP; `ProfilePage` passou a limpar sessão e delegar redirecionamento ao guard em `401` (sessão inválida/expirada simulada). O CTA de WhatsApp da página pública já registrava `CLIQUE_WHATSAPP` via `onClick` com falha silenciosa; comportamento confirmado.
 - **A2 — testes/correções locais:** adicionados `frontend/tests/frente-a-flows.test.tsx` (logout e aceite legal) e `frontend/e2e/frente-a.spec.ts` (login/logout, cadastro, verificação/reenvio, recuperação/redefinição, aceite legal, sessão expirada simulada, perfil, editor/prévia/publicação simulada, página pública/CTA/visita, exportação, guarda de rota). Todos os testes usam mocks/fixtures/interceptação local; sem chamadas reais ao Backend.
 - **A3 — QA local:** `npm run typecheck` OK; `npm run lint` OK com 1 warning preexistente em `src/features/agenda/components/LessonCreatePanel.tsx:229` (`react-hooks/exhaustive-deps`, não introduzido pela Frente A); `npm run test:run` **117 passed, 2 failed** em `tests/AgendaPage.c4.test.tsx` (timeout/instabilidade em testes de Agenda/Frente C, não alterados por esta rodada); `npm run build` OK; `npm run test:e2e` **18 passed, 0 failed**. Revisão de responsividade/acessibilidade: smoke E2E cobriu breakpoints 320/390/768/1280/1440 sem overflow horizontal nas rotas amostradas; AdminLayout já possui skip link, foco visível, roving tabindex, trap/fechamento por Escape e restauração de foco; páginas da Frente A usam labels, `role="status"`, `aria-invalid`/`aria-describedby` nos campos e estrutura semântica básica. **Não declarar conformidade WCAG completa**: revisão manual de contraste/leitor de tela não foi executada nesta rodada.
-- **Ressalvas/dependências:** encerramento de conta permanece bloqueado por Fase 2.7/decisão normativa (sem fluxo artificial). Integração real com Backend, envio real de e-mail, persistência real e E2E integrado permanecem pendentes para estabilização futura. Acesso ao Notion MCP não estava disponível durante a auditoria A1; posteriormente, a equipe esclareceu que `AppHomePage` é estrutura preparatória para a composição inicial G01/P21, a ser finalizada transversalmente na Frente B, e não um dashboard separado.
+- **Ressalvas/dependências (histórico da etapa 26/11/2026, com estado vigente):** encerramento de conta permanece sujeito às dependências normativas/contratuais aplicáveis (sem fluxo artificial). Registro histórico: integração real com Backend, envio real de e-mail, persistência real e E2E integrado permaneciam pendentes para estabilização futura naquele momento. **Estado vigente:** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`. Acesso ao Notion MCP não estava disponível durante a auditoria A1; posteriormente, a equipe esclareceu que `AppHomePage` é estrutura preparatória para a composição inicial G01/P21, a ser finalizada transversalmente na Frente B, e não um dashboard separado.
 
 ### 14.6 Interpretação da página inicial e composição G01/P21
 
@@ -559,7 +563,7 @@ UX01/UX02 definem P21 (Agenda) como a experiência inicial do professor, compost
 
 ## 15. Frente B — Alunos e Financeiro (planejamento documental de 26/11/2026)
 
-> **Estado atualizado em 28/11/2026:** escopo e implementação B1–B5 + P28 integrados à `main` pela PR #68 (merge commit `30362aeb65a0cd288f5314e8910a7318f4e3d253`). Gate 1 continua aguardando aprovação explícita da revisão final de UI/UX; Gate 2 permanece reservado à integração real com o Backend. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
+> **Estado atualizado em 28/11/2026:** escopo e implementação B1–B5 + P28 integrados à `main` pela PR #68 (merge commit `30362aeb65a0cd288f5314e8910a7318f4e3d253`). Gate 1 da Frente B foi aprovado explicitamente pelo usuário em 27/11/2026, após QA final; B1–B5/P28 foram integradas pela PR #68 (merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`). **Estado vigente do Gate 2:** integração real e homologação concluídas na branch da PR #81 (G2.0–G2.7; ver estado consolidado de 30/11/2026 em `docs/development/GATE-2-INTEGRATION-RECORD.md`); a PR #81 permanece aberta, sem merge na `main`. O detalhamento, as evidências e os bloqueios estão em [FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md](../docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md).
 
 ### 15.1 Diagnóstico confirmado na main após PR #62
 
@@ -584,7 +588,7 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 15.4 Pendências de contrato e alinhamento antes da implementação
 
-- **B-DEC-01 - Decisão confirmada (histórico + estado atual):** P28 exige total recebido pela data efetiva de recebimento e situação das cobranças pelo mês de vencimento. O contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` já está disponível no OpenAPI/main e é consumido pelo frontend. O índice composto permanece não criado e condicionado a evidência de desempenho (`EXPLAIN`), não sendo pré-requisito automático para a integração frontend. Gate 2/validação real permanecem pendentes.
+- **B-DEC-01 - Decisão confirmada (histórico + estado atual):** P28 exige total recebido pela data efetiva de recebimento e situação das cobranças pelo mês de vencimento. O contrato agregado `GET /api/v1/cobrancas/resumo?mes=YYYY-MM` já está disponível no OpenAPI/main e é consumido pelo frontend. O índice composto permanece não criado e condicionado a evidência de desempenho (`EXPLAIN`), não sendo pré-requisito automático para a integração frontend. **Registro histórico:** a validação integrada do Gate 2 permanecia pendente no momento daquela decisão. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main`.
 - **B-DEC-02 — Decisão confirmada:** P32 deve usar confirmação N3, com senha, conforme o contrato atual do OpenAPI (`POST /cobrancas/exportacao`). O OpenAPI está correto; o escopo/documentação de UX do Frontend deve ser alinhado para N3. Não remover a exigência de senha.
 - G01/P21 inclui total recebido no mês e cobranças em atraso na prévia da Agenda. A Frente B fornece os dados do domínio Financeiro; a composição visual ocorre em B5, em coordenação com C e o responsável pelo shell. Esses indicadores continuam pertencendo ao Financeiro, não ao escopo de Analytics/C5.
 - A `AppHomePage` é a estrutura preparatória entregue pela Frente A para a composição da experiência inicial; não é um dashboard independente nem divergência que reabra A. B5 completa a prévia financeira e coordena com C a composição G01/P21, preservando a Agenda como experiência inicial prevista no UX01.
@@ -596,7 +600,7 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 - Testes unitários/componentes por fatia e uma regressão E2E local abrangente da Frente B com mocks/fixtures.
 - Responsividade a partir de 320 px, teclado, foco, semântica, mensagens acessíveis e evidências de contraste.
 - Typecheck, lint, testes, build e E2E local documentados; CI verde no SHA da PR.
-- Integração real com Backend explicitamente fora do Gate 1 e reservada ao Gate 2 de estabilização.
+- Integração real com Backend foi tratada no Gate 2 (concluído na branch da PR #81; PR #81 aberta, sem merge na `main`). Gate 1 não exigia integração real; sua aprovação explícita foi concedida pelo usuário em 27/11/2026 e a implementação foi integrada pela PR #68.
 
 ### 15.6 Estado da implementação e revisão de QA (27/11/2026)
 
@@ -607,8 +611,8 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 - **Validação histórica (rodada `cdafa07`, preservada):** typecheck PASS; lint PASS (2 warnings preexistentes `LessonCreatePanel.tsx`, `ProfilePage.tsx`); `tests/alunos.test.tsx` 22 PASS; `tests/AgendaPage.test.tsx` 11 PASS; `tests/guards.test.tsx` 5 PASS; ambos juntos 16 PASS; repetições isoladas guards 3x5/5 e AgendaPage 3x11/11; `test:run` completa 25 arquivos/181 passed/1 failed (`guards.test.tsx` pending-acceptance renderizou `/app` Visão geral; rerun isolado 5/5 PASS); build PASS; E2E 22 PASS.
 - **Validação corretiva mais recente (SHA funcional `96af1cd625d72b70e9cfc12e61c2ae120c428b08`, publicada):** typecheck PASS; lint PASS (2 warnings preexistentes); build PASS; testes direcionados financeiros 31/31 PASS (`useCobrancaResumo`, `financeiro-api`, `financeiro-b4`); `npm run test:run` 27 arquivos/204/204 PASS; `npx playwright test e2e/financeiro.spec.ts --reporter=list` 3/3 PASS; `npm run test:e2e -- --reporter=list` 22/22 PASS; Frontend CI PASS; Infra CI PASS (mesmo SHA). O commit documental `2d0b005` não teve CI própria evidenciada; não afirmar CI aprovada nesse SHA.
 - **F-001:** causa raiz não reproduzida; falha intermitente anterior permanece registrada/inconclusiva. Não mascarar com retries/sleeps/skips/timeout global.
-- **Gate 1 (frontend com mocks/fixtures):** NÃO aprovado. Aguarda revisão final/aprovação explícita. CI Frontend/Infra aprovadas no SHA funcional `96af1cd`; commit documental `2d0b005` sem evidência de CI própria.
-- **Gate 2 (integração real Backend):** NÃO iniciado/pendente. Sessão, CSRF, CORS, HTTPS e isolamento por professor ainda precisam de validação integrada.
+- **Gate 1 da Frente B (frontend com mocks/fixtures):** **APROVADO explicitamente pelo usuário em 27/11/2026**, após QA final; PR #68 integrada à `main` pelo merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`. CI Frontend e Infra aprovadas no SHA funcional `96af1cd625d72b70e9cfc12e61c2ae120c428b08` (204/204 Vitest; 22/22 Playwright E2E; typecheck/build PASS; lint PASS com 2 warnings preexistentes). F-001 permanece inconclusiva como ressalva documentada, sem desfazer a aprovação explícita.
+- **Gate 2 (integração real Backend):** execução e homologação concluídas na branch da PR #81 conforme registro consolidado de 30/11/2026; PR #81 ainda aberta, sem merge na `main`. Validações locais/remediações registradas; detalhes operacionais externos da G2.7 não totalmente recuperáveis neste workspace (confirmação explícita do usuário).
 - **P28:** implementada no frontend, integrada ao contrato agregado, testada com mocks/fixtures fiéis ao OpenAPI. P28-01/P28-02 corrigidos. Sem validação contra Backend real.
 
 ## 16. Consolidação UI/UX — Frentes A/B/C (28/11/2026)
@@ -669,7 +673,7 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 - UI-R2-02: observação ambiental dev (Vite SPA fallback para `/api/v1/*` sem backend).
 - UI-B-02: cobertura parcial remanescente.
 - Smoke visual não cobriu telas auth deslogadas (redirecionamento pelo mock) nem todos os estados interativos/modais.
-- Gate 2 / integração real com Backend: **não realizada**; esta etapa usou apenas dados fictícios/simulações locais.
+- Gate 2 / integração real com Backend: **não realizada** naquela etapa (registro histórico da Etapa 16); esta etapa usou apenas dados fictícios/simulações locais. **Estado vigente:** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`.
 
 ## 17. Homologação transversal R1 — pendências e correção corretiva (28/11/2026)
 
@@ -703,10 +707,10 @@ A Frente B cobre as telas ativas UX01 P11–P19, P28–P30, P32, P49 e P50, o co
 
 ### 17.3 Limites e observações
 
-- Não houve integração real com Backend/Gate 2; todos os testes/E2E usaram mocks locais existentes.
+- Registro histórico da rodada R1: não houve integração real com Backend/Gate 2 naquela etapa; todos os testes/E2E usaram mocks locais existentes. **Estado vigente:** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`).
 - Não houve inspeção visual humana completa. A validação de acessibilidade foi básica e automatizada (headings, skip link, foco por teclado no E2E, associação de erros por `aria-invalid/aria-describedby`).
 - O timeout intermitente em `financeiro-b4.test.tsx` foi observado na suíte completa e não reproduzido no rerun isolado; não foi tratado com skip/retry/enfraquecimento.
 
 ### 17.4 Critério de encerramento da R1
 
-Os seis itens UI-R1-01..06 foram corrigidos e validados nesta branch corretiva, com evidências automatizadas registradas acima. O encerramento definitivo da R1 depende da integração desta correção à `main` via PR revisado/mergeado e da confirmação em CI. O encerramento da R1 não depende da integração real com Backend (Gate 2), que permanece etapa separada.
+Os seis itens UI-R1-01..06 foram corrigidos e validados nesta branch corretiva, com evidências automatizadas registradas acima. O encerramento definitivo da R1 depende da integração desta correção à `main` via PR revisado/mergeado e da confirmação em CI. O encerramento da R1 não depende da integração real com Backend (Gate 2). **Estado vigente:** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`.

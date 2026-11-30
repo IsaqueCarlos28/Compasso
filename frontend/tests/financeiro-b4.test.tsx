@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinanceiroPage, type CobrancaApi } from '../src/features/financeiro'
+import { SensitiveCooldownProvider } from '../src/app/providers/SensitiveCooldownProvider'
+import { SessionContext, type SessionContextValue } from '../src/app/providers/sessionContext'
 
 const mockApiRequest = vi.fn()
 const mockApiDownload = vi.fn()
@@ -101,7 +103,7 @@ describe('B4 Financeiro', () => {
     expect(screen.getAllByText('Em atraso').length).toBeGreaterThan(0)
     expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas?page=0&size=20')
 
-    await user.type(screen.getByLabelText('Mês'), '2026-05')
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
     await user.selectOptions(screen.getByLabelText('Status'), 'PENDENTE')
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
@@ -227,8 +229,7 @@ describe('B4 Financeiro', () => {
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    await user.clear(screen.getByLabelText('Mês de referência'))
-    await user.type(screen.getByLabelText('Mês de referência'), '2026-05')
+    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-05' } })
     await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     expect(await screen.findByText('Informe sua senha para confirmar a exportação.')).toBeInTheDocument()
     expect(mockApiDownload).not.toHaveBeenCalled()
@@ -257,8 +258,7 @@ describe('B4 Financeiro', () => {
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    await user.clear(screen.getByLabelText('Mês de referência'))
-    await user.type(screen.getByLabelText('Mês de referência'), '2026-05')
+    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-05' } })
     await user.type(screen.getByLabelText('Senha atual'), 'errada')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
 
@@ -302,7 +302,7 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.type(screen.getByLabelText('ID do aluno (opcional)'), alunoId)
+    fireEvent.change(screen.getByLabelText('ID do aluno (opcional)'), { target: { value: alunoId } })
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
     await waitFor(() => {
@@ -348,7 +348,7 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.type(screen.getByLabelText('ID do aluno (opcional)'), alunoId)
+    fireEvent.change(screen.getByLabelText('ID do aluno (opcional)'), { target: { value: alunoId } })
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
     await waitFor(() => {
@@ -590,5 +590,76 @@ describe('B4 Financeiro', () => {
 
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect((await screen.findAllByText('R$ 999,00')).length).toBeGreaterThan(0)
+  })
+
+  it('mantém Cancelar do formulário de exportação habilitado durante cooldown sensível', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    try {
+      mockApiRequest.mockImplementation((path: string) => {
+        if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+        return Promise.resolve(pageResponse([]))
+      })
+      mockApiDownload.mockRejectedValueOnce(Object.assign(new Error('Too Many Requests'), {
+        status: 429,
+        problem: { title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' },
+        headers: new Headers({ 'Retry-After': '5' }),
+        retryAfterSeconds: 5,
+      }))
+
+      const session: SessionContextValue = {
+        status: 'authenticated',
+        user: { id: '019b9f2d-0000-7000-8000-000000000001', email: 'professor@exemplo.test', emailVerificado: true, termosAceitos: true },
+        error: null,
+        refresh: vi.fn(async () => session.user),
+        logout: vi.fn(async () => {}),
+        clearSession: vi.fn(),
+      }
+
+      render(
+        <MemoryRouter initialEntries={['/app/financeiro']}>
+          <SessionContext.Provider value={session}>
+            <SensitiveCooldownProvider>
+              <Routes>
+                <Route path="/app/financeiro" element={<FinanceiroPage />} />
+              </Routes>
+            </SensitiveCooldownProvider>
+          </SessionContext.Provider>
+        </MemoryRouter>,
+      )
+
+      await screen.findByText('Nenhuma cobrança encontrada')
+      await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
+      const exportCard = screen.getByRole('heading', { name: /exportar cobranças pagas/i }).closest('section') as HTMLElement
+      const exportScope = within(exportCard)
+
+      await user.clear(exportScope.getByLabelText('Mês de referência'))
+      await user.type(exportScope.getByLabelText('Mês de referência'), '2026-05')
+      await user.type(exportScope.getByLabelText('Senha atual'), 'senha-segura')
+      await user.click(exportScope.getByRole('button', { name: 'Exportar CSV' }))
+
+      await waitFor(() => {
+        expect(mockApiDownload).toHaveBeenCalledTimes(1)
+      })
+      expect(await screen.findByText(/Muitas tentativas de confirmação/i)).toBeInTheDocument()
+
+      const cancelar = exportScope.getByRole('button', { name: 'Cancelar' })
+      const submit = exportScope.getByRole('button', { name: /Aguarde para tentar novamente|Exportar CSV/i })
+      expect(cancelar).not.toBeDisabled()
+      expect(submit).toBeDisabled()
+
+      fireEvent.click(submit)
+      expect(mockApiDownload).toHaveBeenCalledTimes(1)
+
+      await user.click(cancelar)
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: /exportar cobranças pagas/i })).not.toBeInTheDocument()
+      })
+      expect(mockApiDownload).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).toBeDisabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

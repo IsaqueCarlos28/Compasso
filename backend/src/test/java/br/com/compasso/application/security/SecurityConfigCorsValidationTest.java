@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 class SecurityConfigCorsValidationTest {
 
@@ -65,5 +67,17 @@ class SecurityConfigCorsValidationTest {
     void aceitaPortaExplicitaEMultiplasOrigensComEspacos() {
         assertThat(SecurityConfig.validarOrigensCors("https://app.exemplo.com:8443, http://localhost:5173"))
                 .containsExactly("https://app.exemplo.com:8443", "http://localhost:5173");
+    }
+
+    @Test
+    void expoeHeadersDeRespostaComCredenciaisEOrigensExplicitas() {
+        SecurityConfig config = new SecurityConfig();
+        CorsConfigurationSource source = config.corsConfigurationSource("http://localhost:5173");
+        CorsConfiguration configuracao = source.getCorsConfiguration(
+                new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/v1/auth/me"));
+
+        assertThat(configuracao.getAllowedOrigins()).containsExactly("http://localhost:5173");
+        assertThat(configuracao.getAllowCredentials()).isTrue();
+        assertThat(configuracao.getExposedHeaders()).contains("X-Request-Id", "Content-Disposition", "Retry-After");
     }
 }

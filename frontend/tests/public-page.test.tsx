@@ -99,6 +99,39 @@ describe('Public page editor', () => {
       expect(calls.some((c) => c.url.endsWith('/publico/perfil/publicacao') && c.method === 'POST')).toBe(true)
     })
   })
+
+  it('blocks reserved slugs perfil and indicadores with contract semantics', async () => {
+    const user = userEvent.setup()
+    const calls: Array<{ url: string; method: string }> = []
+    mockFetch((url, init) => {
+      const method = (init?.method ?? 'GET').toUpperCase()
+      calls.push({ url, method })
+      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('/publico/perfil') && method === 'GET') return new Response(JSON.stringify(PUBLIC_PROFILE), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('/professor') && method === 'GET') return new Response(JSON.stringify(PROFESSOR), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('/publico/perfil/publicacao') && method === 'POST') return new Response(JSON.stringify(PUBLIC_PROFILE), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/app/pagina-publica')
+    const slugInput = await screen.findByDisplayValue('maria-silva')
+
+    for (const reserved of ['perfil', ' indicadores ']) {
+      await user.clear(slugInput)
+      await user.type(slugInput, reserved)
+      await user.click(screen.getByRole('button', { name: /^publicar$/i }))
+      const expected = reserved.trim()
+      expect(await screen.findByText(`O slug "${expected}" é reservado.`)).toBeInTheDocument()
+    }
+
+    await user.clear(slugInput)
+    await user.type(slugInput, 'Perfil')
+    await user.click(screen.getByRole('button', { name: /^publicar$/i }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.url.endsWith('/publico/perfil/publicacao') && c.method === 'POST')).toBe(true)
+    })
+    expect(screen.queryByText(/é reservado\./i)).not.toBeInTheDocument()
+  })
 })
 
 describe('Public page by slug', () => {
@@ -146,5 +179,45 @@ describe('Public page by slug', () => {
 
     renderAt('/p/nao-existe')
     expect(await screen.findByText(/página pública não está disponível/i)).toBeInTheDocument()
+  })
+
+  it('keeps public page usable when visit analytics registration fails', async () => {
+    const calls: string[] = []
+    mockFetch((url, init) => {
+      const method = (init?.method ?? 'GET').toUpperCase()
+      calls.push(`${method} ${url}`)
+      if (url.endsWith('/publico/maria-silva') && method === 'GET') {
+        return new Response(JSON.stringify({
+          nome: 'Maria Silva',
+          razaoSocial: 'Maria Silva Aulas ME',
+          cnpj: '12345678000195',
+          titulo: 'Aulas de Música',
+          apresentacao: 'Olá',
+          modalidades: [{ id: '1', nome: 'Violão', formato: 'INDIVIDUAL', descricao: null, valor: 120, valorAtualizadoEm: null, duracaoMinutos: 60, publicada: true }],
+          mostrarValores: true,
+          publicado: true,
+          emailContato: null,
+          telefoneContato: null,
+          instagramUrl: null,
+          whatsappNumero: '5511999990000',
+          whatsappMensagem: 'Oi',
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url.includes('/eventos') && method === 'POST') {
+        return new Response(JSON.stringify({ title: 'Erro interno', status: 500 }), { status: 500, headers: { 'Content-Type': 'application/problem+json' } })
+      }
+      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/p/maria-silva')
+    expect(await screen.findByRole('heading', { name: /aulas de música/i })).toBeInTheDocument()
+    const cta = screen.getByRole('link', { name: /conversar no whatsapp/i })
+    expect(cta).toHaveAttribute('href', expect.stringContaining('wa.me/5511999990000'))
+    await waitFor(() => {
+      expect(calls.some((c) => c.includes('/publico/maria-silva/eventos') && c.startsWith('POST'))).toBe(true)
+    })
+    expect(screen.queryByText(/não foi possível carregar a página pública/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/página pública não está disponível/i)).not.toBeInTheDocument()
   })
 })

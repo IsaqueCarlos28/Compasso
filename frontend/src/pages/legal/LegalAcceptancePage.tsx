@@ -61,10 +61,38 @@ export function LegalAcceptancePage() {
         termosVersao: CURRENT_TERMS_VERSION,
         politicaVersao: CURRENT_PRIVACY_POLICY_VERSION,
       })
-      await refresh()
+      const currentUser = await refresh()
+      if (!currentUser) {
+        setError(
+          'Aceite registrado, mas não foi possível confirmar sua sessão. Tente novamente para continuar.',
+        )
+        return
+      }
+      if (!currentUser.termosAceitos) {
+        setError(
+          'Aceite registrado, mas o status da conta ainda não foi atualizado. Atualize a página ou tente novamente.',
+        )
+        return
+      }
       navigate(redirectPath, { replace: true })
     } catch (err) {
-      setError(getErrorMessage(err))
+      const apiError = err as ApiError
+      if (apiError?.status === 401 && apiError.problem?.code === 'UNAUTHORIZED') {
+        setError('Sua sessão expirou. Entre novamente para continuar.')
+      } else if (apiError?.status === 403) {
+        setError(
+          apiError.problem?.detail ??
+            'Você não tem permissão para registrar este aceite no momento.',
+        )
+      } else if (apiError?.status === 404) {
+        setError(
+          apiError.problem?.code === 'LEGAL_VERSION_NOT_FOUND'
+            ? 'A versão dos documentos legais informada não está vigente. Atualize a página e tente novamente.'
+            : 'A versão dos documentos legais não foi encontrada. Atualize a página e tente novamente.',
+        )
+      } else {
+        setError(getErrorMessage(err))
+      }
     } finally {
       setSubmitting(false)
     }
@@ -128,9 +156,9 @@ export function LegalAcceptancePage() {
         </form>
 
         <Notice variant="warning" title="Encerramento de conta">
-          A opção de recusa com encerramento de conta depende da Fase 2.7 do Backend e da decisão
-          normativa aprovada. Até lá, não executamos encerramento automático; você pode acessar a
-          página de conta para logout e, quando disponível, exportação/encerramento.
+          Se você não aceitar os documentos vigentes, pode encerrar sua conta. O encerramento é
+          irreversível e anonimiza seus dados. Acesse a página de conta para exportar seus dados e,
+          se desejar, encerrar a conta com confirmação explícita e senha.
         </Notice>
       </div>
     </Card>

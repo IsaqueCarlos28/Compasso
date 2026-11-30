@@ -11,6 +11,11 @@ function getErrorMessage(error: unknown) {
   return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível concluir a operação.'
 }
 
+function isUnauthorizedSession(error: unknown) {
+  const apiError = error as ApiError
+  return apiError?.status === 401 && apiError.problem?.code === 'UNAUTHORIZED'
+}
+
 export function ProfilePage() {
   const { clearSession } = useSession()
   const [profile, setProfile] = useState<ProfessorProfile | null>(null)
@@ -37,11 +42,19 @@ export function ProfilePage() {
       } catch (err) {
         if (!active) return
         const apiError = err as ApiError
-        if (apiError?.status === 401) {
+        if (isUnauthorizedSession(apiError)) {
           clearSession()
           return
         }
-        setLoadError(getErrorMessage(err))
+        if (apiError?.status === 401) {
+          setLoadError(getErrorMessage(err))
+        } else if (apiError?.status === 403) {
+          setLoadError('Você não tem permissão para acessar este perfil.')
+        } else if (apiError?.status === 404) {
+          setLoadError('Perfil não encontrado.')
+        } else {
+          setLoadError(getErrorMessage(err))
+        }
       } finally {
         if (active) setLoading(false)
       }
@@ -83,7 +96,7 @@ export function ProfilePage() {
       setSaveSuccess(true)
     } catch (err) {
       const apiError = err as ApiError
-      if (apiError?.status === 401) {
+      if (isUnauthorizedSession(apiError)) {
         clearSession()
         return
       }
@@ -95,6 +108,12 @@ export function ProfilePage() {
         }
         if (Object.keys(mapped).length > 0) setFieldErrors(mapped)
         setSaveError(getErrorMessage(err))
+      } else if (apiError?.status === 401) {
+        setSaveError(getErrorMessage(err))
+      } else if (apiError?.status === 403) {
+        setSaveError('Você não tem permissão para atualizar este perfil.')
+      } else if (apiError?.status === 404) {
+        setSaveError('Perfil não encontrado.')
       } else {
         setSaveError(getErrorMessage(err))
       }

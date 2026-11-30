@@ -34,6 +34,7 @@ export async function listAulas(params: ListAulasParams): Promise<PageResponse<A
     status: params.status,
     page: params.page,
     size: params.size,
+    sort: params.sort,
   })
   return apiRequest<PageResponse<AulaApi>>(`/aulas${query}`)
 }
@@ -45,8 +46,11 @@ export async function getAula(aulaId: string): Promise<AulaApi> {
 export async function getAlunoNome(alunoId: string): Promise<AlunoResumoApi | null> {
   try {
     return await apiRequest<AlunoResumoApi>(`/alunos/${encodeURIComponent(alunoId)}`)
-  } catch {
-    return null
+  } catch (error) {
+    const status = (error as { status?: number } | null)?.status
+    // Ausência contratual: aluno não encontrado/no escopo. Demais falhas devem ser propagadas.
+    if (status === 404) return null
+    throw error
   }
 }
 
