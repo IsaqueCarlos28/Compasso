@@ -1,6 +1,8 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Estado vigente (30/11/2026):** B1–B5 e P28 implementadas e integradas à `main` pela PR #68 (merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`). **Gate 1 da Frente B aprovado explicitamente pelo usuário em 27/11/2026**, após QA final. Gate 2/G2.7 também concluídos na branch da PR #81, ainda aberta e sem merge na `main`; ver `docs/development/GATE-2-INTEGRATION-RECORD.md`. F-001 permanece inconclusiva como ressalva histórica/não bloqueante para a aprovação já concedida; acessibilidade manual complementar continua independente.
+> **Estado vigente (30/11/2026):** B1–B5 e P28 implementadas e integradas à `main` pela PR #68 (merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`). **Gate 1 da Frente B aprovado explicitamente pelo usuário em 27/11/2026**, após QA final. Gate 2/G2.7 também concluídos na branch da PR #81, ainda aberta e sem merge na `main`; ver `docs/development/GATE-2-INTEGRATION-RECORD.md`. F-001 permanece inconclusiva como ressalva documentada, mas não bloqueia retroativamente o Gate 1 aprovado. Acessibilidade manual complementar continua independente.
+>
+> **Nota de leitura histórica:** as seções de diagnóstico e rodadas datadas abaixo preservam os estados observados antes da aprovação final. Qualquer anotação antiga “Gate 1 não aprovado/pendente” descreve somente aquela rodada; o estado atual é o registrado nesta abertura, na seção 2.1, na seção 2.6 e em “Gates de conclusão”.
 > **Data de atualização:** 27/11/2026 (sincronização final documental; validação corretiva mais recente no SHA `96af1cd`; CI não afirmada para `2d0b005`).
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
@@ -586,7 +588,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 ### Limitações
 
 - CI remota não verificada.
-- Gate 1 permanece não aprovado.
+- **Registro histórico da rodada:** Gate 1 ainda não havia sido aprovado naquele momento. **Estado vigente:** Gate 1 da Frente B aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68.
 
 ## 2.9 Reforço de testes StrictMode/unmount — 27/11/2026
 
@@ -618,7 +620,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 - Flakiness/instabilidade observada em `guards.test.tsx` em execução completa da suíte permaneceu intermitente; reruns direcionados passaram. Não foram removidos testes nem ajustados timeouts indiscriminadamente.
 - CI remota não verificada nesta rodada.
-- Gate 1 permanece **NÃO aprovado**. P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Registro histórico: Gate 2 ainda não iniciado naquela etapa. Estado vigente (30/11/2026): Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
+- **Registro histórico da rodada:** Gate 1 ainda não havia sido aprovado naquele momento. **Estado vigente:** Gate 1 da Frente B aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68. P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Registro histórico: Gate 2 ainda não iniciado naquela etapa. Estado vigente (30/11/2026): Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 
 ## 2.10 Rodada corretiva final — documentação, flakiness e CI — 27/11/2026
 
@@ -627,7 +629,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ### Correções documentais
 
-- `frontend/DEVELOPMENT-PLAN.md`: cabeçalho e seção 15.6 atualizados para refletir SHA publicado `0b89056`, branch remota atualizada, reforços publicados, resultado real da validação anterior, ausência de execução única totalmente verde e Gate 1 não aprovado.
+- `frontend/DEVELOPMENT-PLAN.md`: registro histórico do alinhamento documental daquela rodada, quando Gate 1 ainda não havia sido aprovado. O estado vigente foi posteriormente atualizado para Gate 1 aprovado pelo usuário em 27/11/2026 e PR #68 integrada.
 - `docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md`: cabeçalho e seção 2.10 sincronizados.
 
 ### Investigação AgendaPage
@@ -664,7 +666,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ### Status
 
-- **Gate 1:** NÃO aprovado.
+- **Gate 1 — registro histórico da rodada:** ainda não aprovado naquele momento. **Estado vigente:** aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68.
 - **P28:** implementada no frontend (contrato agregado); P28-01/P28-02 corrigidos. Registro histórico: Gate 2/integração real pendente naquele momento; **estado vigente (30/11/2026):** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`).
 - **Gate 2 — registro histórico:** ainda não iniciado naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 - **CI remota:** sem execução observada (check-runs/workflow runs ausentes para os SHAs consultados).
@@ -712,7 +714,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ### Status
 
-- **Gate 1:** NÃO aprovado (suíte completa sem confiabilidade verde em execução única; auditoria independente e aprovação explícita pendentes).
+- **Gate 1 — registro histórico da rodada:** ainda não aprovado naquele momento, diante da instabilidade então observada. **Estado vigente:** aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68. F-001 permanece como ressalva inconclusiva.
 - **P28:** implementada no frontend (contrato agregado); P28-01/P28-02 corrigidos. Registro histórico: Gate 2/integração real pendente naquele momento; **estado vigente (30/11/2026):** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`).
 - **Gate 2 — registro histórico:** ainda não iniciado naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 
@@ -742,7 +744,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
   - Execução 3: PASS — 184/184.
   - Execução 4: PASS — 184/184.
   - Execução 5: PASS — 184/184.
-- **Conclusão F-001:** **não resolvido conclusivamente**. Há melhora de hardening, mas a intermitência residual permanece possível; Gate 1 não pode ser aprovado com base nisso.
+- **Conclusão histórica de F-001:** **não resolvido conclusivamente**. Naquela rodada, a ausência de causa raiz impedia recomendar aprovação somente com base nos testes. Posteriormente, após validação corretiva e CI verde, o usuário aprovou explicitamente o Gate 1 em 27/11/2026. F-001 continua registrada como ressalva inconclusiva, sem anular a aprovação concedida.
 
 ### F-004 — Acessibilidade
 
@@ -781,14 +783,14 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ### Situação
 
-- **F-001:** não resolvido conclusivamente (bloqueador Gate 1).
+- **F-001 — classificação histórica:** não resolvido conclusivamente e tratado como bloqueador de Gate 1 naquela rodada. Após a aprovação explícita do usuário em 27/11/2026, permanece como ressalva inconclusiva, não como bloqueio vigente do Gate 1.
 - **F-004:** corrigido com teste comportamental.
 - **F-002:** consolidação parcial justificada aplicada; sem mudança contratual.
 - **F-003:** normalização mínima aplicada.
 - **F-005:** corrigido com testes.
 - **F-006:** corrigido.
 - **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Registro histórico: Gate 2 ainda pendente naquela etapa. Estado vigente (30/11/2026): Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
-- **Gate 1:** NÃO APROVADO.
+- **Gate 1 — registro histórico da rodada:** NÃO APROVADO naquele momento. **Estado vigente:** aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68.
 - **Gate 2 — registro histórico:** NÃO INICIADO naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 - **Push/PR/merge:** não realizados.
 
@@ -835,7 +837,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-001:** inconclusivo (não reproduzido; causa raiz desconhecida).
 - **F-004:** revisado, sem defeito concreto identificado.
 - **F-003:** cobertura focada adicionada.
-- **Gate 1:** NÃO APROVADO (F-001 inconclusivo; CI sem execução observada; sem push).
+- **Gate 1 — registro histórico da rodada:** NÃO APROVADO naquele momento (F-001 inconclusivo; CI sem execução observada; sem push). **Estado vigente:** aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68.
 - **Gate 2 — registro histórico:** NÃO INICIADO naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`). **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado).
 
 
@@ -877,6 +879,6 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 
 ### Limitações / gates
 
-- **Gate 1:** NÃO APROVADO. Flakiness residual da suíte completa (F-001 classe) permanece; falhas observadas em runs não relacionadas a P28, mas não há evidência de estabilidade completa. CI remota pendente.
+- **Gate 1 — registro histórico da rodada:** NÃO APROVADO naquele momento. **Estado vigente:** aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68. Flakiness residual da suíte completa (F-001 classe) permanecia naquele momento, antes da validação corretiva final/CI e da aprovação explícita do usuário em 27/11/2026. **Estado vigente:** Gate 1 aprovado e PR #68 integrada. F-001 permanece inconclusiva como ressalva documentada.
 - **Gate 2 — registro histórico:** NÃO INICIADO naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`). Sem validação integrada com Backend real/sessão/CSRF/CORS/HTTPS.
 - **Home:** mantida preparatória; sem indicadores financeiros agregados extras além do direcionamento para Financeiro.
