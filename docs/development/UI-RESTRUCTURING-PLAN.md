@@ -385,7 +385,7 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 
 ## 8. Efeitos no contrato de API e na API
 
-> Esta seção descreve impactos esperados pelas decisões confirmadas. Antes de implementar frontend dependente, atualizar `docs/api/openapi.yaml`, SPECs afetadas e backend correspondente.
+ > Esta seção descreve os impactos esperados pelas decisões confirmadas. O `docs/api/openapi.yaml` já formaliza os contratos-alvo de D2, D6 e da regra de sobreposição; isso não representa implementação disponível. As SPECs e o backend serão alinhados nas respectivas entregas verticais.
 
 ### 8.1 D2 — Modalidades como recurso próprio
 
@@ -406,7 +406,7 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 **Necessidade**
 - Financeiro e lista de alunos precisam evitar UUID na UX e mostrar contexto útil (nome do aluno, plano, pendências).
 
-**Mudanças esperadas no contrato**
+**Contrato formalizado no OpenAPI; implementação na PR 5 e na PR 8**
 - `Cobranca`/DTO de listagem financeira deve incluir `alunoNome` (e opcionalmente `alunoAtivo`/referência segura para exibição).
 - Endpoint de listagem de cobranças deve aceitar filtro por nome/termo do aluno, ou fornecer estratégia oficial de busca; não depender de UUID digitado pelo usuário.
 - Listagem de alunos pode incluir campos resumidos:
@@ -414,7 +414,7 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
   - `pendenciasResumo` ou contagem (`cobrancasEmAtraso`, `cobrancasPendentes`).
 - Se ficha do aluno receber baixa/cancelamento no contexto financeiro, garantir que respostas e erros sejam suficientes para atualizar UI.
 
-**Mudanças esperadas na API/backend**
+**Mudanças pendentes na API/backend**
 - Ajustar queries/projeções para retornar nome do aluno com cobrança.
 - Garantir índice/consulta eficiente para filtro por nome.
 - Calcular ou projetar resumo de plano/pendências na lista de alunos, evitando N+1.
@@ -578,7 +578,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA com novo estado ativa; GRUPO removido do MVP; D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha e persiste rascunho no `localStorage`; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
 
 ### Pendente de execução (não bloqueia PR 1)
-- Formalizar D2, D4 e D6 no OpenAPI/SPECs e implementar backend junto da respectiva PR funcional (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; regra de sobreposição na PR 4).
+- OpenAPI: contratos-alvo de D2, D6 e sobreposição formalizados na branch. Permanecem o alinhamento das SPECs e a implementação/testes de backend nas respectivas entregas verticais (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; sobreposição na PR 4).
 - Iniciar PR 1.
 
 ## 14. Definições técnicas registradas (ChatGPT, sujeitas a revisão de Isaque)
@@ -593,7 +593,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - A tabela atual já contém `publicada`, `valor_atualizado_em`, formato, duração e dados editoriais. A evolução adicionará, por migração, o estado interno `ativa` (default `true`), distinto de `publicada`.
 - Formatos operacionais do MVP: `INDIVIDUAL` e `PERSONALIZADO`. `GRUPO` não faz parte do MVP e não deve ser aceito em UI, backend ou OpenAPI.
 
-**Contrato a formalizar e implementar integralmente na PR 9**
+**Contrato formalizado no OpenAPI; implementação integral na PR 9**
 | Método | Rota proposta | Responsabilidade |
 |---|---|---|
 | `GET` | `/professor/modalidades` | Listar modalidades do professor autenticado, incluindo ativa/inativa e publicada/não publicada. |
