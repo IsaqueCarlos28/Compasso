@@ -484,7 +484,7 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 
 **Impacto no contrato**
 - Idealmente **nenhum**: prévia pode ser estado local no frontend antes de publicar.
-- Confirmar se `valorAtualizadoEm` já vem no DTO público/admin conforme necessário; OpenAPI atual já menciona o campo em modalidades.
+- Confirmar se a data de atualização do valor de referência continua necessária na representação administrativa/pública; o novo contrato prioriza `valorReferencia` e não deve expor condições comerciais da contratação.
 
 **Impacto na API/backend**
 - Possível apenas se faltar campo/data já esperada pela UI.
