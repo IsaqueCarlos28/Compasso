@@ -1,0 +1,631 @@
+# Plano de reestruturação da interface — Frontend Compasso
+
+> **Status:** planejamento aprovado para execução incremental. Nenhum código de interface foi alterado por este documento.  
+> **Data:** 01/12/2026  
+> **Base de análise:** `compasso-fluxos-corrigidos.md`, `Compasso — Wireframes do esqueleto.html` (quadros 1–8), `compasso-wireframes-complemento.html` (quadros 9–22), código atual do frontend em `frontend/src/`.  
+> **Decisões D1–D8:** confirmadas pelo usuário nesta sessão de planejamento. Registro no Notion adiado por decisão do usuário; contratos OpenAPI/SPEC ainda devem ser formalizados quando houver impacto de API.  
+> **Donos/Revisores:** Isaque (usuário) e ChatGPT.
+
+## 1. Objetivo
+
+Reestruturar a interface do frontend do Compasso para alinhar as telas existentes aos fluxos corrigidos e aos wireframes, **sem apagar funcionalidades já implementadas**. O trabalho será incremental, preservando comportamentos atuais quando não houver conflito com as decisões aprovadas, com acessibilidade, com o contrato ou com bugs confirmados.
+
+## 2. Fontes e limitações
+
+| Fonte | Papel neste plano | Observação |
+|---|---|---|
+| Relatório `compasso-fluxos-corrigidos.md` | Base principal de problemas, fluxos F1–F15, decisões e ordem sugerida | Documento de trabalho fornecido pelo usuário; não substitui Notion/SDAs. |
+| Wireframes 1–8 (esqueleto) | Base visual de navegação e páginas principais | Extraídos do HTML bundlado fornecido. |
+| Wireframes 9–22 (complemento) | Detalhamento de fluxos, modais, estados e mobile | Complementam os quadros 1–8. |
+| Código frontend atual | Estado real implementado | Fonte de verdade para impacto, preservação e testes. |
+| `docs/api/openapi.yaml` | Contrato HTTP vigente | Mudanças de API devem ser refletidas aqui antes/junto da implementação. |
+| Notion / SDAs / SPECs | Fontes normativas do projeto | Não consultados diretamente nesta sessão; confirmar antes de PRs que alterem fluxo canônico. |
+
+## 3. Princípios
+
+1. **Preservar o que está fora do wireframe**: telas e elementos que estavam fora dos wireframes serão **mantidos como estão**, salvo ajuste estritamente necessário para compatibilidade de navegação, acessibilidade ou correção de bug confirmado. Não remover funcionalidade existente por ausência no wireframe.
+2. **Contrato antes de UI**: não inventar endpoint, campo, DTO ou comportamento de backend.
+3. **Mudança pequena e testável**: PRs coesas, com critérios de aceite e validação.
+4. **Acessibilidade e responsividade por padrão**: teclado, foco visível, contraste, 320px, estados claros.
+5. **Linguagem do professor**: remover jargão técnico (PATCH, POST, UUID, snapshot, token, backend valida) da UI.
+6. **Rastreabilidade**: cada PR cita IDs do relatório/wireframe, decisão aplicada e impacto em contrato/testes.
+
+## 4. Decisões confirmadas
+
+| ID | Decisão | Definição confirmada | Impacto principal |
+|---|---|---|---|
+| **D1** | Tela inicial | **A** — seguir com Início como tela inicial. | Router, menu, pós-login/aceite, onboarding, testes. |
+| **D2** | Modalidades fora da publicação | **A** — criar estrutura própria, mesmo que exija mudança de contrato/backend. | OpenAPI, backend, frontend, F14/F15, N-02. |
+| **D3** | Meus dados | **A** — criar área própria “Meus dados”. Split confirmado: **Meus dados** (`/app/meus-dados`) = dados cadastrais do professor (nome e razão social editáveis; CNPJ somente leitura; e-mail/telefone/Instagram públicos somente leitura com CTA para Página pública). **Configurações** (`/app/conta`) = aparência/tema, documentos legais, exportação da conta, encerramento. `/app/perfil` → redirect para `/app/meus-dados`. | Navegação, rotas, migração de Perfil, AccountPage/ProfilePage. |
+| **D4** | Prévia financeira no Início/Agenda | **A** — **incluir** prévia financeira no Início e na Agenda. Alterações de API são permitidas para viabilizar dados reais; sem dados mockados. Escopo mínimo: recebido no mês e cobranças em atraso, usando contrato existente/estendido. | Início, Agenda, API/OpenAPI, backend, cards/faixa. |
+| **D5** | Semana da Agenda | **A** — Seg–Dom. | Cálculo de período, grade semanal, testes. |
+| **D6** | Dados amigáveis em cobrança/aluno | **A** — estender contrato para dados amigáveis (`alunoNome` e campos resumidos necessários). | OpenAPI, backend, Financeiro, Alunos, ficha. |
+| **D7** | Indicadores | **A** — rota/item de Indicadores na reestruturação. Reaproveitar `GET /publico/indicadores` existente (`totalVisitas`, `totalCliques`, `taxaConversao`) como contrato base; sem filtro temporal no MVP. | Menu, rota `/app/indicadores`, card do Início, Agenda, frontend. |
+| **D8** | Rotas legadas | **Conforme sugestão** — manter compatibilidade com redirects canônicos (`replace`). | Router, testes, deep links, bookmarks. |
+
+## 5. Estado atual relevante (resumo)
+
+| Área | Situação atual | Impacto |
+|---|---|---|
+| **CSS/base** | `a`, `p`, `h1-h4` fora de `@layer`; classes/tokens fantasmas usados (`bg-soft`, `skip-link`, `link-inline`, `field-input`). | Causa N-01/A-01/A-02; afeta toda a UI. |
+| **Layout** | `AdminLayout` com roving tabindex; `Sair` no header; sem rodapé Política; títulos técnicos. | Conflita com G01, PO-02, A-13, A-18. |
+| **Rotas** | `/app` é visão geral; `/agenda` fora de `/app`; `/app/agenda` redireciona; falta indicadores/modalidades/meus-dados/prévia. | Conflita com D1, D7, D8, mapa proposto. |
+| **Agenda** | `AgendaPage.tsx` grande; paginação 20; painel/filtros/jargão/células vazias com problemas. | N-03, PO-01, A-04, A-05, V-xx, A-09. |
+| **Financeiro** | Filtro por UUID; sem abas do wireframe; baixa/cancelamento sem modal contextual completo. | A-11, P29, P30, P50, D6. |
+| **Página pública** | Editor sem prévia própria de publicação; página pública sem rodapé V01g/data de atualização visível. | F9, F10, N-04, PO-09, PO-10. |
+| **Conta/aceite** | Aceite legal dentro do layout com menu; encerramento navega para `/` antes de confirmação visível. | E-05, P46, D3. |
+| **Context API** | Dois contexts reais: `SessionProvider` e `SensitiveCooldownProvider`. `useTheme` é hook local, não context. | Adequado ao estado atual; tema pode precisar promoção se virar estado compartilhado. |
+
+## 5.1 Matriz de preservação (confirmada)
+
+| Funcionalidade existente | Decisão | Ação na reestruturação |
+|---|---|---|
+| Login, cadastro, verificação, recuperação/redefinição de senha | Preservar | Manter fluxos e validações; apenas ajustes visuais/a11y. |
+| `/p/:slug` e registro de eventos públicos | Preservar | Manter rota/contrato; reestruturar UI/rodapé. |
+| Publicação de perfil público | Preservar | Manter capacidade; separar prévia/publicação. |
+| Exportação CSV financeiro | Preservar | Manter; alinhar ao mês visível. |
+| Exportação de dados da conta | Preservar | Manter; mover para Configurações/zona de risco. |
+| Encerramento de conta | Preservar | Manter fluxo sensível; corrigir confirmação final. |
+| Perfil do professor (`/app/perfil`) | Preservar com migração | Manter capacidades; mover para `/app/meus-dados`, redirect legado. |
+| Listas/filtros/paginação/busca existentes | Preservar capacidade | Reestruturar UX sem perder capacidade útil. |
+| Tema claro/escuro | Preservar | Manter; avaliar `ThemeProvider` quando houver mais de um ponto de controle. |
+| Histórico, aulas, cobranças e ações de aluno | Preservar | Reorganizar em abas/resumo sem perder ações. |
+
+## 5.2 Mapa de rotas canônico (confirmado)
+
+| Rota atual | Rota canônica | Ação | Observação |
+|---|---|---|---|
+| `/` | `/login` ou `/app` | Manter | Anônimo → login; autenticado → Início. |
+| `/agenda` | `/app/agenda` | Redirect `replace` | D8. |
+| `/app` | `/app` | Manter | Início (D1). |
+| `/app/agenda` | `/app/agenda` | Canônica | Inverter redirect atual. |
+| `/app/perfil` | `/app/meus-dados` | Redirect `replace` | D3. |
+| `/app/conta` | `/app/conta` | Canônica | Configurações. |
+| `/app/alunos`, `/app/alunos/novo`, `/app/alunos/:id` | Mesmas | Manter | Reestruturar UI. |
+| `/app/financeiro` | `/app/financeiro` | Manter | Reestruturar UI. |
+| `/app/pagina-publica` | `/app/pagina-publica` | Manter | Editor. |
+| — | `/app/pagina-publica/previa` | Nova | Q15. |
+| — | `/app/indicadores` | Nova | D7. |
+| — | `/app/modalidades` | Nova | D2, PR 9. |
+| `/app/aceite-legal` | `/app/aceite-legal` | Manter | Layout focado sem menu. |
+
+## 6. Estratégia de branches e PRs
+
+### Fluxo definido
+
+1. Criar uma **branch base** para toda a reestruturação da interface.
+2. Para cada tarefa/PR do plano, criar uma **branch de tarefa** a partir da branch base.
+3. Cada branch de tarefa terá seu **PR direcionado à branch base** (não à `main`).
+4. Após revisão e validação, o PR da tarefa será **mergeado na branch base**.
+5. Somente quando o conjunto da reestruturação estiver pronto e validado, abrir o **PR final da branch base para `main`**.
+
+### Donos e revisão
+
+- **Dono/Revisor:** Isaque (usuário) e ChatGPT.
+- PRs de tarefa devem ser revisados antes de merge na `feature/ui-restructuring`.
+- Decisões de produto/UX/contrato que surgirem durante a execução devem ser registradas neste plano ou em documento complementar no repositório.
+
+### Branches
+
+| Papel | Branch | Observação |
+|---|---|---|
+| **Base da reestruturação** | `feature/ui-restructuring` | Branch de integração de todas as tarefas da reestruturação. |
+| PR 1 | `feat/ui-r01-foundation` | Fundação CSS/a11y. |
+| PR 2 | `feat/ui-r02-shell-navigation` | Shell, navegação e compatibilidade. |
+| PR 3 | `feat/ui-r03-home-routes` | Início, mapa canônico e áreas da conta. |
+| PR 4 | `feat/ui-r04-agenda` | Reestruturação da Agenda. |
+| PR 5 | `feat/ui-r05-financeiro` | Reestruturação do Financeiro. |
+| PR 6 | `feat/ui-r06-public-page` | Página pública/editor/prévia. |
+| PR 7 | `feat/ui-r07-account-legal` | Conta, aceite legal e encerramento. |
+| PR 8 | `feat/ui-r08-alunos` | Alunos e ficha. |
+| PR 9 | `feat/ui-r09-modalidades` | Modalidades e onboarding completo; depende de D2/contrato. |
+
+### Regras de PR
+
+- **Destino padrão das tarefas:** `feature/ui-restructuring`.
+- **Destino final:** `main`, apenas quando a reestruturação estiver pronta para integração.
+- **Escopo:** um PR por tarefa/entrega coesa; evitar misturar PRs grandes sem necessidade.
+- **Preservação:** nenhum PR remove fluxo existente sem redirect/substituto equivalente.
+- **Validação mínima antes do merge na base:** `npm run typecheck`, `npm run lint`, `npm run test:run` (ou subconjunto justificado), `npm run build` antes de E2E; E2E quando o fluxo tocado exigir.
+- **Contrato/API:** PRs dependentes de D2/D6/D7 só avançam com contrato/OpenAPI/backend alinhados.
+- **Descrição do PR:** incluir IDs do relatório/wireframe, decisão aplicada, impacto em rotas/contrato/testes e checklist de preservação.
+
+## 7. Plano de execução por PR
+
+## PR 1 — Fundação visual e acessibilidade
+
+**Objetivo:** corrigir a base CSS/componentes sem reestruturar fluxos de negócio.
+
+### Tarefas
+- **T1.1** Corrigir `styles.css`: mover resets/elementos para `@layer base` ou estratégia equivalente compatível com Tailwind v4; garantir que `a`, `p`, `h1-h4` não sobrescrevam `.btn`/utilitários.
+- **T1.2** Eliminar classes/tokens fantasmas: `bg-soft`, `skip-link`, `link-inline`, `field-input`.
+- **T1.3** Revisar componentes base: `Button`, `Input`, `Notice`, `Card`, `Table`, badges/estados.
+- **T1.4** Padronizar foco visível, disabled, aria-invalid e contraste mínimo.
+
+### Aceite
+- Link com aparência de botão mantém texto legível em claro/escuro.
+- Não há uso de classes CSS inexistentes nas telas tocadas.
+- Skip link único e funcional.
+- Componentes existentes continuam utilizáveis pelas telas atuais.
+
+### Validação
+- `npm run typecheck`
+- `npm run lint`
+- `npm run test:run`
+- Smoke visual manual nas rotas principais.
+
+## PR 2 — Shell, navegação e compatibilidade de rotas
+
+**Objetivo:** adaptar o layout administrativo aos wireframes, preservando acesso às telas atuais.
+
+### Tarefas
+- **T2.1** Ajustar `AdminLayout`: menu tabulável por todos os itens (G01), header mobile compacto, rodapé Política, conta no menu.
+- **T2.2** Ajustar `AppLayout`: remover `Sair` do topo, títulos amigáveis, suportar layout focado para aceite legal.
+- **T2.3** Preparar redirects canônicos (D8) sem remover rotas antigas.
+- **T2.4** Atualizar testes de layout/roteamento.
+
+### Aceite
+- Todos os itens de menu recebem foco por Tab em ordem lógica.
+- Header mobile não apresenta subtítulo pesado; ações principais acessíveis.
+- Política de Privacidade visível na área logada.
+- Rotas antigas continuam funcionando por redirect ou acesso compatível.
+
+## PR 3 — Início, mapa canônico e áreas da conta
+
+**Objetivo:** implementar D1/D3/D7/D8 na estrutura de navegação.
+
+### Tarefas
+- **T3.1** Tornar `/app` o Início (Q1), com prévias de Agenda, Financeiro, Alunos, Página pública e Indicadores.
+- **T3.2** Tornar `/app/agenda` canônica; `/agenda` redireciona.
+- **T3.3** Criar rota `/app/indicadores` (D7).
+- **T3.4** Criar `/app/meus-dados` (D3) e manter `/app/conta` como Configurações; redirecionar `/app/perfil` conforme decisão de migração.
+- **T3.5** Implementar onboarding Q2/F14, respeitando D2/D6.
+
+### Aceite
+- Login/aceite levam ao Início.
+- Menu reflete mapa canônico.
+- Indicadores tem rota real e item de menu.
+- “Meus dados” e “Configurações” são áreas distintas.
+- Nenhum fluxo antigo fica sem rota/redirecionamento.
+
+## PR 4 — Agenda
+
+**Objetivo:** reestruturar a Agenda conforme F4/F5/F6 e wireframes Q3/Q8/Q9/Q10/Q22.
+
+### Tarefas
+- **T4.1** Corrigir carregamento do período (N-03): buscar todas as páginas necessárias.
+- **T4.2** Aplicar D5: semana Seg–Dom.
+- **T4.3** Reestruturar layout: painel lateral desktop, modal mobile, formulário sem corte.
+- **T4.4** Esc com dados sujos pede confirmação (A-04).
+- **T4.5** Remover jargão técnico e revisar estados vazios/erros.
+- **T4.6** Implementar ações de aula: criar, repetir, remarcar, reposição, cancelar, dada/falta.
+- **T4.7** Quebrar `AgendaPage` em componentes/hooks menores.
+
+### Aceite
+- 25+ aulas no período aparecem.
+- Criar repetição mostra resumo antes de salvar.
+- Esc com formulário sujo não descarta silenciosamente.
+- Remarcar move a mesma aula; reposição cria nova aula.
+- Agenda mobile e desktop utilizáveis a partir de 320px.
+
+## PR 5 — Financeiro
+
+**Objetivo:** tornar cobrança/baixa/cancelamento claros, com D6.
+
+### Tarefas
+- **T5.1** Abas Em aberto/Pagas/Canceladas (P29).
+- **T5.2** Busca/filtro por aluno usando nome; remover dependência de UUID na UX.
+- **T5.3** Modal de baixa com aluno, período, valor, data e forma (P30/Q11).
+- **T5.4** Cancelamento com N1 e aviso de plano mensal ativo (P50).
+- **T5.5** Exportação CSV coerente com mês selecionado (PO-08).
+- **T5.6** Permitir baixa/cancelamento na ficha do aluno quando aplicável (P15).
+
+### Aceite
+- Usuário não precisa digitar UUID.
+- Baixa e cancelamento exibem contexto completo.
+- Cobrança paga não oferece cancelamento inválido.
+- Exportação respeita o mês visível.
+
+## PR 6 — Página pública
+
+**Objetivo:** fechar F9/F10 com prévia própria e página pública completa.
+
+### Tarefas
+- **T6.1** Editor em 3 seções com ordem do wireframe Q7.
+- **T6.2** Prévia em rota própria `/app/pagina-publica/previa` (Q15).
+- **T6.3** Publicar/Descartar na prévia; prévia não publica.
+- **T6.4** Página pública com rodapé V01g, aviso de medição anônima, Política/Termos e data de atualização de valores (Q16/N-04).
+- **T6.5** Ocultar campos vazios e garantir CTA WhatsApp acessível.
+
+### Aceite
+- Nenhuma publicação ocorre ao pré-visualizar.
+- Descartar mantém a versão pública atual.
+- Página pública exibe rodapé legal/informativo exigido.
+- Layout público funciona a partir de 320px.
+
+## PR 7 — Conta, aceite e encerramento
+
+**Objetivo:** reorganizar conta conforme D3 e corrigir E-05/P46.
+
+### Tarefas
+- **T7.1** Aceite legal em layout focado, sem menu (E-05/Q20).
+- **T7.2** Configurações com aparência, documentos e zona de risco (Q17).
+- **T7.3** Encerramento com tela final de confirmação antes de limpar sessão (P46/F12).
+- **T7.4** Separar Meus dados de Configurações (D3).
+- **T7.5** Preservar exportação de conta e encerramento existentes.
+
+### Aceite
+- Aceite legal não mostra menu administrativo.
+- Após encerrar conta, usuário vê confirmação final.
+- Exportação e encerramento continuam funcionando.
+- Meus dados e Configurações têm responsabilidades claras.
+
+## PR 8 — Alunos
+
+**Objetivo:** alinhar cadastro/ficha aos wireframes Q4/Q5/Q12/Q13 sem perder capacidades.
+
+### Tarefas
+- **T8.1** Cadastro com plano opcional (E-07).
+- **T8.2** Responsável legal junto à data de nascimento; bloqueio para menor sem responsável.
+- **T8.3** Formulário com largura legível e agrupamento.
+- **T8.4** Confirmação pós-cadastro com “Agendar aula” e “Ir para a ficha”.
+- **T8.5** Ficha com abas/resumo, zona de risco e confirmações N2/N3.
+- **T8.6** Busca e estados vazio/sem resultado.
+
+### Aceite
+- Menor de 18 sem responsável não salva.
+- Cadastro com plano opcional funciona.
+- Ficha preserva ações existentes e adiciona clareza de fluxo.
+- Ações sensíveis usam confirmação adequada.
+
+## PR 9 — Modalidades e onboarding completo
+
+**Objetivo:** implementar D2/F14/F15.
+
+### Tarefas
+- **T9.1** Criar área `/app/modalidades` (Q18).
+- **T9.2** Implementar CRUD/listagem conforme contrato novo.
+- **T9.3** Integrar onboarding do Início com modalidade real.
+- **T9.4** Garantir que criar modalidade não publica na página pública.
+
+### Aceite
+- Modalidade pode ser criada antes da publicação da página.
+- Criar modalidade não altera página pública.
+- Onboarding leva à primeira aula sem depender de publicação.
+
+## 8. Efeitos no contrato de API e na API
+
+> Esta seção descreve impactos esperados pelas decisões confirmadas. Antes de implementar frontend dependente, atualizar `docs/api/openapi.yaml`, SPECs afetadas e backend correspondente.
+
+### 8.1 D2 — Modalidades como recurso próprio
+
+**Necessidade**
+- Hoje, modalidades são gerenciadas no contexto do perfil público/publicação (`/professor/perfil-publico`, snapshot/publicação). O fluxo F15 e o onboarding F14 exigem cadastro de modalidade independente da publicação.
+
+**Mudanças esperadas no contrato**
+- Criar endpoints administrativos para modalidades, por exemplo:
+  - `GET /professor/modalidades` — listar modalidades do professor.
+  - `POST /professor/modalidades` — criar modalidade.
+  - `PATCH /professor/modalidades/{id}` — editar modalidade.
+  - `DELETE /professor/modalidades/{id}` ou desativação/ocultação — conforme regra de negócio definida.
+- Definir schema `Modalidade` administrativo próprio, separado de `ModalidadePublicacao`/snapshot quando necessário.
+- Definir relação entre modalidade cadastrada e modalidade publicada na página pública:
+  - publicar pode referenciar modalidade existente; ou
+  - publicação continua recebendo snapshot, mas com origem em cadastro prévio.
+- Documentar estados: cadastrada, publicada na página, oculta, removida/desativada.
+
+**Mudanças esperadas na API/backend**
+- Novo modelo/repositório/serviço/controlador para modalidades do professor.
+- Validações de propriedade (professor dono), formato, duração, valor opcional.
+- Regras de compatibilidade com página pública e aulas.
+- Migração de banco, se modalidade deixar de ser apenas parte do snapshot.
+
+**Impacto no frontend**
+- Nova tela `/app/modalidades`.
+- Passo 1 do onboarding passa a criar dado real.
+- Editor da página pública pode selecionar modalidades cadastradas ou continuar com fluxo compatível, conforme contrato final.
+
+**Risco**
+- É a mudança de maior impacto estrutural. Sem contrato fechado, PR 9 não deve iniciar implementação dependente.
+
+**Sugestões para fechar o contrato (pendente de confirmação técnica)**
+
+| Ponto | Sugestão | Racional |
+|---|---|---|
+| **Relação com publicação** | Modalidade vira recurso próprio do professor. A página pública continua publicando um snapshot das modalidades selecionadas/publicadas no momento da publicação. | Preserva “prévia não publica”, mantém histórico público estável e desacopla cadastro interno da vitrine. |
+| **Migração de dados existentes** | Backfill idempotente: converter modalidades atuais do perfil público para o novo recurso, preservando IDs quando possível, `publicada`/valores/descrição/formato/duração. | Evita perda de dados e permite PR 9 sem recriação manual. |
+| **Remoção/desativação** | Preferir **desativação/arquivamento** quando houver vínculo com aula, cobrança, plano ou histórico publicado; exclusão física só sem vínculos. | Evita quebrar integridade histórica; UI pode explicar consequência. |
+| **Validação/identidade** | Nome obrigatório; formato obrigatório; `duracaoMinutos` e `valor` opcionais com validação atual; `valor >= 0`; unicidade de nome por professor apenas se não gerar atrito (sugestão: warning, não bloqueio duro, ou normalizar case/trim). | Mantém flexibilidade sem permitir dados inválidos. |
+| **Estados** | `ativa/inativa` no cadastro interno; `publicadaNaPagina`/seleção de publicação como estado de vitrine, não o mesmo que cadastro. | Separa “existe no meu cadastro” de “aparece no site”. |
+| **Compatibilidade com editor atual** | PR 6 pode manter publicação por snapshot enquanto PR 9 não entra; ao entrar PR 9, editor passa a selecionar modalidades cadastradas e gerar snapshot na publicação. | Permite entrega incremental na base branch. |
+
+### 8.2 D6 — Dados amigáveis para cobranças e alunos
+
+**Necessidade**
+- Financeiro e lista de alunos precisam evitar UUID na UX e mostrar contexto útil (nome do aluno, plano, pendências).
+
+**Mudanças esperadas no contrato**
+- `Cobranca`/DTO de listagem financeira deve incluir `alunoNome` (e opcionalmente `alunoAtivo`/referência segura para exibição).
+- Endpoint de listagem de cobranças deve aceitar filtro por nome/termo do aluno, ou fornecer estratégia oficial de busca; não depender de UUID digitado pelo usuário.
+- Listagem de alunos pode incluir campos resumidos:
+  - `planoResumo` ou campos equivalentes (tipo, valor, status).
+  - `pendenciasResumo` ou contagem (`cobrancasEmAtraso`, `cobrancasPendentes`).
+- Se ficha do aluno receber baixa/cancelamento no contexto financeiro, garantir que respostas e erros sejam suficientes para atualizar UI.
+
+**Mudanças esperadas na API/backend**
+- Ajustar queries/projeções para retornar nome do aluno com cobrança.
+- Garantir índice/consulta eficiente para filtro por nome.
+- Calcular ou projetar resumo de plano/pendências na lista de alunos, evitando N+1.
+- Preservar privacidade: apenas dados necessários para a tela administrativa autenticada.
+
+**Impacto no frontend**
+- Financeiro deixa de usar filtro UUID.
+- Lista de alunos pode exibir colunas Plano/Pendências do wireframe Q4.
+- Modais de baixa/cancelamento exibem contexto sem buscar gambiarra por ID.
+
+**Sugestões para fechar o contrato (pendente de confirmação técnica)**
+
+| Ponto | Sugestão | Racional |
+|---|---|---|
+| **Cobranca DTO** | Adicionar `alunoNome: string` e manter `alunoId: uuid`. Opcional: `alunoAtivo` somente se necessário. | Resolve UX sem perder referência técnica. |
+| **Filtro de cobrança** | Adicionar parâmetro `alunoNome` (contains, case-insensitive) ou `q`; manter `alunoId` para compatibilidade técnica. | Remove UUID da UX, preserva compatibilidade. |
+| **Aluno anonimizado** | Retornar `alunoNome` como `"Aluno anonimizado"` (ou valor equivalente canônico) quando aplicável; frontend não infere. | Evita tratamento inconsistente na UI. |
+| **Resumo na lista de alunos** | Incluir no DTO de listagem campos leves: `planoResumo` (`tipo`, `status`, `valor`) e `pendenciasResumo` (`qtdEmAtraso`, `qtdPendentes`, opcional `valorEmAtraso`). | Evita N+1 no frontend e atende wireframe Q4. |
+| **Performance** | Usar projeção/join/agregação no backend com índices adequados; não calcular por chamadas cliente a cliente. | Mantém lista responsiva. |
+| **Escopo** | Apenas campos necessários para telas administrativas autenticadas. | Minimiza exposição de dados. |
+
+### 8.3 D7 — Indicadores
+
+**Necessidade**
+- D7 confirma rota/item de Indicadores na reestruturação.
+
+**Contrato atual relevante (confirmado como base)**
+- `GET /publico/indicadores` já existe no OpenAPI (`docs/api/openapi.yaml:1163-1192`), autenticado, sem filtro temporal.
+- DTO atual: `totalVisitas`, `totalCliques`, `taxaConversao` (duas casas decimais; `0.00` quando sem visitas).
+
+**Sugestão**
+- Reaproveitar endpoint atual no MVP. Não criar contrato novo sem necessidade.
+- Definir apenas comportamento de UI: loading, erro com retry, sem dados/zero, texto “eventos registrados, não visitantes únicos”.
+
+**Mudanças esperadas no contrato/API**
+- Provavelmente nenhuma para MVP.
+- Só estender se a UI aprovada exigir período, última atualização ou detalhamento extra.
+
+**Impacto no frontend**
+- Rota `/app/indicadores`.
+- Card no Início e faixa na Agenda consomem dados reais do endpoint existente.
+
+### 8.4 D4 — Prévia financeira no Início/Agenda
+
+**Necessidade**
+- D4=A inclui prévia financeira no Início e na Agenda. A UI deve usar dados reais; alterações de API são permitidas.
+
+**Contrato atual relevante**
+- `GET /cobrancas/resumo?mes=YYYY-MM` já existe (`docs/api/openapi.yaml:946-972`) e retorna `totalRecebido`, `distribuicaoVencimento` e `quantidadeCobrancasEmAtraso`.
+
+**Sugestão**
+- Reaproveitar `/cobrancas/resumo` para o MVP: “Recebido no mês” = `totalRecebido`; “Em atraso” = `quantidadeCobrancasEmAtraso` (confirmar se a UI exibe contagem, valor ou ambos).
+- Se a Agenda exigir recorte semanal diferente do mensal, avaliar extensão de contrato depois; não bloquear MVP sem necessidade.
+
+**Mudanças esperadas no contrato/API**
+- Possivelmente nenhuma, se `/cobrancas/resumo` atender.
+- Se faltar dado, estender DTO de forma compatível (ex.: valor total em atraso).
+
+**Impacto no frontend**
+- Início e Agenda exibem resumo financeiro com loading/erro/estado vazio independentes.
+
+### 8.5 D1/D3/D8 — Navegação e identidade de telas
+
+**Necessidade**
+- Mudanças de rota/nome de tela.
+
+**Impacto no contrato**
+- **Sem mudança de contrato HTTP** na maioria dos casos. São mudanças de frontend.
+- Pode exigir atualização de documentação de UX, sitemap e testes.
+
+**Impacto na API/backend**
+- Nenhum, salvo se “Meus dados” passar a editar campos que hoje não têm endpoint.
+
+### 8.6 Publicação/prévia da página pública
+
+**Necessidade**
+- Q15/Q16 exigem prévia própria e melhor apresentação pública.
+
+**Impacto no contrato**
+- Idealmente **nenhum**: prévia pode ser estado local no frontend antes de publicar.
+- Confirmar se `valorAtualizadoEm` já vem no DTO público/admin conforme necessário; OpenAPI atual já menciona o campo em modalidades.
+
+**Impacto na API/backend**
+- Possível apenas se faltar campo/data já esperada pela UI.
+
+## 9. Estratégia de testes
+
+| Nível | Cobertura mínima | Observação |
+|---|---|---|
+| **Unitário/componente** | Componentes base, formatação, estados de UI, regras visuais locais | Vitest + Testing Library. |
+| **Integração frontend** | Router, guards, redirects D8, layout focado, fluxos de formulário | Usar providers reais/mocks conforme padrão existente. |
+| **Contrato/API** | Ajustes D2/D6/D7 | Atualizar OpenAPI e testes backend antes de fechar frontend dependente. |
+| **E2E** | F1, F3, F4, F7, F9, F12, navegação principal | Playwright; executar após build/ambiente pronto. |
+| **Acessibilidade** | Tab, foco, labels, aria, 320px, contraste | Checklist manual por PR; automatizar onde viável. |
+
+## 10. Riscos e mitigação
+
+| Risco | Mitigação |
+|---|---|
+| Regressão visual por correção CSS global (N-01) | PR 1 isolada, smoke visual amplo, testes existentes. |
+| Quebra de deep links por mudança de rotas | D8 com redirects canônicos e testes de router. |
+| D2 aumentar escopo além da UI | Separar PR 9; fechar OpenAPI/migração/backend antes. |
+| D6 exigir mudança em várias camadas | Especificar DTO/filtros no OpenAPI; frontend consome contrato final. |
+| Agenda grande e sensível a fuso/estado | Refatorar em subcomponentes; manter testes timezone existentes. |
+| Remoção acidental de funcionalidade fora do wireframe | Critério de preservação em todos os PRs; revisão por checklist. |
+
+## 11. Checklist de pronto para iniciar implementação
+
+- [x] D1–D8 confirmados pelo usuário nesta sessão.
+- [x] D4 esclarecido: **incluir** prévia financeira no Início/Agenda; API pode ser alterada.
+- [x] D3 detalhado: Meus dados vs Configurações confirmado.
+- [x] D7 confirmado com base no endpoint existente `GET /publico/indicadores`.
+- [x] Matriz de preservação confirmada (seção 5.1).
+- [x] Mapa de rotas canônico confirmado (seção 5.2).
+- [x] Sugestões de contrato para D2 e D6 documentadas (seções 8.1 e 8.2).
+- [x] Estratégia de branches definida: base `feature/ui-restructuring`, PRs de tarefa mergeados na base, merge final da base em `main`.
+- [x] Donos/revisores definidos: Isaque (usuário) e ChatGPT.
+- [x] Notion adiado por decisão do usuário nesta sessão (não bloqueia esta fase do plano).
+- [x] Telas/elementos fora do wireframe serão mantidos como estão.
+- [x] Baseline técnica D2 definida no plano (seção 14.1) — formalizar em OpenAPI/SPEC na execução.
+- [x] Baseline técnica D6 definida no plano (seção 14.2) — formalizar em OpenAPI/SPEC na execução.
+- [x] D4 definido: usar `/cobrancas/resumo` sem extensão no MVP (seção 14.3).
+- [x] Gate de merge da base para `main` definido (seção 14.4).
+- [x] Estratégia de tema definida: `ThemeProvider` na PR 7 (seção 14.5).
+- [x] Padrão de componentes compartilhados definido (seção 14.6).
+- [x] Processo de microcopy definido (seção 14.7).
+- [ ] Criar branch base `feature/ui-restructuring`.
+- [ ] Iniciar PR 1 (`feat/ui-r01-foundation` → PR para `feature/ui-restructuring`).
+
+## 12. Próximo passo recomendado
+
+1. Criar a branch base `feature/ui-restructuring` a partir da `main` atualizada.
+2. Criar a branch `feat/ui-r01-foundation` a partir da base e iniciar a **PR 1 — Fundação visual e acessibilidade**.
+3. Abrir o PR da PR 1 com destino para `feature/ui-restructuring`, não para `main`.
+
+## 13. Revisão de fechamento (01/12/2026)
+
+### Fechado
+- D1–D8 confirmados e detalhados.
+- D4 esclarecido como **incluído**, com permissão de alteração de API; baseline MVP usa `/cobrancas/resumo` existente.
+- D3 split confirmado (Meus dados / Configurações).
+- D7 confirmado com reaproveitamento de `GET /publico/indicadores`.
+- Matriz de preservação e mapa de rotas confirmados.
+- Estratégia de branches/PRs definida.
+- Donos/revisores definidos: **Isaque (usuário) e ChatGPT**.
+- Notion adiado por decisão do usuário nesta sessão.
+- Telas/elementos fora do wireframe mantidos como estão.
+- Baselines técnicas definidas por ChatGPT (sujeitas a revisão de Isaque): D2, D6, D4, gate de merge, tema, componentes compartilhados e microcopy (seção 14).
+
+### Pendente de execução (não bloqueia PR 1)
+- Formalizar D2 e D6 no `docs/api/openapi.yaml` e SPECs/backend correspondentes antes das PRs dependentes.
+- Criar branch base `feature/ui-restructuring`.
+- Iniciar PR 1.
+
+## 14. Definições técnicas registradas (ChatGPT, sujeitas a revisão de Isaque)
+
+> Estas definições estabelecem baseline para execução. Podem ser ajustadas por Isaque/ChatGPT durante implementação, mas qualquer ajuste deve ser registrado neste documento e, se afetar API, refletido no OpenAPI/SPEC.
+
+### 14.1 D2 — Contrato baseline para modalidades próprias
+
+**Decisão**
+- Criar modalidade como recurso próprio do professor. A publicação da página pública continua gerando snapshot das modalidades publicadas no momento da publicação.
+
+**Endpoints propostos**
+| Método | Rota | Uso |
+|---|---|---|
+| `GET` | `/professor/modalidades` | Listar modalidades do professor autenticado. |
+| `POST` | `/professor/modalidades` | Criar modalidade. |
+| `PATCH` | `/professor/modalidades/{id}` | Editar modalidade. |
+| `DELETE` | `/professor/modalidades/{id}` | Desativar/arquivar modalidade (soft delete lógico). |
+
+**Schema baseline (`ModalidadeCadastro`)**
+| Campo | Tipo | Regras |
+|---|---|---|
+| `id` | uuid | Identificador. |
+| `nome` | string | Obrigatório, trim, max 100. |
+| `formato` | enum | `INDIVIDUAL`, `GRUPO`, `PERSONALIZADO`. |
+| `descricao` | string/null | Opcional, max 500. |
+| `valor` | number/null | Opcional, `>= 0`, duas casas. |
+| `duracaoMinutos` | int/null | Opcional, `1..32767`. |
+| `ativa` | boolean | Cadastro interno ativo/inativo. Default `true`. |
+| `publicadaNaPagina` | boolean | Derivado/informativo: aparece na publicação vigente. |
+| `criadaEm`/`atualizadaEm` | datetime | Auditoria. |
+
+**Regras**
+- **Publicação:** editor de página pública seleciona modalidades cadastradas ativas; ao publicar, gera snapshot público. Criar/editar modalidade não publica automaticamente.
+- **Migração:** backfill idempotente a partir das modalidades existentes no perfil público/snapshot atual. Preservar IDs quando possível; modalidade publicada vira `ativa=true` e vinculada/selecionada na publicação vigente.
+- **Remoção:** `DELETE` faz desativação lógica se houver vínculo com aula, cobrança, plano ou publicação histórica; exclusão física apenas sem vínculos. Resposta deve indicar efeito (`desativada` ou `removida`).
+- **Validação:** professor só acessa suas modalidades. Não impor unicidade dura de nome no MVP; normalizar trim/case para comparação opcional futura.
+- **Compatibilidade:** PR 6 mantém fluxo de publicação atual; PR 9 migra para cadastro próprio. Contrato de publicação pode continuar aceitando snapshot, mas origem preferencial passa a ser modalidades cadastradas.
+
+### 14.2 D6 — Contrato baseline para dados amigáveis
+
+**Cobrança**
+- Adicionar `alunoNome: string` ao DTO de cobrança (`Cobranca`/listagens/detalhe).
+- Manter `alunoId`.
+- Adicionar filtro de busca `alunoNome` (contains, case-insensitive, trim) em `GET /cobrancas`. Manter `alunoId` por compatibilidade técnica, mas UI não o expõe.
+
+**Aluno anonimizado**
+- Quando aluno estiver anonimizado, `alunoNome` retorna valor canônico `"Aluno anonimizado"`. Frontend não infere por ausência.
+
+**Lista de alunos**
+- Incluir resumo leve no DTO de listagem (`AlunoResumo` ou equivalente):
+  - `planoResumo`: `{ tipo: 'MENSAL'|'POR_AULA'|null, valor: number|null, status: 'ATIVO'|'INATIVO'|'SEM_PLANO' }`
+  - `pendenciasResumo`: `{ qtdEmAtraso: number, qtdPendentes: number }`
+- Cálculo no backend por projeção/agregação; evitar N+1.
+
+**Compatibilidade**
+- Campos novos são aditivos. Frontend deve tolerar ausência temporária durante rollout na base branch, mas PR 5 só fecha com contrato final.
+
+### 14.3 D4 — Uso de `/cobrancas/resumo`
+
+**Decisão**
+- Reaproveitar `GET /cobrancas/resumo?mes=YYYY-MM` existente no MVP, sem extensão de contrato inicial.
+
+**Mapeamento UI**
+| Local | Campo UI | Fonte |
+|---|---|---|
+| Início / card Financeiro | Recebido no mês | `totalRecebido` |
+| Início / card Financeiro | Cobranças em atraso | `quantidadeCobrancasEmAtraso` |
+| Agenda / faixa | Recebido no mês | `totalRecebido` |
+| Agenda / faixa | Em atraso | `quantidadeCobrancasEmAtraso` |
+
+**Regras**
+- Mês de referência = mês atual em `America/Sao_Paulo` para Início/Agenda, salvo tela já tiver seletor próprio.
+- Erro no resumo não bloqueia o restante da tela; exibir estado local de erro/retry.
+- Se no futuro a UI precisar valor monetário em atraso, estender DTO de forma compatível usando `distribuicaoVencimento.emAtraso`.
+
+### 14.4 Gate de merge da base para `main`
+
+A branch `feature/ui-restructuring` só poderá ter PR final para `main` quando:
+
+- **Escopo:** PRs 1–8 concluídos; PR 9 concluída ou explicitamente cortada/adiada com registro no plano.
+- **Qualidade automatizada:** `npm run typecheck`, `npm run lint`, `npm run test:run` e `npm run build` passando na base.
+- **E2E:** fluxos críticos tocados passando (login/aceite, navegação principal, agenda, financeiro, página pública, encerramento/conta conforme impacto).
+- **Acessibilidade/responsividade:** smoke manual em 320px, desktop, claro/escuro; Tab/foco visível; sem trap de foco em modal; sem overflow crítico.
+- **Regressão:** telas/fluxos preservados fora do wireframe validados por smoke.
+- **Revisão:** aprovação de Isaque e ChatGPT.
+- **Risco:** sem bug crítico ou perda de dado/ação conhecida.
+
+### 14.5 Tema
+
+**Decisão**
+- Implementar `ThemeProvider` na PR 7, antes de mover o controle de aparência para Configurações.
+
+**Lógica**
+- Hoje `useTheme` é local e funciona com um ponto de uso principal.
+- A reestruturação colocará tema em Configurações e pode manter indicador/controle no shell. Para evitar dessincronização, um único estado compartilhado será fonte de verdade.
+- Implementação: `ThemeContext` + `ThemeProvider` no topo do app/layout; `useTheme` passa a consumir contexto; persistência em `localStorage` e `document.documentElement.dataset.theme` mantida.
+
+### 14.6 Componentes compartilhados
+
+Definir antes das PRs 4/5/8 e reutilizar:
+
+| Componente | Uso | Comportamento mínimo |
+|---|---|---|
+| `ConfirmDialog` | N1/N2/N3 | Título, descrição, consequência, confirmação explícita; N2 exibe resumo; N3 exige senha/reautenticação quando aplicável. Foco preso, Esc fecha apenas quando seguro. |
+| `ResponsiveDialog/SidePanel` | Agenda, baixa, detalhes | Desktop: painel lateral ou modal conforme contexto; mobile: modal/gaveta tela cheia. |
+| `EmptyState` | Listas/tabelas/cards | Ícone/título opcional, mensagem, CTA primário, CTA secundário. |
+| `PageState` | Carregando/erro/indisponível | Padrão único para loading, erro com retry, sem permissão, vazio. |
+| `StatusBadge` | Aulas/cobranças/alunos | Mapeamento consistente de cor/texto/contraste. |
+
+**Regra:** não criar variação local se o caso for coberto por componente compartilhado, salvo necessidade documentada.
+
+### 14.7 Microcopy e revisão
+
+**Decisão**
+- Isaque e ChatGPT revisam microcopy nos PRs que alteram texto de UI.
+
+**Regras**
+- Linguagem clara, direta, voltada ao professor.
+- Sem jargão técnico (UUID, PATCH, POST, snapshot, backend valida, token).
+- Erro = o que aconteceu + o que fazer agora.
+- Confirmação sensível = consequência clara + ação de cancelar.
+- Estados vazios = explicar ausência e oferecer próximo passo.
+- Textos legais/sensíveis devem ser consistentes com contrato e fluxo já implementados.
