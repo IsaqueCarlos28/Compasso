@@ -10,7 +10,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 
 ## 2. Funcionalidades do MVP
 
-- Editar apresentação, modalidades, formatos, valores opcionais e dados específicos da página. Os canais gerais de contato (e-mail, telefone e Instagram) são editados no módulo `professor`.
+- Editar apresentação e selecionar, para cada modalidade cadastrada internamente, os formatos de divulgação Particular e/ou Grupo, além dos dados específicos da página. Os canais gerais de contato (e-mail, telefone e Instagram) são editados no módulo `professor`.
 - Pré-visualizar alterações antes de publicar.
 - Aprovar/publicar alterações; rejeitar ou sair mantém versão publicada.
 - Consultar página pública por link/slug sem login.
@@ -19,7 +19,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 
 ## 3. Regras de negócio
 
-- A página apresenta modalidades individuais e personalizadas cadastradas pelo professor. Aulas em grupo não fazem parte do MVP. O OpenAPI vigente ainda contém GRUPO nos enums de modalidade por legado documental; a PR 9 deve removê-lo do contrato e garantir rejeição no backend.
+- Modalidade representa o serviço (ex.: Violão), sem formato operacional. Na configuração da Página pública, o professor pode marcar cada modalidade como Particular, Grupo ou ambos. GRUPO é um rótulo de divulgação e não representa suporte a aulas em grupo: no MVP, Agenda continua criando aulas vinculadas a um único aluno. Os enums legados INDIVIDUAL/PERSONALIZADO não devem continuar definindo o domínio da modalidade.
 - Valores são opcionais; a chave `mostrarValores` é desligada por padrão. Ela controla exclusivamente a exposição de preços na página pública (RN32, D-015): quando desligada, a consulta pública retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades; os campos permanecem presentes na resposta. Quando ligada, a consulta pública disponibiliza valores e data de atualização conforme as demais regras. A D-012 permanece válida, mas sua regra de ocultação aplica-se à exposição pública, não à consulta administrativa autenticada.
 - A consulta administrativa autenticada (`GET /publico/perfil` e resposta de `POST /publico/perfil/publicacao`) retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`. Desativar a exibição pública não apaga, não altera e não causa perda dos preços armazenados; o editor deve conseguir recuperá-los após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo.
 - Modalidades não publicadas continuam disponíveis na representação administrativa, mas não devem aparecer na página pública. A consulta pública disponibiliza somente modalidades publicadas.
@@ -36,7 +36,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 A14 v3.5:
 - `PROFESSOR`: `nome`, `razao_social`, `cnpj`, `email_contato`, `telefone_contato`, `instagram_url`. Os canais gerais de contato são mantidos pelo módulo `professor`; esta SPEC não duplica esses campos.
 - `PERFIL_PUBLICO`: `slug`, `titulo`, `apresentacao`, `whatsapp_numero`, `whatsapp_mensagem`, `mostrar_valores`, `publicado`, `publicado_em`.
-- `MODALIDADE_AULA`: `nome`, `formato`, `descricao`, `valor`, `valor_atualizado_em`, `duracao_minutos`, `publicada`. A tabela atual possui `publicada`; a evolução aprovada adicionará `ativa` por migração para distinguir disponibilidade interna de publicação pública.
+- `MODALIDADE_AULA`: serviço interno com `nome`, `descricao`, `valor` (valor de referência), `duracao_minutos`, `ativa` e `publicada`; `formato` é legado e não deve mais controlar regras do domínio. O cadastro também terá frequência de cobrança padrão. Os formatos de divulgação Particular/Grupo pertencem à configuração da publicação por modalidade, não à classificação operacional do serviço. A estratégia física de persistência (estrutura de associação ou equivalente) será definida junto da migration após inspeção do schema atual.
 - `EVENTO_ANALYTICS`: `tipo_evento`, `data_hora`, associado ao professor/perfil, sem IP, cookies ou identificadores.
 - Não existe entidade/tabela de rascunho no MVP. A prévia é estado temporário do frontend e não é persistida.
 - A consulta pública é um DTO composto por allowlist: dados públicos de `PROFESSOR` + conteúdo de `PERFIL_PUBLICO` + modalidades publicadas de `MODALIDADE_AULA`. Não serializar Entities.
@@ -213,12 +213,12 @@ Exemplos:
 **Status:** decisão de produto aprovada; contrato e implementação ainda pendentes da entrega vertical PR 9 da reestruturação. Esta seção registra o destino aprovado, não afirma que os endpoints já existam.
 
 - A entidade e a tabela `MODALIDADE_AULA` existentes serão reutilizadas. Não criar uma segunda entidade/tabela nem backfill duplicando os registros atuais.
-- A migração adicionará `ativa` com default `true` aos registros existentes, preservando IDs, valores, descrições, formatos, durações, `publicada` e vínculos com aulas.
-- `ativa` controla disponibilidade para novas aulas e gestão interna; `publicada` controla presença na página pública vigente. Os estados são independentes.
-- Formatos permitidos no MVP: `INDIVIDUAL` e `PERSONALIZADO`. A PR 9 remove `GRUPO` de todos os schemas de modalidade no OpenAPI e garante rejeição desse valor no backend.
+- A migração deverá adicionar/ajustar os dados necessários para o catálogo de serviços (incluindo `ativa` com default `true`, se confirmado pelo schema atual), armazenar a frequência padrão e persistir os formatos públicos selecionados por modalidade. A coluna legada `formato` deve deixar de ser usada pelo domínio; remoção física só após plano de compatibilidade e preservação dos dados históricos. Preservar IDs e vínculos com aulas.
+- `ativa` controla disponibilidade para novas contratações/aulas; `publicada` controla presença na página pública vigente. Os estados são independentes.
+- Os formatos de divulgação permitidos são `PARTICULAR` e `GRUPO`, selecionáveis por modalidade no editor público. Eles não pertencem ao schema da modalidade interna nem implicam suporte operacional a turmas.
 - A gestão ficará na seção Aulas do frontend, em `/app/aulas/modalidades`; a rota antiga proposta `/app/modalidades` será mantida apenas como redirect legado, se tiver sido publicada.
 - Endpoints administrativos planejados: `GET /professor/modalidades`, `POST /professor/modalidades`, `PATCH /professor/modalidades/{id}` e `DELETE /professor/modalidades/{id}`. DELETE desativa logicamente; não exclui fisicamente.
-- Criar, editar ou desativar modalidade não publica nem modifica a página pública. O editor da Página pública seleciona modalidades ativas e somente a ação explícita de publicação altera `publicada`.
+- Criar, editar ou desativar modalidade não publica nem modifica a página pública. O editor seleciona modalidades ativas e configura seus formatos públicos; somente a ação explícita de publicação altera o snapshot vigente e as opções de divulgação publicadas.
 - Desativar impede novas associações e seleção para a próxima publicação, mas preserva registros históricos e aulas existentes. Reativar não republica automaticamente.
 - A PR 9 deve formalizar este contrato no OpenAPI, atualizar esta SPEC e a SPEC da Agenda se necessário, implementar migração/backend/frontend e testar isolamento por professor, compatibilidade da publicação e preservação dos dados.
 
