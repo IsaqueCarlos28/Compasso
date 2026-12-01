@@ -99,7 +99,7 @@ Ainda sem quadro: cadastro e redefinição de senha do professor, editar aluno, 
 /app/alunos  /app/alunos/novo  /app/alunos/:id
 /app/financeiro
 /app/pagina-publica  /app/pagina-publica/previa    (P40/P41)
-/app/modalidades                                   (D2)
+/app/aulas/modalidades                             (D2; submenu Aulas)
 /app/indicadores                                   (P42)
 /app/conta (Configurações)  /app/meus-dados        (D3)
 /agenda → /app/agenda (redirect)
@@ -214,12 +214,12 @@ Fluxos 1–13 seguem a numeração do UX02. F14 e F15 são novos.
 | 1 | CSS: `@layer base`, remover classes fantasmas, tokens | N-01, A-01, A-02, A-17 | pequeno |
 | 2 | Layout: menu, rodapé, cabeçalho celular, títulos | G01, PO-02, A-13, A-18 | médio |
 | 3 | Rotas sob `/app`, Início, aceite sem menu | A-07, A-08, E-05, D1 | médio |
-| 4 | Agenda: todas as páginas, painel lateral, Esc, ordem dos blocos, células vazias | N-03, A-04, A-05, PO-01, PO-04–06, V-01–04 | grande |
-| 5 | Financeiro e ficha: modal, abas, nome do aluno, baixa na ficha e contrato/backend no mesmo PR | P15, P29, P30, P50, PO-07, PO-08, A-11 | grande (fluxo vertical D6) |
+| 4 | Agenda: páginas do período com limite, painel lateral, Esc, ordem dos blocos, células vazias e bloqueio de sobreposição | N-03, A-04, A-05, PO-01, PO-04–06, V-01–04, RN02 revisada | grande (fluxo vertical, incluindo backend) |
+| 5 | Financeiro: modal, abas, nome do aluno, baixa na ficha e contrato/backend no mesmo PR | P15, P29, P30, P50, PO-07, PO-08, A-11, D6 | grande (fluxo vertical) |
 | 6 | Página pública: prévia, rodapé V01g, ordem, textos | F9, F10, N-04, PO-09, PO-10 | médio |
 | 7 | Indicadores, conta, tela final de encerramento | P42, P43, P46 | médio |
 | 8 | Alunos: cadastro com plano, zona de risco, resumos de plano/pendências com contrato/backend no mesmo PR | E-07, PO-11–15, PO-17, D6 | médio (fluxo vertical) |
-| 9 | Modalidades e primeiro uso, incluindo migração/API/backend | F14, F15, D2 | grande (fluxo vertical) |
+| 9 | Modalidades e primeiro uso, incluindo migração/API/backend | F14, F15, D2 | grande (fluxo vertical, sem PR backend separada) |
 | 10 | Revisão geral: teclado, contraste, 320 px, tema escuro, E2E por fluxo | transversais | médio |
 
 Cada PR pequeno e com teste dos critérios de aceite do fluxo tocado (Vitest para regras de tela, Playwright para o caminho completo).
