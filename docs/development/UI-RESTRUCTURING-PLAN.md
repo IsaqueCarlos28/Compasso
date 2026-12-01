@@ -118,7 +118,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | PR 6 | `feat/ui-r06-public-page` | Página pública/editor/prévia. |
 | PR 7 | `feat/ui-r07-account-legal` | Conta, aceite legal e encerramento. |
 | PR 8 | `feat/ui-r08-alunos` | Alunos e ficha. |
-| PR 9 | `feat/ui-r09-modalidades` | Modalidades e onboarding completo; depende de D2/contrato. |
+| PR 9 | `feat/ui-r09-modalidades` | Modalidades e onboarding completo, incluindo contrato e backend no mesmo fluxo vertical. |
 
 ### Regras de PR
 
@@ -304,45 +304,17 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### 8.1 D2 — Modalidades como recurso próprio
 
-**Necessidade**
-- Hoje, a entidade/tabela MODALIDADE_AULA já existe e é gerenciada pelo fluxo de publicação pública. O que falta é expor gestão administrativa independente da publicação, reutilizando os registros e IDs existentes.
+A entidade e a tabela MODALIDADE_AULA já existem e são gerenciadas pelo fluxo da Página pública. A PR 9 deve evoluir essa estrutura para permitir cadastro e gestão independentes da publicação, sem duplicar registros.
 
-**Mudanças esperadas no contrato**
-- Criar endpoints administrativos para modalidades, por exemplo:
-  - `GET /professor/modalidades` — listar modalidades do professor.
-  - `POST /professor/modalidades` — criar modalidade.
-  - `PATCH /professor/modalidades/{id}` — editar modalidade.
-  - `DELETE /professor/modalidades/{id}` ou desativação/ocultação — conforme regra de negócio definida.
-- Definir schema `Modalidade` administrativo próprio, separado de `ModalidadePublicacao`/snapshot quando necessário.
-- Definir relação entre modalidade cadastrada e modalidade publicada na página pública:
-  - publicar pode referenciar modalidade existente; ou
-  - publicação continua recebendo snapshot, mas com origem em cadastro prévio.
-- Documentar estados: cadastrada, publicada na página, oculta, removida/desativada.
+- Reutilizar IDs e vínculos existentes com AULA.
+- Adicionar o estado interno ativa por migração, default true para registros atuais. O campo publicada já existe e continua controlando a presença na página pública.
+- Formatos do MVP: INDIVIDUAL e PERSONALIZADO. GRUPO não é permitido.
+- Gestão na rota /app/aulas/modalidades, dentro da seção Aulas. /app/modalidades será redirect legado se necessário.
+- Endpoints propostos: GET/POST /professor/modalidades, PATCH/DELETE /professor/modalidades/{id}. DELETE desativa logicamente e nunca exclui fisicamente nesta entrega.
+- Criar/editar/desativar não publica nem altera a página pública. Somente o fluxo explícito de publicação atualiza o estado publicada.
+- A PR 9 implementa em conjunto contrato OpenAPI, SPEC, migração, backend, frontend, compatibilidade com publicação e testes de isolamento/preservação. Não há PR backend independente.
 
-**Mudanças esperadas na API/backend**
-- Evoluir a entidade/repositório/serviço/controlador existentes para a gestão administrativa; não duplicar modelo ou tabela.
-- Validações de propriedade (professor dono), formato, duração, valor opcional.
-- Regras de compatibilidade com página pública e aulas.
-- Migração incremental para adicionar ativa às modalidades existentes, preservando IDs, dados e referências.
-
-**Impacto no frontend**
-- Nova tela `/app/modalidades`.
-- Passo 1 do onboarding passa a criar dado real.
-- Editor da página pública seleciona modalidades ativas; publicação permanece explícita e usa o fluxo transacional existente.
-
-**Risco**
-- É a mudança de maior impacto estrutural. Sem contrato fechado, PR 9 não deve iniciar implementação dependente.
-
-**Sugestões para fechar o contrato (pendente de confirmação técnica)**
-
-| Ponto | Sugestão | Racional |
-|---|---|---|
-| **Relação com publicação** | Modalidade vira recurso próprio do professor. A página pública continua publicando um snapshot das modalidades selecionadas/publicadas no momento da publicação. | Preserva “prévia não publica”, mantém histórico público estável e desacopla cadastro interno da vitrine. |
-| **Migração de dados existentes** | Backfill idempotente: converter modalidades atuais do perfil público para o novo recurso, preservando IDs quando possível, `publicada`/valores/descrição/formato/duração. | Evita perda de dados e permite PR 9 sem recriação manual. |
-| **Remoção/desativação** | Preferir **desativação/arquivamento** quando houver vínculo com aula, cobrança, plano ou histórico publicado; exclusão física só sem vínculos. | Evita quebrar integridade histórica; UI pode explicar consequência. |
-| **Validação/identidade** | Nome obrigatório; formato obrigatório; `duracaoMinutos` e `valor` opcionais com validação atual; `valor >= 0`; unicidade de nome por professor apenas se não gerar atrito (sugestão: warning, não bloqueio duro, ou normalizar case/trim). | Mantém flexibilidade sem permitir dados inválidos. |
-| **Estados** | `ativa/inativa` no cadastro interno; `publicadaNaPagina`/seleção de publicação como estado de vitrine, não o mesmo que cadastro. | Separa “existe no meu cadastro” de “aparece no site”. |
-| **Compatibilidade com editor atual** | PR 6 pode manter publicação por snapshot enquanto PR 9 não entra; ao entrar PR 9, editor passa a selecionar modalidades cadastradas e gerar snapshot na publicação. | Permite entrega incremental na base branch. |
+A baseline completa e os critérios de aceite estão na seção 14.1.
 
 ### 8.2 D6 — Dados amigáveis para cobranças e alunos
 
@@ -368,7 +340,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Lista de alunos pode exibir colunas Plano/Pendências do wireframe Q4.
 - Modais de baixa/cancelamento exibem contexto sem buscar gambiarra por ID.
 
-**Sugestões para fechar o contrato (pendente de confirmação técnica)**
+**Baseline aprovada para implementação na própria PR 5 e PR 8**
 
 | Ponto | Sugestão | Racional |
 |---|---|---|
@@ -377,7 +349,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | **Aluno anonimizado** | Retornar `alunoNome` como `"Aluno anonimizado"` (ou valor equivalente canônico) quando aplicável; frontend não infere. | Evita tratamento inconsistente na UI. |
 | **Resumo na lista de alunos** | Incluir no DTO de listagem campos leves: `planoResumo` (`tipo`, `status`, `valor`) e `pendenciasResumo` (`qtdEmAtraso`, `qtdPendentes`, opcional `valorEmAtraso`). | Evita N+1 no frontend e atende wireframe Q4. |
 | **Performance** | Usar projeção/join/agregação no backend com índices adequados; não calcular por chamadas cliente a cliente. | Mantém lista responsiva. |
-| **Escopo** | Apenas campos necessários para telas administrativas autenticadas. | Minimiza exposição de dados. |
+| **Escopo** | Apenas campos necessários para telas administrativas autenticadas; aluno anonimizado permanece identificado apenas pelo rótulo canônico, sem reintroduzir dados pessoais. | Minimiza exposição e respeita RF40. |
 
 ### 8.3 D7 — Indicadores
 
