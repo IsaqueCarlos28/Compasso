@@ -68,7 +68,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | Encerramento de conta | Preservar | Manter fluxo sensível; corrigir confirmação final. |
 | Perfil do professor (`/app/perfil`) | Preservar com migração | Manter capacidades; mover para `/app/meus-dados`, redirect legado. |
 | Listas/filtros/paginação/busca existentes | Preservar capacidade | Reestruturar UX sem perder capacidade útil. |
-| Tema claro/escuro | Preservar | Manter; avaliar `ThemeProvider` quando houver mais de um ponto de controle. |
+| Tema claro/escuro | Preservar | Centralizar desde a PR1 em `ThemeProvider` global; PR7 entrega o controle em Configurações. |
 | Histórico, aulas, cobranças e ações de aluno | Preservar | Reorganizar em abas/resumo sem perder ações. |
 
 ## 5.2 Mapa de rotas canônico (confirmado)
@@ -551,7 +551,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - [x] Baseline técnica D6 definida no plano (seção 14.2) — formalizar em OpenAPI/SPEC na execução.
 - [x] D4 definido: usar `/cobrancas/resumo` sem extensão no MVP, distinguindo recebido mensal de atrasos globais atuais (seção 14.3).
 - [x] Gate de merge da base para `main` definido (seção 14.4).
-- [x] Estratégia de tema definida: `ThemeProvider` na PR 7 (seção 14.5).
+- [x] Estratégia de tema definida: `ThemeProvider` global na PR 1; controle em Configurações na PR 7 (seção 14.5).
 - [x] Padrão de componentes compartilhados definido (seção 14.6).
 - [x] Processo de microcopy definido (seção 14.7).
 - [x] Branch base `feature/ui-restructuring` criada e atualizada com os documentos de planejamento.
@@ -575,7 +575,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - Donos/revisores definidos: **Isaque (usuário) e ChatGPT**.
 - Notion adiado por decisão do usuário nesta sessão.
 - Telas/elementos fora do wireframe mantidos como estão.
-- Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA com novo estado ativa; GRUPO removido do MVP; D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha rascunho em memória; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
+- Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA com novo estado ativa; GRUPO removido do MVP; D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha e persiste rascunho no `localStorage`; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
 
 ### Pendente de execução (não bloqueia PR 1)
 - Formalizar D2, D4 e D6 no OpenAPI/SPECs e implementar backend junto da respectiva PR funcional (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; regra de sobreposição na PR 4).
