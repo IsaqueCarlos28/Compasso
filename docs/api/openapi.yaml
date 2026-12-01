@@ -1523,7 +1523,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         alunoId: { type: string, format: uuid }
-        modalidadeId: { type: string, format: uuid, description: Deve pertencer ao professor autenticado e estar ativa para novas aulas. }
+        modalidadeId: { type: string, format: uuid, description: Modalidade vinculada à aula; o vínculo histórico permanece mesmo após a desativação da modalidade. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         status: { $ref: '#/components/schemas/StatusAula' }
