@@ -589,26 +589,42 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 
 **Decisão revisada e aprovada em 01/12/2026**
 
+**Premissa de dados e migração — confirmada pelo usuário em 01/12/2026**
+
+- Todo dado atualmente registrado no banco é fictício e pode ser descartado, sem exceções entre tabelas de negócio.
+- A limpeza inclui contas/usuários, professores, alunos, modalidades, planos, aulas, cobranças e quaisquer outros registros da aplicação.
+- As únicas exceções de dados/objetos de acesso são os perfis/roles PostgreSQL `Runtime` e `Migration` (incluindo seus privilégios) e a tabela `flyway_schema_history`, cujo conteúdo integral deve ser preservado.
+- Preservar a estrutura do banco e os objetos necessários à execução/evolução das migrations. O reset remove registros, não executa DROP SCHEMA nem DROP ROLE.
+- A migration versionada deve realizar explicitamente a limpeza do conjunto auditado de tabelas da aplicação e, em seguida, aplicar o modelo novo. Não fazer backfill, associação inferida, compatibilidade temporária ou preservação de IDs antigos.
+- A limpeza não deve atingir tabelas de sistema/gerenciadas pelo Supabase. Antes de escrever SQL, inventariar schemas, tabelas, FKs, triggers e dependências e comprovar que o conjunto truncado corresponde somente aos dados descartáveis do Compasso.
+- Não apagar, truncar, recriar ou alterar `flyway_schema_history`; o Flyway deve registrar a migration normalmente. Não alterar/remover os perfis `Runtime` e `Migration` nem seus grants.
+- Testar a migration em PostgreSQL/Testcontainers com fixtures representativas, incluindo verificação explícita de que os dados de negócio foram removidos e os perfis/histórico foram preservados. A execução no Supabase permanece uma etapa operacional separada e só ocorrerá mediante autorização específica.
+
+
+**Decisão revisada e aprovada em 01/12/2026**
+
 - Modalidade representa o serviço oferecido pelo professor (ex.: Violão, Piano, Teoria musical), sem classificação operacional INDIVIDUAL, PERSONALIZADO ou GRUPO.
 - Reutilizar a entidade/tabela MODALIDADE_AULA existente e manter a gestão em /app/aulas/modalidades, dentro da seção Aulas.
 - O cadastro da modalidade mantém nome, descrição, duração, valor de referência e frequência de cobrança padrão. Esses dois últimos campos são defaults comerciais, não condições obrigatórias de todos os alunos.
 - Na Página pública, o professor escolhe independentemente, para cada modalidade, os rótulos de divulgação PARTICULAR, GRUPO ou ambos. Esses rótulos não habilitam aulas em grupo no sistema; Agenda continua administrando aulas individuais vinculadas a um aluno.
 - Cada contratação aluno–modalidade registra o valor acordado e a frequência de cobrança acordada. Alterar os defaults da modalidade não altera contratos existentes nem cobranças já geradas.
 - A Agenda deve identificar a contratação específica utilizada pela aula, não apenas consultar o valor atual da modalidade. O Financeiro gera/consulta cobranças usando as condições da contratação e mantém os valores históricos das cobranças.
-- ativa indica se o serviço pode ser usado em novas contratações/aulas; publicada indica presença no snapshot público vigente. A publicação continua explícita. Desativar não apaga contratos, aulas ou histórico; a modalidade deixa de aceitar novos vínculos e é omitida da próxima publicação.
-- O campo legado formato da tabela e os dados existentes devem ser tratados por migração compatível; não converter automaticamente rótulos antigos em regras operacionais. Preservar IDs e vínculos históricos.
+- `ativa` indica se o serviço pode ser usado em novas contratações/aulas; `publicada` indica presença no snapshot público vigente. A publicação continua explícita. Desativar impede novos vínculos e a modalidade é omitida da próxima publicação; não apaga contratações e aulas criadas após a migração.
+- Os registros atualmente existentes no banco são integralmente descartáveis. A migração não fará backfill nem tentará preservar IDs ou vínculos desses registros; o novo modelo será aplicado como estado inicial limpo.
 
 **Contrato e implementação vertical**
 
 - PR 9 é responsável pelo cadastro de modalidades, defaults e integração da configuração de formatos públicos no fluxo de publicação.
 - PR 8/PR 9 devem formalizar a contratação aluno–modalidade e sua relação com os planos existentes, sem duplicar a estrutura financeira já disponível.
 - PR 4 deve vincular cada aula à contratação correta; PR 5 deve usar as condições acordadas e os snapshots das cobranças.
-- Antes da implementação, inspecionar o modelo atual de PLANO, AULA e COBRANCA e definir backfill seguro para registros existentes. Não presumir que seja possível inferir a modalidade de planos antigos.
-- Impacto esperado no banco (a confirmar no schema/migrations antes de escrever SQL): MODALIDADE_AULA precisa persistir a frequência padrão e os formatos de divulgação selecionados; PLANO precisa referenciar a modalidade contratada; AULA precisa identificar o plano/contratação usado. O campo valor existente pode continuar sendo o armazenamento físico do valor de referência, exposto como valorReferencia no contrato; não criar uma segunda coluna de preço sem justificativa. A regra de unicidade do plano ativo também deve mudar de aluno para aluno–modalidade, permitindo vários serviços ativos para o mesmo aluno sem duplicar contrato da mesma modalidade.
-- A migration V8 inicialmente considerada apenas para adicionar ativa=true não é mais suficiente para o novo modelo. A sequência V8+ deverá cobrir as novas relações/campos e preservar o formato legado até que a compatibilidade e os dados existentes tenham sido tratados. AULA já possui modalidade_id; não assumir que seja possível preencher plano_id para aulas históricas, pois os planos atuais não identificam a modalidade. Se o backfill não for determinístico, manter o vínculo legado compatível e documentar a exceção em vez de associar contratos incorretamente.
+- Antes da implementação, inspecionar as migrations e o schema atual de PLANO, AULA, COBRANCA e demais tabelas para inventariar dependências, FKs, triggers e tabelas de identidade. Não haverá backfill: os dados atuais serão apagados pela migração autorizada e os registros serão recriados depois no modelo novo.
+- **Reset destrutivo autorizado para o banco exclusivo do Compasso:** a migration da evolução deve remover todos os registros de dados da aplicação, incluindo usuários/contas, professores, alunos, modalidades, planos, aulas, cobranças, dados da página pública, sessões, aceites e indicadores, além de quaisquer outras tabelas de negócio identificadas no inventário. Preservar integralmente os perfis/roles PostgreSQL `Runtime` e `Migration` e seus privilégios, bem como a tabela `flyway_schema_history` e todo o histórico de migrations. Preservar o schema e seus objetos estruturais (tabelas, sequences, índices, constraints, views, funções e triggers) para que as migrations possam evoluí-los; não executar DROP SCHEMA, DROP ROLE nem apagar/regravar o histórico do Flyway.
+- A limpeza será parte explícita e determinística da migration versionada, antes das alterações estruturais que dependam do estado vazio. Usar uma lista auditada de tabelas de dados da aplicação e respeitar a ordem/dependências; `TRUNCATE ... RESTART IDENTITY`/`CASCADE` só poderá ser usado após confirmar exatamente o conjunto atingido. A migration não deve descobrir e truncar indiscriminadamente tabelas de sistema/gerenciadas pelo Supabase. O registro da própria migration será gravado normalmente pelo Flyway após sua execução.
+- Impacto esperado no banco: `MODALIDADE_AULA` precisa persistir a frequência padrão e os formatos de divulgação selecionados; `PLANO` precisa referenciar a modalidade contratada; `AULA` precisa identificar o plano/contratação usado. O campo `valor` existente pode continuar como armazenamento físico do valor de referência, exposto como `valorReferencia`; não criar uma segunda coluna de preço sem justificativa. A unicidade do plano ativo deve mudar de aluno para aluno–modalidade, permitindo vários serviços ativos para o mesmo aluno sem duplicar contrato da mesma modalidade.
+- A migration V8 inicialmente considerada apenas para adicionar `ativa=true` não é suficiente. A sequência V8+ deve limpar os dados autorizados e criar diretamente o modelo final, sem compatibilidade temporária, backfill ou nulabilidade provisória para os registros descartados. AULA já possui `modalidade_id`; `plano_id` será obrigatório para novos registros após a evolução.
 - A persistência dos formatos públicos deve acompanhar a publicação explícita: alterações no editor não modificam a versão pública até a confirmação transacional. A forma física (tabela associativa ou estrutura equivalente) será definida após inspeção das migrations e constraints; não gravar labels como se fossem modalidade operacional.
 - A periodicidade semanal aparece como opção desejada no modelo de negócio, mas sua semântica (ciclo de 7 dias, âncora, vencimento e geração de cobranças) precisa ser especificada antes de ser incluída como comportamento implementável. O contrato atual documenta MENSAL e POR_AULA; não declarar SEMANAL implementado.
-- Não remover colunas/constraints legadas nem criar tabela adicional sem avaliar compatibilidade e estratégia de migração dos dados existentes.
+- Como os registros atuais serão descartados, colunas/constraints legadas podem ser removidas quando não forem mais necessárias ao modelo final; preservar apenas estruturas necessárias à aplicação e ao histórico do Flyway. Toda remoção estrutural deve ser validada contra código, OpenAPI e SPECs.
 
 **Aceite**
 
