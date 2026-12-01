@@ -374,22 +374,11 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 
 ### 8.4 D4 — Prévia financeira no Início/Agenda
 
-**Necessidade**
-- D4=A inclui prévia financeira no Início e na Agenda. A UI deve usar dados reais; alterações de API são permitidas.
-
-**Contrato atual relevante**
-- `GET /cobrancas/resumo?mes=YYYY-MM` já existe (`docs/api/openapi.yaml:946-972`) e retorna `totalRecebido`, `distribuicaoVencimento` e `quantidadeCobrancasEmAtraso`.
-
-**Sugestão**
-- Reaproveitar `/cobrancas/resumo` para o MVP: “Recebido no mês” = `totalRecebido`; “Em atraso” = `quantidadeCobrancasEmAtraso` (confirmar se a UI exibe contagem, valor ou ambos).
-- Se a Agenda exigir recorte semanal diferente do mensal, avaliar extensão de contrato depois; não bloquear MVP sem necessidade.
-
-**Mudanças esperadas no contrato/API**
-- Possivelmente nenhuma, se `/cobrancas/resumo` atender.
-- Se faltar dado, estender DTO de forma compatível (ex.: valor total em atraso).
-
-**Impacto no frontend**
-- Início e Agenda exibem resumo financeiro com loading/erro/estado vazio independentes.
+- Reutilizar GET /cobrancas/resumo?mes=YYYY-MM já existente, sem extensão inicial.
+- O endpoint fornece totalRecebido do mês e quantidadeCobrancasEmAtraso global/atual. A UI deve rotular o segundo número como “Cobranças atualmente em atraso”.
+- Não usar distribuicaoVencimento.emAtraso como substituto do total global: esse campo tem recorte de vencimento do mês consultado.
+- PR 3 implementa o card do Início; PR 4 implementa a faixa da Agenda. Cada uma trata loading/erro/retry sem bloquear a tela.
+- A semântica detalhada e o mapeamento dos campos estão na seção 14.3.
 
 ### 8.5 D1/D3/D8 — Navegação e identidade de telas
 
@@ -421,7 +410,7 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 |---|---|---|
 | **Unitário/componente** | Componentes base, formatação, estados de UI, regras visuais locais | Vitest + Testing Library. |
 | **Integração frontend** | Router, guards, redirects D8, layout focado, fluxos de formulário | Usar providers reais/mocks conforme padrão existente. |
-| **Contrato/API** | Ajustes D2/D6/D7 | Atualizar OpenAPI e testes backend antes de fechar frontend dependente. |
+| **Contrato/API** | D2 na PR 9, D6 nas PRs 5/8 e conflito de horário na PR 4 | Cada PR atualiza OpenAPI/SPEC, backend, frontend e testes como fluxo vertical completo. |
 | **E2E** | F1, F3–F15 e navegação principal, cobrindo os fluxos críticos descritos na matriz abaixo | Playwright; executar após build/ambiente pronto. |
 | **Acessibilidade** | Teclado, foco, labels, anúncios de erro/estado, contraste, 320px, zoom 200%/400%, reflow, reduced motion e alvos de toque | axe-core automatizado + avaliação manual com teclado/leitor de tela e zoom; automação não substitui revisão manual. |
 
@@ -445,8 +434,8 @@ Os critérios dos fluxos já existentes (F1–F4, F7, F9 e F12) continuam obriga
 |---|---|
 | Regressão visual por correção CSS global (N-01) | PR 1 isolada, smoke visual amplo, testes existentes. |
 | Quebra de deep links por mudança de rotas | D8 com redirects canônicos e testes de router. |
-| D2 aumentar escopo além da UI | Separar PR 9; fechar OpenAPI/migração/backend antes. |
-| D6 exigir mudança em várias camadas | Especificar DTO/filtros no OpenAPI; frontend consome contrato final. |
+| D2 aumentar escopo além da UI | PR 9 entrega OpenAPI, migração, backend, frontend e testes em conjunto; não iniciar com contrato provisório. |
+| D6 exigir mudança em várias camadas | PR 5 e PR 8 implementam seus contratos, backend, frontend e testes na mesma entrega vertical. |
 | Agenda grande e sensível a fuso/estado | Refatorar em subcomponentes; manter testes timezone existentes. |
 | Remoção acidental de funcionalidade fora do wireframe | Critério de preservação em todos os PRs; revisão por checklist. |
 
@@ -462,7 +451,7 @@ Os critérios dos fluxos já existentes (F1–F4, F7, F9 e F12) continuam obriga
 ## 11. Checklist de pronto para iniciar implementação
 
 - [x] D1–D8 confirmados pelo usuário nesta sessão.
-- [x] D4 esclarecido: **incluir** prévia financeira no Início/Agenda; API pode ser alterada.
+- [x] D4 esclarecido: incluir prévia financeira no Início/Agenda usando o endpoint atual, sem extensão inicial; atraso é total global/atual.
 - [x] D3 detalhado: Meus dados vs Configurações confirmado.
 - [x] D7 confirmado com base no endpoint existente `GET /publico/indicadores`.
 - [x] Matriz de preservação confirmada (seção 5.1).
@@ -492,7 +481,7 @@ Os critérios dos fluxos já existentes (F1–F4, F7, F9 e F12) continuam obriga
 
 ### Fechado
 - D1–D8 confirmados e detalhados.
-- D4 esclarecido como **incluído**, com permissão de alteração de API; baseline MVP usa `/cobrancas/resumo` existente.
+- D4 esclarecido como incluído; baseline MVP usa `/cobrancas/resumo` sem extensão e diferencia recebido mensal de atraso global/atual.
 - D3 split confirmado (Meus dados / Configurações).
 - D7 confirmado com reaproveitamento de `GET /publico/indicadores`.
 - Matriz de preservação e mapa de rotas confirmados.
