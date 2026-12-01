@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compasso — Wireframes complementares (9 a 22)</title>
+<style>
+html{background:#f5f4ef;color:#1f1e1d;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;padding:48px;display:flex;flex-direction:column;align-items:flex-start;gap:48px}
+.board>h2{margin:0 0 4px;font-size:13px;font-weight:500;color:#6b6a68}
+.board>p.n{margin:0 0 12px;font-size:12px;color:#8a5a2b;max-width:1280px}
+.f{box-sizing:border-box;background:#f6f6f4;color:#262626;font-size:14px;box-shadow:0 1px 3px rgba(0,0,0,.12);position:relative;overflow:hidden;display:flex}
+.d{width:1280px;height:800px}.m{width:390px;height:844px;flex-direction:column}
+nav{width:220px;box-sizing:border-box;padding:20px 12px;background:#fff;border-right:1px solid #ccc;display:flex;flex-direction:column;gap:4px;flex:none}
+nav strong{font-size:18px;padding:0 12px 16px}nav a,nav span{padding:12px;text-decoration:none;color:#262626;display:block}
+nav .on{background:#ece7e3;font-weight:700;border-radius:8px}
+nav .acc{min-height:44px;border:1px solid #999;border-radius:8px;background:#fff;padding:12px;margin-top:auto}
+nav .pp{font-size:12px;color:#555;padding:8px 12px}
+main{flex:1;min-width:0;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
+.row{display:flex;align-items:center;gap:12px}.sp{flex:1}
+.card{padding:16px;background:#fff;border:1px solid #ccc;border-radius:8px;display:flex;flex-direction:column;gap:10px}
+.btn{height:44px;padding:0 18px;border:1px solid #999;border-radius:8px;background:#fff;font:inherit;display:inline-flex;align-items:center;white-space:nowrap}
+.pri{background:#6b3a1f;border-color:#6b3a1f;color:#fff;font-weight:700}
+.dng{background:#a32020;border-color:#a32020;color:#fff;font-weight:700}
+.sm{height:36px;padding:0 12px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700}
+.fld i{font-style:normal;font-weight:400;border:1px solid #777;border-radius:8px;background:#fff;min-height:44px;padding:11px 12px;color:#777;box-sizing:border-box}
+.fld i.ta{min-height:88px}.fld small{font-weight:400;color:#555;font-size:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.note{padding:10px 12px;border:1px solid #ccc;border-left:4px solid #1f4f82;background:#e8f1fb;border-radius:8px;font-size:13px}
+.warn{border-left-color:#7a4e00;background:#fff4db}.err{border-left-color:#a32020;background:#fdeceb}.ok{border-left-color:#1e6b3a;background:#e7f3ec}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid #999;font-size:12px;font-weight:700;background:#f3ede4}
+.late{background:#fdeceb;border-color:#a32020;color:#a32020}.paid{background:#e7f3ec;border-color:#1e6b3a;color:#1e6b3a}
+.tr{display:grid;gap:12px;padding:12px;border-bottom:1px solid #ddd;align-items:center}
+.th{font-size:12px;color:#555;font-weight:700;text-transform:uppercase}
+.dim{position:absolute;inset:0;background:rgba(20,15,10,.45);display:flex;align-items:center;justify-content:center}
+.dlg{width:520px;background:#fff;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:14px;border:1px solid #888}
+.dlg h3{margin:0;font-size:18px}
+.side{width:380px;flex:none;background:#fff;border-left:1px solid #ccc;padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.ph{background:#ececec;border:1px dashed #999;display:flex;align-items:center;justify-content:center;color:#666;font-size:12px}
+.hdr{height:56px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;border-bottom:1px solid #ccc;box-sizing:border-box}
+.mb{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:hidden;box-sizing:border-box}
+.step{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #ddd;border-radius:8px}
+.step b{width:28px;height:28px;border-radius:50%;background:#6b3a1f;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.cen{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+.dev{color:#8a5a2b;font-size:12px;border:1px dashed #c9a27a;border-radius:6px;padding:6px 10px;background:#fffaf2}
+</style></head><body>
+
+<!-- 9 NOVA AULA -->
+<section class="board"><h2>9. Nova aula (painel lateral) — P22 / Fluxo 4</h2>
+<p class="n">Corrige PO-01 (data cortada), PO-06 (painel fora de vista), PO-16 (dois campos de aluno), A-04 (Esc perde dados) e N-02 (sem modalidade).</p>
+<div class="f d">
+<nav><strong>Compasso</strong><a>Início</a><a class="on">Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<main><div class="row"><h1>Agenda</h1><button class="btn sm">‹</button><button class="btn sm">Hoje</button><button class="btn sm">›</button><span>30 nov – 6 dez</span><span class="sp"></span><button class="btn sm">Dia</button><button class="btn sm">Semana</button></div>
+<div class="ph" style="flex:1">calendário da semana (permanece visível e rolável ao lado do painel)</div></main>
+<div class="side">
+<div class="row"><h2 class="t sp">Nova aula</h2><button class="btn sm">Fechar</button></div>
+<div class="fld">Aluno<i>Digite o nome do aluno ▾ (campo único com sugestões)</i></div>
+<div class="fld">Modalidade<i>Violão ▾</i></div>
+<div class="fld">Data<i>seg, 30/11/2026</i></div>
+<div class="g2"><div class="fld">Início<i>09:00</i></div><div class="fld">Término<i>10:00</i><small>Sugerido: 60 min</small></div></div>
+<div class="fld">Observações (opcional)<i class="ta"></i></div>
+<label class="row"><span style="width:20px;height:20px;border:1px solid #777;background:#fff;display:inline-block"></span> Repetir toda semana, até <b>[data final]</b></label>
+<div class="note">Serão criadas <b>8 aulas</b>. Plano por aula: cobrança de <b>R$ [valor]</b>, vence <b>[n] dias</b> após cada aula.</div>
+<div class="note warn">Se você fechar agora, os dados preenchidos serão perdidos. [Descartar] [Continuar editando]</div>
+<span class="sp"></span><div class="row"><button class="btn">Cancelar</button><span class="sp"></span><button class="btn pri">Revisar e criar</button></div>
+</div></div>
+<p class="n" style="margin-top:8px">Estado sem modalidade: no lugar do campo “Modalidade”, aviso “Você ainda não tem modalidades. [Cadastrar modalidade]” (ver quadro 18).</p></section>
+
+<!-- 10 MODAIS DA AGENDA -->
+<section class="board"><h2>10. Detalhe, cancelar e reposição — P23 / P25 / P26 / P27 / Fluxos 5 e 6</h2>
+<p class="n">Remarcar move a mesma aula; “Marcar reposição” cria aula nova. Cancelamento (N1) avisa sobre cobrança paga. Sem texto técnico (A-09/V-08).</p>
+<div class="f d" style="background:#ddd">
+<div style="flex:1;display:flex;align-items:center;justify-content:center;gap:24px;padding:24px">
+<div class="dlg" style="width:360px"><h3>Aluno A — cancelada</h3><span>Seg 30 nov, 09:00–10:00 · Violão<br><span class="tag">Cancelada</span></span>
+<div class="note">Se o aluno avisou com 24 h ou mais, a reposição pode ocorrer em até 30 dias. Se você cancelou, você repõe a aula. O sistema não confere esse prazo.</div>
+<button class="btn pri">Marcar reposição</button><small>Abre “Nova aula” com o aluno já escolhido.</small></div>
+<div class="dlg" style="width:420px"><h3>Cancelar esta aula?</h3><span>Aluno A · seg 30 nov, 09:00</span>
+<div class="note warn">O cancelamento é definitivo. No plano por aula, a cobrança pendente desta aula será cancelada. Cobrança já paga não muda.</div>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Cancelar aula</button></div></div>
+<div class="dlg" style="width:360px"><h3>Aula agendada</h3><span>Aluno A · seg 30 nov, 09:00–10:00<br>Violão · <span class="tag">Agendada</span></span>
+<button class="btn">Marcar como dada</button><button class="btn">Marcar falta</button><button class="btn">Remarcar</button><button class="btn">Editar</button><button class="btn" style="color:#a32020">Cancelar aula</button>
+<small>“Dada” e “falta” ficam disponíveis a partir do horário de início e podem ser desfeitas. Falta mantém a cobrança.</small></div>
+</div></div></section>
+
+<!-- 11 BAIXA E CANCELAR COBRANCA -->
+<section class="board"><h2>11. Dar baixa e cancelar cobrança — P30 (N2) / P50 (N1) / Fluxo 7</h2>
+<p class="n">Modal junto da ação (PO-07). Mostra aluno, período e valor (P30). Aviso de plano mensal ativo (P50).</p>
+<div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:center;justify-content:center;gap:32px;padding:24px">
+<div class="dlg"><h3>Dar baixa na cobrança</h3>
+<div class="card" style="background:#f6f6f4"><span>Aluno: <b>Aluno A</b></span><span>Período: <b>novembro/2026</b></span><span>Valor integral: <b>R$ [valor]</b></span></div>
+<div class="g2"><div class="fld">Data do recebimento<i>30/11/2026</i></div><div class="fld">Forma de pagamento (opcional)<i>Pix ▾</i></div></div>
+<small>Não há pagamento parcial nem processamento de transação.</small>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Confirmar recebimento</button></div></div>
+<div class="dlg"><h3>Cancelar cobrança?</h3><span>Aluno A · novembro/2026 · R$ [valor]</span>
+<div class="note warn">A cobrança deixa de contar como atraso, fica no histórico e não pode ser reaberta. Cobrança paga não pode ser cancelada.</div>
+<div class="note">Esta cobrança é do período atual de um plano <b>mensal ativo</b>: uma nova cobrança pode ser gerada. Se o plano não vale mais, <a href="#">encerre o plano</a>.</div>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Cancelar cobrança</button></div></div>
+</div></div></section>
+
+<!-- 12 CADASTRO DE ALUNO -->
+<section class="board"><h2>12. Cadastrar aluno — P12 / P49 / Fluxo 3</h2>
+<p class="n">Corrige PO-13 (largura máxima), PO-14 (responsável junto da data), E-07 (plano no cadastro) e E-08 (próximo passo).</p>
+<div class="f d">
+<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a class="on">Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<main><a>‹ Alunos</a><h1>Cadastrar aluno</h1>
+<div class="card" style="max-width:640px">
+<h2 class="t">Dados do aluno</h2>
+<div class="fld">Nome<i></i></div>
+<div class="g2"><div class="fld">Telefone / WhatsApp<i></i></div><div class="fld">Data de nascimento<i></i></div></div>
+<div class="note warn">Aluno menor de 18 anos: informe nome e contato do responsável legal.<br><div class="g2" style="margin-top:8px"><div class="fld">Responsável legal<i></i></div><div class="fld">Contato do responsável<i></i></div></div></div>
+<div class="fld">E-mail (opcional)<i></i></div><div class="fld">Observações (opcional)<i class="ta"></i><small>Não registre dados pessoais sensíveis sem necessidade ou base legal.</small></div>
+<h2 class="t">Plano de pagamento (opcional)</h2>
+<div class="row"><span class="btn sm">Sem plano</span><span class="btn sm">Mensal</span><span class="btn sm">Por aula</span></div>
+<div class="g2"><div class="fld">Valor<i></i></div><div class="fld">Vencimento (dia 1 a 28)<i></i></div></div>
+<div class="row"><button class="btn">Cancelar</button><span class="sp"></span><button class="btn pri">Salvar aluno</button></div></div>
+<div class="note ok" style="max-width:640px">Depois de salvar: “Aluno cadastrado.” [Agendar aula] [Ir para a ficha]</div>
+</main></div></section>
+
+<!-- 13 CONFIRMACOES DO ALUNO -->
+<section class="board"><h2>13. Inativar (N2), exportar e anonimizar (N3) — P17 / P18 / P19</h2>
+<p class="n">“Área de perigo” separada na ficha. Resumo antes de inativar; senha para exportar e anonimizar.</p>
+<div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:center;justify-content:center;gap:24px;padding:24px">
+<div class="dlg" style="width:380px"><h3>Inativar Aluno A?</h3><div class="card" style="background:#f6f6f4"><span><b>[n]</b> aulas futuras serão canceladas</span><span><b>[n]</b> cobranças pendentes dessas aulas serão canceladas</span><span>O plano será encerrado</span></div><small>Cobranças já pagas não mudam. As demais ficam disponíveis para baixa ou cancelamento. Reativar não restaura aulas nem plano.</small><div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Inativar</button></div></div>
+<div class="dlg" style="width:380px"><h3>Exportar dados do aluno</h3><span>Gera um arquivo CSV com dados pessoais. Guarde com cuidado.</span><div class="fld">Sua senha<i></i></div><div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Exportar CSV</button></div></div>
+<div class="dlg" style="width:380px"><h3>Anonimizar aluno</h3><div class="note err">Ação irreversível. Aulas, planos e cobranças obrigatórios ficam guardados sem identificar o aluno.</div><div class="fld">Sua senha<i></i></div><div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Anonimizar</button></div></div>
+</div></div></section>
+
+<!-- 14 INDICADORES -->
+<section class="board"><h2>14. Indicadores — P42 / Fluxo 11 (C5)</h2>
+<p class="n">Escopo da C5: só visitas, cliques e taxa. Sem filtro de período. Estados: carregando, erro, sem dados, zero.</p>
+<div class="f d">
+<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a class="on">Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<main><h1>Indicadores da página pública</h1>
+<div class="g3"><div class="card">Visitas<b style="font-size:28px">[n]</b><small>Total acumulado, sem identificar visitantes</small></div><div class="card">Cliques no WhatsApp<b style="font-size:28px">[n]</b></div><div class="card">Conversão<b style="font-size:28px">[%]</b><small>cliques ÷ visitas</small></div></div>
+<div class="card">Leitura em texto: “De cada 100 visitas, cerca de [n] viraram um clique no WhatsApp.”</div>
+<div class="note">Sem dados ainda? “Publique sua página e compartilhe o link para começar a medir.” [Ir para Página pública]</div>
+<div class="note err">Erro ao carregar: “Não foi possível carregar os indicadores. [Tentar novamente]”</div></main></div></section>
+
+<!-- 15 PREVIA E PUBLICACAO -->
+<section class="board"><h2>15. Prévia e publicação — P40 / P41 / Fluxo 9</h2>
+<p class="n">A prévia tem tela própria. Publicar e Descartar ficam aqui, não no fim do formulário (PO-10).</p>
+<div class="f d">
+<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a class="on">Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<main><div class="row"><h1>Prévia da página</h1><span class="sp"></span><button class="btn">Voltar a editar</button><button class="btn">Descartar alterações</button><button class="btn pri">Publicar</button></div>
+<div class="note warn">Esta é uma prévia. A página pública só muda quando você publicar. Se descartar ou sair, a versão atual continua no ar.</div>
+<div class="ph" style="flex:1">visualização da página como o visitante verá (quadro 16)</div></main></div></section>
+
+<!-- 16 PAGINA PUBLICA VISITANTE (mobile) -->
+<section class="board"><h2>16. Página pública do visitante — V01 / Fluxo 10 (320 px em diante)</h2>
+<p class="n">Corrige N-01 (botão WhatsApp com texto invisível), N-04 (rodapé V01g, data dos valores) e V-07 (ocultar o que está vazio).</p>
+<div class="f m" style="background:#faf7f0">
+<div class="mb" style="gap:14px"><h1>[Nome do professor]</h1><span>[Apresentação, formação e experiência]</span>
+<div class="card"><h2 class="t">Modalidades</h2><span>Violão · individual · [min] <b>R$ [valor]</b></span><span>Canto · individual · [min] <b>R$ [valor]</b></span><small>Valores atualizados em [data]. (só aparece com “mostrar valores” ligado)</small></div>
+<button class="btn pri" style="justify-content:center">Conversar no WhatsApp</button>
+<div class="card"><h2 class="t">Outros contatos</h2><span>Instagram · e-mail (só os preenchidos)</span></div>
+<span class="sp"></span>
+<div style="font-size:12px;color:#555;border-top:1px solid #ccc;padding-top:10px">[Nome ou razão social] · CNPJ [n] · contato [e-mail]<br>Medimos visitas e cliques de forma anônima. O servidor guarda registros de acesso. O botão abre o WhatsApp.<br><a href="#">Política de Privacidade</a> · <a href="#">Termos de Uso</a></div></div></div></section>
+
+<!-- 17 MINHA CONTA -->
+<section class="board"><h2>17. Minha conta e configurações — P43 / P45 / P46 / P48 / Fluxos 12 e 13</h2>
+<p class="n">Menu da conta com Meus dados, Configurações e Sair (sai do cabeçalho no celular, PO-02). Encerrar conta fica numa área de perigo recolhida.</p>
+<div class="f d">
+<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a>
+<div class="card" style="margin-top:auto;gap:2px;padding:8px"><span>Meus dados</span><span class="on">Configurações</span><span>Sair</span></div><div class="acc" style="margin-top:6px">Minha conta ▴</div><span class="pp">Política de Privacidade</span></nav>
+<main><h1>Configurações</h1>
+<div class="card" style="max-width:640px"><h2 class="t">Aparência</h2><div class="row"><span class="btn sm">Automático</span><span class="btn sm">Claro</span><span class="btn sm">Escuro</span></div></div>
+<div class="card" style="max-width:640px"><h2 class="t">Documentos</h2><a href="#">Termos de Uso</a><a href="#">Política de Privacidade</a></div>
+<div class="card" style="max-width:640px;border-color:#a32020"><h2 class="t">Zona de risco</h2><span>Exportar dados da conta (CSV) e encerrar a conta.</span><button class="btn" style="color:#a32020;align-self:flex-start">Encerrar conta…</button><small>Abre o passo a passo: exportar → resumo do que será excluído, anonimizado ou mantido por lei → senha → confirmar.</small></div>
+<div class="note ok" style="max-width:640px">Tela final após encerrar: “Conta encerrada. Enviamos um e-mail de confirmação.” [Ir para a página inicial]</div></main></div></section>
+
+<!-- 18 MODALIDADES -->
+<section class="board"><h2>18. Modalidades (cadastro próprio) — proposta E-03 / N-02</h2>
+<p class="n">Depende de endpoint novo no backend: hoje modalidade só nasce ao publicar a página pública.</p>
+<div class="f d">
+<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a class="on">Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<main><div class="row"><h1>Modalidades</h1><span class="sp"></span><button class="btn pri">+ Nova modalidade</button></div>
+<div class="card"><div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr"><span class="th">Nome</span><span class="th">Formato</span><span class="th">Duração</span><span class="th">Valor (opcional)</span><span class="th">Na página</span></div>
+<div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr"><b>Violão</b><span>Individual</span><span>60 min</span><span>R$ [valor]</span><span class="tag">Publicada</span></div>
+<div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr"><b>Canto</b><span>Individual</span><span>60 min</span><span>—</span><span class="tag">Oculta</span></div></div>
+<div class="note">Cadastrar modalidade não publica nada. Para aparecer para o visitante, use “Publicar” na Página pública.</div>
+<div class="dev">Decisão de equipe: endpoint de modalidades separado da publicação (muda o contrato OpenAPI).</div></main></div></section>
+
+<!-- 19 MENU MOBILE -->
+<section class="board"><h2>19. Celular — cabeçalho e menu — G01 / PO-02</h2>
+<p class="n">Cabeçalho de 56 px: menu, título curto e avatar. Sem subtítulo. “Sair” dentro do menu da conta.</p>
+<div style="display:flex;gap:24px">
+<div class="f m"><div class="hdr"><button class="btn sm">☰</button><b class="sp">Financeiro</b><button class="btn sm">JS</button></div><div class="mb"><div class="card">Recebido <b>[R$]</b></div><div class="card">Em atraso <b>[n]</b></div><div class="ph" style="flex:1">lista em cartões (não tabela)</div></div></div>
+<div class="f m"><div class="hdr"><button class="btn sm">✕</button><b class="sp">Compasso</b></div><div class="mb" style="gap:2px"><a style="padding:14px">Início</a><a style="padding:14px">Agenda</a><a style="padding:14px">Alunos</a><a style="padding:14px">Financeiro</a><a style="padding:14px">Página pública</a><a style="padding:14px">Indicadores</a><hr style="width:100%"><a style="padding:14px">Meus dados</a><a style="padding:14px">Configurações</a><a style="padding:14px">Sair</a><span class="sp"></span><small>Política de Privacidade</small></div></div>
+</div></section>
+
+<!-- 20 ACESSO -->
+<section class="board"><h2>20. Acesso — login, e-mail não confirmado e aceite legal — P01 / P08 / Fluxos 1 e 2</h2>
+<p class="n">Aceite legal em tela focada, sem menu (E-05). Botões que são links com texto visível (N-01).</p>
+<div style="display:flex;gap:24px">
+<div class="f" style="width:560px;height:640px"><div class="cen"><div class="card" style="width:100%;gap:12px"><h1>Entrar</h1><div class="fld">E-mail<i></i></div><div class="fld">Senha<i></i></div><div class="note err">Muitas tentativas. Tente de novo em <b>[mm:ss]</b>. (mesma mensagem exista ou não o e-mail)</div><div class="note warn">Confirme seu e-mail para entrar. [Reenviar link]</div><button class="btn pri" style="justify-content:center">Entrar</button><a href="#">Esqueci a senha</a><a href="#">Criar conta</a><small>Termos de Uso · Política de Privacidade</small></div></div></div>
+<div class="f" style="width:560px;height:640px"><div class="cen"><div class="card" style="width:100%;gap:12px"><h1>Antes de começar</h1><span>Leia e aceite os documentos para usar o Compasso.</span><a href="#">Termos de Uso</a><a href="#">Política de Privacidade</a><label class="row"><span style="width:22px;height:22px;border:1px solid #777;background:#fff;display:inline-block"></span> Li e aceito</label><button class="btn pri" style="justify-content:center">Continuar</button><div class="row"><a href="#">Sair</a><span class="sp"></span><a href="#" style="color:#a32020">Não aceito: encerrar conta</a></div></div></div></div>
+</div></section>
+
+<!-- 21 ESTADOS GLOBAIS -->
+<section class="board"><h2>21. Estados globais — G02 / G03 / G04 / G05</h2>
+<p class="n">Sessão expirada não deve apagar o que o professor digitou antes do aviso (A-03 ajustado).</p>
+<div class="f d" style="background:#fff;gap:0">
+<div class="cen" style="border-right:1px solid #ddd"><div style="max-width:300px;display:flex;flex-direction:column;gap:12px"><h1>Página não encontrada</h1><span>O endereço não existe ou foi alterado.</span><button class="btn pri">Voltar ao início</button></div></div>
+<div class="cen" style="border-right:1px solid #ddd"><div style="max-width:300px;display:flex;flex-direction:column;gap:12px"><h1>Algo deu errado</h1><span>Não foi possível concluir agora. Tente novamente em instantes.</span><button class="btn pri">Tentar novamente</button></div></div>
+<div class="cen"><div style="max-width:300px;display:flex;flex-direction:column;gap:12px"><h1>Sessão expirada</h1><span>Por segurança, entre de novo para continuar.</span><button class="btn pri">Ir para o login</button></div></div>
+</div></section>
+
+<!-- 22 FINANCEIRO MOBILE E AGENDA SEMANA ESTADOS -->
+<section class="board"><h2>22. Agenda semana — ajustes ao quadro 8 — P21</h2>
+<p class="n">Marca o que mudar no quadro 8: faixa de indicadores (RN37), células vazias em branco (V-02), fim de semana, e estado vazio único.</p>
+<div class="f d">
+<nav><strong>Compasso</strong><a>Início</a><a class="on">Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<main><div class="row"><h1>Agenda</h1><button class="btn sm">‹</button><button class="btn sm">Hoje</button><button class="btn sm">›</button><span>30 nov – 6 dez</span><span class="sp"></span><button class="btn sm">Dia</button><button class="btn sm">Semana</button><button class="btn pri sm">+ Nova aula</button></div>
+<div class="row" style="gap:24px"><span>Recebido no mês <b>[R$]</b></span><span>Em atraso <b>[n]</b></span><span>Visitas <b>[n]</b></span><span>Cliques <b>[n]</b></span><span class="sp"></span><span class="btn sm">Filtrar ▾</span></div>
+<div class="ph" style="flex:1">grade da semana: Seg a Dom (ver decisão abaixo); horas só entre a primeira e a última aula; célula vazia sem texto</div>
+<div class="note">Semana sem aulas: uma única mensagem “Nenhuma aula nesta semana. [+ Nova aula]”.</div>
+<div class="dev">Decisão: o quadro 8 mostra Seg a Sáb. Se o professor dá aula no domingo, incluir Dom.</div></main></div></section>
+
+</body></html>
