@@ -385,7 +385,7 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 
 ## 8. Efeitos no contrato de API e na API
 
- > Esta seção descreve os impactos esperados pelas decisões confirmadas. O `docs/api/openapi.yaml` já formaliza os contratos-alvo de D2, D6 e da regra de sobreposição; isso não representa implementação disponível. As SPECs e o backend serão alinhados nas respectivas entregas verticais.
+> Esta seção descreve os impactos esperados pelas decisões confirmadas. O `docs/api/openapi.yaml` já formaliza os contratos-alvo de D2, D6 e da regra de sobreposição; isso não representa implementação disponível. As SPECs e o backend serão alinhados nas respectivas entregas verticais.
 
 ### 8.1 D2 — Modalidades como recurso próprio
 
