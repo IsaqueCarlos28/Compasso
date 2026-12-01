@@ -1,6 +1,6 @@
 # SPEC — Agenda
 
-**Status:** implementação do Backend integrada à `main`; branch `feature/backend-agenda` e seus resultados são histórico de implementação, não estado atual.  
+**Status:** implementação original integrada à `main`. Em 01/12/2026 foi aprovada uma alteração de regra para bloquear sobreposição de aulas; a mudança ainda precisa ser implementada e validada na entrega vertical da reestruturação (PR 4).  
 **Módulo:** `agenda`  
 **Rastreabilidade:** RF16–RF21, RF61; RN01–RN14; A14; D-012.
 
@@ -15,7 +15,7 @@
 
 ## 1. Objetivo e responsabilidade
 
-Administrar aulas individuais na agenda, incluindo criação, recorrência semanal, consulta, edição, remarcação, cancelamento e status. Uma aula pertence a um aluno. Aulas em grupo são representadas por aulas individuais de alunos diferentes no mesmo horário.
+Administrar aulas individuais na agenda, incluindo criação, recorrência semanal, consulta, edição, remarcação, cancelamento e status. Uma aula pertence a um aluno. Aulas em grupo não fazem parte do MVP.
 
 ## 2. Funcionalidades do MVP
 
@@ -33,7 +33,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 3. Regras de negócio
 
 - Duração padrão 60 minutos; fim sugerido pelo início + 60 minutos e editável (RN01).
-- Cada aula pertence a um aluno. Aulas no mesmo horário são permitidas; não implementar bloqueio de sobreposição (RN02).
+- Cada aula pertence a um aluno. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
 - Local não é campo específico; professor registra em observações (RN04).
 - Aluno inativo não pode receber novas aulas. A validação ocorre no backend, independentemente do frontend.
 - Repetição cria uma aula por semana até a data final. Antes de confirmar, informar quantidade de aulas e, no plano por aula, quantidade de cobranças previstas (RF61).
@@ -78,7 +78,7 @@ Não existe endpoint para reabrir aula cancelada nem para alterar toda uma séri
 - O endpoint de status aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados; `DADA` e `FALTA` só podem ser atribuídos a partir do horário de início. Retornar para `AGENDADA` não altera cobranças nem gera nova cobrança.
 - O cancelamento sempre usa o caso de uso específico, que aplica a mesma confirmação e os efeitos financeiros do RF20/RF21.
 - `CANCELADA` é definitiva e não pode ser reaberta por alteração de status.
-- 404 para aula de outro professor; 409 para transição inválida; 400 para estrutura/formato inválido.
+- 404 para aula de outro professor; 409 para transição inválida ou conflito de horário; 400 para estrutura/formato inválido.
 - Rejeitar propriedades desconhecidas.
 
 ## 7. Segurança e isolamento
@@ -98,11 +98,12 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 ## 9. Testes e critérios de aceite
 
 - Duração sugerida 60 min, editável.
-- Aulas simultâneas são permitidas.
+- Não permitir sobreposição de aulas do mesmo professor. A validação deve cobrir criação, edição de horário, remarcação, reposição e todas as ocorrências de uma série; aulas canceladas não bloqueiam horários.
 - Prévia de aula única/série apresenta quantidade e, para plano por aula, valores e vencimentos previstos sem persistência.
 - Prévia de cancelamento informa impacto sobre cobrança pendente ou paga sem mutação.
 - A criação efetiva recalcula os valores e vencimentos; não confia cegamente na prévia.
-- Série semanal cria contagem correta e ocorrências independentes.
+- Série semanal cria contagem correta e ocorrências independentes; qualquer conflito com aula existente ou entre ocorrências da própria série rejeita a série inteira, sem persistência parcial.
+- Criação/edição/remarcação concorrentes não podem gravar duas aulas sobrepostas para o mesmo professor; validar no backend de forma segura contra corrida.
 - Remarcação preserva ID da aula e atualiza somente cobrança pendente.
 - Cobrança paga permanece inalterada.
 - Cancelamento mantém histórico e cancela cobrança pendente por aula atomicamente.
@@ -115,15 +116,6 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 ## 10. Pendências
 
-- Não há pendências específicas do escopo da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
-
-## 11. Histórico de validação da entrega inicial
-
-Os dados abaixo documentam a validação da entrega original da Agenda na PR #22. São evidências históricas daquela versão e não representam a suíte, o SHA ou o estado atual da `main`.
-
-- SHA de referência: `bb074d6e9ee13a64d0d1e75d1cc71594dba2d79c` (PR #22, `feature/backend-agenda`).
-- Local (PostgreSQL 17.11/Testcontainers): `AgendaApiTest` + `AgendaFinanceiroIntegrationTest` + `AgendaRollbackIntegrationTest` = **32 testes, 0 falhas, 0 erros, 0 ignorados**; suíte completa backend = **189 testes, 0 falhas, 0 erros, 0 ignorados**.
-- OpenAPI: `npx --yes @redocly/cli@1.34.5 lint docs/api/openapi.yaml` — válido, 0 erros, 8 warnings preexistentes.
-- CI PR #22 — execução **#121** (21/11/2026), após o commit documental `3bdeb0740985a5da15259a56d59fef58a8d7c048`: Build and test backend (PostgreSQL 17.11) **pass** e Validate OpenAPI contract **pass**. A suíte executou **189 testes, 0 falhas, 0 erros e 0 ignorados**, incluindo os 32 testes específicos da Agenda (18 API, 11 integração Agenda/Financeiro e 3 rollback). O job GitGuardian não consta nessa execução; não declarar aprovação desse scanner com base nela.
-- Schema/enum verificados: `aula.status` usa `agendada`, `dada`, `falta`, `cancelada` (migrations V1/V2).
-
+- Implementar a nova regra RN02 de bloqueio de sobreposição na entrega vertical da reestruturação (PR 4): OpenAPI, backend, prévia, persistência segura sob concorrência e testes de integração.
+- A mudança é prospectiva: não alterar automaticamente nem apagar aulas históricas que já tenham horários coincidentes. Novas criações e alterações de horário devem respeitar a regra.
+- Não há pendências específicas adicionais do escopo original da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
