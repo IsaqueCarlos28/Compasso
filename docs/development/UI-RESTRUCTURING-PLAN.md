@@ -457,7 +457,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - [x] D7 confirmado com base no endpoint existente `GET /publico/indicadores`.
 - [x] Matriz de preservação confirmada (seção 5.1).
 - [x] Mapa de rotas canônico confirmado (seção 5.2).
-- [x] Sugestões de contrato para D2 e D6 documentadas (seções 8.1 e 8.2).
+- [x] Decisões e baselines de contrato para D2 e D6 aprovadas e documentadas (seções 8.1, 8.2 e 14).
 - [x] Estratégia de branches definida: base `feature/ui-restructuring`, PRs de tarefa mergeados na base, merge final da base em `main`.
 - [x] Donos/revisores definidos: Isaque (usuário) e ChatGPT.
 - [x] Notion adiado por decisão do usuário nesta sessão (não bloqueia esta fase do plano).
@@ -494,12 +494,11 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 
 ### Pendente de execução (não bloqueia PR 1)
 - Formalizar D2, D4 e D6 no OpenAPI/SPECs e implementar backend junto da respectiva PR funcional (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; regra de sobreposição na PR 4).
-- Branch base `feature/ui-restructuring` criada.
 - Iniciar PR 1.
 
 ## 14. Definições técnicas registradas (ChatGPT, sujeitas a revisão de Isaque)
 
-> Estas definições estabelecem baseline para execução. Podem ser ajustadas por Isaque/ChatGPT durante implementação, mas qualquer ajuste deve ser registrado neste documento e, se afetar API, refletido no OpenAPI/SPEC.
+ > Estas definições estabelecem a baseline aprovada para execução. Qualquer ajuste durante a implementação deve ser registrado neste documento e, se afetar API, refletido no OpenAPI/SPEC.
 
 ### 14.1 D2 — Modalidades próprias na seção Aulas
 
