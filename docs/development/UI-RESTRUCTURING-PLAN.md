@@ -35,11 +35,11 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | ID | Decisão | Definição confirmada | Impacto principal |
 |---|---|---|---|
 | **D1** | Tela inicial | **A** — seguir com Início como tela inicial. | Router, menu, pós-login/aceite, onboarding, testes. |
-| **D2** | Modalidades fora da publicação | **A** — criar estrutura própria, mesmo que exija mudança de contrato/backend. | OpenAPI, backend, frontend, F14/F15, N-02. |
+| **D2** | Modalidades como cadastro próprio dentro da seção Aulas | **A** — gestão independente da publicação, reutilizando a entidade/tabela MODALIDADE_AULA existente; adicionar estado interno ativo/inativo, distinto de publicada. | OpenAPI, migração incremental, backend, frontend, F14/F15. |
 | **D3** | Meus dados | **A** — criar área própria “Meus dados”. Split confirmado: **Meus dados** (`/app/meus-dados`) = dados cadastrais do professor (nome e razão social editáveis; CNPJ somente leitura; e-mail/telefone/Instagram públicos somente leitura com CTA para Página pública). **Configurações** (`/app/conta`) = aparência/tema, documentos legais, exportação da conta, encerramento. `/app/perfil` → redirect para `/app/meus-dados`. | Navegação, rotas, migração de Perfil, AccountPage/ProfilePage. |
-| **D4** | Prévia financeira no Início/Agenda | **A** — **incluir** prévia financeira no Início e na Agenda. Alterações de API são permitidas para viabilizar dados reais; sem dados mockados. Escopo mínimo: recebido no mês e cobranças em atraso, usando contrato existente/estendido. | Início, Agenda, API/OpenAPI, backend, cards/faixa. |
+| **D4** | Prévia financeira no Início/Agenda | **A** — incluir recebido no mês e quantidade de cobranças atualmente em atraso. Reutilizar o endpoint existente, sem extensão inicial: o total em atraso é global/atual, não limitado ao mês selecionado. | Início, Agenda, rótulos e estados de carregamento/erro. |
 | **D5** | Semana da Agenda | **A** — Seg–Dom. | Cálculo de período, grade semanal, testes. |
-| **D6** | Dados amigáveis em cobrança/aluno | **A** — estender contrato para dados amigáveis (`alunoNome` e campos resumidos necessários). | OpenAPI, backend, Financeiro, Alunos, ficha. |
+| **D6** | Dados amigáveis em cobrança/aluno | **A** — incluir nome do aluno nas cobranças e resumos de plano/pendências na lista de alunos. Cada fluxo implementa seu próprio contrato e backend na PR correspondente. | PR 5 Financeiro e PR 8 Alunos, incluindo OpenAPI, backend e testes em cada uma. |
 | **D7** | Indicadores | **A** — rota/item de Indicadores na reestruturação. Reaproveitar `GET /publico/indicadores` existente (`totalVisitas`, `totalCliques`, `taxaConversao`) como contrato base; sem filtro temporal no MVP. | Menu, rota `/app/indicadores`, card do Início, Agenda, frontend. |
 | **D8** | Rotas legadas | **Conforme sugestão** — manter compatibilidade com redirects canônicos (`replace`). | Router, testes, deep links, bookmarks. |
 
@@ -86,7 +86,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | `/app/pagina-publica` | `/app/pagina-publica` | Manter | Editor. |
 | — | `/app/pagina-publica/previa` | Nova | Q15. |
 | — | `/app/indicadores` | Nova | D7. |
-| — | `/app/modalidades` | Nova | D2, PR 9. |
+| — | `/app/aulas/modalidades` | Nova | Seção Aulas, D2, PR 9. |
 | `/app/aceite-legal` | `/app/aceite-legal` | Manter | Layout focado sem menu. |
 
 ## 6. Estratégia de branches e PRs
@@ -127,7 +127,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **Escopo:** um PR por tarefa/entrega coesa; evitar misturar PRs grandes sem necessidade.
 - **Preservação:** nenhum PR remove fluxo existente sem redirect/substituto equivalente.
 - **Validação mínima antes do merge na base:** `npm run typecheck`, `npm run lint`, `npm run test:run` (ou subconjunto justificado), `npm run build` antes de E2E; E2E quando o fluxo tocado exigir.
-- **Contrato/API:** PRs dependentes de D2/D6/D7 só avançam com contrato/OpenAPI/backend alinhados.
+- **Contrato/API:** cada PR que altera contrato implementa o fluxo vertical completo na própria entrega: OpenAPI/SPEC + backend + frontend + testes. D2 pertence à PR 9; cobrança D6 à PR 5; aluno D6 à PR 8; regra de sobreposição à PR 4. Não criar PR backend separada nem deixar contrato provisório.
 - **Descrição do PR:** incluir IDs do relatório/wireframe, decisão aplicada, impacto em rotas/contrato/testes e checklist de preservação.
 
 ## 7. Plano de execução por PR
@@ -159,7 +159,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 **Objetivo:** adaptar o layout administrativo aos wireframes, preservando acesso às telas atuais.
 
 ### Tarefas
-- **T2.1** Ajustar `AdminLayout`: menu tabulável por todos os itens (G01), header mobile compacto, rodapé Política, conta no menu.
+- **T2.1** Ajustar `AdminLayout`: menu tabulável por todos os itens (G01), seção Aulas agrupando Agenda e Modalidades, header mobile compacto, rodapé Política e conta no menu.
 - **T2.2** Ajustar `AppLayout`: remover `Sair` do topo, títulos amigáveis, suportar layout focado para aceite legal.
 - **T2.3** Preparar redirects canônicos (D8) sem remover rotas antigas.
 - **T2.4** Atualizar testes de layout/roteamento.
@@ -179,10 +179,11 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **T3.2** Tornar `/app/agenda` canônica; `/agenda` redireciona.
 - **T3.3** Criar rota `/app/indicadores` (D7).
 - **T3.4** Criar `/app/meus-dados` (D3) e manter `/app/conta` como Configurações; redirecionar `/app/perfil` conforme decisão de migração.
-- **T3.5** Implementar onboarding Q2/F14, respeitando D2/D6.
+- **T3.5** Preparar no Início a estrutura visual do onboarding Q2/F14 (título, progresso e estados vazios), sem simular conclusão nem criar fluxo parcial. O onboarding funcional completo será entregue junto da gestão de modalidades na PR 9, usando o cadastro de aluno já existente.
 
 ### Aceite
 - Login/aceite levam ao Início.
+- O Início pode exibir a estrutura visual do onboarding, mas não declara etapas concluídas sem consultar dados reais; o fluxo funcional completo é entregue na PR 9.
 - Menu reflete mapa canônico.
 - Indicadores tem rota real e item de menu.
 - “Meus dados” e “Configurações” são áreas distintas.
@@ -193,16 +194,18 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 **Objetivo:** reestruturar a Agenda conforme F4/F5/F6 e wireframes Q3/Q8/Q9/Q10/Q22.
 
 ### Tarefas
-- **T4.1** Corrigir carregamento do período (N-03): buscar todas as páginas necessárias.
+- **T4.1** Corrigir carregamento do período (N-03): buscar as páginas necessárias com limite explícito e tratamento de falha parcial; não fazer paginação ilimitada.
 - **T4.2** Aplicar D5: semana Seg–Dom.
 - **T4.3** Reestruturar layout: painel lateral desktop, modal mobile, formulário sem corte.
 - **T4.4** Esc com dados sujos pede confirmação (A-04).
 - **T4.5** Remover jargão técnico e revisar estados vazios/erros.
-- **T4.6** Implementar ações de aula: criar, repetir, remarcar, reposição, cancelar, dada/falta.
+- **T4.6** Implementar o fluxo completo de ações de aula: criar, repetir, remarcar, reposição, cancelar, dada/falta, incluindo ajustes de API/backend/OpenAPI/SPEC e testes necessários.
 - **T4.7** Quebrar `AgendaPage` em componentes/hooks menores.
+- **T4.8** Impedir sobreposição entre aulas do mesmo professor em criação, edição de horário, remarcação e todas as ocorrências de uma série. A validação deve existir no backend, ser segura sob concorrência e retornar conflito legível (409); a prévia antecipa conflitos, sem substituir a validação transacional final.
 
 ### Aceite
-- 25+ aulas no período aparecem.
+- 25+ aulas no período aparecem sem paginação ilimitada e com ordenação estável.
+- Aulas do mesmo professor não podem ocupar intervalos sobrepostos, independentemente do aluno; horários adjacentes são permitidos. Séries são validadas como conjunto e não deixam persistência parcial.
 - Criar repetição mostra resumo antes de salvar.
 - Esc com formulário sujo não descarta silenciosamente.
 - Remarcar move a mesma aula; reposição cria nova aula.
@@ -214,11 +217,12 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Tarefas
 - **T5.1** Abas Em aberto/Pagas/Canceladas (P29).
-- **T5.2** Busca/filtro por aluno usando nome; remover dependência de UUID na UX.
+- **T5.2** Implementar busca/filtro por nome do aluno de ponta a ponta: adicionar alunoNome e filtro textual ao contrato OpenAPI, DTO, query/repository e testes backend; manter alunoId para compatibilidade, sem expor UUID na UX.
 - **T5.3** Modal de baixa com aluno, período, valor, data e forma (P30/Q11).
 - **T5.4** Cancelamento com N1 e aviso de plano mensal ativo (P50).
 - **T5.5** Exportação CSV coerente com mês selecionado (PO-08).
-- **T5.6** Permitir baixa/cancelamento na ficha do aluno quando aplicável (P15).
+- **T5.6** Permitir baixa/cancelamento na ficha do aluno quando aplicável (P15), reutilizando os mesmos casos de uso e regras do Financeiro.
+- **T5.7** Entregar e validar o fluxo Financeiro completo na mesma PR: contrato, backend, UI, estados de erro/conflito e testes; não criar PR backend separada nem depender de contrato provisório.
 
 ### Aceite
 - Usuário não precisa digitar UUID.
@@ -232,8 +236,8 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Tarefas
 - **T6.1** Editor em 3 seções com ordem do wireframe Q7.
-- **T6.2** Prévia em rota própria `/app/pagina-publica/previa` (Q15).
-- **T6.3** Publicar/Descartar na prévia; prévia não publica.
+- **T6.2** Prévia em rota própria `/app/pagina-publica/previa` (Q15), compartilhando o rascunho em memória entre editor e prévia para preservar alterações ao navegar entre as rotas.
+- **T6.3** Publicar/Descartar na prévia; prévia não publica. Voltar a editar preserva o rascunho; descartar exige confirmação e limpa-o; acesso direto sem rascunho e atualização/fechamento da aba têm comportamento explícito, sem publicar automaticamente. Não criar persistência de rascunho no backend.
 - **T6.4** Página pública com rodapé V01g, aviso de medição anônima, Política/Termos e data de atualização de valores (Q16/N-04).
 - **T6.5** Ocultar campos vazios e garantir CTA WhatsApp acessível.
 
@@ -271,6 +275,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **T8.4** Confirmação pós-cadastro com “Agendar aula” e “Ir para a ficha”.
 - **T8.5** Ficha com abas/resumo, zona de risco e confirmações N2/N3.
 - **T8.6** Busca e estados vazio/sem resultado.
+- **T8.7** Implementar resumo de plano e pendências de ponta a ponta nesta PR: contrato OpenAPI, DTO de listagem, projeção/agregação no backend, índices necessários e testes; evitar N+1 e não depender de PR backend separada.
 
 ### Aceite
 - Menor de 18 sem responsável não salva.
@@ -283,15 +288,15 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 **Objetivo:** implementar D2/F14/F15.
 
 ### Tarefas
-- **T9.1** Criar área `/app/modalidades` (Q18).
-- **T9.2** Implementar CRUD/listagem conforme contrato novo.
-- **T9.3** Integrar onboarding do Início com modalidade real.
-- **T9.4** Garantir que criar modalidade não publica na página pública.
+- **T9.1** Criar área `/app/aulas/modalidades` (Q18), acessível permanentemente pelo submenu Modalidades da seção Aulas e pelo fluxo de criação de aula. Manter `/app/modalidades` como redirect legado.
+- **T9.2** Implementar o fluxo completo de modalidades na própria PR: formalizar OpenAPI e SPEC, endpoints administrativos, DTOs, validações, serviço/repositório, migração incremental, compatibilidade com publicação, UI, isolamento por professor e testes backend/frontend.
+- **T9.3** Implementar onboarding funcional do Início na mesma PR: modalidade, aluno (plano opcional, usando o cadastro existente) e primeira aula; progresso derivado do estado real, com links para continuar cada etapa e sem duplicar cadastros.
+- **T9.4** Garantir que criar/editar/desativar modalidade não publique nem altere silenciosamente a página pública; a publicação continua explícita no fluxo da Página pública.
 
 ### Aceite
-- Modalidade pode ser criada antes da publicação da página.
-- Criar modalidade não altera página pública.
-- Onboarding leva à primeira aula sem depender de publicação.
+- Modalidade pode ser criada antes da publicação da página e administrada pela seção Aulas.
+- Criar, editar ou desativar modalidade não altera a página pública até publicação explícita.
+- Onboarding completo leva à primeira aula sem depender de publicação nem de PR backend separada.
 
 ## 8. Efeitos no contrato de API e na API
 
@@ -300,7 +305,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 ### 8.1 D2 — Modalidades como recurso próprio
 
 **Necessidade**
-- Hoje, modalidades são gerenciadas no contexto do perfil público/publicação (`/professor/perfil-publico`, snapshot/publicação). O fluxo F15 e o onboarding F14 exigem cadastro de modalidade independente da publicação.
+- Hoje, a entidade/tabela MODALIDADE_AULA já existe e é gerenciada pelo fluxo de publicação pública. O que falta é expor gestão administrativa independente da publicação, reutilizando os registros e IDs existentes.
 
 **Mudanças esperadas no contrato**
 - Criar endpoints administrativos para modalidades, por exemplo:
@@ -315,15 +320,15 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Documentar estados: cadastrada, publicada na página, oculta, removida/desativada.
 
 **Mudanças esperadas na API/backend**
-- Novo modelo/repositório/serviço/controlador para modalidades do professor.
+- Evoluir a entidade/repositório/serviço/controlador existentes para a gestão administrativa; não duplicar modelo ou tabela.
 - Validações de propriedade (professor dono), formato, duração, valor opcional.
 - Regras de compatibilidade com página pública e aulas.
-- Migração de banco, se modalidade deixar de ser apenas parte do snapshot.
+- Migração incremental para adicionar ativa às modalidades existentes, preservando IDs, dados e referências.
 
 **Impacto no frontend**
 - Nova tela `/app/modalidades`.
 - Passo 1 do onboarding passa a criar dado real.
-- Editor da página pública pode selecionar modalidades cadastradas ou continuar com fluxo compatível, conforme contrato final.
+- Editor da página pública seleciona modalidades ativas; publicação permanece explícita e usa o fluxo transacional existente.
 
 **Risco**
 - É a mudança de maior impacto estrutural. Sem contrato fechado, PR 9 não deve iniciar implementação dependente.
@@ -459,6 +464,15 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | Agenda grande e sensível a fuso/estado | Refatorar em subcomponentes; manter testes timezone existentes. |
 | Remoção acidental de funcionalidade fora do wireframe | Critério de preservação em todos os PRs; revisão por checklist. |
 
+### Regra de negócio aprovada — sem sobreposição de aulas
+
+- O mesmo professor não pode manter duas aulas com intervalos sobrepostos, mesmo que sejam de alunos diferentes.
+- Intervalos são semiabertos: uma aula que termina exatamente quando outra começa não conflita.
+- Aulas canceladas não bloqueiam horário. A regra vale para criação, edição de horário, remarcação, reposição e todas as ocorrências de uma série.
+- A prévia informa conflitos antes da confirmação, mas a criação efetiva revalida no backend dentro de operação segura contra concorrência. Duas requisições simultâneas não podem gravar ambas as aulas.
+- Conflito retorna 409 com mensagem acionável e sem detalhes internos. Série com qualquer conflito é rejeitada integralmente, sem persistência parcial.
+- PR 4 atualiza SPEC da Agenda, OpenAPI, backend e testes de integração/concorrência junto da UI.
+
 ## 11. Checklist de pronto para iniciar implementação
 
 - [x] D1–D8 confirmados pelo usuário nesta sessão.
@@ -472,9 +486,9 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - [x] Donos/revisores definidos: Isaque (usuário) e ChatGPT.
 - [x] Notion adiado por decisão do usuário nesta sessão (não bloqueia esta fase do plano).
 - [x] Telas/elementos fora do wireframe serão mantidos como estão.
-- [x] Baseline técnica D2 definida no plano (seção 14.1) — formalizar em OpenAPI/SPEC na execução.
+- [x] Baseline D2 aprovada: reutilizar MODALIDADE_AULA e implementar contrato/backend/frontend integralmente na PR 9.
 - [x] Baseline técnica D6 definida no plano (seção 14.2) — formalizar em OpenAPI/SPEC na execução.
-- [x] D4 definido: usar `/cobrancas/resumo` sem extensão no MVP (seção 14.3).
+- [x] D4 definido: usar `/cobrancas/resumo` sem extensão no MVP, distinguindo recebido mensal de atrasos globais atuais (seção 14.3).
 - [x] Gate de merge da base para `main` definido (seção 14.4).
 - [x] Estratégia de tema definida: `ThemeProvider` na PR 7 (seção 14.5).
 - [x] Padrão de componentes compartilhados definido (seção 14.6).
@@ -500,10 +514,10 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Donos/revisores definidos: **Isaque (usuário) e ChatGPT**.
 - Notion adiado por decisão do usuário nesta sessão.
 - Telas/elementos fora do wireframe mantidos como estão.
-- Baselines técnicas definidas por ChatGPT (sujeitas a revisão de Isaque): D2, D6, D4, gate de merge, tema, componentes compartilhados e microcopy (seção 14).
+- Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA com novo estado ativa; GRUPO removido do MVP; D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha rascunho em memória; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
 
 ### Pendente de execução (não bloqueia PR 1)
-- Formalizar D2 e D6 no `docs/api/openapi.yaml` e SPECs/backend correspondentes antes das PRs dependentes.
+- Formalizar D2, D4 e D6 no OpenAPI/SPECs e implementar backend junto da respectiva PR funcional (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; regra de sobreposição na PR 4).
 - Criar branch base `feature/ui-restructuring`.
 - Iniciar PR 1.
 
@@ -511,38 +525,37 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 > Estas definições estabelecem baseline para execução. Podem ser ajustadas por Isaque/ChatGPT durante implementação, mas qualquer ajuste deve ser registrado neste documento e, se afetar API, refletido no OpenAPI/SPEC.
 
-### 14.1 D2 — Contrato baseline para modalidades próprias
+### 14.1 D2 — Modalidades próprias na seção Aulas
 
-**Decisão**
-- Criar modalidade como recurso próprio do professor. A publicação da página pública continua gerando snapshot das modalidades publicadas no momento da publicação.
+**Decisão aprovada**
+- Modalidades são cadastro próprio do professor, acessível em `/app/aulas/modalidades`, dentro da seção de navegação **Aulas** (Agenda + Modalidades).
+- Reutilizar a entidade e tabela `MODALIDADE_AULA` existentes. Não criar segunda entidade/tabela nem recriar modalidades já existentes.
+- A tabela atual já contém `publicada`, `valor_atualizado_em`, formato, duração e dados editoriais. A evolução adicionará, por migração, o estado interno `ativa` (default `true`), distinto de `publicada`.
+- Formatos operacionais do MVP: `INDIVIDUAL` e `PERSONALIZADO`. `GRUPO` não faz parte do MVP e não deve ser aceito em UI, backend ou OpenAPI.
 
-**Endpoints propostos**
-| Método | Rota | Uso |
+**Contrato a formalizar e implementar integralmente na PR 9**
+| Método | Rota proposta | Responsabilidade |
 |---|---|---|
-| `GET` | `/professor/modalidades` | Listar modalidades do professor autenticado. |
-| `POST` | `/professor/modalidades` | Criar modalidade. |
-| `PATCH` | `/professor/modalidades/{id}` | Editar modalidade. |
-| `DELETE` | `/professor/modalidades/{id}` | Desativar/arquivar modalidade (soft delete lógico). |
+| `GET` | `/professor/modalidades` | Listar modalidades do professor autenticado, incluindo ativa/inativa e publicada/não publicada. |
+| `POST` | `/professor/modalidades` | Criar modalidade sem publicar. |
+| `PATCH` | `/professor/modalidades/{id}` | Editar modalidade sem publicar. |
+| `DELETE` | `/professor/modalidades/{id}` | Desativar logicamente; não excluir fisicamente. |
 
-**Schema baseline (`ModalidadeCadastro`)**
-| Campo | Tipo | Regras |
-|---|---|---|
-| `id` | uuid | Identificador. |
-| `nome` | string | Obrigatório, trim, max 100. |
-| `formato` | enum | `INDIVIDUAL`, `GRUPO`, `PERSONALIZADO`. |
-| `descricao` | string/null | Opcional, max 500. |
-| `valor` | number/null | Opcional, `>= 0`, duas casas. |
-| `duracaoMinutos` | int/null | Opcional, `1..32767`. |
-| `ativa` | boolean | Cadastro interno ativo/inativo. Default `true`. |
-| `publicadaNaPagina` | boolean | Derivado/informativo: aparece na publicação vigente. |
-| `criadaEm`/`atualizadaEm` | datetime | Auditoria. |
+**Modelo e compatibilidade**
+- Preservar IDs existentes e vínculos de `AULA.modalidade_id`; não fazer backfill de entidade inexistente. A migração adiciona `ativa=true` às linhas atuais.
+- `ativa` significa disponível para uso interno em novas aulas. `publicada` continua significando que aparece na página pública vigente. São estados independentes.
+- Desativar impede novas associações e remove a modalidade da próxima publicação; não apaga aulas nem histórico. Reativar não republica automaticamente.
+- A publicação continua explícita e transacional. O editor seleciona modalidades ativas; a publicação atualiza `publicada` conforme o snapshot aprovado. Criar/editar/desativar no cadastro não publica automaticamente.
+- A remoção é sempre desativação lógica; não haverá exclusão física nesta entrega.
+- Validar propriedade pelo professor da sessão; nome obrigatório, trim, máximo 100; descrição opcional, máximo 500; valor opcional e não negativo; duração opcional entre 1 e 32767 minutos.
+- A PR 9 é dona de todo o fluxo: OpenAPI, SPEC, migração, backend, frontend, compatibilidade com publicação e testes. Não abrir PR backend independente nem deixar endpoint provisório.
 
-**Regras**
-- **Publicação:** editor de página pública seleciona modalidades cadastradas ativas; ao publicar, gera snapshot público. Criar/editar modalidade não publica automaticamente.
-- **Migração:** backfill idempotente a partir das modalidades existentes no perfil público/snapshot atual. Preservar IDs quando possível; modalidade publicada vira `ativa=true` e vinculada/selecionada na publicação vigente.
-- **Remoção:** `DELETE` faz desativação lógica se houver vínculo com aula, cobrança, plano ou publicação histórica; exclusão física apenas sem vínculos. Resposta deve indicar efeito (`desativada` ou `removida`).
-- **Validação:** professor só acessa suas modalidades. Não impor unicidade dura de nome no MVP; normalizar trim/case para comparação opcional futura.
-- **Compatibilidade:** PR 6 mantém fluxo de publicação atual; PR 9 migra para cadastro próprio. Contrato de publicação pode continuar aceitando snapshot, mas origem preferencial passa a ser modalidades cadastradas.
+**Aceite**
+- Modalidades existentes continuam disponíveis com os mesmos IDs, valores, descrições, duração e estado de publicação.
+- Criar/editar/desativar não altera a página pública publicada.
+- Apenas modalidades ativas podem ser vinculadas a novas aulas ou selecionadas para publicação.
+- Modalidades inativas e modalidades referenciadas por aulas continuam consultáveis no contexto administrativo/histórico.
+- `GRUPO` é rejeitado no backend e não aparece no contrato do MVP.
 
 ### 14.2 D6 — Contrato baseline para dados amigáveis
 
@@ -565,30 +578,34 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### 14.3 D4 — Uso de `/cobrancas/resumo`
 
-**Decisão**
-- Reaproveitar `GET /cobrancas/resumo?mes=YYYY-MM` existente no MVP, sem extensão de contrato inicial.
+**Decisão aprovada**
+- Reutilizar `GET /cobrancas/resumo?mes=YYYY-MM` no MVP, sem extensão inicial do contrato.
 
 **Mapeamento UI**
 | Local | Campo UI | Fonte |
 |---|---|---|
 | Início / card Financeiro | Recebido no mês | `totalRecebido` |
-| Início / card Financeiro | Cobranças em atraso | `quantidadeCobrancasEmAtraso` |
+| Início / card Financeiro | Cobranças atualmente em atraso | `quantidadeCobrancasEmAtraso` |
 | Agenda / faixa | Recebido no mês | `totalRecebido` |
-| Agenda / faixa | Em atraso | `quantidadeCobrancasEmAtraso` |
+| Agenda / faixa | Cobranças atualmente em atraso | `quantidadeCobrancasEmAtraso` |
 
-**Regras**
-- Mês de referência = mês atual em `America/Sao_Paulo` para Início/Agenda, salvo tela já tiver seletor próprio.
+**Semântica obrigatória**
+- `totalRecebido` é o total recebido no mês de referência.
+- `quantidadeCobrancasEmAtraso` é a quantidade global de cobranças atualmente em atraso; não é limitada ao mês consultado.
+- `distribuicaoVencimento.emAtraso` tem recorte de vencimento do mês selecionado e não substitui o total global.
+- A UI deve usar rótulo que explicite o caráter atual/global (“Cobranças atualmente em atraso”), sem chamar esse número de “atrasos do mês” ou sugerir que ambos os cards usam o mesmo recorte temporal.
+- Mês de referência = mês atual em `America/Sao_Paulo` para Início/Agenda.
 - Erro no resumo não bloqueia o restante da tela; exibir estado local de erro/retry.
-- Se no futuro a UI precisar valor monetário em atraso, estender DTO de forma compatível usando `distribuicaoVencimento.emAtraso`.
+- Não exibir valor monetário total em atraso sem contrato/agregado próprio aprovado.
 
 ### 14.4 Gate de merge da base para `main`
 
 A branch `feature/ui-restructuring` só poderá ter PR final para `main` quando:
 
-- **Escopo:** PRs 1–8 concluídos; PR 9 concluída ou explicitamente cortada/adiada com registro no plano.
+- **Escopo:** PRs 1–9 concluídas; qualquer corte/adiamento deve ser explícito, justificado e registrado no plano.
 - **Qualidade automatizada:** `npm run typecheck`, `npm run lint`, `npm run test:run` e `npm run build` passando na base.
 - **E2E:** fluxos críticos tocados passando (login/aceite, navegação principal, agenda, financeiro, página pública, encerramento/conta conforme impacto).
-- **Acessibilidade/responsividade:** smoke manual em 320px, desktop, claro/escuro; Tab/foco visível; sem trap de foco em modal; sem overflow crítico.
+- **Acessibilidade/responsividade:** smoke manual em 320px, desktop, claro/escuro, zoom 200% e 400%; reflow sem rolagem horizontal desnecessária; teclado/foco visível; labels e erros anunciados; foco gerenciado em modais; reduced motion; alvos de toque adequados; axe-core sem violações críticas. Automação não substitui avaliação manual.
 - **Regressão:** telas/fluxos preservados fora do wireframe validados por smoke.
 - **Revisão:** aprovação de Isaque e ChatGPT.
 - **Risco:** sem bug crítico ou perda de dado/ação conhecida.
