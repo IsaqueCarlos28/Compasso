@@ -144,3 +144,16 @@ Os itens abaixo separam o que está implementado das limitações reais do MVP. 
 - Reemissão manual e auditável de cobrança mensal cancelada não está implementada; não confundir com geração automática.
 - A execução real do cron às 06:00 no runtime ativo não foi observada nesta revisão. Os testes da lógica e da recuperação não substituem evidência de execução no ambiente hospedado.
 - A divergência arquitetural sobre colocar a orquestração da geração mensal em `application` permanece: o código atual mantém `GeracaoCobrancaAgendador` → `GeracaoCobrancaService` diretamente. Esta SPEC documenta o comportamento implementado sem declarar que a decisão arquitetural foi alterada; SDA-002/SDA-004 e a arquitetura devem ser avaliadas pelo responsável se a intenção for mudar essa direção.
+
+
+## 15. Evolução aprovada — contratos por modalidade (01/12/2026)
+
+**Status:** decisão de domínio aprovada; alteração de banco, backend, OpenAPI e frontend ainda pendente. As regras descritas nas seções anteriores representam o comportamento implementado atual até a entrega desta evolução.
+
+- Um aluno poderá manter mais de uma contratação ativa simultaneamente, desde que cada uma corresponda a uma modalidade diferente. A regra-alvo será um plano ativo por combinação aluno–modalidade, substituindo a unicidade atual de um plano ativo por aluno.
+- O plano passa a representar a contratação aluno–modalidade e deve identificar a modalidade contratada. O valor do plano é o valor acordado com aquele aluno; sua frequência de cobrança é a frequência acordada. Esses valores podem partir dos defaults da modalidade, mas ficam registrados no plano.
+- Alterar valor de referência ou frequência padrão da modalidade não altera planos/contratações existentes nem cobranças já geradas. Para alterar condições protegidas, permanecem as regras atuais: encerrar o plano anterior e criar outro, preservando o histórico.
+- A Agenda deve identificar o plano/contratação específico associado à aula. A modalidade informada na aula deve corresponder à modalidade desse plano. O Financeiro gera cobranças por aula usando o plano explicitamente associado, sem procurar um único plano ativo genérico do aluno.
+- Permanecem válidas as frequências atualmente suportadas: MENSAL e POR_AULA. Frequência SEMANAL ainda não integra o contrato: definir duração do ciclo, âncora, vencimento, geração, idempotência e comportamento de meses/calendário antes de incluí-la.
+- A migração deverá revisar a constraint/índice de unicidade de plano ativo para aluno–modalidade e adicionar os vínculos necessários entre PLANO, MODALIDADE_AULA e AULA. Não preencher modalidade de planos antigos ou plano de aulas históricas por inferência não determinística. Backfill, compatibilidade temporária e eventual nulabilidade devem ser definidos após preflight dos dados reais.
+- As cobranças existentes continuam vinculadas ao plano e preservam valor, período, vencimento, status e histórico. Nenhum reajuste de modalidade recalcula cobranças existentes.
