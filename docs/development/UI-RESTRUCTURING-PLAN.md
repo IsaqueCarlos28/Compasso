@@ -50,7 +50,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | **CSS/base** | `a`, `p`, `h1-h4` fora de `@layer`; classes/tokens fantasmas usados (`bg-soft`, `skip-link`, `link-inline`, `field-input`). | Causa N-01/A-01/A-02; afeta toda a UI. |
 | **Layout** | `AdminLayout` com roving tabindex; `Sair` no header; sem rodapé Política; títulos técnicos. | Conflita com G01, PO-02, A-13, A-18. |
 | **Rotas** | `/app` é visão geral; `/agenda` fora de `/app`; `/app/agenda` redireciona; falta indicadores/modalidades/meus-dados/prévia. | Conflita com D1, D7, D8, mapa proposto. |
-| **Agenda** | `AgendaPage.tsx` grande; paginação 20; painel/filtros/jargão/células vazias com problemas. | N-03, PO-01, A-04, A-05, V-xx, A-09. |
+| **Agenda** | `AgendaPage.tsx` grande; experiência deve combinar calendário por período e lista paginada (20 aulas por página); painel/filtros/jargão/células vazias com problemas. | N-03, PO-01, A-04, A-05, V-xx, A-09. |
 | **Financeiro** | Filtro por UUID; sem abas do wireframe; baixa/cancelamento sem modal contextual completo. | A-11, P29, P30, P50, D6. |
 | **Página pública** | Editor sem prévia própria de publicação; página pública sem rodapé V01g/data de atualização visível. | F9, F10, N-04, PO-09, PO-10. |
 | **Conta/aceite** | Aceite legal dentro do layout com menu; encerramento navega para `/` antes de confirmação visível. | E-05, P46, D3. |
@@ -194,7 +194,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 **Objetivo:** reestruturar a Agenda conforme F4/F5/F6 e wireframes Q3/Q8/Q9/Q10/Q22.
 
 ### Tarefas
-- **T4.1** Corrigir carregamento do período (N-03): buscar as páginas necessárias com limite explícito e tratamento de falha parcial; não fazer paginação ilimitada.
+- **T4.1** Implementar a experiência combinada de calendário + lista paginada: o calendário apresenta as aulas do intervalo visível (dia/semana/mês conforme a visualização disponível), enquanto a lista possui paginação independente, com tamanho padrão de 20 aulas por página. Reutilizar `GET /aulas` com intervalo e parâmetros `page`, `size` e `sort` já existentes no OpenAPI; manter limite máximo de 100 por requisição, ordenação estável e tratamento de falha parcial. O carregamento de páginas necessárias ao calendário deve ter limite explícito, nunca paginação ilimitada.
 - **T4.2** Aplicar D5: semana Seg–Dom.
 - **T4.3** Reestruturar layout: painel lateral desktop, modal mobile, formulário sem corte.
 - **T4.4** Esc com dados sujos pede confirmação (A-04).
@@ -204,7 +204,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **T4.8** Impedir sobreposição entre aulas do mesmo professor em criação, edição de horário, remarcação e todas as ocorrências de uma série. A validação deve existir no backend, ser segura sob concorrência e retornar conflito legível (409); a prévia antecipa conflitos, sem substituir a validação transacional final.
 
 ### Aceite
-- 25+ aulas no período aparecem sem paginação ilimitada e com ordenação estável.
+- Calendário e lista representam o mesmo conjunto de aulas do intervalo/filtros ativos; calendário acompanha o período visível e a lista permite navegar por páginas independentes de 20 aulas (padrão), com ordenação cronológica estável. O calendário carrega páginas adicionais somente dentro de limite explícito e informa quando o limite impedir a apresentação de todo o período; nunca realiza paginação ilimitada.
 - Aulas do mesmo professor não podem ocupar intervalos sobrepostos, independentemente do aluno; horários adjacentes são permitidos. Séries são validadas como conjunto e não deixam persistência parcial.
 - Criar repetição mostra resumo antes de salvar.
 - Esc com formulário sujo não descarta silenciosamente.
