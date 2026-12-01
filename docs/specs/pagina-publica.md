@@ -20,7 +20,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 ## 3. Regras de negócio
 
 - Modalidade representa o serviço (ex.: Violão), sem formato operacional. Na configuração da Página pública, o professor pode marcar cada modalidade como Particular, Grupo ou ambos. GRUPO é um rótulo de divulgação e não representa suporte a aulas em grupo: no MVP, Agenda continua criando aulas vinculadas a um único aluno. Os enums legados INDIVIDUAL/PERSONALIZADO não devem continuar definindo o domínio da modalidade.
-- Valores são opcionais; a chave `mostrarValores` é desligada por padrão. Ela controla exclusivamente a exposição de preços na página pública (RN32, D-015): quando desligada, a consulta pública retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades; os campos permanecem presentes na resposta. Quando ligada, a consulta pública disponibiliza valores e data de atualização conforme as demais regras. A D-012 permanece válida, mas sua regra de ocultação aplica-se à exposição pública, não à consulta administrativa autenticada.
+- O valor de referência da modalidade é opcional; `mostrarValores` é desligada por padrão e controla exclusivamente sua exposição pública (RN32, D-015): quando desligada, a consulta pública retorna `valorReferencia=null`; quando ligada, retorna o valor de referência publicado. A consulta administrativa continua retornando o valor configurado. Esse valor nunca substitui o preço acordado em uma contratação de aluno. A D-012 permanece válida, mas sua regra de ocultação aplica-se à exposição pública, não à consulta administrativa autenticada.
 - A consulta administrativa autenticada (`GET /publico/perfil` e resposta de `POST /publico/perfil/publicacao`) retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`. Desativar a exibição pública não apaga, não altera e não causa perda dos preços armazenados; o editor deve conseguir recuperá-los após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo.
 - Modalidades não publicadas continuam disponíveis na representação administrativa, mas não devem aparecer na página pública. A consulta pública disponibiliza somente modalidades publicadas.
 - Exibir nome ou razão social, CNPJ e canais de contato conforme RN33/RF32. `email_contato`, `telefone_contato` e `instagram_url` pertencem a `PROFESSOR` e são editados no módulo `professor`.
@@ -47,7 +47,7 @@ Contrato oficial em `docs/api/openapi.yaml`:
 - `GET /publico/perfil`: consulta autenticada da representação administrativa da configuração editorial, modalidades e canais públicos de contato lidos de `PROFESSOR`. Retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`; preços inexistentes continuam sendo representados por `null`. Inclui modalidades publicadas e não publicadas, para que o editor consiga recuperar os preços após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo. O frontend também consulta `GET /professor` para obter nome, razão social e CNPJ que compõem a prévia.
 - `POST /publico/perfil/publicacao`: recebe o snapshot completo aprovado (perfil, modalidades e canais públicos de contato) e persiste/publica tudo em uma única operação transacional coordenada por `application`. A resposta retorna a representação administrativa atualizada, com os mesmos critérios de `GET /publico/perfil`, incluindo preços persistidos independentemente de `mostrarValores`.
 - `PATCH /professor` não altera os canais públicos de contato; evita contornar a aprovação da página. `GET /professor` pode retorná-los para consulta, mas a escrita é feita pelo caso de uso de publicação.
-- `GET /publico/{slug}`: consulta pública composta por allowlist: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades publicadas vêm de `MODALIDADE_AULA`. Quando `mostrarValores=true`, os valores e datas de atualização podem ser disponibilizados conforme as demais regras da SPEC. Quando `mostrarValores=false`, a resposta pública retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades; os campos permanecem presentes. Nenhum dado exclusivamente administrativo deve ser exposto.
+- `GET /publico/{slug}`: consulta pública composta por allowlist: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades publicadas e seus formatos de divulgação vêm da configuração pública associada. Quando `mostrarValores=true`, retorna `valorReferencia`; quando `mostrarValores=false`, retorna `valorReferencia=null`. Nunca expõe valor acordado de aluno, frequência contratual, dados de cobrança ou qualquer informação administrativa.
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo. Aceita apenas os tipos `VISITA` e `CLIQUE_WHATSAPP`, mapeados na persistência para `visualizacao` e `clique_whatsapp`. Endpoint público sem autenticação de usuário, mas sujeito à proteção CSRF global (cookie `XSRF-TOKEN` e cabeçalho `X-XSRF-TOKEN`).
 - `GET /publico/indicadores`: totais autenticados do professor da sessão, sem parâmetro de professor e sem filtros temporais. Retorna `totalVisitas`, `totalCliques` e `taxaConversao`.
 
@@ -59,7 +59,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - Validar formato e tamanho de URLs, e-mail, telefone, mensagem e texto.
 - Limites técnicos confirmados no modelo/OpenAPI: `emailContato` até 254 caracteres; `telefoneContato` até 30; `instagramUrl` até 500 (URI HTTP/HTTPS válida); `duracaoMinutos` inteiro entre 1 e 32767 quando informado.
 - No snapshot de publicação, propriedades obrigatórias do contrato devem estar presentes mesmo quando seus valores podem ser `null`, conforme `required` do OpenAPI.
-- Valores não negativos. A desativação da exibição pública (`mostrarValores=false`) não apaga nem modifica os preços persistidos; a consulta administrativa continua retornando os valores persistidos e a consulta pública retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades.
+- Valores de referência não negativos. A desativação da exibição pública (`mostrarValores=false`) não apaga nem modifica o valor de referência persistido; a consulta administrativa continua retornando esse valor e a consulta pública retorna `valorReferencia=null`. O valor acordado em contratação pertence ao vínculo aluno–modalidade e não é afetado por essa configuração.
 - Rejeitar propriedades desconhecidas.
 - Página não publicada/inexistente retorna 404.
 - Analytics aceita somente tipos de evento previstos.
@@ -90,7 +90,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 
 - Página pública acessível sem sessão; administração exige sessão.
 - Página contém apenas dados permitidos.
-- `mostrarValores` controla apenas a exposição pública: quando desligado, a consulta pública retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades (campos presentes); quando ligado, a consulta pública disponibiliza os valores e datas conforme as regras da SPEC.
+- `mostrarValores` controla apenas a exposição pública do valor de referência: quando desligado, a consulta pública retorna `valorReferencia=null`; quando ligado, disponibiliza o valor de referência publicado. Não altera o valor acordado em contratações existentes.
 - Prévia usa somente estado local do frontend: não chama endpoint de escrita, não altera o banco e não gera evento.
 - Rejeitar/cancelar a prévia mantém intacta a configuração persistida e a página pública.
 - A publicação envia o snapshot completo; sucesso persiste perfil e modalidades atomicamente e substitui o conteúdo visível publicamente.
@@ -103,7 +103,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - D-015: professor desativa a exibição de preços (`mostrarValores=false`) e publica novamente; os preços continuam persistidos no banco.
 - D-015: com `mostrarValores=false`, `GET /publico/perfil` e a resposta de `POST /publico/perfil/publicacao` continuam retornando os preços persistidos e suas datas de atualização.
 - D-015: após recarregar o editor, sair da sessão ou acessar em outro dispositivo, os preços persistidos continuam disponíveis na consulta administrativa.
-- D-015: com `mostrarValores=false`, `GET /publico/{slug}` retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades (campos presentes) enquanto a opção estiver desligada.
+- D-015: com `mostrarValores=false`, `GET /publico/{slug}` retorna `valorReferencia=null` nas modalidades (campo presente) enquanto a opção estiver desligada.
 - D-015: professor reativa a exibição (`mostrarValores=true`) sem precisar cadastrar novamente os preços; `GET /publico/{slug}` passa a disponibilizar os preços conforme a configuração.
 - D-015: modalidades não publicadas continuam disponíveis na representação administrativa e ausentes da consulta pública.
 
