@@ -498,7 +498,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 
 ## 14. Definições técnicas registradas (ChatGPT, sujeitas a revisão de Isaque)
 
- > Estas definições estabelecem a baseline aprovada para execução. Qualquer ajuste durante a implementação deve ser registrado neste documento e, se afetar API, refletido no OpenAPI/SPEC.
+> Estas definições estabelecem a baseline aprovada para execução. Qualquer ajuste durante a implementação deve ser registrado neste documento e, se afetar API, refletido no OpenAPI/SPEC.
 
 ### 14.1 D2 — Modalidades próprias na seção Aulas
 
