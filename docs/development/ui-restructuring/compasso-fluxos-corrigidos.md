@@ -1,7 +1,7 @@
 # Compasso — Fluxos corrigidos, análise unificada e revisão dos wireframes
 
-01/12/2026 · base: `main` em `331d502` · reúne a 1ª análise, a revisão 2 e os 8 wireframes do esqueleto.
-Nenhum código foi alterado. Quadros 9 a 22 estão em `compasso-wireframes-complemento.html`.
+01/12/2026 · base de análise: `main` em `331d502` · reúne a 1ª análise, a revisão 2 e os 8 wireframes do esqueleto.
+Este relatório preserva o diagnóstico e as propostas originais. As decisões aprovadas posteriormente por Isaque estão consolidadas em `../UI-RESTRUCTURING-PLAN.md` e prevalecem em caso de divergência. Quadros 9 a 22 estão em `compasso-wireframes-complemento.html`.
 
 Como ler: cada fluxo traz o **caminho correto**, as **telas** (quadro do wireframe), os **estados obrigatórios**, o **que muda no código** e **critérios de aceite** que podem virar teste.
 
@@ -9,17 +9,20 @@ Como ler: cada fluxo traz o **caminho correto**, as **telas** (quadro do wirefra
 
 ## 0. Decisões que destravam o resto
 
-| # | Decisão | Recomendação | Quem decide |
+| # | Decisão aprovada | Definição vigente | Entrega |
 |---|---|---|---|
-| D1 | Tela inicial: **Início** (wireframes 1–2) ou **Agenda** (UX01 P21/G01, UX02 Fluxo 1 passo 8) | Seguir o wireframe: Início com prévia das áreas. **Atualizar o Notion** (P21, G01, sitemap, Fluxo 1, RN37) para não haver duas verdades | Equipe |
-| D2 | Modalidade fora da publicação (hoje só nasce em `POST /publico/perfil/publicacao`) | Endpoint próprio. Sem ele, o passo 1 do quadro 2 e o quadro 18 não funcionam. Plano B: aviso + link no painel de aula (N-02) | Backend + produto |
-| D3 | "Meus dados" (hoje "Perfil") não existe no UX01 | Incluir no inventário, dentro do menu da conta | Equipe |
-| D4 | Prévia financeira (recebido, em atraso) no Início e na Agenda | Fica **fora da C5**; tratar na frente do Financeiro (já registrado no Notion) | Equipe |
-| D5 | Semana com ou sem domingo (quadro 8 tem Seg–Sáb) | Perguntar ao professor; padrão Seg–Dom | Produto |
-| D6 | Colunas "Plano" e "Pendências" (quadro 4) e nome do aluno na cobrança (quadro 6) | Exigem dados que a API atual não devolve (`alunoId` só). Incluir `alunoNome` nas cobranças; plano/pendências na lista de alunos | Backend |
-
-Mudança de contrato (D2, D6) deve ir para o OpenAPI antes do frontend.
-
+| D1 | Tela inicial | Início é a tela inicial, com prévias das áreas. | PR 3 |
+| D2 | Modalidades independentes | Reutilizar MODALIDADE_AULA existente, adicionar estado interno ativa e gestão na seção Aulas; não criar entidade duplicada. GRUPO fora do MVP. | PR 9 (OpenAPI, SPEC, migração, backend, frontend e testes) |
+| D3 | Meus dados | Área própria separada de Configurações, conforme plano principal. | PRs 3 e 7 |
+| D4 | Prévia financeira | Início e Agenda mostram recebido no mês e quantidade global de cobranças atualmente em atraso; não chamar o segundo indicador de mensal. | PRs 3 e 4 |
+| D5 | Semana | Semana fixa de segunda a domingo. | PR 4 |
+| D6 | Dados amigáveis | Nome do aluno nas cobranças; resumo de plano/pendências na lista de alunos. Cada fluxo inclui contrato e backend na própria PR. | PR 5 Financeiro e PR 8 Alunos |
+| D7 | Indicadores | Reutilizar GET /publico/indicadores, sem filtro temporal no MVP. | PR 3/4 |
+| D8 | Rotas legadas | Redirects canônicos com replace, preservando deep links. | PRs 2 e 3 |
+| Agenda | Sobreposição | Bloquear sobreposição de aulas do mesmo professor, inclusive entre alunos diferentes; intervalos adjacentes são permitidos. | PR 4 |
+| Prévia pública | Rascunho | Compartilhar rascunho em memória entre editor e prévia; sem persistência no backend. | PR 6 |
+| Navegação | Modalidades | Modalidades fica no submenu da seção Aulas, junto da Agenda. | PR 2/9 |
+| Acessibilidade | Critérios ampliados | Teclado, leitor de tela, zoom 200%/400%, reflow, reduced motion, alvos de toque, axe-core e revisão manual. | PRs tocadas e gate final |
 ---
 
 ## 1. Problemas unificados
@@ -102,7 +105,7 @@ Ainda sem quadro: cadastro e redefinição de senha do professor, editar aluno, 
 /agenda → /app/agenda (redirect)
 *  → 404 (G02)
 ```
-Menu: Início · Agenda · Alunos · Financeiro · Página pública · Indicadores. Conta: Meus dados · Configurações · Sair. Rodapé: Política.
+Menu: Início · Aulas (Agenda, Modalidades) · Alunos · Financeiro · Página pública · Indicadores. Conta: Meus dados · Configurações · Sair. Rodapé: Política.
 
 ---
 
@@ -130,7 +133,7 @@ Fluxos 1–13 seguem a numeração do UX02. F14 e F15 são novos.
 
 ### F4 — Criar e repetir aulas
 **Caminho:** Agenda ou Início → Nova aula (painel, quadro 9) → aluno (campo único) → modalidade → data → início/término (60 min sugerido) → repetir semanalmente até data → resumo "N aulas" e, no plano por aula, valor e vencimento → confirmar → volta à Agenda com a aula visível.
-**Estados:** sem modalidade (aviso e link para `/app/modalidades`, D2); aluno inativo não aparece; conflito de horário permitido (aulas simultâneas); Esc/Fechar com dados pede confirmação.
+**Estados:** sem modalidade (aviso e link para `/app/aulas/modalidades`, D2); aluno inativo não aparece; qualquer sobreposição com outra aula do mesmo professor bloqueia a operação, independentemente do aluno; horários adjacentes são permitidos; Esc/Fechar com dados pede confirmação.
 **Código:** N-02, A-04, PO-01, PO-16; Agenda busca todas as páginas do período (N-03).
 **Aceite:** com 25 aulas na semana as 25 aparecem; criar 8 repetições mostra "8 aulas" antes de salvar; Esc com campo preenchido não fecha sem confirmar.
 
@@ -185,18 +188,19 @@ Fluxos 1–13 seguem a numeração do UX02. F14 e F15 são novos.
 **Aceite:** sair no celular está a dois toques do cabeçalho.
 
 ### F14 — Primeiro uso (novo)
-**Caminho:** conta nova → Início com "Três passos até a primeira aula" (quadro 2): 1 modalidade, 2 aluno (plano opcional), 3 primeira aula. Cada passo some quando concluído; passo 3 só habilita com 1 e 2.
-**Dependência:** D2.
+**Caminho:** conta nova → Início com "Três passos até a primeira aula" (quadro 2): 1 modalidade, 2 aluno (plano opcional), 3 primeira aula. O progresso é derivado dos dados reais; cada etapa oferece ação para continuar e some quando concluída.
+**Entrega:** onboarding completo na PR 9, junto da gestão de modalidades; o passo de aluno reutiliza o cadastro existente e o passo de aula abre a Agenda. Não duplicar cadastro nem depender da publicação pública.
 **Aceite:** professor sem dados chega à primeira aula sem passar pela Página pública.
 
 ### F15 — Modalidades (novo)
-**Caminho:** Modalidades → Nova modalidade (nome, formato, duração, valor opcional) → lista. "Publicada/Oculta" só reflete a página; publicar continua em F9.
-**Dependência:** D2.
-**Aceite:** criar modalidade não altera a página pública.
+**Caminho:** seção Aulas → Modalidades → Nova modalidade (nome, formato individual ou personalizado, duração e valor opcional) → lista. A gestão interna distingue ativa/inativa de publicada/não publicada; publicar continua em F9.
+**Entrega:** PR 9 implementa o fluxo completo, incluindo OpenAPI, migração de MODALIDADE_AULA existente, backend, frontend e testes. GRUPO não é permitido no MVP.
+**Aceite:** criar, editar ou desativar modalidade não altera a página pública até publicação explícita.
 
 ### Transversais (todo fluxo)
 - Teclado: foco visível, todo item de menu tabulável (G01), "Pular para o conteúdo" único.
-- Contraste ≥ 4,5:1 nos dois temas; layout a partir de 320 px.
+- Contraste ≥ 4,5:1 nos dois temas; layout a partir de 320 px; zoom 200%/400%, reflow, reduced motion e alvos de toque adequados.
+- Testar labels, mensagens anunciadas por leitor de tela e gerenciamento/restauração de foco em diálogos; axe-core automatizado complementa, mas não substitui, revisão manual.
 - Mensagens sem termos técnicos (G03); erro = o que houve + o que fazer.
 - Confirmações N1 (simples), N2 (com resumo), N3 (com senha) em componentes únicos (G07).
 - Sessão expirada (G04) leva ao login sem perder o aviso.
@@ -211,11 +215,11 @@ Fluxos 1–13 seguem a numeração do UX02. F14 e F15 são novos.
 | 2 | Layout: menu, rodapé, cabeçalho celular, títulos | G01, PO-02, A-13, A-18 | médio |
 | 3 | Rotas sob `/app`, Início, aceite sem menu | A-07, A-08, E-05, D1 | médio |
 | 4 | Agenda: todas as páginas, painel lateral, Esc, ordem dos blocos, células vazias | N-03, A-04, A-05, PO-01, PO-04–06, V-01–04 | grande |
-| 5 | Financeiro e ficha: modal, abas, nome do aluno, baixa na ficha | P15, P29, P30, P50, PO-07, PO-08, A-11 | grande (depende D6) |
+| 5 | Financeiro e ficha: modal, abas, nome do aluno, baixa na ficha e contrato/backend no mesmo PR | P15, P29, P30, P50, PO-07, PO-08, A-11 | grande (fluxo vertical D6) |
 | 6 | Página pública: prévia, rodapé V01g, ordem, textos | F9, F10, N-04, PO-09, PO-10 | médio |
 | 7 | Indicadores, conta, tela final de encerramento | P42, P43, P46 | médio |
-| 8 | Alunos: cadastro com plano, zona de risco, formulários 640 px | E-07, PO-11–15, PO-17 | médio |
-| 9 | Modalidades e primeiro uso | F14, F15 | médio (depende D2) |
+| 8 | Alunos: cadastro com plano, zona de risco, resumos de plano/pendências com contrato/backend no mesmo PR | E-07, PO-11–15, PO-17, D6 | médio (fluxo vertical) |
+| 9 | Modalidades e primeiro uso, incluindo migração/API/backend | F14, F15, D2 | grande (fluxo vertical) |
 | 10 | Revisão geral: teclado, contraste, 320 px, tema escuro, E2E por fluxo | transversais | médio |
 
 Cada PR pequeno e com teste dos critérios de aceite do fluxo tocado (Vitest para regras de tela, Playwright para o caminho completo).
