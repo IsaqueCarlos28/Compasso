@@ -65,7 +65,7 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 <div class="note warn">Se você fechar agora, os dados preenchidos serão perdidos. [Descartar] [Continuar editando]</div>
 <span class="sp"></span><div class="row"><button class="btn">Cancelar</button><span class="sp"></span><button class="btn pri">Revisar e criar</button></div>
 </div></div>
-<p class="n" style="margin-top:8px">Estado sem modalidade: no lugar do campo “Modalidade”, aviso “Você ainda não tem modalidades. [Cadastrar modalidade]” (ver quadro 18).</p></section>
+<p class="n" style="margin-top:8px">Estado sem modalidade: aviso “Você ainda não tem modalidades. [Cadastrar modalidade]” (quadro 18). Impedir qualquer sobreposição com outra aula do mesmo professor; horários adjacentes são permitidos. A prévia da série valida todas as ocorrências.</p></section>
 
 <!-- 10 MODAIS DA AGENDA -->
 <section class="board"><h2>10. Detalhe, cancelar e reposição — P23 / P25 / P26 / P27 / Fluxos 5 e 6</h2>
@@ -139,11 +139,11 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 
 <!-- 15 PREVIA E PUBLICACAO -->
 <section class="board"><h2>15. Prévia e publicação — P40 / P41 / Fluxo 9</h2>
-<p class="n">A prévia tem tela própria. Publicar e Descartar ficam aqui, não no fim do formulário (PO-10).</p>
+<p class="n">A prévia tem tela própria. Publicar e Descartar ficam aqui, não no fim do formulário (PO-10). Voltar a editar preserva o rascunho em memória; descartar pede confirmação. Não há salvamento de rascunho no servidor.</p>
 <div class="f d">
 <nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a class="on">Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
 <main><div class="row"><h1>Prévia da página</h1><span class="sp"></span><button class="btn">Voltar a editar</button><button class="btn">Descartar alterações</button><button class="btn pri">Publicar</button></div>
-<div class="note warn">Esta é uma prévia. A página pública só muda quando você publicar. Se descartar ou sair, a versão atual continua no ar.</div>
+<div class="note warn">Esta é uma prévia. A página pública só muda quando você publicar. Voltar a editar preserva as alterações. Descartar pede confirmação. Acessar esta rota sem rascunho mostra orientação para abrir o editor; atualizar ou fechar a aba não publica nada.</div>
 <div class="ph" style="flex:1">visualização da página como o visitante verá (quadro 16)</div></main></div></section>
 
 <!-- 16 PAGINA PUBLICA VISITANTE (mobile) -->
@@ -170,16 +170,16 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 <div class="note ok" style="max-width:640px">Tela final após encerrar: “Conta encerrada. Enviamos um e-mail de confirmação.” [Ir para a página inicial]</div></main></div></section>
 
 <!-- 18 MODALIDADES -->
-<section class="board"><h2>18. Modalidades (cadastro próprio) — proposta E-03 / N-02</h2>
-<p class="n">Depende de endpoint novo no backend: hoje modalidade só nasce ao publicar a página pública.</p>
+<section class="board"><h2>18. Aulas — Modalidades (cadastro próprio) — D2 / F14 / F15</h2>
+<p class="n">A seção Aulas agrupa Agenda e Modalidades. O cadastro reutiliza os registros de modalidade existentes e não publica na página pública. Ativa/inativa é estado interno; publicada/oculta é estado da página.</p>
 <div class="f d">
-<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a class="on">Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<nav><strong>Compasso</strong><a>Início</a><div class="acc">Aulas ▾</div><a>Agenda</a><a class="on">Modalidades</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
 <main><div class="row"><h1>Modalidades</h1><span class="sp"></span><button class="btn pri">+ Nova modalidade</button></div>
-<div class="card"><div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr"><span class="th">Nome</span><span class="th">Formato</span><span class="th">Duração</span><span class="th">Valor (opcional)</span><span class="th">Na página</span></div>
-<div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr"><b>Violão</b><span>Individual</span><span>60 min</span><span>R$ [valor]</span><span class="tag">Publicada</span></div>
-<div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr"><b>Canto</b><span>Individual</span><span>60 min</span><span>—</span><span class="tag">Oculta</span></div></div>
-<div class="note">Cadastrar modalidade não publica nada. Para aparecer para o visitante, use “Publicar” na Página pública.</div>
-<div class="dev">Decisão de equipe: endpoint de modalidades separado da publicação (muda o contrato OpenAPI).</div></main></div></section>
+<div class="card"><div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr"><span class="th">Nome</span><span class="th">Formato</span><span class="th">Duração</span><span class="th">Valor (opcional)</span><span class="th">Cadastro</span><span class="th">Na página</span></div>
+<div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr"><b>Violão</b><span>Individual</span><span>60 min</span><span>R$ [valor]</span><span class="tag">Ativa</span><span class="tag">Publicada</span></div>
+<div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr"><b>Canto</b><span>Personalizada</span><span>60 min</span><span>—</span><span class="tag">Ativa</span><span class="tag">Oculta</span></div></div>
+<div class="note">Cadastrar, editar ou desativar modalidade não publica nada. Para aparecer para o visitante, selecione uma modalidade ativa e use “Publicar” na Página pública. Desativar preserva aulas e histórico; reativar não republica automaticamente.</div>
+<div class="dev">Formato do MVP: Individual ou Personalizada. Aulas em grupo não fazem parte do MVP. A exclusão é lógica: modalidade é desativada, não apagada fisicamente.</div></main></div></section>
 
 <!-- 19 MENU MOBILE -->
 <section class="board"><h2>19. Celular — cabeçalho e menu — G01 / PO-02</h2>
@@ -212,9 +212,9 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 <div class="f d">
 <nav><strong>Compasso</strong><a>Início</a><a class="on">Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
 <main><div class="row"><h1>Agenda</h1><button class="btn sm">‹</button><button class="btn sm">Hoje</button><button class="btn sm">›</button><span>30 nov – 6 dez</span><span class="sp"></span><button class="btn sm">Dia</button><button class="btn sm">Semana</button><button class="btn pri sm">+ Nova aula</button></div>
-<div class="row" style="gap:24px"><span>Recebido no mês <b>[R$]</b></span><span>Em atraso <b>[n]</b></span><span>Visitas <b>[n]</b></span><span>Cliques <b>[n]</b></span><span class="sp"></span><span class="btn sm">Filtrar ▾</span></div>
+<div class="row" style="gap:24px"><span>Recebido no mês <b>[R$]</b></span><span>Cobranças atualmente em atraso <b>[n]</b></span><span>Visitas <b>[n]</b></span><span>Cliques <b>[n]</b></span><span class="sp"></span><span class="btn sm">Filtrar ▾</span></div>
 <div class="ph" style="flex:1">grade da semana: Seg a Dom (ver decisão abaixo); horas só entre a primeira e a última aula; célula vazia sem texto</div>
 <div class="note">Semana sem aulas: uma única mensagem “Nenhuma aula nesta semana. [+ Nova aula]”.</div>
-<div class="dev">Decisão: o quadro 8 mostra Seg a Sáb. Se o professor dá aula no domingo, incluir Dom.</div></main></div></section>
+<div class="dev">Semana fixa de segunda a domingo. O indicador de cobranças atualmente em atraso é global/atual; não representa apenas cobranças vencidas no mês selecionado.</div></main></div></section>
 
 </body></html>
