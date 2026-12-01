@@ -101,3 +101,12 @@ A14 v3.5:
 ## 10. Pendências
 
 - A revisão legal final permanece pendente antes do lançamento público.
+
+
+## Evolução aprovada — múltiplas modalidades por aluno (01/12/2026)
+
+**Status:** decisão de domínio aprovada; implementação ainda pendente.
+
+- Um aluno pode manter contratações de modalidades diferentes simultaneamente (por exemplo, Violão e Piano). A regra de um plano ativo por aluno será substituída por um plano ativo por combinação aluno–modalidade.
+- Cada contratação registra suas próprias condições comerciais; a modalidade oferece apenas defaults. Inativar o aluno encerra todas as contratações ativas e mantém as regras atuais de cancelamento de aulas/cobranças e preservação de histórico.
+- O vínculo exato da contratação com a aula e o backfill dos registros históricos serão definidos nas entregas verticais de Agenda/Financeiro, sem associar planos antigos por suposição.
