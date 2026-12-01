@@ -35,7 +35,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | ID | Decisão | Definição confirmada | Impacto principal |
 |---|---|---|---|
 | **D1** | Tela inicial | **A** — seguir com Início como tela inicial. | Router, menu, pós-login/aceite, onboarding, testes. |
-| **D2** | Modalidades como cadastro próprio dentro da seção Aulas | **A** — gestão independente da publicação, reutilizando a entidade/tabela MODALIDADE_AULA existente; adicionar estado interno ativo/inativo, distinto de publicada. | OpenAPI, migração incremental, backend, frontend, F14/F15. |
+| **D2** | Modalidades como serviços internos e formatos de divulgação separados | **Revisada em 01/12/2026** — modalidade representa o serviço (ex.: Violão), sem rótulo Particular/Grupo; a Página pública configura esses formatos por modalidade. Valor e frequência são padrões; cada contratação de aluno registra suas próprias condições. | OpenAPI, SPECs, migrações, backend, frontend, agenda e financeiro (PRs 4, 5, 8 e 9). |
 | **D3** | Meus dados | **A** — criar área própria “Meus dados”. Split confirmado: **Meus dados** (`/app/meus-dados`) = dados cadastrais do professor (nome e razão social editáveis; CNPJ somente leitura; e-mail/telefone/Instagram públicos somente leitura com CTA para Página pública). **Configurações** (`/app/conta`) = aparência/tema, documentos legais, exportação da conta, encerramento. `/app/perfil` → redirect para `/app/meus-dados`. | Navegação, rotas, migração de Perfil, AccountPage/ProfilePage. |
 | **D4** | Prévia financeira no Início/Agenda | **A** — incluir recebido no mês e quantidade de cobranças atualmente em atraso. Reutilizar o endpoint existente, sem extensão inicial: o total em atraso é global/atual, não limitado ao mês selecionado. | Início, Agenda, rótulos e estados de carregamento/erro. |
 | **D5** | Semana da Agenda | **A** — Seg–Dom. | Cálculo de período, grade semanal, testes. |
@@ -300,7 +300,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Tarefas
 - **T9.1** Criar área `/app/aulas/modalidades` (Q18), acessível permanentemente pelo submenu Modalidades da seção Aulas e pelo fluxo de criação de aula. Manter `/app/modalidades` como redirect legado.
-- **T9.2** Implementar o fluxo completo de modalidades na própria PR: formalizar OpenAPI e SPEC, endpoints administrativos, DTOs, validações, serviço/repositório, migração incremental, compatibilidade com publicação, UI, isolamento por professor e testes backend/frontend.
+- **T9.2** Implementar o fluxo completo de modalidades e sua separação da divulgação: modalidade como serviço sem formato de aula; valor e frequência padrão; configuração Particular/Grupo por modalidade no editor público; contratação aluno–modalidade com condições próprias. Formalizar OpenAPI/SPEC, endpoints, DTOs, validações, persistência/migrações, compatibilidade com publicação, UI, isolamento e testes backend/frontend.
 - **T9.3** Implementar onboarding funcional do Início na mesma PR: modalidade, aluno (encaminhar ao fluxo de cadastro já existente, sem duplicar formulário) e primeira aula; progresso derivado do estado real, com links para continuar cada etapa. O passo de aluno não deve depender das mudanças específicas da PR 8.
 - **T9.4** Garantir que criar/editar/desativar modalidade não publique nem altere silenciosamente a página pública; a publicação continua explícita no fluxo da Página pública.
 
@@ -379,7 +379,7 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 
 ### PR 9 — Modalidades e onboarding
 - **T9.1 — Navegação/modalidades:** seção Aulas contém Agenda e Modalidades; rota canônica abre e redirect legado não cria loop; acesso também existe no fluxo de criação de aula.
-- **T9.2 — Gestão vertical:** listar/criar/editar/desativar respeita professor autenticado; IDs e vínculos existentes são preservados; ativa e publicada são independentes; GRUPO é rejeitado; desativação é lógica; somente modalidade ativa é usada em nova aula/publicação; contrato, migração, backend, UI e testes estão alinhados.
+- **T9.2 — Gestão vertical:** modalidade é um serviço sem campo formato; valor e frequência são padrões editáveis; formatos públicos Particular/Grupo são configurados independentemente por modalidade; cada contratação aluno–modalidade registra valor e frequência acordados; agenda referencia a contratação; financeiro usa suas condições históricas; ativa e publicada mantêm responsabilidades distintas; desativação é lógica; contrato, migrações, backend, UI e testes estão alinhados.
 - **T9.3 — Onboarding:** progresso deriva de dados persistidos reais; modalidade e aluno precisam existir antes de habilitar primeira aula; etapa de aluno reutiliza cadastro existente; cada CTA leva ao fluxo correto; estados de erro/sem dados não marcam etapa concluída.
 - **T9.4 — Publicação:** criar/editar/desativar modalidade não altera página publicada; somente publicar explicitamente atualiza o snapshot; modalidade inativa é omitida da próxima publicação; falha de publicação preserva estado público anterior e rascunho.
 
@@ -393,7 +393,7 @@ A entidade e a tabela MODALIDADE_AULA já existem e são gerenciadas pelo fluxo 
 
 - Reutilizar IDs e vínculos existentes com AULA.
 - Adicionar o estado interno ativa por migração, default true para registros atuais. O campo publicada já existe e continua controlando a presença na página pública.
-- Formatos do MVP: INDIVIDUAL e PERSONALIZADO. GRUPO não é permitido.
+- Modalidade não possui formato operacional. Os rótulos de divulgação pública são PARTICULAR e GRUPO, configuráveis por modalidade no editor da Página pública; isso não implementa aulas em grupo na Agenda.
 - Gestão na rota /app/aulas/modalidades, dentro da seção Aulas. /app/modalidades será redirect legado se necessário.
 - Endpoints propostos: GET/POST /professor/modalidades, PATCH/DELETE /professor/modalidades/{id}. DELETE desativa logicamente e nunca exclui fisicamente nesta entrega.
 - Criar/editar/desativar não publica nem altera a página pública. Somente o fluxo explícito de publicação atualiza o estado publicada.
@@ -575,7 +575,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - Donos/revisores definidos: **Isaque (usuário) e ChatGPT**.
 - Notion adiado por decisão do usuário nesta sessão.
 - Telas/elementos fora do wireframe mantidos como estão.
-- Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA com novo estado ativa; GRUPO removido do MVP; D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha e persiste rascunho no `localStorage`; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
+- Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA como serviço, sem formato de aula; Particular/Grupo são rótulos da divulgação pública; preço e frequência da modalidade são padrões e cada contratação registra suas próprias condições; Agenda referencia a contratação e Financeiro preserva o valor acordado. D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha e persiste rascunho no `localStorage`; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
 
 ### Pendente de execução (não bloqueia PR 1)
 - OpenAPI: contratos-alvo de D2, D6 e sobreposição formalizados na branch. Permanecem o alinhamento das SPECs e a implementação/testes de backend nas respectivas entregas verticais (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; sobreposição na PR 4).
@@ -585,37 +585,38 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 
 > Estas definições estabelecem a baseline aprovada para execução. Qualquer ajuste durante a implementação deve ser registrado neste documento e, se afetar API, refletido no OpenAPI/SPEC.
 
-### 14.1 D2 — Modalidades próprias na seção Aulas
+### 14.1 D2 — Modalidades como serviços; formatos somente na divulgação
 
-**Decisão aprovada**
-- Modalidades são cadastro próprio do professor, acessível em `/app/aulas/modalidades`, dentro da seção de navegação **Aulas** (Agenda + Modalidades).
-- Reutilizar a entidade e tabela `MODALIDADE_AULA` existentes. Não criar segunda entidade/tabela nem recriar modalidades já existentes.
-- A tabela atual já contém `publicada`, `valor_atualizado_em`, formato, duração e dados editoriais. A evolução adicionará, por migração, o estado interno `ativa` (default `true`), distinto de `publicada`.
-- Formatos operacionais do MVP: `INDIVIDUAL` e `PERSONALIZADO`. `GRUPO` não faz parte do MVP e não deve ser aceito em UI, backend ou OpenAPI.
+**Decisão revisada e aprovada em 01/12/2026**
 
-**Contrato formalizado no OpenAPI; implementação integral na PR 9**
-| Método | Rota proposta | Responsabilidade |
-|---|---|---|
-| `GET` | `/professor/modalidades` | Listar modalidades do professor autenticado, incluindo ativa/inativa e publicada/não publicada. |
-| `POST` | `/professor/modalidades` | Criar modalidade sem publicar. |
-| `PATCH` | `/professor/modalidades/{id}` | Editar modalidade sem publicar. |
-| `DELETE` | `/professor/modalidades/{id}` | Desativar logicamente; não excluir fisicamente. |
+- Modalidade representa o serviço oferecido pelo professor (ex.: Violão, Piano, Teoria musical), sem classificação operacional INDIVIDUAL, PERSONALIZADO ou GRUPO.
+- Reutilizar a entidade/tabela MODALIDADE_AULA existente e manter a gestão em /app/aulas/modalidades, dentro da seção Aulas.
+- O cadastro da modalidade mantém nome, descrição, duração, valor de referência e frequência de cobrança padrão. Esses dois últimos campos são defaults comerciais, não condições obrigatórias de todos os alunos.
+- Na Página pública, o professor escolhe independentemente, para cada modalidade, os rótulos de divulgação PARTICULAR, GRUPO ou ambos. Esses rótulos não habilitam aulas em grupo no sistema; Agenda continua administrando aulas individuais vinculadas a um aluno.
+- Cada contratação aluno–modalidade registra o valor acordado e a frequência de cobrança acordada. Alterar os defaults da modalidade não altera contratos existentes nem cobranças já geradas.
+- A Agenda deve identificar a contratação específica utilizada pela aula, não apenas consultar o valor atual da modalidade. O Financeiro gera/consulta cobranças usando as condições da contratação e mantém os valores históricos das cobranças.
+- ativa indica se o serviço pode ser usado em novas contratações/aulas; publicada indica presença no snapshot público vigente. A publicação continua explícita. Desativar não apaga contratos, aulas ou histórico; a modalidade deixa de aceitar novos vínculos e é omitida da próxima publicação.
+- O campo legado formato da tabela e os dados existentes devem ser tratados por migração compatível; não converter automaticamente rótulos antigos em regras operacionais. Preservar IDs e vínculos históricos.
 
-**Modelo e compatibilidade**
-- Preservar IDs existentes e vínculos de `AULA.modalidade_id`; não fazer backfill de entidade inexistente. A migração adiciona `ativa=true` às linhas atuais.
-- `ativa` significa disponível para uso interno em novas aulas. `publicada` continua significando que aparece na página pública vigente. São estados independentes.
-- Desativar impede novas associações e remove a modalidade da próxima publicação; não apaga aulas nem histórico. Reativar não republica automaticamente.
-- A publicação continua explícita e transacional. O editor seleciona modalidades ativas; a publicação atualiza `publicada` conforme o snapshot aprovado. Criar/editar/desativar no cadastro não publica automaticamente.
-- A remoção é sempre desativação lógica; não haverá exclusão física nesta entrega.
-- Validar propriedade pelo professor da sessão; nome obrigatório, trim, máximo 100; descrição opcional, máximo 500; valor opcional e não negativo; duração opcional entre 1 e 32767 minutos.
-- A PR 9 é dona de todo o fluxo: OpenAPI, SPEC, migração, backend, frontend, compatibilidade com publicação e testes. Não abrir PR backend independente nem deixar endpoint provisório.
+**Contrato e implementação vertical**
+
+- PR 9 é responsável pelo cadastro de modalidades, defaults e integração da configuração de formatos públicos no fluxo de publicação.
+- PR 8/PR 9 devem formalizar a contratação aluno–modalidade e sua relação com os planos existentes, sem duplicar a estrutura financeira já disponível.
+- PR 4 deve vincular cada aula à contratação correta; PR 5 deve usar as condições acordadas e os snapshots das cobranças.
+- Antes da implementação, inspecionar o modelo atual de PLANO, AULA e COBRANCA e definir backfill seguro para registros existentes. Não presumir que seja possível inferir a modalidade de planos antigos.
+- A periodicidade semanal aparece como opção desejada no modelo de negócio, mas sua semântica (ciclo de 7 dias, âncora, vencimento e geração de cobranças) precisa ser especificada antes de ser incluída como comportamento implementável. O contrato atual documenta MENSAL e POR_AULA; não declarar SEMANAL implementado.
+- Não remover colunas/constraints legadas nem criar tabela adicional sem avaliar compatibilidade e estratégia de migração dos dados existentes.
 
 **Aceite**
-- Modalidades existentes continuam disponíveis com os mesmos IDs, valores, descrições, duração e estado de publicação.
-- Criar/editar/desativar não altera a página pública publicada.
-- Apenas modalidades ativas podem ser vinculadas a novas aulas ou selecionadas para publicação.
-- Modalidades inativas e modalidades referenciadas por aulas continuam consultáveis no contexto administrativo/histórico.
-- `GRUPO` é rejeitado no backend e não aparece no contrato do MVP.
+
+- Cadastro interno de modalidade não contém campo de formato Particular/Grupo.
+- Modalidade expõe valor de referência e frequência padrão, claramente identificados como defaults.
+- Página pública permite selecionar Particular, Grupo ou ambos para cada modalidade, sem habilitar gestão de turmas.
+- Contratação do aluno registra modalidade, valor acordado e frequência acordada.
+- Aulas identificam inequivocamente a contratação aplicável; cobranças não dependem do valor atual do catálogo.
+- Reajustar defaults não altera contratos existentes nem cobranças históricas.
+- ativa e publicada têm efeitos independentes; desativação preserva histórico e não modifica imediatamente a página já publicada.
+- Dados e vínculos legados são preservados por migração testada; nenhuma associação histórica é inventada.
 
 ### 14.2 D6 — Contrato baseline para dados amigáveis
 
