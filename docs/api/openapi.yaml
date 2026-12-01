@@ -1181,7 +1181,7 @@ paths:
           schema: { type: string, minLength: 1 }
       responses:
         '200':
-          description: Conteúdo explicitamente publicado; nunca inclui dados de alunos. Quando mostrarValores=false, a resposta retorna valor e valorAtualizadoEm como null nas modalidades.
+          description: Conteúdo explicitamente publicado; nunca inclui dados de alunos ou condições de contratação. Quando mostrarValores=false, valorReferencia retorna null nas modalidades.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicPage' }
@@ -1226,7 +1226,7 @@ paths:
       operationId: getPublicProfile
       responses:
         '200':
-          description: Representação administrativa do perfil público, com preços persistidos e modalidades publicadas e não publicadas, independentemente de mostrarValores.
+          description: Representação administrativa do perfil público, com valores de referência persistidos e formatos de divulgação configurados por modalidade, independentemente de mostrarValores.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
@@ -1239,12 +1239,12 @@ paths:
       summary: Persistir e publicar o conteúdo aprovado da página
       description: >
         Recebe o snapshot aprovado pelo professor, incluindo conteúdo editorial,
-        modalidades ativas selecionadas e canais públicos de contato. O rascunho é mantido
+        modalidades ativas selecionadas, seus formatos de divulgação e canais públicos de contato. O rascunho é mantido
         pelo frontend (incluindo armazenamento local) e não é persistido no backend. A camada application coordena, em uma única
         transação, as alterações em PERFIL_PUBLICO, MODALIDADE_AULA e nos campos de
         contato correspondentes em PROFESSOR. Em caso de falha, tudo é revertido e a
         publicação anterior é mantida. A resposta retorna a representação administrativa,
-        incluindo os preços persistidos independentemente de mostrarValores.
+        incluindo os valores de referência persistidos e os formatos públicos selecionados independentemente de mostrarValores.
       operationId: publishPublicProfile
       requestBody:
         required: true
@@ -1253,7 +1253,7 @@ paths:
             schema: { $ref: '#/components/schemas/PublicProfilePublicationRequest' }
       responses:
         '200':
-          description: Representação administrativa persistida e publicada, com preços persistidos independentemente de mostrarValores.
+          description: Representação administrativa persistida e publicada, com valores de referência persistidos independentemente de mostrarValores.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
@@ -1666,7 +1666,7 @@ components:
           minimum: 0
     PublicPage:
       type: object
-      description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente. Quando mostrarValores=false, as modalidades retornam valor e valorAtualizadoEm como null. Não expõe propriedades exclusivamente administrativas.
+      description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades publicadas com seus formatos de divulgação. Nunca serializar as entidades diretamente. Quando mostrarValores=false, valorReferencia retorna null. Não expõe condições de contratação nem propriedades administrativas.
       additionalProperties: false
       required: [nome, razaoSocial, cnpj, titulo, apresentacao, modalidades, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, whatsappNumero, whatsappMensagem]
       properties:
@@ -1679,7 +1679,7 @@ components:
           type: array
           description: Somente modalidades publicadas.
           items: { $ref: '#/components/schemas/ModalidadePublicada' }
-        mostrarValores: { type: boolean, description: Controla a exposição pública de preços e datas de atualização das modalidades. }
+        mostrarValores: { type: boolean, description: Controla exclusivamente a exposição pública do valor de referência das modalidades. }
         publicado: { type: boolean, const: true }
         emailContato: { type: [string, 'null'], format: email, maxLength: 254 }
         telefoneContato: { type: [string, 'null'], maxLength: 30 }
@@ -1688,7 +1688,7 @@ components:
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
     PublicProfile:
       type: object
-      description: Representação administrativa do perfil público. Retorna preços persistidos e datas de atualização independentemente de mostrarValores; inclui modalidades publicadas e não publicadas. Nunca serializar as entidades diretamente.
+      description: Representação administrativa do perfil público. Retorna valores de referência e formatos de divulgação configurados independentemente de mostrarValores; inclui modalidades publicadas e não publicadas. Nunca serializar as entidades diretamente.
       additionalProperties: false
       required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
@@ -1698,7 +1698,7 @@ components:
         apresentacao: { type: [string, 'null'] }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
-        mostrarValores: { type: boolean, description: Controla exclusivamente a exposição de preços na consulta pública; não afeta a presença de preços persistidos nesta representação administrativa. }
+        mostrarValores: { type: boolean, description: Controla exclusivamente a exposição do valor de referência na consulta pública; não afeta sua presença nesta representação administrativa. }
         publicado: { type: boolean }
         publicadoEm: { type: [string, 'null'], format: date-time }
         emailContato: { type: [string, 'null'], format: email, maxLength: 254 }
