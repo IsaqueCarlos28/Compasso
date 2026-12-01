@@ -117,5 +117,6 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 ## 10. Pendências
 
 - Implementar a nova regra RN02 de bloqueio de sobreposição na entrega vertical da reestruturação (PR 4): OpenAPI, backend, prévia, persistência segura sob concorrência e testes de integração.
+- Na PR 9, alinhar a validação de modalidade com o novo estado interno: somente modalidades ativas podem ser associadas a novas aulas; aulas existentes continuam referenciando modalidades desativadas para preservar histórico.
 - A mudança é prospectiva: não alterar automaticamente nem apagar aulas históricas que já tenham horários coincidentes. Novas criações e alterações de horário devem respeitar a regra.
 - Não há pendências específicas adicionais do escopo original da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
