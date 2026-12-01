@@ -33,7 +33,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 3. Regras de negócio
 
 - Duração padrão 60 minutos; fim sugerido pelo início + 60 minutos e editável (RN01).
-- Cada aula pertence a um aluno. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
+- Cada aula pertence a um aluno e deve identificar a contratação aluno–modalidade aplicável. O vínculo com a contratação determina as condições comerciais usadas pelo Financeiro; a aula não deve recalcular preço consultando o catálogo atual. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
 - Local não é campo específico; professor registra em observações (RN04).
 - Aluno inativo não pode receber novas aulas. A validação ocorre no backend, independentemente do frontend.
 - Repetição cria uma aula por semana até a data final. Antes de confirmar, informar quantidade de aulas e, no plano por aula, quantidade de cobranças previstas (RF61).
@@ -72,7 +72,7 @@ Não existe endpoint para reabrir aula cancelada nem para alterar toda uma séri
 ## 6. Validações e erros
 
 - Início anterior ao fim; duração positiva.
-- Aluno e modalidade pertencem ao professor autenticado.
+- Aluno, modalidade e contratação pertencem ao professor autenticado; a contratação deve pertencer ao aluno informado e à modalidade selecionada.
 - Série semanal exige data final válida e quantidade positiva; limite técnico de segurança de 520 ocorrências por comando (aprox. 10 anos de semanas), implementado como proteção operacional (não regra de produto).
 - Aula cancelada não aceita edição/remarcação nem alteração de status.
 - O endpoint de status aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados; `DADA` e `FALTA` só podem ser atribuídos a partir do horário de início. Retornar para `AGENDADA` não altera cobranças nem gera nova cobrança.
@@ -118,6 +118,7 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 ## 10. Pendências
 
 - Implementar a nova regra RN02 de bloqueio de sobreposição na entrega vertical da reestruturação (PR 4): OpenAPI, backend, prévia, persistência segura sob concorrência e testes de integração.
-- Na PR 9, alinhar a validação de modalidade com o novo estado interno: somente modalidades ativas podem ser associadas a novas aulas; aulas existentes continuam referenciando modalidades desativadas para preservar histórico.
+- Na PR 9, alinhar a validação de modalidade com o novo estado interno: somente modalidades ativas podem ser usadas em novas contratações; aulas novas devem apontar para uma contratação válida do aluno e da modalidade. Aulas existentes e contratos históricos permanecem consultáveis mesmo após desativação.
+- Revisar o contrato de criação/edição de aula para identificar a contratação específica (ex.: planoId ou identificador equivalente) sem duplicar ou deixar ambíguo o vínculo já existente modalidadeId. A estratégia de backfill das aulas/planos legados precisa ser definida antes da migration; não associar registros por suposição.
 - A mudança é prospectiva: não alterar automaticamente nem apagar aulas históricas que já tenham horários coincidentes. Novas criações e alterações de horário devem respeitar a regra.
 - Não há pendências específicas adicionais do escopo original da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
