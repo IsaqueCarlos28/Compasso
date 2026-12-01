@@ -1238,9 +1238,9 @@ paths:
       tags: [Página pública]
       summary: Persistir e publicar o conteúdo aprovado da página
       description: >
-        Recebe o snapshot completo aprovado pelo professor, incluindo conteúdo editorial,
-        modalidades e canais públicos de contato. A prévia é mantida somente no frontend
-        e nunca é persistida como rascunho. A camada application coordena, em uma única
+        Recebe o snapshot aprovado pelo professor, incluindo conteúdo editorial,
+        modalidades ativas selecionadas e canais públicos de contato. O rascunho é mantido
+        pelo frontend (incluindo armazenamento local) e não é persistido no backend. A camada application coordena, em uma única
         transação, as alterações em PERFIL_PUBLICO, MODALIDADE_AULA e nos campos de
         contato correspondentes em PROFESSOR. Em caso de falha, tudo é revertido e a
         publicação anterior é mantida. A resposta retorna a representação administrativa,
@@ -1471,7 +1471,10 @@ components:
           additionalProperties: false
           required: [tipo, valor, status]
           properties:
-            tipo: { type: [string, 'null'], enum: [MENSAL, POR_AULA, 'null'] }
+            tipo:
+              oneOf:
+                - { type: string, enum: [MENSAL, POR_AULA] }
+                - { type: 'null' }
             valor: { type: [number, 'null'], minimum: 0 }
             status: { type: string, enum: [ATIVO, INATIVO, SEM_PLANO] }
         pendenciasResumo:
@@ -1503,7 +1506,7 @@ components:
       required: [alunoId, inicioEm, fimEm, modalidadeId]
       properties:
         alunoId: { type: string, format: uuid }
-        modalidadeId: { type: string, format: uuid }
+        modalidadeId: { type: string, format: uuid, description: Deve pertencer ao professor autenticado e estar ativa para novas aulas. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         observacoes: { type: [string, 'null'] }
@@ -1520,7 +1523,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         alunoId: { type: string, format: uuid }
-        modalidadeId: { type: string, format: uuid }
+        modalidadeId: { type: string, format: uuid, description: Deve pertencer ao professor autenticado e estar ativa para novas aulas. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         status: { $ref: '#/components/schemas/StatusAula' }
@@ -1529,7 +1532,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        modalidadeId: { type: string, format: uuid }
+        modalidadeId: { type: string, format: uuid, description: Deve pertencer ao professor autenticado e estar ativa para novas aulas. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         observacoes: { type: [string, 'null'] }
@@ -1735,10 +1738,11 @@ components:
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
     ModalidadePatch:
       type: object
-      description: JSON Merge Patch. Propriedades omitidas preservam os valores atuais; não altera a publicação vigente.
+      description: JSON Merge Patch. Propriedades omitidas preservam os valores atuais; não altera a publicação vigente. Para reativar modalidade desativada, enviar ativa=true; a desativação usa DELETE.
       additionalProperties: false
       properties:
         nome: { type: string, minLength: 1, maxLength: 100 }
+        ativa: { type: boolean, const: true, description: Permite reativar uma modalidade desativada; use DELETE para desativar. }
         formato: { $ref: '#/components/schemas/FormatoModalidade' }
         descricao: { type: [string, 'null'], maxLength: 500 }
         valor: { type: [number, 'null'], minimum: 0 }
@@ -1789,9 +1793,10 @@ components:
     ModalidadePublicacao:
       type: object
       additionalProperties: false
-      required: [nome, formato, descricao, valor, duracaoMinutos, publicada]
+      description: Representa somente uma modalidade já cadastrada e ativa, selecionada para o snapshot de publicação. Novas modalidades devem ser criadas em /professor/modalidades; a publicação não cria nem reativa modalidades.
+      required: [id, nome, formato, descricao, valor, duracaoMinutos, publicada]
       properties:
-        id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
+        id: { type: string, format: uuid }
         nome: { type: string, minLength: 1, maxLength: 100 }
         formato: { type: string, enum: [INDIVIDUAL, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
