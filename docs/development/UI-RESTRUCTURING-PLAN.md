@@ -140,13 +140,16 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **T1.1** Corrigir `styles.css`: mover resets/elementos para `@layer base` ou estratégia equivalente compatível com Tailwind v4; garantir que `a`, `p`, `h1-h4` não sobrescrevam `.btn`/utilitários.
 - **T1.2** Eliminar classes/tokens fantasmas: `bg-soft`, `skip-link`, `link-inline`, `field-input`.
 - **T1.3** Revisar componentes base: `Button`, `Input`, `Notice`, `Card`, `Table`, badges/estados.
-- **T1.4** Padronizar foco visível, disabled, aria-invalid e contraste mínimo.
+- **T1.4** Padronizar foco visível, estados disabled, aria-invalid, mensagens associadas aos campos e contraste mínimo.
+- **T1.5** Definir a arquitetura de estilos compartilhados: tokens semânticos no tema, utilitários próprios quando agregarem valor e classes/componentes reutilizáveis para padrões repetidos; documentar a convenção e a ordem das camadas CSS. Implementar o ThemeProvider global nesta fundação, mantendo um único estado de tema para toda a aplicação.
 
 ### Aceite
 - Link com aparência de botão mantém texto legível em claro/escuro.
 - Não há uso de classes CSS inexistentes nas telas tocadas.
 - Skip link único e funcional.
 - Componentes existentes continuam utilizáveis pelas telas atuais.
+- O tema é controlado por um único ThemeProvider global; alterar o tema em qualquer ponto de controle atualiza todas as rotas/componentes sem dessincronização e persiste a preferência.
+- Tokens semânticos e utilitários/classes compartilhados têm convenção documentada; CSS global não sobrescreve utilitários/componentes por acidente.
 
 ### Validação
 - `npm run typecheck`
@@ -159,13 +162,14 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 **Objetivo:** adaptar o layout administrativo aos wireframes, preservando acesso às telas atuais.
 
 ### Tarefas
-- **T2.1** Ajustar `AdminLayout`: menu tabulável por todos os itens (G01), seção Aulas agrupando Agenda e Modalidades, header mobile compacto, rodapé Política e conta no menu.
+- **T2.1** Ajustar `AdminLayout`: seção Aulas agrupando Agenda e Modalidades, header mobile compacto, rodapé Política e conta no menu; implementar navegação por teclado conforme padrão aprovado: Tab/Shift+Tab entre seções e setas entre itens da seção, com foco visível e sem interceptar controles internos.
 - **T2.2** Ajustar `AppLayout`: remover `Sair` do topo, títulos amigáveis, suportar layout focado para aceite legal.
 - **T2.3** Preparar redirects canônicos (D8) sem remover rotas antigas.
 - **T2.4** Atualizar testes de layout/roteamento.
 
 ### Aceite
-- Todos os itens de menu recebem foco por Tab em ordem lógica.
+- Tab e Shift+Tab movem o foco entre as seções de navegação; setas movem o foco entre itens da seção atual, sem exigir Tab por cada item.
+- Enter/Espaço ativam o item focado conforme o tipo de controle; foco visível, item atual anunciado e retorno de foco coerentes.
 - Header mobile não apresenta subtítulo pesado; ações principais acessíveis.
 - Política de Privacidade visível na área logada.
 - Rotas antigas continuam funcionando por redirect ou acesso compatível.
@@ -236,14 +240,17 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Tarefas
 - **T6.1** Editor em 3 seções com ordem do wireframe Q7.
-- **T6.2** Prévia em rota própria `/app/pagina-publica/previa` (Q15), compartilhando o rascunho em memória entre editor e prévia para preservar alterações ao navegar entre as rotas.
-- **T6.3** Publicar/Descartar na prévia; prévia não publica. Voltar a editar preserva o rascunho; descartar exige confirmação e limpa-o; acesso direto sem rascunho e atualização/fechamento da aba têm comportamento explícito, sem publicar automaticamente. Não criar persistência de rascunho no backend.
+- **T6.2** Prévia em rota própria `/app/pagina-publica/previa` (Q15), compartilhando o rascunho entre editor e prévia e persistindo-o no localStorage para sobreviver à navegação, atualização e reabertura da página.
+- **T6.3** Publicar/Descartar na prévia; prévia nunca publica. Voltar a editar preserva o rascunho; descartar exige confirmação e limpa-o; acesso direto sem rascunho apresenta orientação para abrir o editor. O rascunho deve ser isolado por usuário/contexto, versionado, validado ao recuperar e limpo após publicação confirmada, descarte, logout e encerramento de conta. Não armazenar tokens, credenciais ou segredos; tratar indisponibilidade/quota do localStorage com fallback em memória e aviso claro. Atualização/fechamento da aba nunca publica automaticamente. Não criar persistência de rascunho no backend.
 - **T6.4** Página pública com rodapé V01g, aviso de medição anônima, Política/Termos e data de atualização de valores (Q16/N-04).
 - **T6.5** Ocultar campos vazios e garantir CTA WhatsApp acessível.
 
 ### Aceite
-- Nenhuma publicação ocorre ao pré-visualizar.
-- Descartar mantém a versão pública atual.
+- Nenhuma publicação ocorre ao pré-visualizar, navegar, atualizar ou fechar a aba.
+- Rascunho sobrevive à navegação editor/prévia e à atualização; é isolado por usuário/contexto e validado antes de ser recuperado.
+- Publicação só limpa o rascunho após confirmação de sucesso do servidor; falha de publicação preserva o rascunho.
+- Descartar exige confirmação e mantém a versão pública atual; logout e encerramento limpam o rascunho da sessão/conta correspondente.
+- Indisponibilidade/quota do localStorage não perde o estado durante a sessão sem aviso e fallback.
 - Página pública exibe rodapé legal/informativo exigido.
 - Layout público funciona a partir de 320px.
 
@@ -253,15 +260,16 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Tarefas
 - **T7.1** Aceite legal em layout focado, sem menu (E-05/Q20).
-- **T7.2** Configurações com aparência, documentos e zona de risco (Q17).
+- **T7.2** Configurações com controle de aparência conectado ao ThemeProvider global, documentos e zona de risco (Q17).
 - **T7.3** Encerramento com tela final de confirmação antes de limpar sessão (P46/F12).
 - **T7.4** Separar Meus dados de Configurações (D3).
 - **T7.5** Preservar exportação de conta e encerramento existentes.
 
 ### Aceite
 - Aceite legal não mostra menu administrativo.
-- Após encerrar conta, usuário vê confirmação final.
-- Exportação e encerramento continuam funcionando.
+- Após encerrar conta, usuário vê confirmação final antes de a sessão ser limpa/navegação ocorrer.
+- Exportação e encerramento continuam funcionando e mantêm os contratos/efeitos já existentes.
+- O controle de aparência altera o tema global em todas as rotas; recarregar mantém a preferência.
 - Meus dados e Configurações têm responsabilidades claras.
 
 ## PR 8 — Alunos
@@ -276,11 +284,14 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **T8.5** Ficha com abas/resumo, zona de risco e confirmações N2/N3.
 - **T8.6** Busca e estados vazio/sem resultado.
 - **T8.7** Implementar resumo de plano e pendências de ponta a ponta nesta PR: contrato OpenAPI, DTO de listagem, projeção/agregação no backend, índices necessários e testes; evitar N+1 e não depender de PR backend separada.
+- **T8.8** Tratar aluno anonimizado como registro histórico somente leitura: ocultar/desabilitar ações de edição e mutação no frontend e rejeitar mutações equivalentes no backend, sem impedir consultas históricas permitidas nem reintroduzir dados pessoais.
 
 ### Aceite
-- Menor de 18 sem responsável não salva.
-- Cadastro com plano opcional funciona.
+- Menor de 18 sem responsável não salva; validação equivalente é aplicada no backend, não apenas no formulário.
+- Cadastro com plano opcional funciona sem criar plano indevidamente.
 - Ficha preserva ações existentes e adiciona clareza de fluxo.
+- Aluno anonimizado é somente leitura: ações de edição/mutação não são oferecidas na UI e chamadas diretas à API são rejeitadas sem alterar o registro; consultas históricas permitidas continuam disponíveis.
+- Resumos de plano/pendências correspondem aos dados do backend, não geram N+1 e não expõem dados pessoais de aluno anonimizado.
 - Ações sensíveis usam confirmação adequada.
 
 ## PR 9 — Modalidades e onboarding completo
@@ -297,6 +308,80 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Modalidade pode ser criada antes da publicação da página e administrada pela seção Aulas.
 - Criar, editar ou desativar modalidade não altera a página pública até publicação explícita.
 - Onboarding completo leva à primeira aula sem depender de publicação nem de PR backend separada.
+
+
+## 7.1 Critérios de aceite verificáveis por tarefa
+
+Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só pode ser marcada como concluída quando todos os critérios aplicáveis forem demonstrados por testes automatizados, inspeção de código ou validação manual registrada. "Funciona visualmente" sem evidência de comportamento não é suficiente.
+
+### PR 1 — Fundação visual e acessibilidade
+- **T1.1 — Camadas CSS:** resets e estilos de elementos ficam na camada base ou estratégia compatível documentada; utilitários Tailwind conseguem sobrescrever estilos de base; links, parágrafos e títulos não alteram inadvertidamente botões/utilitários. Verificar páginas representativas em claro/escuro.
+- **T1.2 — Classes/tokens:** busca no código não encontra referências às classes/tokens fantasmas listados, salvo aliases intencionais documentados; cada substituição existe e tem uso/teste real; skip link não é removido nem duplicado.
+- **T1.3 — Componentes base:** Button, Input, Notice, Card, Table, badges e estados mantêm API/comportamentos compatíveis com consumidores existentes; variantes, disabled, loading, erro e conteúdo longo são testados; nenhuma tela atual perde ação ou legibilidade.
+- **T1.4 — Acessibilidade base:** foco é visível em todos os controles interativos; disabled não pode ser acionado; aria-invalid e mensagens ficam associados ao campo; contraste atende WCAG AA nos estados normal/hover/focus/disabled relevantes; labels acessíveis existem.
+- **T1.5 — Sistema de estilos e tema:** tokens semânticos, utilitários próprios e classes/componentes reutilizáveis têm responsabilidades e convenção documentadas; camadas CSS têm ordem explícita; ThemeProvider é único e global, useTheme compartilha estado entre rotas, persistência sobrevive a reload e a inicialização não exibe flash perceptível de tema errado.
+
+### PR 2 — Shell, navegação e rotas
+- **T2.1 — AdminLayout/menu:** Tab/Shift+Tab percorrem as seções; setas percorrem itens da seção focada; Enter/Espaço ativam; foco e item atual são anunciados; seção Aulas contém Agenda e Modalidades; mobile mantém acesso a todas as ações; rodapé/conta têm links funcionais.
+- **T2.2 — AppLayout:** não exibe ação Sair duplicada no topo; títulos são compreensíveis; layout focado de aceite não renderiza navegação administrativa; landmarks e heading principal são únicos e coerentes.
+- **T2.3 — Redirects:** cada rota legada mapeada leva à canônica com replace, preserva parâmetros relevantes quando aplicável e não cria loop; rotas protegidas continuam exigindo sessão.
+- **T2.4 — Testes:** testes cobrem teclado (incluindo mudança de seção e setas), foco, menu mobile, redirects, guards, layout focado e links do rodapé; deep links antigos e novos são exercitados.
+
+### PR 3 — Início, rotas e áreas da conta
+- **T3.1 — Início:** /app mostra prévias de Agenda, Financeiro, Alunos, Página pública e Indicadores com links funcionais; loading/erro/zero de cada resumo é isolado e não bloqueia o restante; nenhum dado fictício é apresentado como real.
+- **T3.2 — Agenda canônica:** /app/agenda abre a Agenda; /agenda redireciona sem loop; acesso direto e atualização da rota funcionam.
+- **T3.3 — Indicadores:** rota e item de menu abrem a tela; valores vêm de GET /publico/indicadores; loading, erro/retry, zero visitas e ausência de eventos têm estados distintos; texto não chama eventos de visitantes únicos.
+- **T3.4 — Meus dados/Configurações:** /app/meus-dados contém somente dados cadastrais definidos em D3; /app/conta contém configurações; /app/perfil redireciona; campos somente leitura não podem ser editados por affordance enganosa; ações de edição disponíveis salvam e apresentam erro/sucesso.
+- **T3.5 — Onboarding visual:** estrutura não simula progresso nem marca etapa concluída sem fonte real; etapas ainda não funcionais são identificadas sem induzir ação inexistente; fluxo completo fica claramente delegado à PR9.
+
+### PR 4 — Agenda
+- **T4.1 — Calendário + lista:** calendário acompanha o intervalo visível e lista tem paginação independente de 20 por página; ambos aplicam os mesmos filtros e representam a mesma consulta-base; a lista mantém ordenação estável; o calendário percorre páginas apenas até limite explícito, apresenta aviso e estado parcial quando o limite for atingido; falha de uma página não apaga silenciosamente resultados já carregados; nenhuma busca ilimitada.
+- **T4.2 — Semana Seg–Dom:** início/fim da semana e navegação anterior/próxima respeitam America/Sao_Paulo; aulas de domingo e virada de mês/ano aparecem no dia correto; testes cobrem fuso e offsets aplicáveis.
+- **T4.3 — Layout responsivo:** desktop usa painel lateral conforme wireframe; mobile usa modal/gaveta apropriado; formulário não fica cortado nem inacessível por teclado; 320px, zoom 200/400% e rolagem são verificados.
+- **T4.4 — Esc/formulário sujo:** Esc fecha sem confirmação quando não há alterações; com alterações, oferece permanecer ou descartar; permanecer conserva os campos; descartar limpa/fecha; foco retorna ao acionador.
+- **T4.5 — Linguagem/estados:** não há jargão técnico na UI; loading, vazio, erro, retry, sem resultados e falha parcial são distinguíveis e acionáveis; filtros não produzem estado vazio enganoso.
+- **T4.6 — Ações de aula:** criar, repetir, remarcar, reposição, cancelar e marcar dada/falta respeitam SPEC/OpenAPI; prévias não persistem; erros 400/404/409 são traduzidos em mensagens úteis; efeitos financeiros existentes são preservados; falhas não deixam estado parcial.
+- **T4.7 — Refatoração:** AgendaPage delega responsabilidades a componentes/hooks com limites claros; não há duplicação de chamadas/estado nem regressão de filtros, URL, teclado ou ações; testes de comportamento permanecem no nível apropriado.
+- **T4.8 — Não sobreposição:** intervalos semiabertos permitem adjacência; canceladas não conflitam; criação, edição, remarcação, reposição e cada ocorrência da série validam; conflito retorna 409; duas requisições simultâneas não gravam sobreposição; série inteira falha sem persistência parcial; prévia antecipa, backend revalida de forma concorrente-segura.
+
+### PR 5 — Financeiro
+- **T5.1 — Abas:** Em aberto/Pagas/Canceladas filtram os status corretos; estados vazios correspondem aos resultados; alternar aba preserva mês e busca quando aplicável.
+- **T5.2 — Busca por aluno:** busca por nome ignora espaços externos e diferenças entre maiúsculas/minúsculas; funciona combinada com mês/status; paginação é reiniciada ou preservada de modo consistente; DTO retorna alunoNome, inclusive rótulo canônico para aluno anonimizado; UUID não aparece como entrada na UX; OpenAPI, backend e testes cobrem o filtro.
+- **T5.3 — Baixa:** modal mostra aluno, período, valor, data e forma; valida campos e impede envio duplicado; sucesso atualiza lista/resumo; erro preserva entrada e permite tentar novamente.
+- **T5.4 — Cancelamento:** confirmação N1 descreve consequência; plano mensal exibe aviso definido; cobrança paga não oferece ação inválida; cancelamento respeita regras backend e apresenta conflito/erro sem estado visual falso.
+- **T5.5 — CSV:** arquivo corresponde ao mês e filtros explicitamente definidos no contrato/UX; cabeçalho, encoding, escaping e ausência de dados fora do escopo são testados; erro informa falha e permite retry.
+- **T5.6 — Ações na ficha:** baixa/cancelamento usam os mesmos casos de uso e regras do Financeiro, não duplicam lógica; contexto do aluno/cobrança é correto; atualização da ficha e Financeiro fica consistente.
+- **T5.7 — Entrega vertical:** OpenAPI/SPEC, DTO/query/repository/backend, UI e testes são entregues juntos; sem endpoint provisório; isolamento por professor, aluno anonimizado, erros e regressões cobertos.
+
+### PR 6 — Página pública e prévia
+- **T6.1 — Editor:** três seções seguem ordem e campos do wireframe; validação de campos obrigatórios/opcionais é coerente com contrato; salvar/publicar não ocorre implicitamente ao editar.
+- **T6.2 — Rascunho persistente:** editor e prévia compartilham o mesmo rascunho; navegação e reload recuperam o rascunho do usuário/contexto correto; versão inválida/antiga é tratada sem quebrar a tela.
+- **T6.3 — Publicar/Descartar:** prévia nunca publica; somente ação explícita envia publicação; rascunho só é limpo após sucesso confirmado; falha preserva; descarte exige confirmação; logout/encerramento limpam rascunho; indisponibilidade/quota do armazenamento usa fallback em memória e informa limitação; não há token/segredo no armazenamento.
+- **T6.4 — Página pública:** rodapé contém Política/Termos, aviso de medição anônima e data de atualização de valores conforme fontes reais; links abrem destinos corretos; conteúdo público não expõe campos internos.
+- **T6.5 — Campos/CTA:** campos vazios são omitidos sem espaços quebrados; CTA WhatsApp usa destino válido e acessível, com nome acessível e comportamento responsivo; 320px e teclado testados.
+
+### PR 7 — Conta, aceite e encerramento
+- **T7.1 — Aceite legal:** layout focado sem menu administrativo; documentos e ações legais continuam acessíveis; aceite só é registrado após ação explícita.
+- **T7.2 — Configurações:** aparência controla o ThemeProvider global e persiste após reload; documentos legais abrem corretamente; zona de risco diferencia exportação e encerramento e exige confirmações apropriadas.
+- **T7.3 — Encerramento:** resumo informa consequências; reautenticação é exigida quando aplicável; após sucesso há confirmação visível antes de limpar sessão; falha mantém sessão/estado recuperável; testes usam conta descartável.
+- **T7.4 — Separação de áreas:** Meus dados e Configurações não duplicam responsabilidades; rotas/menus/redirects seguem D3; campos somente leitura são identificados.
+- **T7.5 — Preservação:** exportação gera arquivo válido e respeita escopo; encerramento mantém comportamento/efeitos do contrato; regressões de autenticação, sessão e proteção de rotas são testadas.
+
+### PR 8 — Alunos
+- **T8.1 — Plano opcional:** cadastro salva com ou sem plano; ausência de plano não cria registro implícito; edição mantém vínculo existente.
+- **T8.2 — Responsável legal:** menor de 18 anos sem responsável é rejeitado no frontend e backend; maior não recebe exigência indevida; validação de idade usa data atual no fuso definido pelo projeto.
+- **T8.3 — Formulário:** grupos/campos têm labels, ordem de foco e mensagens consistentes; layout não corta conteúdo em 320px/zoom.
+- **T8.4 — Pós-cadastro:** confirmação apresenta Agendar aula e Ir para a ficha; cada CTA navega para o destino correto com o aluno recém-criado; atualizar a página não duplica cadastro.
+- **T8.5 — Ficha:** abas/resumo apresentam dados reais; zona de risco e ações sensíveis usam N2/N3 conforme regra; dados de aulas/cobranças mantêm escopo e histórico.
+- **T8.6 — Busca/estados:** busca retorna resultados corretos; vazio inicial, sem resultado, loading e erro são distintos; limpar busca restaura lista.
+- **T8.7 — Resumo:** plano e pendências correspondem ao backend; agregação evita N+1; paginação/ordenação continuam corretas; OpenAPI e DTO documentam campos e nulabilidade.
+- **T8.8 — Anonimização:** aluno anonimizado não pode ser editado nem sofrer mutações cadastrais por UI ou API; backend rejeita tentativas sem alterar dados; consultas históricas permitidas continuam funcionando; nenhuma PII é reintroduzida em lista, ficha, cobrança ou exportação.
+
+### PR 9 — Modalidades e onboarding
+- **T9.1 — Navegação/modalidades:** seção Aulas contém Agenda e Modalidades; rota canônica abre e redirect legado não cria loop; acesso também existe no fluxo de criação de aula.
+- **T9.2 — Gestão vertical:** listar/criar/editar/desativar respeita professor autenticado; IDs e vínculos existentes são preservados; ativa e publicada são independentes; GRUPO é rejeitado; desativação é lógica; somente modalidade ativa é usada em nova aula/publicação; contrato, migração, backend, UI e testes estão alinhados.
+- **T9.3 — Onboarding:** progresso deriva de dados persistidos reais; modalidade e aluno precisam existir antes de habilitar primeira aula; etapa de aluno reutiliza cadastro existente; cada CTA leva ao fluxo correto; estados de erro/sem dados não marcam etapa concluída.
+- **T9.4 — Publicação:** criar/editar/desativar modalidade não altera página publicada; somente publicar explicitamente atualiza o snapshot; modalidade inativa é omitida da próxima publicação; falha de publicação preserva estado público anterior e rascunho.
 
 ## 8. Efeitos no contrato de API e na API
 
@@ -588,12 +673,12 @@ A branch `feature/ui-restructuring` só poderá ter PR final para `main` quando:
 ### 14.5 Tema
 
 **Decisão**
-- Implementar `ThemeProvider` na PR 7, antes de mover o controle de aparência para Configurações.
+- Implementar ThemeContext + ThemeProvider global na PR 1, como parte da fundação visual. A PR 7 entrega/realoca o controle de aparência em Configurações, consumindo o provider já existente.
 
 **Lógica**
-- Hoje `useTheme` é local e funciona com um ponto de uso principal.
-- A reestruturação colocará tema em Configurações e pode manter indicador/controle no shell. Para evitar dessincronização, um único estado compartilhado será fonte de verdade.
-- Implementação: `ThemeContext` + `ThemeProvider` no topo do app/layout; `useTheme` passa a consumir contexto; persistência em `localStorage` e `document.documentElement.dataset.theme` mantida.
+- Um único estado compartilhado é a fonte de verdade para todas as rotas e componentes.
+- useTheme consome o contexto; a preferência persiste em localStorage e é refletida em document.documentElement.dataset.theme.
+- A inicialização deve evitar flash do tema incorreto; componentes não podem manter cópias locais concorrentes do estado.
 
 ### 14.6 Componentes compartilhados
 
