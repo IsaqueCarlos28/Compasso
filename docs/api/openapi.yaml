@@ -3,8 +3,11 @@ info:
   title: Compasso API
   version: 1.0.0
   description: >
-    Contrato do MVP. Requisitos e regras de negócio permanecem no Notion;
-    este arquivo é a fonte oficial das rotas, schemas e respostas HTTP.
+    Contrato do MVP e contratos-alvo aprovados para as próximas entregas verticais.
+    Requisitos e regras de negócio permanecem nas SPECs e no plano de desenvolvimento;
+    este arquivo é a fonte oficial das rotas, schemas e respostas HTTP. Operações adicionadas
+    para a reestruturação formalizam comportamento futuro e não significam que já estejam
+    implementadas no backend; cada PR responsável deve entregar contrato, backend, frontend e testes.
     Proteção CSRF: toda operação mutável (POST, PATCH, PUT ou DELETE) exige
     o cookie XSRF-TOKEN e o cabeçalho X-XSRF-TOKEN correspondente, inclusive
     operações públicas que declaram security: [] (sem autenticação de usuário).
@@ -334,6 +337,83 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /professor/modalidades:
+    get:
+      tags: [Professor]
+      summary: Listar modalidades do professor
+      description: Retorna modalidades ativas e inativas, independentemente de estarem publicadas. A lista é restrita ao professor autenticado.
+      operationId: listModalidadesProfessor
+      responses:
+        '200':
+          description: Modalidades administrativas do professor.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ModalidadeGestao' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Professor]
+      summary: Criar modalidade sem publicar
+      description: Cria modalidade ativa e não publicada. A criação não altera a página pública vigente.
+      operationId: createModalidadeProfessor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModalidadeCreate' }
+      responses:
+        '201':
+          description: Modalidade criada.
+          headers:
+            Location: { schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModalidadeGestao' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /professor/modalidades/{modalidadeId}:
+    parameters:
+      - name: modalidadeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Professor]
+      summary: Editar modalidade sem publicar
+      description: Aplica JSON Merge Patch. A edição não publica nem altera a página pública vigente. Modalidades vinculadas a aulas permanecem no histórico.
+      operationId: updateModalidadeProfessor
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ModalidadePatch' }
+      responses:
+        '200':
+          description: Modalidade atualizada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModalidadeGestao' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Professor]
+      summary: Desativar modalidade
+      description: Desativa logicamente a modalidade; nunca a exclui fisicamente. A modalidade deixa de poder ser vinculada a novas aulas e será omitida da próxima publicação explícita. A página pública já publicada não é alterada por esta operação.
+      operationId: deactivateModalidadeProfessor
+      responses:
+        '204': { description: Modalidade desativada logicamente; vínculos e histórico preservados. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /alunos:
     get:
       tags: [Alunos]
@@ -362,7 +442,7 @@ paths:
                     properties:
                       content:
                         type: array
-                        items: { $ref: '#/components/schemas/Aluno' }
+                        items: { $ref: '#/components/schemas/AlunoListItem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Alunos]
@@ -401,7 +481,10 @@ paths:
     patch:
       tags: [Alunos]
       summary: Atualizar parcialmente aluno
-      description: Aplica JSON Merge Patch (RFC 7396). Propriedades omitidas preservam os valores atuais; `responsavelLegal` é mesclado campo a campo e `null` remove o responsável, respeitando RN16.
+      description: >-
+        Aplica JSON Merge Patch (RFC 7396). Propriedades omitidas preservam os valores atuais;
+        `responsavelLegal` é mesclado campo a campo e `null` remove o responsável, respeitando RN16.
+        Aluno anonimizado é somente leitura: qualquer tentativa de alteração retorna 409.
       operationId: updateAluno
       requestBody:
         required: true
@@ -623,6 +706,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /aulas:
     get:
       tags: [Agenda]
@@ -664,6 +748,11 @@ paths:
     post:
       tags: [Agenda]
       summary: Criar uma aula ou uma série semanal
+      description: >-
+        Não permite sobreposição com qualquer outra aula não cancelada do mesmo professor,
+        independentemente do aluno. Intervalos são semiabertos [início,fim), portanto horários
+        adjacentes são permitidos. Em séries, todas as ocorrências são validadas antes de qualquer
+        gravação; a operação é atômica e protegida contra requisições concorrentes. Conflito retorna 409.
       operationId: createAulas
       requestBody:
         required: true
@@ -698,6 +787,10 @@ paths:
     patch:
       tags: [Agenda]
       summary: Editar dados de uma aula
+      description: >-
+        Alterações de horário devem respeitar a regra global de não sobreposição com qualquer
+        outra aula não cancelada do mesmo professor, independentemente do aluno. Intervalos
+        adjacentes são permitidos; conflito retorna 409 e nenhuma alteração parcial é persistida.
       operationId: updateAula
       requestBody:
         required: true
@@ -721,6 +814,10 @@ paths:
     post:
       tags: [Agenda]
       summary: Remarcar uma aula agendada
+      description: >-
+        A nova faixa de horário não pode sobrepor outra aula não cancelada do mesmo professor,
+        independentemente do aluno. Intervalos adjacentes são permitidos; a validação é protegida
+        contra concorrência e conflito retorna 409 sem alterar a aula nem sua cobrança.
       operationId: rescheduleAula
       requestBody:
         required: true
@@ -923,13 +1020,18 @@ paths:
           schema: { $ref: '#/components/schemas/StatusCobranca' }
         - name: alunoId
           in: query
+          description: Filtro técnico por ID do aluno; mantido para compatibilidade.
           schema: { type: string, format: uuid }
+        - name: alunoNome
+          in: query
+          description: Busca por nome do aluno (contém, sem diferenciar maiúsculas/minúsculas); espaços nas extremidades são ignorados.
+          schema: { type: string, minLength: 1, maxLength: 150 }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
         - $ref: '#/components/parameters/Sort'
       responses:
         '200':
-          description: Cobranças paginadas.
+          description: Cobranças paginadas; cada item inclui alunoNome, inclusive com o marcador canônico Aluno anonimizado quando aplicável.
           content:
             application/json:
               schema:
@@ -1347,6 +1449,38 @@ components:
             - { $ref: '#/components/schemas/ResponsavelLegal' }
             - { type: 'null' }
         ativo: { type: boolean }
+    AlunoListItem:
+      type: object
+      description: Item da listagem administrativa de alunos. Os resumos são calculados no backend e sempre presentes nesta operação; não exigem chamadas adicionais por aluno.
+      additionalProperties: false
+      required: [id, nome, ativo, planoResumo, pendenciasResumo]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string, maxLength: 150, description: Para aluno anonimizado, retorna o marcador canônico Aluno anonimizado. }
+        telefone: { type: [string, 'null'], maxLength: 30 }
+        email: { type: [string, 'null'], format: email }
+        dataNascimento: { type: [string, 'null'], format: date }
+        observacoes: { type: [string, 'null'] }
+        responsavelLegal:
+          oneOf:
+            - { $ref: '#/components/schemas/ResponsavelLegal' }
+            - { type: 'null' }
+        ativo: { type: boolean }
+        planoResumo:
+          type: object
+          additionalProperties: false
+          required: [tipo, valor, status]
+          properties:
+            tipo: { type: [string, 'null'], enum: [MENSAL, POR_AULA, 'null'] }
+            valor: { type: [number, 'null'], minimum: 0 }
+            status: { type: string, enum: [ATIVO, INATIVO, SEM_PLANO] }
+        pendenciasResumo:
+          type: object
+          additionalProperties: false
+          required: [qtdEmAtraso, qtdPendentes]
+          properties:
+            qtdEmAtraso: { type: integer, minimum: 0 }
+            qtdPendentes: { type: integer, minimum: 0 }
     AlunoPatch:
       type: object
       additionalProperties: false
@@ -1468,10 +1602,11 @@ components:
     Cobranca:
       type: object
       additionalProperties: false
-      required: [id, alunoId, planoId, aulaId, valor, periodoInicio, periodoFim, vencimentoEm, status, recebidoEm, formaPagamento]
+      required: [id, alunoId, alunoNome, planoId, aulaId, valor, periodoInicio, periodoFim, vencimentoEm, status, recebidoEm, formaPagamento]
       properties:
         id: { type: string, format: uuid }
         alunoId: { type: string, format: uuid }
+        alunoNome: { type: string, minLength: 1, maxLength: 150, description: Nome do aluno associado à cobrança; para aluno anonimizado, retorna o marcador canônico Aluno anonimizado. }
         planoId: { type: string, format: uuid }
         aulaId: { type: [string, 'null'], format: uuid }
         valor: { type: number, minimum: 0 }
@@ -1581,9 +1716,48 @@ components:
         telefoneContato: { type: [string, 'null'], maxLength: 30 }
         instagramUrl: { type: [string, 'null'], format: uri, maxLength: 500 }
         modalidades:
-          description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
+          description: Snapshot das modalidades ativas selecionadas para a publicação. IDs identificam registros existentes. Modalidades omitidas ou inativas deixam de integrar a próxima publicação, sem exclusão física. A operação não pode ativar modalidade inativa.
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublicacao' }
+    FormatoModalidade:
+      type: string
+      enum: [INDIVIDUAL, PERSONALIZADO]
+      description: Formatos aceitos no MVP; GRUPO não é permitido.
+    ModalidadeCreate:
+      type: object
+      additionalProperties: false
+      required: [nome, formato]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        formato: { $ref: '#/components/schemas/FormatoModalidade' }
+        descricao: { type: [string, 'null'], maxLength: 500 }
+        valor: { type: [number, 'null'], minimum: 0 }
+        duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
+    ModalidadePatch:
+      type: object
+      description: JSON Merge Patch. Propriedades omitidas preservam os valores atuais; não altera a publicação vigente.
+      additionalProperties: false
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        formato: { $ref: '#/components/schemas/FormatoModalidade' }
+        descricao: { type: [string, 'null'], maxLength: 500 }
+        valor: { type: [number, 'null'], minimum: 0 }
+        duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
+    ModalidadeGestao:
+      type: object
+      description: Recurso administrativo de modalidade. ativa controla o uso interno; publicada controla presença na página pública vigente. Os estados são independentes.
+      additionalProperties: false
+      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, ativa, publicada]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        formato: { $ref: '#/components/schemas/FormatoModalidade' }
+        descricao: { type: [string, 'null'], maxLength: 500 }
+        valor: { type: [number, 'null'], minimum: 0 }
+        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
+        duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
+        ativa: { type: boolean }
+        publicada: { type: boolean }
     ModalidadeAdministrativa:
       type: object
       description: Modalidade da representação administrativa. Retorna os preços persistidos e suas datas de atualização independentemente de mostrarValores; valores inexistentes são representados por null. Pode incluir modalidades não publicadas.
@@ -1592,7 +1766,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
+        formato: { type: string, enum: [INDIVIDUAL, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
         valor: { type: [number, 'null'], minimum: 0, description: "Valor persistido da modalidade; null quando inexistente. Sempre presente na representação administrativa, independentemente de mostrarValores." }
         valorAtualizadoEm: { type: [string, 'null'], format: date-time, description: "Data/hora persistida da última atualização do valor; null quando inexistente. Sempre presente na representação administrativa, independentemente de mostrarValores." }
@@ -1606,7 +1780,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
+        formato: { type: string, enum: [INDIVIDUAL, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
         valor: { type: [number, 'null'], minimum: 0, description: "Sempre presente. Quando mostrarValores=false, retorna null. Quando mostrarValores=true, retorna o valor persistido ou null quando inexistente." }
         valorAtualizadoEm: { type: [string, 'null'], format: date-time, description: "Sempre presente. Quando mostrarValores=false, retorna null. Quando mostrarValores=true, retorna a data persistida ou null quando inexistente." }
@@ -1619,7 +1793,7 @@ components:
       properties:
         id: { type: string, format: uuid, description: ID da modalidade existente; ausente para uma modalidade nova. }
         nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, GRUPO, PERSONALIZADO] }
+        formato: { type: string, enum: [INDIVIDUAL, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
         valor: { type: [number, 'null'], minimum: 0 }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
