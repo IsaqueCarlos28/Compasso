@@ -422,8 +422,22 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 | **Unitário/componente** | Componentes base, formatação, estados de UI, regras visuais locais | Vitest + Testing Library. |
 | **Integração frontend** | Router, guards, redirects D8, layout focado, fluxos de formulário | Usar providers reais/mocks conforme padrão existente. |
 | **Contrato/API** | Ajustes D2/D6/D7 | Atualizar OpenAPI e testes backend antes de fechar frontend dependente. |
-| **E2E** | F1, F3, F4, F7, F9, F12, navegação principal | Playwright; executar após build/ambiente pronto. |
-| **Acessibilidade** | Tab, foco, labels, aria, 320px, contraste | Checklist manual por PR; automatizar onde viável. |
+| **E2E** | F1, F3–F15 e navegação principal, cobrindo os fluxos críticos descritos na matriz abaixo | Playwright; executar após build/ambiente pronto. |
+| **Acessibilidade** | Teclado, foco, labels, anúncios de erro/estado, contraste, 320px, zoom 200%/400%, reflow, reduced motion e alvos de toque | axe-core automatizado + avaliação manual com teclado/leitor de tela e zoom; automação não substitui revisão manual. |
+
+### Matriz de critérios E2E por fluxo
+
+| Fluxo | Critérios mínimos de aceite/teste |
+|---|---|
+| **F5 — Remarcar e reposição** | Remarcar altera a mesma aula e preserva o ID; reposição cria nova aula independente; ambas respeitam bloqueio de sobreposição e atualizam somente os efeitos financeiros previstos. |
+| **F6 — Dada, falta e cancelamento** | AGENDADA ↔ DADA/FALTA conforme regras e horário; DADA/FALTA não alteram cobrança; cancelamento é definitivo, apresenta prévia/impacto e não oferece reabertura. |
+| **F8 — Exportação CSV** | Exportar respeita mês/filtros visíveis e mantém cabeçalho/encoding/escaping; falha apresenta mensagem e permite tentar novamente; não exportar dados fora do escopo. |
+| **F10 — Página pública** | Visitante anônimo vê somente conteúdo publicado; modalidades não publicadas/inativas e dados internos nunca aparecem; valores respeitam mostrarValores; CTA WhatsApp e links legais funcionam em 320px. |
+| **F11 — Indicadores** | Visitas, cliques e taxa correspondem ao contrato; cobrir loading, erro/retry, ausência de eventos, zero visitas e conversão 0.00; texto não sugere visitantes únicos. |
+| **F13 — Sair** | Sair invalida a sessão, retorna ao login e impede acesso às rotas protegidas sem autenticação; não deixar dados sensíveis na tela após logout. |
+| **F14/F15 — Onboarding e modalidades** | Progresso deriva dos dados reais; etapa 3 só habilita após modalidade e aluno; criar modalidade não publica; ativa/inativa e publicada/oculta são estados distintos; desativar preserva aulas e histórico; publicação exige ação explícita. |
+
+Os critérios dos fluxos já existentes (F1–F4, F7, F9 e F12) continuam obrigatórios; a matriz complementa a cobertura, não substitui os testes atuais.
 
 ## 10. Riscos e mitigação
 
