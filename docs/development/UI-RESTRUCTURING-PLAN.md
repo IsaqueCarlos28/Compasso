@@ -421,7 +421,7 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 | **F5 — Remarcar e reposição** | Remarcar altera a mesma aula e preserva o ID; reposição cria nova aula independente; ambas respeitam bloqueio de sobreposição e atualizam somente os efeitos financeiros previstos. |
 | **F6 — Dada, falta e cancelamento** | AGENDADA ↔ DADA/FALTA conforme regras e horário; DADA/FALTA não alteram cobrança; cancelamento é definitivo, apresenta prévia/impacto e não oferece reabertura. |
 | **F8 — Exportação CSV** | Exportar respeita mês/filtros visíveis e mantém cabeçalho/encoding/escaping; falha apresenta mensagem e permite tentar novamente; não exportar dados fora do escopo. |
-| **F10 — Página pública** | Visitante anônimo vê somente conteúdo publicado; modalidades não publicadas/inativas e dados internos nunca aparecem; valores respeitam mostrarValores; CTA WhatsApp e links legais funcionam em 320px. |
+| **F10 — Página pública** | Visitante anônimo vê somente conteúdo publicado; modalidades com publicada=false e dados internos nunca aparecem. Desativar uma modalidade não altera a versão pública atual; após publicação explícita, modalidades inativas são omitidas. Valores respeitam mostrarValores; CTA WhatsApp e links legais funcionam em 320px. |
 | **F11 — Indicadores** | Visitas, cliques e taxa correspondem ao contrato; cobrir loading, erro/retry, ausência de eventos, zero visitas e conversão 0.00; texto não sugere visitantes únicos. |
 | **F12 — Encerrar conta** | Resumo de consequências correto; reautenticação exigida quando aplicável; sucesso visível antes de limpar a sessão; sessão encerrada e acesso protegido bloqueado. |
 | **F13 — Sair** | Sair invalida a sessão, retorna ao login e impede acesso às rotas protegidas sem autenticação; não deixar dados sensíveis na tela após logout. |
@@ -469,13 +469,13 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - [x] Estratégia de tema definida: `ThemeProvider` na PR 7 (seção 14.5).
 - [x] Padrão de componentes compartilhados definido (seção 14.6).
 - [x] Processo de microcopy definido (seção 14.7).
-- [ ] Criar branch base `feature/ui-restructuring`.
+- [x] Branch base `feature/ui-restructuring` criada e atualizada com os documentos de planejamento.
 - [ ] Iniciar PR 1 (`feat/ui-r01-foundation` → PR para `feature/ui-restructuring`).
 
 ## 12. Próximo passo recomendado
 
-1. Criar a branch base `feature/ui-restructuring` a partir da `main` atualizada.
-2. Criar a branch `feat/ui-r01-foundation` a partir da base e iniciar a **PR 1 — Fundação visual e acessibilidade**.
+1. Criar a branch `feat/ui-r01-foundation` a partir de `feature/ui-restructuring`.
+2. Iniciar a **PR 1 — Fundação visual e acessibilidade**.
 3. Abrir o PR da PR 1 com destino para `feature/ui-restructuring`, não para `main`.
 
 ## 13. Revisão de fechamento (01/12/2026)
@@ -494,7 +494,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 
 ### Pendente de execução (não bloqueia PR 1)
 - Formalizar D2, D4 e D6 no OpenAPI/SPECs e implementar backend junto da respectiva PR funcional (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; regra de sobreposição na PR 4).
-- Criar branch base `feature/ui-restructuring`.
+- Branch base `feature/ui-restructuring` criada.
 - Iniciar PR 1.
 
 ## 14. Definições técnicas registradas (ChatGPT, sujeitas a revisão de Isaque)
@@ -580,7 +580,7 @@ A branch `feature/ui-restructuring` só poderá ter PR final para `main` quando:
 
 - **Escopo:** PRs 1–9 concluídas; qualquer corte/adiamento deve ser explícito, justificado e registrado no plano.
 - **Qualidade automatizada:** `npm run typecheck`, `npm run lint`, `npm run test:run` e `npm run build` passando na base.
-- **E2E:** fluxos críticos tocados passando (login/aceite, navegação principal, agenda, financeiro, página pública, encerramento/conta conforme impacto).
+- **E2E:** F1–F15 conforme a matriz da seção 9, incluindo logout e encerramento com conta descartável de teste; nunca executar encerramento de conta em dados de produção.
 - **Acessibilidade/responsividade:** smoke manual em 320px, desktop, claro/escuro, zoom 200% e 400%; reflow sem rolagem horizontal desnecessária; teclado/foco visível; labels e erros anunciados; foco gerenciado em modais; reduced motion; alvos de toque adequados; axe-core sem violações críticas. Automação não substitui avaliação manual.
 - **Regressão:** telas/fluxos preservados fora do wireframe validados por smoke.
 - **Revisão:** aprovação de Isaque e ChatGPT.
