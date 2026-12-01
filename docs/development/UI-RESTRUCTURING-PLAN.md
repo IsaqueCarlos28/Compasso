@@ -183,7 +183,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Aceite
 - Login/aceite levam ao Início.
-- O Início pode exibir a estrutura visual do onboarding, mas não declara etapas concluídas sem consultar dados reais; o fluxo funcional completo é entregue na PR 9.
+- O Início pode exibir a estrutura visual do onboarding, mas não declara etapas concluídas sem consultar dados reais; o fluxo funcional completo é entregue na PR 9 e reutiliza o cadastro de aluno já disponível, sem depender da PR 8.
 - Menu reflete mapa canônico.
 - Indicadores tem rota real e item de menu.
 - “Meus dados” e “Configurações” são áreas distintas.
@@ -290,7 +290,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 ### Tarefas
 - **T9.1** Criar área `/app/aulas/modalidades` (Q18), acessível permanentemente pelo submenu Modalidades da seção Aulas e pelo fluxo de criação de aula. Manter `/app/modalidades` como redirect legado.
 - **T9.2** Implementar o fluxo completo de modalidades na própria PR: formalizar OpenAPI e SPEC, endpoints administrativos, DTOs, validações, serviço/repositório, migração incremental, compatibilidade com publicação, UI, isolamento por professor e testes backend/frontend.
-- **T9.3** Implementar onboarding funcional do Início na mesma PR: modalidade, aluno (plano opcional, usando o cadastro existente) e primeira aula; progresso derivado do estado real, com links para continuar cada etapa e sem duplicar cadastros.
+- **T9.3** Implementar onboarding funcional do Início na mesma PR: modalidade, aluno (encaminhar ao fluxo de cadastro já existente, sem duplicar formulário) e primeira aula; progresso derivado do estado real, com links para continuar cada etapa. O passo de aluno não deve depender das mudanças específicas da PR 8.
 - **T9.4** Garantir que criar/editar/desativar modalidade não publique nem altere silenciosamente a página pública; a publicação continua explícita no fluxo da Página pública.
 
 ### Aceite
@@ -411,7 +411,7 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 | **Unitário/componente** | Componentes base, formatação, estados de UI, regras visuais locais | Vitest + Testing Library. |
 | **Integração frontend** | Router, guards, redirects D8, layout focado, fluxos de formulário | Usar providers reais/mocks conforme padrão existente. |
 | **Contrato/API** | D2 na PR 9, D6 nas PRs 5/8 e conflito de horário na PR 4 | Cada PR atualiza OpenAPI/SPEC, backend, frontend e testes como fluxo vertical completo. |
-| **E2E** | F1, F3–F15 e navegação principal, cobrindo os fluxos críticos descritos na matriz abaixo | Playwright; executar após build/ambiente pronto. |
+| **E2E** | F1–F15 e navegação principal, cobrindo os fluxos críticos descritos na matriz abaixo | Playwright; executar após build/ambiente pronto. |
 | **Acessibilidade** | Teclado, foco, labels, anúncios de erro/estado, contraste, 320px, zoom 200%/400%, reflow, reduced motion e alvos de toque | axe-core automatizado + avaliação manual com teclado/leitor de tela e zoom; automação não substitui revisão manual. |
 
 ### Matriz de critérios E2E por fluxo
@@ -423,7 +423,7 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 | **F8 — Exportação CSV** | Exportar respeita mês/filtros visíveis e mantém cabeçalho/encoding/escaping; falha apresenta mensagem e permite tentar novamente; não exportar dados fora do escopo. |
 | **F10 — Página pública** | Visitante anônimo vê somente conteúdo publicado; modalidades não publicadas/inativas e dados internos nunca aparecem; valores respeitam mostrarValores; CTA WhatsApp e links legais funcionam em 320px. |
 | **F11 — Indicadores** | Visitas, cliques e taxa correspondem ao contrato; cobrir loading, erro/retry, ausência de eventos, zero visitas e conversão 0.00; texto não sugere visitantes únicos. |
-| **F13 — Sair** | Sair invalida a sessão, retorna ao login e impede acesso às rotas protegidas sem autenticação; não deixar dados sensíveis na tela após logout. |
+| **F12 — Encerrar conta** | Resumo de consequências correto; reautenticação exigida quando aplicável; sucesso visível antes de limpar a sessão; sessão encerrada e acesso protegido bloqueado. |\n| **F13 — Sair** | Sair invalida a sessão, retorna ao login e impede acesso às rotas protegidas sem autenticação; não deixar dados sensíveis na tela após logout. |
 | **F14/F15 — Onboarding e modalidades** | Progresso deriva dos dados reais; etapa 3 só habilita após modalidade e aluno; criar modalidade não publica; ativa/inativa e publicada/oculta são estados distintos; desativar preserva aulas e histórico; publicação exige ação explícita. |
 
 Os critérios dos fluxos já existentes (F1–F4, F7, F9 e F12) continuam obrigatórios; a matriz complementa a cobertura, não substitui os testes atuais.
