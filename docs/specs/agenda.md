@@ -22,7 +22,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 - Criar e consultar aulas.
 - Pré-visualizar a criação e cobranças previstas antes de confirmar.
 - Criar série semanal até uma data final.
-- Visões diária/semanal são responsabilidade da apresentação; API fornece dados por intervalo.
+- A apresentação combina calendário e lista paginada de aulas. O calendário representa o intervalo visível; a lista possui paginação independente, com tamanho padrão de 20 aulas por página. Ambos respeitam os mesmos filtros e devem manter consistência de ordenação e contexto. A API fornece dados por intervalo e paginação.
 - Editar aula agendada.
 - Remarcar a mesma aula por formulário.
 - Pré-visualizar os efeitos financeiros do cancelamento.
@@ -57,7 +57,7 @@ A14:
 ## 5. API
 
 Contrato em `docs/api/openapi.yaml`:
-- `GET /aulas` por intervalo, aluno e status.
+- `GET /aulas` por intervalo, aluno e status, com paginação `page`/`size` e ordenação `sort` já previstas no OpenAPI. A lista usa `size=20` por padrão; respeita o máximo contratual de 100. O calendário consulta o intervalo visível e pode percorrer páginas adicionais somente com limite explícito para evitar carregamento ilimitado.
 - `POST /aulas/previa` calcula quantidade de aulas e cobranças previstas sem persistir nada; para plano por aula, apresenta valores e vencimentos antes da confirmação.
 - `POST /aulas` cria aula única ou série semanal e recalcula/valida os dados da prévia antes de persistir.
 - `GET /aulas/{aulaId}`.
@@ -99,6 +99,7 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 - Duração sugerida 60 min, editável.
 - Não permitir sobreposição de aulas do mesmo professor. A validação deve cobrir criação, edição de horário, remarcação, reposição e todas as ocorrências de uma série; aulas canceladas não bloqueiam horários.
+- Calendário e lista paginada apresentam dados coerentes para o mesmo intervalo e filtros; a lista inicia com 20 aulas por página, mantém ordenação estável e navegação entre páginas, enquanto o calendário respeita limite explícito de carregamento.
 - Prévia de aula única/série apresenta quantidade e, para plano por aula, valores e vencimentos previstos sem persistência.
 - Prévia de cancelamento informa impacto sobre cobrança pendente ou paga sem mutação.
 - A criação efetiva recalcula os valores e vencimentos; não confia cegamente na prévia.
