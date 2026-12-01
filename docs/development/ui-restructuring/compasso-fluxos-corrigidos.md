@@ -188,7 +188,7 @@ Fluxos 1–13 seguem a numeração do UX02. F14 e F15 são novos.
 **Aceite:** sair no celular está a dois toques do cabeçalho.
 
 ### F14 — Primeiro uso (novo)
-**Caminho:** conta nova → Início com "Três passos até a primeira aula" (quadro 2): 1 modalidade, 2 aluno (plano opcional), 3 primeira aula. O progresso é derivado dos dados reais; cada etapa oferece ação para continuar e some quando concluída.
+**Caminho:** conta nova → Início com "Três passos até a primeira aula" (quadro 2): 1 modalidade, 2 aluno (plano opcional), 3 primeira aula. O progresso é derivado dos dados reais; cada etapa oferece ação para continuar e some quando concluída. A etapa 3 só fica habilitada depois que modalidade e aluno estiverem cadastrados.
 **Entrega:** onboarding completo na PR 9, junto da gestão de modalidades; o passo de aluno reutiliza o cadastro existente e o passo de aula abre a Agenda. Não duplicar cadastro nem depender da publicação pública.
 **Aceite:** professor sem dados chega à primeira aula sem passar pela Página pública.
 
