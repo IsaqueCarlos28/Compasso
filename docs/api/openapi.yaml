@@ -1503,10 +1503,11 @@ components:
     AulaCreate:
       type: object
       additionalProperties: false
-      required: [alunoId, inicioEm, fimEm, modalidadeId]
+      required: [alunoId, inicioEm, fimEm, modalidadeId, planoId]
       properties:
         alunoId: { type: string, format: uuid }
-        modalidadeId: { type: string, format: uuid, description: Deve pertencer ao professor autenticado e estar ativa para novas aulas. }
+        modalidadeId: { type: string, format: uuid, description: Deve corresponder à modalidade da contratação informada. }
+        planoId: { type: string, format: uuid, description: Contratação ativa do aluno para a modalidade; determina as condições comerciais usadas na geração de cobranças. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         observacoes: { type: [string, 'null'] }
@@ -1519,11 +1520,12 @@ components:
     Aula:
       type: object
       additionalProperties: false
-      required: [id, alunoId, modalidadeId, inicioEm, fimEm, status]
+      required: [id, alunoId, modalidadeId, planoId, inicioEm, fimEm, status]
       properties:
         id: { type: string, format: uuid }
         alunoId: { type: string, format: uuid }
-        modalidadeId: { type: string, format: uuid, description: Modalidade vinculada à aula; o vínculo histórico permanece mesmo após a desativação da modalidade. }
+        modalidadeId: { type: string, format: uuid, description: Modalidade da contratação vinculada à aula; o vínculo histórico permanece após desativação. }
+        planoId: { type: string, format: uuid, description: Contratação aluno–modalidade que define as condições comerciais da aula. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         status: { $ref: '#/components/schemas/StatusAula' }
@@ -1532,7 +1534,8 @@ components:
       type: object
       additionalProperties: false
       properties:
-        modalidadeId: { type: string, format: uuid, description: Deve pertencer ao professor autenticado e estar ativa para novas aulas. }
+        modalidadeId: { type: string, format: uuid, description: Deve corresponder à modalidade da contratação informada. }
+        planoId: { type: string, format: uuid, description: Contratação aluno–modalidade que determina as condições comerciais da aula. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         observacoes: { type: [string, 'null'] }
@@ -1564,16 +1567,15 @@ components:
           items: { $ref: '#/components/schemas/Aula' }
         totalCriadas: { type: integer, minimum: 1 }
         totalCobrancasPrevistas: { type: integer, minimum: 0 }
-    PeriodicidadePlano:
-      type: string
-      enum: [MENSAL, POR_AULA]
     PlanoCreate:
       type: object
+      description: Contratação aluno–modalidade. valor e frequenciaCobranca são condições acordadas e independentes dos defaults atuais da modalidade.
       additionalProperties: false
-      required: [periodicidade, valor, inicioEm]
+      required: [modalidadeId, frequenciaCobranca, valor, inicioEm]
       properties:
-        periodicidade: { $ref: '#/components/schemas/PeriodicidadePlano' }
-        valor: { type: number, minimum: 0 }
+        modalidadeId: { type: string, format: uuid, description: Modalidade contratada, pertencente ao professor autenticado e ativa no início da contratação. }
+        frequenciaCobranca: { $ref: '#/components/schemas/FrequenciaCobranca' }
+        valor: { type: number, minimum: 0, description: Valor acordado com este aluno; não é recalculado quando o valor de referência da modalidade muda. }
         inicioEm: { type: string, format: date }
         diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
         prazoVencimentoDias: { type: [integer, 'null'], minimum: 0 }
@@ -1591,10 +1593,11 @@ components:
       description: >
         Permitido somente enquanto o plano estiver ativo e ainda não tiver gerado
         nenhuma cobrança. Após a primeira cobrança, inclusive cancelada, todos
-        estes campos ficam imutáveis.
+        estes campos ficam imutáveis. Alterar defaults da modalidade nunca altera
+        este contrato nem cobranças já geradas.
       additionalProperties: false
       properties:
-        periodicidade: { $ref: '#/components/schemas/PeriodicidadePlano' }
+        frequenciaCobranca: { $ref: '#/components/schemas/FrequenciaCobranca' }
         valor: { type: number, minimum: 0 }
         inicioEm: { type: string, format: date }
         diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
@@ -1722,19 +1725,23 @@ components:
           description: Snapshot das modalidades ativas selecionadas para a publicação. IDs identificam registros existentes. Modalidades omitidas ou inativas deixam de integrar a próxima publicação, sem exclusão física. A operação não pode ativar modalidade inativa.
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    FormatoModalidade:
+    FormatoDivulgacaoAula:
       type: string
-      enum: [INDIVIDUAL, PERSONALIZADO]
-      description: Formatos aceitos no MVP; GRUPO não é permitido.
+      enum: [PARTICULAR, GRUPO]
+      description: Rótulos exclusivamente de divulgação pública; não habilitam aulas em grupo na Agenda.
+    FrequenciaCobranca:
+      type: string
+      enum: [MENSAL, POR_AULA]
+      description: Frequência acordada na contratação. A modalidade pode fornecer um default; a contratação registra o valor efetivamente acordado.
     ModalidadeCreate:
       type: object
       additionalProperties: false
-      required: [nome, formato]
+      required: [nome]
       properties:
         nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { $ref: '#/components/schemas/FormatoModalidade' }
         descricao: { type: [string, 'null'], maxLength: 500 }
-        valor: { type: [number, 'null'], minimum: 0 }
+        valorReferencia: { type: [number, 'null'], minimum: 0, description: Valor padrão sugerido para novas contratações; não altera contratos existentes. }
+        frequenciaCobrancaPadrao: { $ref: '#/components/schemas/FrequenciaCobranca' }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
     ModalidadePatch:
       type: object
@@ -1743,64 +1750,72 @@ components:
       properties:
         nome: { type: string, minLength: 1, maxLength: 100 }
         ativa: { type: boolean, const: true, description: Permite reativar uma modalidade desativada; use DELETE para desativar. }
-        formato: { $ref: '#/components/schemas/FormatoModalidade' }
         descricao: { type: [string, 'null'], maxLength: 500 }
-        valor: { type: [number, 'null'], minimum: 0 }
+        valorReferencia: { type: [number, 'null'], minimum: 0, description: Valor padrão para novas contratações; não altera contratos existentes. }
+        frequenciaCobrancaPadrao: { $ref: '#/components/schemas/FrequenciaCobranca' }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
     ModalidadeGestao:
       type: object
-      description: Recurso administrativo de modalidade. ativa controla o uso interno; publicada controla presença na página pública vigente. Os estados são independentes.
+      description: Serviço do catálogo interno. valorReferencia e frequenciaCobrancaPadrao são defaults para novas contratações; não alteram contratos existentes. ativa controla disponibilidade interna e publicada indica presença no snapshot público vigente.
       additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, ativa, publicada]
+      required: [id, nome, descricao, valorReferencia, duracaoMinutos, ativa, publicada]
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { $ref: '#/components/schemas/FormatoModalidade' }
         descricao: { type: [string, 'null'], maxLength: 500 }
-        valor: { type: [number, 'null'], minimum: 0 }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time }
+        valorReferencia: { type: [number, 'null'], minimum: 0 }
+        frequenciaCobrancaPadrao: { anyOf: [{ $ref: '#/components/schemas/FrequenciaCobranca' }, { type: 'null' }] }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
         ativa: { type: boolean }
         publicada: { type: boolean }
     ModalidadeAdministrativa:
       type: object
-      description: Modalidade da representação administrativa. Retorna os preços persistidos e suas datas de atualização independentemente de mostrarValores; valores inexistentes são representados por null. Pode incluir modalidades não publicadas.
+      description: Modalidade na representação administrativa da Página pública. Inclui modalidades publicadas e não publicadas, com preço de referência e formatos de divulgação configurados.
       additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
+      required: [id, nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0, description: "Valor persistido da modalidade; null quando inexistente. Sempre presente na representação administrativa, independentemente de mostrarValores." }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time, description: "Data/hora persistida da última atualização do valor; null quando inexistente. Sempre presente na representação administrativa, independentemente de mostrarValores." }
+        valorReferencia: { type: [number, 'null'], minimum: 0, description: Valor de referência; retornado administrativamente mesmo quando mostrarValores=false. }
+        formatosPublicos:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/FormatoDivulgacaoAula' }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
         publicada: { type: boolean }
     ModalidadePublicada:
       type: object
-      description: Modalidade da consulta pública. Inclui somente modalidades publicadas. Os campos valor e valorAtualizadoEm permanecem presentes na resposta; quando mostrarValores=false, são retornados como null. Quando mostrarValores=true, retornam os valores persistidos ou null quando inexistentes.
+      description: Modalidade na consulta pública. Inclui somente modalidades publicadas e seus rótulos de divulgação. valorReferencia permanece presente e é null quando mostrarValores=false.
       additionalProperties: false
-      required: [id, nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada]
+      required: [id, nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, PERSONALIZADO] }
         descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0, description: "Sempre presente. Quando mostrarValores=false, retorna null. Quando mostrarValores=true, retorna o valor persistido ou null quando inexistente." }
-        valorAtualizadoEm: { type: [string, 'null'], format: date-time, description: "Sempre presente. Quando mostrarValores=false, retorna null. Quando mostrarValores=true, retorna a data persistida ou null quando inexistente." }
+        valorReferencia: { type: [number, 'null'], minimum: 0, description: Sempre presente; null quando mostrarValores=false. }
+        formatosPublicos:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          items: { $ref: '#/components/schemas/FormatoDivulgacaoAula' }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
         publicada: { type: boolean, const: true }
     ModalidadePublicacao:
       type: object
       additionalProperties: false
-      description: Representa somente uma modalidade já cadastrada e ativa, selecionada para o snapshot de publicação. Novas modalidades devem ser criadas em /professor/modalidades; a publicação não cria nem reativa modalidades.
-      required: [id, nome, formato, descricao, valor, duracaoMinutos, publicada]
+      description: Referência a serviço já cadastrado e ativo, selecionado para publicação. formatosPublicos define apenas como o serviço é divulgado; não habilita gestão de aulas em grupo. A publicação não cria nem reativa modalidades.
+      required: [id, nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, minLength: 1, maxLength: 100 }
-        formato: { type: string, enum: [INDIVIDUAL, PERSONALIZADO] }
-        descricao: { type: [string, 'null'] }
-        valor: { type: [number, 'null'], minimum: 0 }
+        descricao: { type: [string, 'null'], maxLength: 500 }
+        valorReferencia: { type: [number, 'null'], minimum: 0 }
+        formatosPublicos:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          items: { $ref: '#/components/schemas/FormatoDivulgacaoAula' }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
         publicada: { type: boolean }
   responses:
