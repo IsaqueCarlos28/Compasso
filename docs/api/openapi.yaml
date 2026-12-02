@@ -341,7 +341,7 @@ paths:
     get:
       tags: [Professor]
       summary: Listar modalidades do professor
-      description: Retorna modalidades ativas e inativas, independentemente de estarem publicadas. A lista é restrita ao professor autenticado.
+      description: Retorna modalidades ativas e inativas do catálogo interno. A lista é restrita ao professor autenticado e não representa nem consulta cópias da Página pública.
       operationId: listModalidadesProfessor
       responses:
         '200':
@@ -356,7 +356,7 @@ paths:
     post:
       tags: [Professor]
       summary: Criar modalidade sem publicar
-      description: Cria modalidade ativa e não publicada. A criação não altera a página pública vigente.
+      description: Cria modalidade ativa no catálogo interno. A criação não cria nem altera cópias da Página pública.
       operationId: createModalidadeProfessor
       requestBody:
         required: true
@@ -406,7 +406,7 @@ paths:
     delete:
       tags: [Professor]
       summary: Desativar modalidade
-      description: Desativa logicamente a modalidade; nunca a exclui fisicamente. A modalidade deixa de poder ser usada em novas contratações/aulas e será omitida da próxima publicação explícita. Contratos e aulas históricos são preservados. A página pública já publicada não é alterada por esta operação.
+      description: Desativa logicamente a modalidade; nunca a exclui fisicamente. A modalidade deixa de poder ser usada em novas contratações/aulas. Cópias já publicadas permanecem independentes e inalteradas. Contratos e aulas existentes são preservados.
       operationId: deactivateModalidadeProfessor
       responses:
         '204': { description: Modalidade desativada logicamente; vínculos e histórico preservados. }
@@ -1181,7 +1181,7 @@ paths:
           schema: { type: string, minLength: 1 }
       responses:
         '200':
-          description: Conteúdo explicitamente publicado; nunca inclui dados de alunos ou condições de contratação. Quando mostrarValores=false, valorReferencia retorna null nas modalidades.
+          description: Conteúdo explicitamente publicado; serviços e tipos vêm exclusivamente das cópias associadas ao perfil, nunca do catálogo interno. Não inclui dados de alunos ou condições de contratação. Quando mostrarValores=false, valorReferencia retorna null nas cópias.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicPage' }
@@ -1226,7 +1226,7 @@ paths:
       operationId: getPublicProfile
       responses:
         '200':
-          description: Representação administrativa do perfil público, com valores de referência persistidos e formatos de divulgação configurados por modalidade, independentemente de mostrarValores.
+          description: Representação administrativa do perfil público, com cópias independentes de serviços e tipos de divulgação armazenados na própria Página pública, independentemente de mostrarValores.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicProfile' }
@@ -1238,13 +1238,12 @@ paths:
       tags: [Página pública]
       summary: Persistir e publicar o conteúdo aprovado da página
       description: >
-        Recebe o snapshot aprovado pelo professor, incluindo conteúdo editorial,
-        modalidades ativas selecionadas, seus formatos de divulgação e canais públicos de contato. O rascunho é mantido
-        pelo frontend (incluindo armazenamento local) e não é persistido no backend. A camada application coordena, em uma única
-        transação, as alterações em PERFIL_PUBLICO, MODALIDADE_AULA e nos campos de
-        contato correspondentes em PROFESSOR. Em caso de falha, tudo é revertido e a
-        publicação anterior é mantida. A resposta retorna a representação administrativa,
-        incluindo os valores de referência persistidos e os formatos públicos selecionados independentemente de mostrarValores.
+        Recebe o conteúdo aprovado pelo professor, incluindo conteúdo editorial,
+        cópias independentes dos serviços, tipos de divulgação e canais públicos de contato. Os dados copiados não possuem
+        ID de modalidade interna nem vínculo de origem. O rascunho é mantido pelo frontend (incluindo armazenamento local)
+        e não é persistido no backend. A camada application coordena, em uma única transação, as alterações em
+        PERFIL_PUBLICO, nas tabelas de cópias/tipos da Página pública e nos campos de contato correspondentes em
+        PROFESSOR. Em caso de falha, tudo é revertido e a publicação anterior é mantida.
       operationId: publishPublicProfile
       requestBody:
         required: true
@@ -1679,7 +1678,7 @@ components:
         apresentacao: { type: [string, 'null'] }
         modalidades:
           type: array
-          description: Somente modalidades publicadas.
+          description: Somente cópias de serviços publicadas.
           items: { $ref: '#/components/schemas/ModalidadePublicada' }
         mostrarValores: { type: boolean, description: Controla exclusivamente a exposição pública do valor de referência das modalidades. }
         publicado: { type: boolean, const: true }
@@ -1758,9 +1757,9 @@ components:
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
     ModalidadeGestao:
       type: object
-      description: Serviço do catálogo interno. valorReferencia e frequenciaCobrancaPadrao são defaults para novas contratações; não alteram contratos existentes. ativa controla disponibilidade interna e publicada indica presença no snapshot público vigente.
+      description: Serviço do catálogo interno. valorReferencia, duracaoMinutos e frequenciaCobrancaPadrao são defaults para novas contratações; não alteram contratos existentes. ativa controla somente disponibilidade interna. A Página pública mantém cópia independente.
       additionalProperties: false
-      required: [id, nome, descricao, valorReferencia, duracaoMinutos, ativa, publicada]
+      required: [id, nome, descricao, valorReferencia, duracaoMinutos, ativa]
       properties:
         id: { type: string, format: uuid }
         nome: { type: string, minLength: 1, maxLength: 100 }
@@ -1769,7 +1768,6 @@ components:
         frequenciaCobrancaPadrao: { anyOf: [{ $ref: '#/components/schemas/FrequenciaCobranca' }, { type: 'null' }] }
         duracaoMinutos: { type: [integer, 'null'], minimum: 1, maximum: 32767 }
         ativa: { type: boolean }
-        publicada: { type: boolean }
     ModalidadeAdministrativa:
       type: object
       description: Cópia independente de um serviço na representação administrativa da Página pública. O id identifica o item publicado, não uma modalidade interna.
