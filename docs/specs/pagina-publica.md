@@ -20,6 +20,8 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 ## 3. Regras de negócio
 
 - Modalidade interna representa o serviço, sem formato operacional. Ao incluir um serviço na Página pública, seus dados divulgáveis são copiados para registro independente; o professor escolhe `PARTICULAR`, `GRUPO` ou ambos. Cada cópia se relaciona somente com `PERFIL_PUBLICO`; não possui FK, `modalidade_id` nem outro vínculo com a modalidade interna. `GRUPO` é apenas rótulo de divulgação e não habilita aulas coletivas; Agenda continua criando aulas de um aluno. Os enums legados INDIVIDUAL/PERSONALIZADO não definem o domínio da modalidade.
+- **Duplicidade sem vínculo de origem:** como não há FK/ID da modalidade interna, a prevenção de duplicidade é de UX, não de integridade relacional. Ao incluir um serviço cujo nome normalizado (trim, sem diferenciar maiúsculas/minúsculas) coincide com uma cópia já existente na página, o editor avisa que já existe item com esse nome e pede confirmação explícita. Se o professor confirmar, outra cópia é criada com ID próprio; duplicatas intencionais são permitidas. A comparação por nome é apenas heurística para o aviso: não cria vínculo, não bloqueia a API e não impede a publicação. A API não tenta reconciliar cópias com o catálogo nem rejeitar duplicatas por origem.
+- Remover uma cópia da página não desativa, exclui nem altera a modalidade interna; a publicação vigente só muda com ação explícita de publicação. Incluir novamente o mesmo serviço depois de removê-lo cria uma nova cópia independente.
 - O valor de referência é opcional e, quando copiado, torna-se dado do próprio item publicado, sem leitura posterior do catálogo. `mostrarValores` controla sua exposição: desligado, a consulta pública retorna `valorReferencia=null`; ligado, retorna o valor armazenado na cópia. A consulta administrativa retorna o valor da cópia mesmo quando a exposição pública está desligada. O valor acordado em contratação pertence ao plano.
 - A consulta administrativa autenticada (`GET /publico/perfil` e resposta de `POST /publico/perfil/publicacao`) retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`. Desativar a exibição pública não apaga, não altera e não causa perda dos preços armazenados; o editor deve conseguir recuperá-los após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo.
 - Itens da publicação não publicados podem permanecer na representação administrativa, mas não aparecem na consulta pública. O editor administra as cópias armazenadas na própria Página pública, não o catálogo interno.
@@ -53,7 +55,7 @@ Contrato oficial em `docs/api/openapi.yaml`:
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo. Aceita apenas os tipos `VISITA` e `CLIQUE_WHATSAPP`, mapeados na persistência para `visualizacao` e `clique_whatsapp`. Endpoint público sem autenticação de usuário, mas sujeito à proteção CSRF global (cookie `XSRF-TOKEN` e cabeçalho `X-XSRF-TOKEN`).
 - `GET /publico/indicadores`: totais autenticados do professor da sessão, sem parâmetro de professor e sem filtros temporais. Retorna `totalVisitas`, `totalCliques` e `taxaConversao`.
 
-Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui a configuração editorial, a coleção de cópias de serviços/tipos e os canais públicos. Os itens enviados contêm os campos divulgáveis copiados. Itens já existentes podem enviar seu próprio ID de cópia para preservar a identidade do registro; itens novos omitem esse ID. Nunca há ID/FK da modalidade interna nem reconciliação com o catálogo. Itens omitidos deixam a publicação vigente, sem efeito no catálogo. Os canais gerais de contato ficam em `PROFESSOR` e só são alterados por esta operação.
+Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui a configuração editorial, a coleção de cópias de serviços/tipos e os canais públicos. Os itens enviados contêm os campos divulgáveis copiados. Itens já existentes podem enviar seu próprio ID de cópia para preservar a identidade do registro; itens novos omitem esse ID. Nunca há ID/FK da modalidade interna nem reconciliação com o catálogo. Itens omitidos deixam a publicação vigente, sem efeito no catálogo. Os canais gerais de contato ficam em `PROFESSOR` e só são alterados por esta operação. A API não bloqueia duas cópias com o mesmo nome; o aviso e a confirmação de duplicidade são responsabilidade do editor, que compara nomes normalizados apenas para orientar o professor.
 
 ## 6. Validações e erros
 
@@ -85,6 +87,8 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - Ao aprovar, o frontend envia o conteúdo completo do perfil, das cópias de serviços/tipos e dos canais públicos. `application` coordena em uma transação a persistência de `PERFIL_PUBLICO`, cópias/tipos em `pagina_publica` e canais públicos em `professor`; qualquer falha reverte tudo.
 - Se a validação ou persistência falhar, a transação inteira é revertida e a versão pública anterior permanece disponível.
 - Cópias removidas do conteúdo completo deixam de integrar a publicação vigente; isso não desativa, exclui nem modifica a modalidade interna. A cópia pública não tem vínculo com aulas.
+- A prevenção de duplicidade é local ao editor: comparação por nome normalizado, aviso e confirmação. Não há transação, FK ou constraint que impeça duas cópias do mesmo serviço; duplicatas intencionais são permitidas e cada uma tem ID próprio.
+- Remover uma cópia não desativa a modalidade interna e não impede que o mesmo serviço seja incluído novamente depois, criando outra cópia.
 - Não existe histórico de versões nem restauração de publicação no MVP.
 - Registro de analytics é operação curta e independente da resposta da página; não bloquear renderização por falha de indicador além do comportamento definido na implementação.
 
@@ -98,6 +102,9 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - A publicação envia conteúdo completo; sucesso persiste perfil, cópias independentes e tipos atomicamente.
 - Alterar nome, descrição, valor, duração ou status da modalidade interna não altera a cópia pública.
 - Editar a cópia no editor público altera somente a publicação.
+- Ao incluir serviço com nome já existente na página, o editor avisa e exige confirmação; confirmar cria outra cópia independente; cancelar não cria nada.
+- Duplicatas intencionais são permitidas e cada cópia tem ID próprio; não existe FK/ID de origem nem rejeição da API por duplicidade.
+- Remover uma cópia não desativa nem exclui a modalidade interna; incluir o mesmo serviço novamente cria nova cópia.
 - Desativar a modalidade interna não remove nem altera a cópia já publicada.
 - Aviso de divergência e atualização automática ficam fora desta entrega.
 - Falha na publicação não deixa perfil e modalidades parcialmente atualizados.
@@ -227,6 +234,7 @@ Exemplos:
 - Criar, editar ou desativar modalidade não publica nem modifica a Página pública. Para incluir serviço, o editor copia os dados divulgáveis para um novo item independente e define seus tipos. Somente publicação explícita altera o conteúdo público vigente.
 - Desativar modalidade impede novas contratações/aulas, mas não afeta cópias públicas já existentes. Reativar não cria nem atualiza itens da Página pública.
 - A PR 6 implementa gestão das cópias independentes; a PR 9 implementa catálogo, defaults e contratação. OpenAPI e SPECs refletem a separação. Testar ausência de FK/ID de origem, independência transacional e que mudanças/desativação do catálogo não modificam itens publicados.
+- Como não há vínculo de origem, a duplicidade é tratada no editor por aviso e confirmação baseados no nome normalizado; não há constraint, FK ou regra de backend que impeça duplicatas. Duplicatas intencionais são permitidas e cada cópia mantém ID próprio.
 
 
 

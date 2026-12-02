@@ -79,11 +79,11 @@ nav .grp{font-size:12px;font-weight:700;color:#555;padding:10px 12px 2px}nav .su
 <div class="row" style="padding:12px 20px;border-top:1px solid #ddd"><button class="btn">Voltar</button><span class="sp"></span><button class="btn off">Criar 8 aulas</button></div>
 </div>
 </div>
-<p class="n" style="margin-top:8px"><b>Estados.</b> Sem modalidade: “Você ainda não tem modalidades. [Cadastrar modalidade]” (quadro 18). Aluno sem contratação ativa: “Este aluno ainda não tem contratação. [Criar contratação]” (quadro 23). Horário ocupado entre a prévia e a confirmação (409): “Este horário acabou de ser ocupado. Ajuste e tente de novo.” — a série inteira é recusada, sem criar parte dela. Esc ou Fechar com dados preenchidos: “Descartar a nova aula? [Continuar editando] [Descartar]”. Remarcar e Marcar reposição reutilizam este painel e mantêm a contratação da aula. Encerrar ou trocar contratação com aulas futuras: quadro 24 (decisão pendente).</p></section>
+<p class="n" style="margin-top:8px"><b>Estados.</b> Sem modalidade: “Você ainda não tem modalidades. [Cadastrar modalidade]” (quadro 18). Aluno sem contratação ativa: “Este aluno ainda não tem contratação. [Criar contratação]” (quadro 23). Horário ocupado entre a prévia e a confirmação (409): “Este horário acabou de ser ocupado. Ajuste e tente de novo.” — a série inteira é recusada, sem criar parte dela. Esc ou Fechar com dados preenchidos: “Descartar a nova aula? [Continuar editando] [Descartar]”. Remarcar e Marcar reposição reutilizam este painel e mantêm a contratação da aula. Editar e remarcar <b>não trocam</b> a contratação; para trocar, cancele a aula e crie outra. Encerrar ou trocar contratação com aulas futuras: quadro 24 (regra interina + DP-01).</p></section>
 
 <!-- 10 MODAIS DA AGENDA -->
 <section class="board"><h2>10. Detalhe, cancelar e reposição — P23 / P25 / P26 / P27 / Fluxos 5 e 6</h2>
-<p class="n">Remarcar move a mesma aula; “Marcar reposição” cria aula nova. Cancelamento (N1) avisa sobre cobrança paga. Sem texto técnico (A-09/V-08). Remarcar e reposição abrem o painel do quadro 9 com a contratação preservada; a prévia verifica sobreposição.</p>
+<p class="n">Remarcar move a mesma aula; “Marcar reposição” cria aula nova. Cancelamento (N1) avisa sobre cobrança paga. Sem texto técnico (A-09/V-08). Remarcar e reposição abrem o painel do quadro 9 com a contratação preservada; a prévia verifica sobreposição. Editar e remarcar <b>não trocam</b> a contratação: para mudar o plano/modalidade da aula, cancele e crie outra.</p>
 <div class="f d" style="background:#ddd">
 <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:24px;padding:24px">
 <div class="dlg" style="width:360px"><h3>Aluno A — cancelada</h3><span>Seg 30 nov, 09:00–10:00 · Violão<br><span class="tag">Cancelada</span></span>
@@ -99,7 +99,7 @@ nav .grp{font-size:12px;font-weight:700;color:#555;padding:10px 12px 2px}nav .su
 
 <!-- 11 BAIXA E CANCELAR COBRANCA -->
 <section class="board"><h2>11. Dar baixa e cancelar cobrança — P30 (N2) / P50 (N1) / Fluxo 7</h2>
-<p class="n">Modal junto da ação (PO-07). Mostra aluno, <b>modalidade</b>, período e valor (P30). A modalidade vem da contratação da cobrança: o contrato de cobrança (PR 5) precisa trazer esse campo. Aviso de plano mensal ativo (P50).</p>
+<p class="n">Modal junto da ação (PO-07). Mostra aluno, <b>modalidade</b>, período e valor (P30). A modalidade vem da contratação da cobrança: <code>Cobranca.modalidadeNome</code> já está no contrato, é derivado do plano no backend e nunca inferido pelo frontend. Aviso de plano mensal ativo (P50).</p>
 <div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:center;justify-content:center;gap:32px;padding:24px">
 <div class="dlg"><h3>Dar baixa na cobrança</h3>
 <div class="card" style="background:#f6f6f4"><span>Aluno: <b>Aluno A</b></span><span>Modalidade: <b>Violão</b></span><span>Período: <b>novembro/2026</b></span><span>Valor integral: <b>R$ [valor]</b></span></div>
@@ -135,9 +135,9 @@ nav .grp{font-size:12px;font-weight:700;color:#555;padding:10px 12px 2px}nav .su
 <section class="board"><h2>13. Inativar (N2), exportar e anonimizar (N3) — P17 / P18 / P19</h2>
 <p class="n">“Área de perigo” separada na ficha. Resumo antes de inativar; senha para exportar e anonimizar.</p>
 <div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:center;justify-content:center;gap:24px;padding:24px">
-<div class="dlg" style="width:380px"><h3>Inativar Aluno A?</h3><div class="card" style="background:#f6f6f4"><span><b>[n]</b> aulas futuras serão canceladas</span><span><b>[n]</b> cobranças pendentes dessas aulas serão canceladas</span><span>O plano será encerrado</span></div><small>Cobranças já pagas não mudam. As demais ficam disponíveis para baixa ou cancelamento. Reativar não restaura aulas nem plano.</small><div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Inativar</button></div></div>
+<div class="dlg" style="width:380px"><h3>Inativar Aluno A?</h3><div class="card" style="background:#f6f6f4"><span><b>[n]</b> aulas futuras serão canceladas</span><span><b>[n]</b> cobranças pendentes dessas aulas serão canceladas</span><span>As contratações ativas serão encerradas</span></div><small>Cobranças já pagas não mudam. As demais ficam disponíveis para baixa ou cancelamento. Reativar não restaura aulas nem contratação encerrada.</small><div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Inativar</button></div></div>
 <div class="dlg" style="width:380px"><h3>Exportar dados do aluno</h3><span>Gera um arquivo CSV com dados pessoais. Guarde com cuidado.</span><div class="fld">Sua senha<i></i></div><div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Exportar CSV</button></div></div>
-<div class="dlg" style="width:380px"><h3>Anonimizar aluno</h3><div class="note err">Ação irreversível. Aulas, planos e cobranças obrigatórios ficam guardados sem identificar o aluno.</div><div class="fld">Sua senha<i></i></div><div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Anonimizar</button></div></div>
+<div class="dlg" style="width:380px"><h3>Anonimizar aluno</h3><div class="note err">Ação irreversível. Aulas, contratações e cobranças obrigatórios ficam guardados sem identificar o aluno.</div><div class="fld">Sua senha<i></i></div><div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Anonimizar</button></div></div>
 </div></div></section>
 
 <!-- 14 INDICADORES -->
@@ -258,27 +258,28 @@ nav .grp{font-size:12px;font-weight:700;color:#555;padding:10px 12px 2px}nav .su
 <div class="note">Alterar depois o valor, a duração ou a frequência da modalidade <b>não muda</b> esta contratação nem cobranças já geradas.</div>
 <div class="note">A duração informada aqui é a sugerida ao agendar aulas deste aluno nesta modalidade (quadro 9).</div>
 <div class="dev">Periodicidade semanal não existe no contrato (apenas Mensal e Por aula); não oferecer essa opção.</div>
-<div class="dev">Lista do aluno (quadro 4) e ficha (quadro 5) mostram uma linha por contratação. O contrato de listagem hoje traz um único resumo de plano e precisa virar uma lista (PR 8).</div>
+<div class="dev">Lista do aluno (quadro 4) e ficha (quadro 5) mostram uma linha por contratação. O contrato de listagem usa <code>planosResumo</code> (lista de contratações ativas e encerradas), substituindo o antigo <code>planoResumo</code> singular (PR 8).</div>
 </div></div></div></section>
 
 <!-- 24 TROCA DE CONTRATACAO -->
-<section class="board"><h2>24. Encerrar ou trocar contratação — proposta aberta (PR 4 / PR 5 / PR 9)</h2>
-<p class="n">Regra já definida: para mudar condições protegidas, encerra-se a contratação e cria-se outra, sem perder o histórico de cobranças. <b>Ainda não definido:</b> o que acontece com as aulas futuras ligadas à contratação encerrada. Este quadro mostra a pergunta e as opções para decidir antes das PRs 4 e 9; não é um desenho final.</p>
+<section class="board"><h2>24. Encerrar ou trocar contratação — regra interina + DP-01 pendente (PR 4 / PR 5 / PR 9)</h2>
+<p class="n">Regra já definida: para mudar condições protegidas, encerra-se a contratação e cria-se outra, sem perder o histórico de cobranças. <b>Regra interina:</b> o encerramento é bloqueado enquanto houver aulas futuras não canceladas; o professor deve cancelar ou remarcar antes. Encerrar não altera, cancela ou transfere aulas e cobranças existentes. <b>Decisão pendente (DP-01):</b> destino final das aulas futuras e tratamento de cobrança mensal no mesmo período. A troca é uma sequência de encerrar + criar, sem operação atômica no MVP.</p>
 <div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:flex-start;justify-content:center;gap:24px;padding:24px">
-<div class="dlg" style="width:520px"><span class="open">DECISÃO PENDENTE</span><h3>Encerrar contratação de Violão?</h3>
-<div class="card" style="background:#f6f6f4"><span>Violão · Mensal · R$ [valor] · 60 min</span><span><b>[n]</b> cobranças pendentes: continuam disponíveis para baixa ou cancelamento</span><span><b>[n]</b> aulas futuras ligadas a esta contratação</span></div>
-<div class="fld">O que fazer com as aulas futuras? (opções em avaliação)</div>
-<div class="step"><span class="cb"></span><span><strong>A.</strong> Só encerrar quando não houver aulas futuras ligadas; o professor cancela ou remarca antes.</span></div>
-<div class="step"><span class="cb"></span><span><strong>B.</strong> Passar as aulas futuras para a nova contratação da mesma modalidade (fluxo “Trocar”, abaixo).</span></div>
-<div class="step"><span class="cb"></span><span><strong>C.</strong> Cancelar as aulas futuras (como em Inativar aluno) e suas cobranças pendentes por aula.</span></div>
-<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Encerrar</button></div></div>
-<div class="dlg" style="width:520px"><span class="open">DECISÃO PENDENTE</span><h3>Trocar contratação de Violão</h3>
+<div class="dlg" style="width:520px"><span class="open">REGRA INTERINA</span><h3>Encerrar contratação de Violão?</h3>
+<div class="card" style="background:#f6f6f4"><span>Violão · Mensal · R$ [valor] · 60 min</span><span><b>[n]</b> cobranças pendentes: continuam disponíveis para baixa ou cancelamento</span><span><b>[n]</b> aulas futuras não canceladas: bloqueiam o encerramento</span></div>
+<div class="note err"><b>Encerramento bloqueado.</b> Cancele ou remarque as [n] aulas futuras antes de encerrar. Nada é cancelado ou transferido automaticamente.</div>
+<div class="fld">Destino das aulas futuras (decisão pendente — DP-01)</div>
+<div class="step"><span class="cb">✓</span><span><strong>A (recomendada e interina).</strong> Só encerrar quando não houver aulas futuras ligadas; o professor cancela ou remarca antes.</span></div>
+<div class="step"><span class="cb"></span><span><strong>B.</strong> Passar as aulas futuras para a nova contratação da mesma modalidade — <b>não implementado</b>.</span></div>
+<div class="step"><span class="cb"></span><span><strong>C.</strong> Cancelar as aulas futuras e suas cobranças pendentes por aula — <b>não implementado</b>.</span></div>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn" disabled>Encerrar (bloqueado)</button></div></div>
+<div class="dlg" style="width:520px"><span class="open">DP-01 PENDENTE</span><h3>Trocar contratação de Violão</h3>
 <div class="g2"><div class="card" style="background:#f6f6f4"><b>Atual</b><span>Mensal · R$ [valor]</span><span>60 min</span></div><div class="card"><b>Nova</b><span>Mensal · R$ [novo valor]</span><span>60 min</span></div></div>
-<div class="note">Passo a passo: encerrar a atual e criar a nova na mesma operação, sem deixar o aluno sem contratação no meio.</div>
-<div class="note warn">Aulas futuras ([n]): [ Passar para a nova contratação ] [ Manter na atual ]. O sistema não cria cobrança em período já ocupado e avisa se houver.</div>
-<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Trocar contratação</button></div></div>
+<div class="note">Passo a passo: encerrar a atual e criar a nova em seguida. A nova vale a partir do próprio início e não é retroativa. Não há operação atômica: se a criação falhar, o aluno fica sem contratação ativa e a tela oferece tentar de novo.</div>
+<div class="note warn">Aulas futuras ([n]): a transferência para a nova contratação <b>não está implementada</b> e depende de DP-01. O sistema não cria cobrança retroativa nem reemite cobrança automaticamente; se a nova começar em período já cobrado, a UI avisa e a regra final está pendente.</div>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Encerrar e criar nova</button></div></div>
 </div></div>
-<p class="n" style="margin-top:8px">Para decidir: (1) aula guarda a contratação à qual pertence; encerrar a contratação deixa essa aula sem plano ativo? (2) cobrança por aula já gerada segue com o plano antigo? (3) a nova contratação vale a partir de qual data? Ao fechar, registrar a regra na SPEC da Agenda e do Financeiro.</p></section>
+<p class="n" style="margin-top:8px">Para decidir (DP-01): (1) manter o bloqueio, transferir as aulas futuras ou cancelá-las com as cobranças pendentes por aula? (2) como evitar cobrança mensal duplicada quando a nova contratação da mesma modalidade começa em período já cobrado, já que a idempotência é por plano? Recomendação: manter o bloqueio e bloquear com 409 a nova contratação cujo início caia em período já cobrado, até decisão definitiva. Ao fechar, registrar a regra na SPEC da Agenda e do Financeiro.</p></section>
 
 <!-- 25 PAGINA PUBLICA COPIA -->
 <section class="board"><h2>25. Página pública — incluir serviço do catálogo e editar a cópia — T6.6 / D2</h2>
@@ -295,7 +296,7 @@ nav .grp{font-size:12px;font-weight:700;color:#555;padding:10px 12px 2px}nav .su
 <div class="step"><span class="sp"><strong>Violão</strong><br><small>60 min · R$ [valor]</small></span><button class="btn sm">Incluir</button></div>
 <div class="step"><span class="sp"><strong>Canto</strong><br><small>45 min · sem valor</small></span><button class="btn sm">Incluir</button></div>
 <div class="step"><span class="sp"><strong>Teoria musical</strong><br><small>60 min · R$ [valor]</small></span><button class="btn sm">Incluir</button></div>
-<div class="note warn">A página não sabe de qual modalidade veio cada item; por isso este seletor não marca o que já foi incluído. Incluir o mesmo serviço de novo cria outro item.</div>
+<div class="note warn">A página não sabe de qual modalidade veio cada item; por isso este seletor não marca o que já foi incluído. Se já existir item com o mesmo nome, o editor avisa e pede confirmação; confirmar cria outra cópia independente. Duplicatas intencionais são permitidas e não há vínculo de origem nem bloqueio da API.</div>
 <div class="row"><span class="sp"></span><button class="btn">Fechar</button></div></div>
 <div class="dlg" style="width:340px"><h3>Editar serviço da página</h3>
 <div class="fld">Nome<i>Violão</i></div>
@@ -304,6 +305,6 @@ nav .grp{font-size:12px;font-weight:700;color:#555;padding:10px 12px 2px}nav .su
 <div class="fld">Tipos de divulgação (marque ao menos um)<span class="row"><span class="cb">✓</span> Particular <span class="cb">✓</span> Grupo</span><small>Grupo é só um rótulo na página: não cria turmas nem aulas em grupo.</small></div>
 <div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Salvar no rascunho</button></div></div>
 </div></div>
-<p class="n" style="margin-top:8px"><b>Remover:</b> “Remover Violão da página? O serviço continua no catálogo. A mudança só vale depois de você publicar.” [Voltar] [Remover]. <b>Valor:</b> aparece para o visitante só com “Mostrar valores” ligado; o valor guardado na cópia não se perde ao desligar. <b>Fora desta entrega:</b> aviso de divergência com o catálogo e atualização automática da cópia.</p></section>
+<p class="n" style="margin-top:8px"><b>Duplicidade:</b> ao incluir um serviço cujo nome já existe na página, mostrar “Já existe um item com este nome. Incluir de novo cria uma cópia separada. [Voltar] [Incluir mesmo assim]”. Confirmar cria outra cópia com ID próprio; cancelar não cria nada. <b>Remover:</b> “Remover Violão da página? O serviço continua no catálogo. A mudança só vale depois de você publicar.” [Voltar] [Remover]. <b>Valor:</b> aparece para o visitante só com “Mostrar valores” ligado; o valor guardado na cópia não se perde ao desligar. <b>Fora desta entrega:</b> aviso de divergência com o catálogo e atualização automática da cópia.</p></section>
 
 </body></html>

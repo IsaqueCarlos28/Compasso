@@ -35,7 +35,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | ID | Decisão | Definição confirmada | Impacto principal |
 |---|---|---|---|
 | **D1** | Tela inicial | **A** — seguir com Início como tela inicial. | Router, menu, pós-login/aceite, onboarding, testes. |
-| **D2** | Catálogo, contratação e publicação independente | **Fechada em 01/12/2026** — modalidade interna representa o serviço, com valor, duração e frequência padrão. Cada plano registra valor, duração e frequência efetivamente acordados, podendo divergir dos defaults. A aula mantém `modalidadeId` e recebe `planoId`; o banco garante que ambos apontem para a mesma modalidade. A Página pública armazena cópia independente dos campos divulgáveis, vinculada somente a `PERFIL_PUBLICO`, com tipos `PARTICULAR`/`GRUPO`; não há FK para modalidade interna. Alterações no catálogo não atualizam a cópia. Aviso de divergência e atualização automática ficam fora desta reestruturação. | OpenAPI, SPECs, V8, backend, frontend, Agenda, Financeiro e Página pública (PRs 4, 5, 6, 8 e 9). |
+| **D2** | Catálogo, contratação e publicação independente | **Fechada em 01/12/2026** — modalidade interna representa o serviço, com valor, duração e frequência padrão. Cada plano registra valor, duração e frequência efetivamente acordados, podendo divergir dos defaults. A aula recebe `planoId` na criação e mantém `modalidadeId`/`modalidadeNome` derivados; o vínculo é imutável e o banco garante que ambos apontem para a mesma modalidade. A Página pública armazena cópia independente dos campos divulgáveis, vinculada somente a `PERFIL_PUBLICO`, com tipos `PARTICULAR`/`GRUPO`; não há FK para modalidade interna. Alterações no catálogo não atualizam a cópia. Aviso de divergência e atualização automática ficam fora desta reestruturação. | OpenAPI, SPECs, V8, backend, frontend, Agenda, Financeiro e Página pública (PRs 4, 5, 6, 8 e 9). |
 | **D3** | Meus dados | **A** — criar área própria “Meus dados”. Split confirmado: **Meus dados** (`/app/meus-dados`) = dados cadastrais do professor (nome e razão social editáveis; CNPJ somente leitura; e-mail/telefone/Instagram públicos somente leitura com CTA para Página pública). **Configurações** (`/app/conta`) = aparência/tema, documentos legais, exportação da conta, encerramento. `/app/perfil` → redirect para `/app/meus-dados`. | Navegação, rotas, migração de Perfil, AccountPage/ProfilePage. |
 | **D4** | Prévia financeira no Início/Agenda | **A** — incluir recebido no mês e quantidade de cobranças atualmente em atraso. Reutilizar o endpoint existente, sem extensão inicial: o total em atraso é global/atual, não limitado ao mês selecionado. | Início, Agenda, rótulos e estados de carregamento/erro. |
 | **D5** | Semana da Agenda | **A** — Seg–Dom. | Cálculo de período, grade semanal, testes. |
@@ -213,6 +213,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Criar repetição mostra resumo antes de salvar.
 - Esc com formulário sujo não descarta silenciosamente.
 - Remarcar move a mesma aula; reposição cria nova aula.
+- A criação envia apenas `planoId`; a modalidade e a duração são derivadas da contratação e não podem ser trocadas por edição/remarcação.
 - Agenda mobile e desktop utilizáveis a partir de 320px.
 
 ## PR 5 — Financeiro
@@ -230,9 +231,10 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Aceite
 - Usuário não precisa digitar UUID.
-- Baixa e cancelamento exibem contexto completo.
+- Baixa e cancelamento exibem contexto completo, incluindo modalidade derivada do plano.
 - Cobrança paga não oferece cancelamento inválido.
 - Exportação respeita o mês visível.
+- Encerramento com aula futura é bloqueado; encerrar não cancela nem transfere aulas/cobranças; DP-01 permanece registrada.
 
 ## PR 6 — Página pública
 
@@ -292,10 +294,10 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Aceite
 - Menor de 18 sem responsável não salva; validação equivalente é aplicada no backend, não apenas no formulário.
-- Cadastro com plano opcional funciona sem criar plano indevidamente.
+- Cadastro com contratação opcional funciona sem criar contratação indevidamente; múltiplas contratações (uma ativa por modalidade) são suportadas.
 - Ficha preserva ações existentes e adiciona clareza de fluxo.
 - Aluno anonimizado é somente leitura: ações de edição/mutação não são oferecidas na UI e chamadas diretas à API são rejeitadas sem alterar o registro; consultas históricas permitidas continuam disponíveis.
-- Resumos de plano/pendências correspondem aos dados do backend, não geram N+1 e não expõem dados pessoais de aluno anonimizado.
+- `planosResumo` corresponde a uma entrada por contratação (ativas e encerradas), é vazio sem contratação, não gera N+1 e não expõe dados pessoais de aluno anonimizado; `modalidadeNome` permanece.
 - Ações sensíveis usam confirmação adequada.
 
 ## PR 9 — Modalidades e onboarding completo
@@ -312,6 +314,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Modalidade pode ser criada antes da publicação da página e administrada pela seção Aulas.
 - Criar, editar ou desativar modalidade não altera cópias já existentes na Página pública; incluir/editar/remover cópias exige ação explícita de publicação.
 - Onboarding completo leva à primeira aula sem depender de publicação nem de PR backend separada.
+- A aula nasce de uma contratação ativa e mantém o vínculo imutável; a modalidade é derivada e não enviada no payload; encerramento com aula futura é bloqueado e DP-01 permanece pendente.
 
 
 ## 7.1 Critérios de aceite verificáveis por tarefa
@@ -344,18 +347,18 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 - **T4.3 — Layout responsivo:** desktop usa painel lateral conforme wireframe; mobile usa modal/gaveta apropriado; formulário não fica cortado nem inacessível por teclado; 320px, zoom 200/400% e rolagem são verificados.
 - **T4.4 — Esc/formulário sujo:** Esc fecha sem confirmação quando não há alterações; com alterações, oferece permanecer ou descartar; permanecer conserva os campos; descartar limpa/fecha; foco retorna ao acionador.
 - **T4.5 — Linguagem/estados:** não há jargão técnico na UI; loading, vazio, erro, retry, sem resultados e falha parcial são distinguíveis e acionáveis; filtros não produzem estado vazio enganoso.
-- **T4.6 — Ações de aula:** criar, repetir, remarcar, reposição, cancelar e marcar dada/falta respeitam SPEC/OpenAPI; prévias não persistem; erros 400/404/409 são traduzidos em mensagens úteis; efeitos financeiros existentes são preservados; falhas não deixam estado parcial.
+- **T4.6 — Ações de aula:** criar, repetir, remarcar, reposição, cancelar e marcar dada/falta respeitam SPEC/OpenAPI; prévias não persistem; erros 400/404/409 são traduzidos em mensagens úteis; efeitos financeiros existentes são preservados; falhas não deixam estado parcial. A criação envia apenas `planoId`; o backend deriva `modalidadeId`/`modalidadeNome`; edição e remarcação preservam o vínculo com a contratação.
 - **T4.7 — Refatoração:** AgendaPage delega responsabilidades a componentes/hooks com limites claros; não há duplicação de chamadas/estado nem regressão de filtros, URL, teclado ou ações; testes de comportamento permanecem no nível apropriado.
-- **T4.8 — Não sobreposição:** intervalos semiabertos permitem adjacência; canceladas não conflitam; criação, edição, remarcação, reposição e cada ocorrência da série validam; conflito retorna 409; duas requisições simultâneas não gravam sobreposição; série inteira falha sem persistência parcial; prévia antecipa, backend revalida de forma concorrente-segura.
+- **T4.8 — Não sobreposição:** intervalos semiabertos permitem adjacência; canceladas não conflitam; criação, edição, remarcação, reposição e cada ocorrência da série validam; conflito retorna 409; duas requisições simultâneas não gravam sobreposição; série inteira falha sem persistência parcial; prévia antecipa, backend revalida de forma concorrente-segura. A tentativa de trocar `planoId`/`modalidadeId` por edição ou remarcação é rejeitada.
 
 ### PR 5 — Financeiro
 - **T5.1 — Abas:** Em aberto/Pagas/Canceladas filtram os status corretos; estados vazios correspondem aos resultados; alternar aba preserva mês e busca quando aplicável.
-- **T5.2 — Busca por aluno:** busca por nome ignora espaços externos e diferenças entre maiúsculas/minúsculas; funciona combinada com mês/status; paginação é reiniciada ou preservada de modo consistente; DTO retorna alunoNome, inclusive rótulo canônico para aluno anonimizado; UUID não aparece como entrada na UX; OpenAPI, backend e testes cobrem o filtro.
-- **T5.3 — Baixa:** modal mostra aluno, período, valor, data e forma; valida campos e impede envio duplicado; sucesso atualiza lista/resumo; erro preserva entrada e permite tentar novamente.
+- **T5.2 — Busca por aluno:** busca por nome ignora espaços externos e diferenças entre maiúsculas/minúsculas; funciona combinada com mês/status; paginação é reiniciada ou preservada de modo consistente; DTO retorna `alunoNome` e `modalidadeNome`, inclusive rótulo canônico para aluno anonimizado e nome da modalidade preservado; UUID não aparece como entrada na UX; OpenAPI, backend e testes cobrem o filtro e a modalidade derivada.
+- **T5.3 — Baixa:** modal mostra aluno, modalidade, período, valor, data e forma; valida campos e impede envio duplicado; sucesso atualiza lista/resumo; erro preserva entrada e permite tentar novamente.
 - **T5.4 — Cancelamento:** confirmação N1 descreve consequência; plano mensal exibe aviso definido; cobrança paga não oferece ação inválida; cancelamento respeita regras backend e apresenta conflito/erro sem estado visual falso.
 - **T5.5 — CSV:** arquivo corresponde ao mês e filtros explicitamente definidos no contrato/UX; cabeçalho, encoding, escaping e ausência de dados fora do escopo são testados; erro informa falha e permite retry.
 - **T5.6 — Ações na ficha:** baixa/cancelamento usam os mesmos casos de uso e regras do Financeiro, não duplicam lógica; contexto do aluno/cobrança é correto; atualização da ficha e Financeiro fica consistente.
-- **T5.7 — Entrega vertical:** OpenAPI/SPEC, DTO/query/repository/backend, UI e testes são entregues juntos; sem endpoint provisório; isolamento por professor, aluno anonimizado, erros e regressões cobertos.
+- **T5.7 — Entrega vertical:** OpenAPI/SPEC, DTO/query/repository/backend, UI e testes são entregues juntos; sem endpoint provisório; isolamento por professor, aluno anonimizado, erros e regressões cobertos. Encerramento com aula futura é bloqueado; encerrar não cancela/transfere cobranças; a troca não é atômica e a UI trata falha da criação; DP-01 permanece explicitamente pendente.
 
 ### PR 6 — Página pública e prévia
 - **T6.1 — Editor:** três seções seguem ordem e campos do wireframe; validação de campos obrigatórios/opcionais é coerente com contrato; salvar/publicar não ocorre implicitamente ao editar.
@@ -372,18 +375,18 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 - **T7.5 — Preservação:** exportação gera arquivo válido e respeita escopo; encerramento mantém comportamento/efeitos do contrato; regressões de autenticação, sessão e proteção de rotas são testadas.
 
 ### PR 8 — Alunos
-- **T8.1 — Plano opcional:** cadastro salva com ou sem plano; ausência de plano não cria registro implícito; edição mantém vínculo existente.
+- **T8.1 — Contratação opcional:** cadastro salva com ou sem contratação; ausência de contratação não cria registro implícito; edição mantém vínculos existentes; múltiplas contratações (uma ativa por modalidade) são suportadas.
 - **T8.2 — Responsável legal:** menor de 18 anos sem responsável é rejeitado no frontend e backend; maior não recebe exigência indevida; validação de idade usa data atual no fuso definido pelo projeto.
 - **T8.3 — Formulário:** grupos/campos têm labels, ordem de foco e mensagens consistentes; layout não corta conteúdo em 320px/zoom.
 - **T8.4 — Pós-cadastro:** confirmação apresenta Agendar aula e Ir para a ficha; cada CTA navega para o destino correto com o aluno recém-criado; atualizar a página não duplica cadastro.
 - **T8.5 — Ficha:** abas/resumo apresentam dados reais; zona de risco e ações sensíveis usam N2/N3 conforme regra; dados de aulas/cobranças mantêm escopo e histórico.
 - **T8.6 — Busca/estados:** busca retorna resultados corretos; vazio inicial, sem resultado, loading e erro são distintos; limpar busca restaura lista.
-- **T8.7 — Resumo:** plano e pendências correspondem ao backend; agregação evita N+1; paginação/ordenação continuam corretas; OpenAPI e DTO documentam campos e nulabilidade.
-- **T8.8 — Anonimização:** aluno anonimizado não pode ser editado nem sofrer mutações cadastrais por UI ou API; backend rejeita tentativas sem alterar dados; consultas históricas permitidas continuam funcionando; nenhuma PII é reintroduzida em lista, ficha, cobrança ou exportação.
+- **T8.7 — Resumo:** `planosResumo` retorna uma entrada por contratação (ativas e encerradas) e `pendenciasResumo` corresponde ao backend; array vazio quando não há contratação; agregação evita N+1; paginação/ordenação continuam corretas; OpenAPI e DTO documentam campos e nulabilidade; `modalidadeNome` não é inferido no frontend.
+- **T8.8 — Anonimização:** aluno anonimizado não pode ser editado nem sofrer mutações cadastrais por UI ou API; backend rejeita tentativas sem alterar dados; consultas históricas permitidas continuam funcionando; nenhuma PII é reintroduzida em lista, ficha, cobrança ou exportação; `planosResumo` e `modalidadeNome` permanecem.
 
 ### PR 9 — Modalidades e onboarding
 - **T9.1 — Navegação/modalidades:** seção Aulas contém Agenda e Modalidades; rota canônica abre e redirect legado não cria loop; acesso também existe no fluxo de criação de aula.
-- **T9.2 — Gestão vertical:** modalidade é um serviço sem formato; valor, duração e frequência são padrões editáveis; cada contratação registra valor, duração e frequência acordados; Agenda referencia plano e modalidade, com coerência garantida no banco; Financeiro usa o plano da aula; `ativa` controla somente o catálogo; cópias públicas e tipos são independentes e pertencem à PR 6; contrato, migration, backend, UI e testes estão alinhados.
+- **T9.2 — Gestão vertical:** modalidade é um serviço sem formato; valor, duração e frequência são padrões editáveis; cada contratação registra valor, duração e frequência acordados; a Agenda envia apenas `planoId` e o backend deriva `modalidadeId`/`modalidadeNome`, com coerência garantida no banco; o vínculo da aula com a contratação é imutável após a criação; o Financeiro usa o plano da aula e retorna `modalidadeNome`; a lista de alunos usa `planosResumo`; `ativa` controla somente o catálogo; cópias públicas e tipos são independentes e pertencem à PR 6; encerramento com aula futura é bloqueado e DP-01 permanece pendente; contrato, migration, backend, UI e testes estão alinhados.
 - **T9.3 — Onboarding:** progresso deriva de dados persistidos reais; modalidade e aluno precisam existir antes de habilitar primeira aula; etapa de aluno reutiliza cadastro existente; cada CTA leva ao fluxo correto; estados de erro/sem dados não marcam etapa concluída.
 - **T9.4 — Publicação:** criar/editar/desativar modalidade não altera cópias já publicadas; somente editar as cópias no editor da Página pública e confirmar a publicação altera o conteúdo público; desativar a modalidade interna não remove a cópia; falha preserva estado público anterior e rascunho.
 
@@ -411,10 +414,10 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 - Financeiro e lista de alunos precisam evitar UUID na UX e mostrar contexto útil (nome do aluno, plano, pendências).
 
 **Contrato formalizado no OpenAPI; implementação na PR 5 e na PR 8**
-- `Cobranca`/DTO de listagem financeira deve incluir `alunoNome` (e opcionalmente `alunoAtivo`/referência segura para exibição).
+- `Cobranca`/DTO de listagem financeira deve incluir `alunoNome` e `modalidadeNome` (nome atual da modalidade do plano, calculado no backend; nunca inferido pelo frontend).
 - Endpoint de listagem de cobranças deve aceitar filtro por nome/termo do aluno, ou fornecer estratégia oficial de busca; não depender de UUID digitado pelo usuário.
 - Listagem de alunos pode incluir campos resumidos:
-  - `planoResumo` ou campos equivalentes (tipo, valor, status).
+  - `planosResumo`: coleção com uma entrada por contratação (`planoId`, `modalidadeId`, `modalidadeNome`, `frequenciaCobranca`, `valor`, `status`, `encerradoEm`); array vazio quando não há contratação.
   - `pendenciasResumo` ou contagem (`cobrancasEmAtraso`, `cobrancasPendentes`).
 - Se ficha do aluno receber baixa/cancelamento no contexto financeiro, garantir que respostas e erros sejam suficientes para atualizar UI.
 
@@ -433,10 +436,10 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 
 | Ponto | Sugestão | Racional |
 |---|---|---|
-| **Cobranca DTO** | Adicionar `alunoNome: string` e manter `alunoId: uuid`. Opcional: `alunoAtivo` somente se necessário. | Resolve UX sem perder referência técnica. |
+| **Cobranca DTO** | Adicionar `alunoNome: string` e `modalidadeNome: string`; manter `alunoId`. Opcional: `alunoAtivo` somente se necessário. | Resolve UX sem perder referência técnica; modalidade vem do plano, não é inferida pelo frontend. |
 | **Filtro de cobrança** | Adicionar parâmetro `alunoNome` (contains, case-insensitive) ou `q`; manter `alunoId` para compatibilidade técnica. | Remove UUID da UX, preserva compatibilidade. |
 | **Aluno anonimizado** | Retornar `alunoNome` como `"Aluno anonimizado"` (ou valor equivalente canônico) quando aplicável; frontend não infere. | Evita tratamento inconsistente na UI. |
-| **Resumo na lista de alunos** | Incluir no DTO de listagem campos leves: `planoResumo` (`tipo`, `status`, `valor`) e `pendenciasResumo` (`qtdEmAtraso`, `qtdPendentes`, opcional `valorEmAtraso`). | Evita N+1 no frontend e atende wireframe Q4. |
+| **Resumo na lista de alunos** | Incluir no DTO de listagem campos leves: `planosResumo` (array com uma entrada por contratação: `planoId`, `modalidadeId`, `modalidadeNome`, `frequenciaCobranca`, `valor`, `status`, `encerradoEm`) e `pendenciasResumo` (`qtdEmAtraso`, `qtdPendentes`, opcional `valorEmAtraso`). Array vazio quando não há contratação. | Evita N+1 no frontend e atende wireframe Q4; cobre múltiplas contratações e histórico encerrado. |
 | **Performance** | Usar projeção/join/agregação no backend com índices adequados; não calcular por chamadas cliente a cliente. | Mantém lista responsiva. |
 | **Escopo** | Apenas campos necessários para telas administrativas autenticadas; aluno anonimizado permanece identificado apenas pelo rótulo canônico, sem reintroduzir dados pessoais. | Minimiza exposição e respeita RF40. |
 
@@ -583,6 +586,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 
 ### Pendente de execução (não bloqueia PR 1)
 - OpenAPI: contratos-alvo de D2, D6 e sobreposição formalizados na branch. Permanecem o alinhamento das SPECs e a implementação/testes de backend nas respectivas entregas verticais (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; sobreposição na PR 4).
+- **DP-01 pendente de decisão de produto:** destino das aulas futuras ao encerrar/trocar contratação e tratamento de cobrança mensal no mesmo período. Regra interina documentada (bloquear encerramento com aulas futuras; não transferir/cancelar automaticamente; sem troca atômica). Não implementar prorrata, crédito, estorno ou transferência automática sem aprovação.
 - Iniciar PR 1.
 
 ## 14. Definições técnicas registradas (ChatGPT, sujeitas a revisão de Isaque)
@@ -637,7 +641,8 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - Modalidade expõe valor de referência, duração padrão e frequência padrão como defaults.
 - Página pública mantém cópias independentes dos dados divulgáveis e associa Particular, Grupo ou ambos, sem FK para o catálogo nem gestão de turmas.
 - Contratação registra modalidade, valor, duração e frequência efetivamente acordados; defaults podem ser alterados antes da confirmação.
-- Aulas identificam `planoId` e `modalidadeId`, com coerência garantida pelo banco; cobranças usam o plano da aula.
+- Aulas identificam `planoId` na criação; `modalidadeId`/`modalidadeNome` são derivados da contratação, imutáveis após a criação e com coerência garantida pelo banco; cobranças usam o plano da aula e retornam `modalidadeNome`.
+- Encerramento de contratação com aula futura é bloqueado; não há transferência automática de aulas/cobranças; a troca não é atômica e DP-01 permanece pendente.
 - Reajustar defaults não altera contratações existentes nem cobranças já geradas.
 - `ativa` controla o catálogo; a publicação é independente e permanece intacta mesmo se a modalidade interna for alterada ou desativada.
 - Dados atuais descartáveis não recebem backfill; preservar estrutura, papéis/grants e histórico Flyway.
@@ -645,21 +650,23 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 ### 14.2 D6 — Contrato baseline para dados amigáveis
 
 **Cobrança**
-- Adicionar `alunoNome: string` ao DTO de cobrança (`Cobranca`/listagens/detalhe).
-- Manter `alunoId`.
+- Adicionar `alunoNome: string` e `modalidadeNome: string` ao DTO de cobrança (`Cobranca`/listagens/detalhe).
+- Manter `alunoId` e `planoId`.
+- `modalidadeNome` é derivado do plano/modalidade no backend; não é snapshot nem campo editável e não é inferido pelo frontend. Permanece após a anonimização do aluno.
 - Adicionar filtro de busca `alunoNome` (contains, case-insensitive, trim) em `GET /cobrancas`. Manter `alunoId` por compatibilidade técnica, mas UI não o expõe.
 
 **Aluno anonimizado**
 - Quando aluno estiver anonimizado, `alunoNome` retorna valor canônico `"Aluno anonimizado"`. Frontend não infere por ausência.
+- `modalidadeNome` não é dado pessoal e continua sendo retornado normalmente.
 
 **Lista de alunos**
 - Incluir resumo leve no DTO de listagem (`AlunoResumo` ou equivalente):
-  - `planoResumo`: `{ tipo: 'MENSAL'|'POR_AULA'|null, valor: number|null, status: 'ATIVO'|'INATIVO'|'SEM_PLANO' }`
+  - `planosResumo`: array com uma entrada por contratação (`planoId`, `modalidadeId`, `modalidadeNome`, `frequenciaCobranca`, `valor`, `status: 'ATIVO'|'ENCERRADO'`, `encerradoEm: date|null`). Array vazio quando não há contratação; inclui ativas e encerradas.
   - `pendenciasResumo`: `{ qtdEmAtraso: number, qtdPendentes: number }`
-- Cálculo no backend por projeção/agregação; evitar N+1.
+- Cálculo no backend por projeção/agregação; evitar N+1. Ordenação: ativas primeiro (por `modalidadeNome`), depois encerradas por `encerradoEm` decrescente, com empate por `modalidadeNome`.
 
 **Compatibilidade**
-- Campos novos são aditivos. Frontend deve tolerar ausência temporária durante rollout na base branch, mas PR 5 só fecha com contrato final.
+- `modalidadeNome` é campo novo e obrigatório nas respostas de `Cobranca` e `Aula`; `planosResumo` substitui o antigo `planoResumo` singular no DTO de listagem (mudança incompatível). Como o modelo e os dados atuais serão descartados na V8+, não há período de convivência nem fallback: frontend e backend devem ser entregues juntos na PR 5/PR 8 com o contrato final. A branch base pode conter o contrato antigo até a entrega vertical.
 
 ### 14.3 D4 — Uso de `/cobrancas/resumo`
 
