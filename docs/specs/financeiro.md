@@ -47,7 +47,8 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 ## 4. Modelo e persistência
 
 A14 v3.5 e migrations Flyway V1–V7:
-- `PLANO_PAGAMENTO` identifica a modalidade e armazena valor, duração e frequência acordados; `PAGAMENTO` permanece ligado ao plano específico. Unicidade de plano ativo por `(aluno_id, modalidade_id)`.
+- **Modelo atual (V1–V7):** `PLANO_PAGAMENTO` ainda não identifica modalidade; `PAGAMENTO` permanece ligado ao plano específico. A unicidade vigente é um plano ativo por aluno (`aluno_id`).
+- **Modelo-alvo aprovado, ainda pendente da migration:** `PLANO_PAGAMENTO` identificará a modalidade e armazenará valor, duração e frequência acordados; a unicidade passará a um plano ativo por `(aluno_id, modalidade_id)`. `PAGAMENTO` continuará ligado ao plano específico.
 - `vw_pagamento_situacao` calcula atraso; atraso não é persistido como estado separado.
 - Chaves compostas garantem mesmo aluno/professor/plano/aula.
 - `compasso_runtime` não possui DELETE em plano/cobrança; preservar histórico.
