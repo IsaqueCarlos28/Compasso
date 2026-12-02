@@ -76,7 +76,7 @@ A-03 (sessão volta a `loading`: só ocorre em carga, login, aceite e "tentar de
 | Quadro | Está certo | Falta ou conflita |
 |---|---|---|
 | 1 Início | Prévia de todas as áreas; Política no menu; "Indicadores" presente | **Conflita com UX01/UX02** (Agenda é inicial): D1. "Indicadores" é texto sem link e o card diz "Ver indicadores ›" sem destino; valores são `[n]`/`[R$]` sem fonte de API definida. "+ Nova aula" no topo repete a ação da Agenda |
-| 2 Conta vazia | Três passos; passo 3 desabilitado | Passo 1 depende de D2. Passo 2 junta aluno e plano, mas o plano é opcional no P12: dizer "(plano opcional)". Não diz como o passo fica "feito" |
+| 2 Conta vazia | Três passos; passo 3 desabilitado | Passo 1 depende de D2. Passo 2 junta aluno e plano, mas o plano é opcional no P12: dizer "(contratação opcional)". Não diz como o passo fica "feito" |
 | 3 Agenda celular | Dia por padrão (P21); faixa de indicadores; Política no fim | Faixa com 4 números ocupa muito da tela de 390 px: ficar só com Recebido e Em atraso. Falta como abrir "Menu" (quadro 19) e como mudar para semana |
 | 4 Alunos | Busca + Ativos/Inativos; "criar plano" na linha | Sem estado vazio (P11) nem "busca sem resultado"; colunas Plano/Pendências dependem de D6; "Ativos/Inativos" parece botão sem estado selecionado |
 | 5 Ficha | Resumo; 3 abas; área de perigo; "Agendar aula" | Falta aba **Aulas** detalhada (P14) e o fluxo de inativar/exportar/anonimizar (quadro 13); "Editar" abre o quê? (tela ou modal) não definido |
@@ -86,7 +86,7 @@ A-03 (sessão volta a `loading`: só ocorre em carga, login, aceite e "tentar de
 
 Quadros novos (arquivo HTML): 9 Nova aula (2 passos: preencher e revisar) · 10 Detalhe/cancelar/reposição · 11 Baixa e cancelar cobrança · 12 Cadastro de aluno · 13 Inativar/exportar/anonimizar · 14 Indicadores · 15 Prévia e publicação · 16 Página pública do visitante · 17 Minha conta · 18 Modalidades (catálogo) · 19 Menu e celular · 20 Login e aceite legal · 21 Estados globais · 22 Ajustes da Agenda semana · 23 Nova contratação · 24 Encerrar ou trocar contratação (regra aprovada em 02/12/2026) · 25 Página pública: incluir serviço e editar a cópia.
 
-**O que mudou nos quadros 1–8 e 9–22 após o plano:** menu com a seção **Aulas** (Agenda e Modalidades) em todos os quadros desktop; Início e Agenda mostram “Cobranças atualmente em atraso” (global), e a faixa da Agenda no celular ficou só com Recebido e atraso; Agenda semana vai de segunda a domingo; Alunos e Ficha mostram **uma linha por contratação**; Financeiro e baixa mostram a **modalidade**; Modalidades perdeu “Formato” e “Na página” e ganhou valor, duração e frequência padrão; Página pública passou a “Serviços e valores” com cópias independentes e tipos Particular/Grupo; a prévia usa rascunho local.
+**O que mudou nos quadros 1–8 e 9–25 após o plano:** menu com a seção **Aulas** (Agenda e Modalidades) em todos os quadros desktop; Início e Agenda mostram “Cobranças atualmente em atraso” (global), e a faixa da Agenda no celular ficou só com Recebido e atraso; Agenda semana vai de segunda a domingo; Alunos e Ficha mostram **uma linha por contratação**; Financeiro e baixa mostram a **modalidade**; Modalidades perdeu “Formato” e “Na página” e ganhou valor, duração e frequência padrão; Página pública passou a “Serviços e valores” com cópias independentes e tipos Particular/Grupo; a prévia usa rascunho local.
 
 Ainda sem quadro: cadastro e redefinição de senha do professor, editar aluno, Termos e Política dentro do app, tabela de alunos no celular, ficha do aluno no celular.
 
