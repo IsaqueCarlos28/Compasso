@@ -300,13 +300,13 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Tarefas
 - **T9.1** Criar área `/app/aulas/modalidades` (Q18), acessível permanentemente pelo submenu Modalidades da seção Aulas e pelo fluxo de criação de aula. Manter `/app/modalidades` como redirect legado.
-- **T9.2** Implementar o fluxo completo de modalidades e sua separação da divulgação: modalidade como serviço sem formato de aula; valor e frequência padrão; configuração Particular/Grupo por modalidade no editor público; contratação aluno–modalidade com condições próprias. Formalizar OpenAPI/SPEC, endpoints, DTOs, validações, persistência/migrações, compatibilidade com publicação, UI, isolamento e testes backend/frontend.
+- **T9.2** Implementar o catálogo interno como serviço sem formato de aula, com valor, duração e frequência padrão. Implementar contratação aluno–modalidade com valor, duração e frequência próprias, editáveis antes da confirmação. A PR 9 não mantém FK entre catálogo e publicação; a cópia pública e seus tipos são responsabilidade da PR 6. Formalizar OpenAPI/SPEC, endpoints, DTOs, validações, persistência/migrações, UI, isolamento e testes backend/frontend.
 - **T9.3** Implementar onboarding funcional do Início na mesma PR: modalidade, aluno (encaminhar ao fluxo de cadastro já existente, sem duplicar formulário) e primeira aula; progresso derivado do estado real, com links para continuar cada etapa. O passo de aluno não deve depender das mudanças específicas da PR 8.
-- **T9.4** Garantir que criar/editar/desativar modalidade não publique nem altere silenciosamente a página pública; a publicação continua explícita no fluxo da Página pública.
+- **T9.4** Garantir que criar/editar/desativar modalidade não altere a Página pública; a publicação continua explícita no fluxo da PR 6, que gerencia cópias independentes.
 
 ### Aceite
 - Modalidade pode ser criada antes da publicação da página e administrada pela seção Aulas.
-- Criar, editar ou desativar modalidade não altera a página pública até publicação explícita.
+- Criar, editar ou desativar modalidade não altera cópias já existentes na Página pública; incluir/editar/remover cópias exige ação explícita de publicação.
 - Onboarding completo leva à primeira aula sem depender de publicação nem de PR backend separada.
 
 
@@ -389,11 +389,11 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 
 ### 8.1 D2 — Modalidades como recurso próprio
 
-A entidade e a tabela MODALIDADE_AULA já existem e são gerenciadas pelo fluxo da Página pública. A PR 9 deve evoluir essa estrutura para permitir cadastro e gestão independentes da publicação, sem duplicar registros.
+A entidade e a tabela MODALIDADE_AULA já existem. A PR 9 evolui o catálogo para gestão independente; a PR 6 mantém as tabelas de cópias da Página pública, sem vínculo com a modalidade de origem.
 
-- Reutilizar IDs e vínculos existentes com AULA.
+- Reutilizar a entidade/tabela interna, mas não preservar IDs ou vínculos dos dados atuais, que serão descartados. As novas aulas terão `plano_id` e `modalidade_id` coerentes por integridade relacional.
 - Adicionar o estado interno ativa por migração, default true para registros atuais. O campo publicada já existe e continua controlando a presença na página pública.
-- Modalidade não possui formato operacional. Os rótulos de divulgação pública são PARTICULAR e GRUPO, configuráveis por modalidade no editor da Página pública; isso não implementa aulas em grupo na Agenda.
+- Modalidade não possui formato operacional. Os tipos PARTICULAR e GRUPO são configurados por cópia independente na Página pública; isso não implementa aulas em grupo na Agenda.
 - Gestão na rota /app/aulas/modalidades, dentro da seção Aulas. /app/modalidades será redirect legado se necessário.
 - Endpoints propostos: GET/POST /professor/modalidades, PATCH/DELETE /professor/modalidades/{id}. DELETE desativa logicamente e nunca exclui fisicamente nesta entrega.
 - Criar/editar/desativar não publica nem altera a página pública. Somente o fluxo explícito de publicação atualiza o estado publicada.
@@ -506,11 +506,11 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 | **F5 — Remarcar e reposição** | Remarcar altera a mesma aula e preserva o ID; reposição cria nova aula independente; ambas respeitam bloqueio de sobreposição e atualizam somente os efeitos financeiros previstos. |
 | **F6 — Dada, falta e cancelamento** | AGENDADA ↔ DADA/FALTA conforme regras e horário; DADA/FALTA não alteram cobrança; cancelamento é definitivo, apresenta prévia/impacto e não oferece reabertura. |
 | **F8 — Exportação CSV** | Exportar respeita mês/filtros visíveis e mantém cabeçalho/encoding/escaping; falha apresenta mensagem e permite tentar novamente; não exportar dados fora do escopo. |
-| **F10 — Página pública** | Visitante anônimo vê somente conteúdo publicado; modalidades com publicada=false e dados internos nunca aparecem. Desativar uma modalidade não altera a versão pública atual; após publicação explícita, modalidades inativas são omitidas. Valores respeitam mostrarValores; CTA WhatsApp e links legais funcionam em 320px. |
+| **F10 — Página pública** | Visitante anônimo vê somente cópias publicadas; dados internos nunca aparecem. Alterar/desativar a modalidade de origem não altera a cópia já publicada. A cópia só muda por edição explícita no editor e publicação confirmada. Valores respeitam mostrarValores; CTA WhatsApp e links legais funcionam em 320px. |
 | **F11 — Indicadores** | Visitas, cliques e taxa correspondem ao contrato; cobrir loading, erro/retry, ausência de eventos, zero visitas e conversão 0.00; texto não sugere visitantes únicos. |
 | **F12 — Encerrar conta** | Resumo de consequências correto; reautenticação exigida quando aplicável; sucesso visível antes de limpar a sessão; sessão encerrada e acesso protegido bloqueado. |
 | **F13 — Sair** | Sair invalida a sessão, retorna ao login e impede acesso às rotas protegidas sem autenticação; não deixar dados sensíveis na tela após logout. |
-| **F14/F15 — Onboarding e modalidades** | Progresso deriva dos dados reais; etapa 3 só habilita após modalidade e aluno; criar modalidade não publica; ativa/inativa e publicada/oculta são estados distintos; desativar preserva aulas e histórico; publicação exige ação explícita. |
+| **F14/F15 — Onboarding e modalidades** | Progresso deriva dos dados reais; etapa 3 só habilita após modalidade e aluno; criar modalidade não publica; `ativa` controla somente o catálogo interno; cópias públicas são independentes e só mudam por ação explícita de publicação; desativar preserva aulas e histórico. |
 
 Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz complementa a cobertura existente e explicita os casos que antes não estavam descritos.
 
@@ -575,7 +575,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - Donos/revisores definidos: **Isaque (usuário) e ChatGPT**.
 - Notion adiado por decisão do usuário nesta sessão.
 - Telas/elementos fora do wireframe mantidos como estão.
-- Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA como serviço, sem formato de aula; Particular/Grupo são rótulos da divulgação pública; preço e frequência da modalidade são padrões e cada contratação registra suas próprias condições; Agenda referencia a contratação e Financeiro preserva o valor acordado. D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha e persiste rascunho no `localStorage`; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
+- Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA como serviço, sem formato de aula; valor, duração e frequência da modalidade são padrões; cada contratação registra valor, duração e frequência acordados; Agenda referencia plano e modalidade com integridade no banco; Página pública guarda cópias independentes com FK somente para o perfil, e Particular/Grupo são tipos associados à cópia. D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha e persiste rascunho no `localStorage`; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
 
 ### Pendente de execução (não bloqueia PR 1)
 - OpenAPI: contratos-alvo de D2, D6 e sobreposição formalizados na branch. Permanecem o alinhamento das SPECs e a implementação/testes de backend nas respectivas entregas verticais (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; sobreposição na PR 4).
@@ -585,7 +585,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 
 > Estas definições estabelecem a baseline aprovada para execução. Qualquer ajuste durante a implementação deve ser registrado neste documento e, se afetar API, refletido no OpenAPI/SPEC.
 
-### 14.1 D2 — Modalidades como serviços; formatos somente na divulgação
+### 14.1 D2 — Catálogo interno, contratação e cópia pública independente
 
 **Decisão revisada e aprovada em 01/12/2026**
 
@@ -606,16 +606,16 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 
 - Modalidade representa o serviço oferecido pelo professor (ex.: Violão, Piano, Teoria musical), sem classificação operacional INDIVIDUAL, PERSONALIZADO ou GRUPO.
 - Reutilizar a entidade/tabela MODALIDADE_AULA existente e manter a gestão em /app/aulas/modalidades, dentro da seção Aulas.
-- O cadastro da modalidade mantém nome, descrição, duração, valor de referência e frequência de cobrança padrão. Esses dois últimos campos são defaults comerciais, não condições obrigatórias de todos os alunos.
-- Na Página pública, o professor escolhe independentemente, para cada modalidade, os rótulos de divulgação PARTICULAR, GRUPO ou ambos. Esses rótulos não habilitam aulas em grupo no sistema; Agenda continua administrando aulas individuais vinculadas a um aluno.
-- Cada contratação aluno–modalidade registra o valor acordado e a frequência de cobrança acordada. Alterar os defaults da modalidade não altera contratos existentes nem cobranças já geradas.
+- O cadastro da modalidade mantém nome, descrição, duração padrão, valor de referência e frequência de cobrança padrão. Esses três campos são defaults, não condições obrigatórias de todas as contratações.
+- Ao incluir um serviço na Página pública, o professor copia seus dados divulgáveis para item independente e escolhe PARTICULAR, GRUPO ou ambos. O item publicado tem FK somente para PERFIL_PUBLICO, sem FK/ID de modalidade de origem. Os tipos não habilitam aulas em grupo; Agenda continua administrando aulas individuais.
+- Cada contratação aluno–modalidade registra valor, duração e frequência acordados, com possibilidade de alterar os defaults antes de confirmar. Alterar os defaults depois não altera contratos existentes nem cobranças já geradas.
 - A Agenda deve identificar a contratação específica utilizada pela aula, não apenas consultar o valor atual da modalidade. O Financeiro gera/consulta cobranças usando as condições da contratação e mantém os valores históricos das cobranças.
-- `ativa` indica se o serviço pode ser usado em novas contratações/aulas; `publicada` indica presença no snapshot público vigente. A publicação continua explícita. Desativar impede novos vínculos e a modalidade é omitida da próxima publicação; não apaga contratações e aulas criadas após a migração.
+- `ativa` indica se o serviço pode ser usado em novas contratações/aulas. A cópia pública tem ciclo de vida independente: desativar a modalidade não remove nem altera o item publicado, e o item não depende de consulta ao catálogo.
 - Os registros atualmente existentes no banco são integralmente descartáveis. A migração não fará backfill nem tentará preservar IDs ou vínculos desses registros; o novo modelo será aplicado como estado inicial limpo.
 
 **Contrato e implementação vertical**
 
-- PR 9 é responsável pelo cadastro de modalidades, defaults e integração da configuração de formatos públicos no fluxo de publicação.
+- PR 9 é responsável pelo catálogo interno, defaults e contratação. PR 6 é responsável pelas cópias independentes, tipos públicos e publicação transacional.
 - PR 8/PR 9 devem formalizar a contratação aluno–modalidade e sua relação com os planos existentes, sem duplicar a estrutura financeira já disponível.
 - PR 4 deve vincular cada aula à contratação correta; PR 5 deve usar as condições acordadas e os snapshots das cobranças.
 - Antes da implementação, inspecionar as migrations e o schema atual de PLANO, AULA, COBRANCA e demais tabelas para inventariar dependências, FKs, triggers e tabelas de identidade. Não haverá backfill: os dados atuais serão apagados pela migração autorizada e os registros serão recriados depois no modelo novo.
