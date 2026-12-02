@@ -49,7 +49,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 4. Modelo e persistência
 
 A14:
-- `AULA` pertence ao professor, aluno e modalidade por chaves estrangeiras compostas e terá `plano_id` obrigatório. A integridade relacional garante mesmo professor/aluno/modalidade entre aula e plano.
+- `AULA` pertence ao professor, aluno e modalidade por chaves estrangeiras compostas e terá `plano_id` obrigatório. A migration deve criar uma chave candidata composta no plano que inclua seu identificador e o contexto professor/aluno/modalidade, e uma FK composta equivalente na aula; assim, `plano_id` e `modalidade_id` não podem divergir. Não confiar apenas na validação da aplicação.
 - Estados de negócio incluem agendada, dada, falta e cancelada; mapear para enums HTTP `AGENDADA`, `DADA`, `FALTA`, `CANCELADA`.
 - V1 possui trigger `trg_aula_cancelada_final`, que impede transição de CANCELADA para outro status. Esta trigger é proteção de integridade no PostgreSQL, não implementação do caso de uso. A aplicação continua responsável por validar e executar o cancelamento.
 - Não criar tabela de recorrência como entidade permanente sem necessidade: recorrência é comando de criação que materializa aulas independentes.
