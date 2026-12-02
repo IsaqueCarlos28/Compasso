@@ -1569,13 +1569,14 @@ components:
         totalCobrancasPrevistas: { type: integer, minimum: 0 }
     PlanoCreate:
       type: object
-      description: Contratação aluno–modalidade. valor e frequenciaCobranca são condições acordadas e independentes dos defaults atuais da modalidade.
+      description: Contratação aluno–modalidade. valor, duracaoMinutos e frequenciaCobranca são condições acordadas, inicialmente sugeridas pelos defaults da modalidade e editáveis antes da confirmação.
       additionalProperties: false
-      required: [modalidadeId, frequenciaCobranca, valor, inicioEm]
+      required: [modalidadeId, frequenciaCobranca, valor, duracaoMinutos, inicioEm]
       properties:
         modalidadeId: { type: string, format: uuid, description: Modalidade contratada, pertencente ao professor autenticado e ativa no início da contratação. }
         frequenciaCobranca: { $ref: '#/components/schemas/FrequenciaCobranca' }
         valor: { type: number, minimum: 0, description: Valor acordado com este aluno; não é recalculado quando o valor de referência da modalidade muda. }
+        duracaoMinutos: { type: integer, minimum: 1, maximum: 32767, description: Duração acordada para esta contratação; pode diferir do default da modalidade. }
         inicioEm: { type: string, format: date }
         diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
         prazoVencimentoDias: { type: [integer, 'null'], minimum: 0 }
@@ -1599,6 +1600,7 @@ components:
       properties:
         frequenciaCobranca: { $ref: '#/components/schemas/FrequenciaCobranca' }
         valor: { type: number, minimum: 0 }
+        duracaoMinutos: { type: integer, minimum: 1, maximum: 32767 }
         inicioEm: { type: string, format: date }
         diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
         prazoVencimentoDias: { type: [integer, 'null'], minimum: 0 }
@@ -1666,7 +1668,7 @@ components:
           minimum: 0
     PublicPage:
       type: object
-      description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades publicadas com seus formatos de divulgação. Nunca serializar as entidades diretamente. Quando mostrarValores=false, valorReferencia retorna null. Não expõe condições de contratação nem propriedades administrativas.
+      description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e cópias publicadas de serviços associadas ao perfil, com seus tipos de divulgação. Nunca consultar o catálogo interno para montar a página. Quando mostrarValores=false, valorReferencia retorna null. Não expõe condições de contratação nem propriedades administrativas.
       additionalProperties: false
       required: [nome, razaoSocial, cnpj, titulo, apresentacao, modalidades, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, whatsappNumero, whatsappMensagem]
       properties:
@@ -1688,7 +1690,7 @@ components:
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
     PublicProfile:
       type: object
-      description: Representação administrativa do perfil público. Retorna valores de referência e formatos de divulgação configurados independentemente de mostrarValores; inclui modalidades publicadas e não publicadas. Nunca serializar as entidades diretamente.
+      description: Representação administrativa do perfil público. Retorna dados das cópias independentes de serviços e seus tipos de divulgação, independentemente de mostrarValores. Nunca serializar entidades diretamente.
       additionalProperties: false
       required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
@@ -1722,7 +1724,7 @@ components:
         telefoneContato: { type: [string, 'null'], maxLength: 30 }
         instagramUrl: { type: [string, 'null'], format: uri, maxLength: 500 }
         modalidades:
-          description: Snapshot das modalidades ativas selecionadas para a publicação. IDs identificam registros existentes. Modalidades omitidas ou inativas deixam de integrar a próxima publicação, sem exclusão física. A operação não pode ativar modalidade inativa.
+          description: Cópias independentes dos campos divulgáveis dos serviços, acompanhadas dos tipos selecionados. Não enviar nem resolver ID da modalidade interna. Itens omitidos deixam de integrar a publicação vigente sem alterar o catálogo.
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublicacao' }
     FormatoDivulgacaoAula:
@@ -1770,14 +1772,14 @@ components:
         publicada: { type: boolean }
     ModalidadeAdministrativa:
       type: object
-      description: Modalidade na representação administrativa da Página pública. Inclui modalidades publicadas e não publicadas, com preço de referência e formatos de divulgação configurados.
+      description: Cópia independente de um serviço na representação administrativa da Página pública. O id identifica o item publicado, não uma modalidade interna.
       additionalProperties: false
       required: [id, nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
       properties:
-        id: { type: string, format: uuid }
+        id: { type: string, format: uuid, description: Identificador da cópia na Página pública; não identifica nem referencia a modalidade interna de origem. }
         nome: { type: string, maxLength: 100 }
         descricao: { type: [string, 'null'] }
-        valorReferencia: { type: [number, 'null'], minimum: 0, description: Valor de referência; retornado administrativamente mesmo quando mostrarValores=false. }
+        valorReferencia: { type: [number, 'null'], minimum: 0, description: Valor copiado e mantido na Página pública, independentemente de alterações no catálogo. }
         formatosPublicos:
           type: array
           uniqueItems: true
@@ -1786,11 +1788,11 @@ components:
         publicada: { type: boolean }
     ModalidadePublicada:
       type: object
-      description: Modalidade na consulta pública. Inclui somente modalidades publicadas e seus rótulos de divulgação. valorReferencia permanece presente e é null quando mostrarValores=false.
+      description: Cópia independente publicada na consulta pública. valorReferencia permanece presente e é null quando mostrarValores=false.
       additionalProperties: false
       required: [id, nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
       properties:
-        id: { type: string, format: uuid }
+        id: { type: string, format: uuid, description: Identificador do item publicado, sem vínculo com o catálogo interno. }
         nome: { type: string, maxLength: 100 }
         descricao: { type: [string, 'null'] }
         valorReferencia: { type: [number, 'null'], minimum: 0, description: Sempre presente; null quando mostrarValores=false. }
@@ -1804,10 +1806,9 @@ components:
     ModalidadePublicacao:
       type: object
       additionalProperties: false
-      description: Referência a serviço já cadastrado e ativo, selecionado para publicação. formatosPublicos define apenas como o serviço é divulgado; não habilita gestão de aulas em grupo. A publicação não cria nem reativa modalidades.
-      required: [id, nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
+      description: Dados copiados para um item independente da Página pública. Não recebe ID nem FK da modalidade interna; formatosPublicos define um ou ambos os tipos de divulgação e não habilita aulas em grupo.
+      required: [nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
       properties:
-        id: { type: string, format: uuid }
         nome: { type: string, minLength: 1, maxLength: 100 }
         descricao: { type: [string, 'null'], maxLength: 500 }
         valorReferencia: { type: [number, 'null'], minimum: 0 }
