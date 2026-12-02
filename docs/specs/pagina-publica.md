@@ -10,7 +10,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 
 ## 2. Funcionalidades do MVP
 
-- Editar apresentação e selecionar, para cada modalidade cadastrada internamente, os formatos de divulgação Particular e/ou Grupo, além dos dados específicos da página. Os canais gerais de contato (e-mail, telefone e Instagram) são editados no módulo `professor`.
+- Editar apresentação e incluir na Página pública cópias independentes dos dados divulgáveis de serviços do catálogo interno, escolhendo para cada cópia um ou mais tipos (`PARTICULAR` e/ou `GRUPO`). Os canais gerais de contato são editados no módulo `professor`.
 - Pré-visualizar alterações antes de publicar.
 - Aprovar/publicar alterações; rejeitar ou sair mantém versão publicada.
 - Consultar página pública por link/slug sem login.
@@ -19,10 +19,10 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 
 ## 3. Regras de negócio
 
-- Modalidade representa o serviço (ex.: Violão), sem formato operacional. Na configuração da Página pública, o professor pode marcar cada modalidade como Particular, Grupo ou ambos. GRUPO é um rótulo de divulgação e não representa suporte a aulas em grupo: no MVP, Agenda continua criando aulas vinculadas a um único aluno. Os enums legados INDIVIDUAL/PERSONALIZADO não devem continuar definindo o domínio da modalidade.
-- O valor de referência da modalidade é opcional; `mostrarValores` é desligada por padrão e controla exclusivamente sua exposição pública (RN32, D-015): quando desligada, a consulta pública retorna `valorReferencia=null`; quando ligada, retorna o valor de referência publicado. A consulta administrativa continua retornando o valor configurado. Esse valor nunca substitui o preço acordado em uma contratação de aluno. A D-012 permanece válida, mas sua regra de ocultação aplica-se à exposição pública, não à consulta administrativa autenticada.
+- Modalidade interna representa o serviço, sem formato operacional. Ao incluir um serviço na Página pública, seus dados divulgáveis são copiados para registro independente; o professor escolhe `PARTICULAR`, `GRUPO` ou ambos. Cada cópia se relaciona somente com `PERFIL_PUBLICO`; não possui FK, `modalidade_id` nem outro vínculo com a modalidade interna. `GRUPO` é apenas rótulo de divulgação e não habilita aulas coletivas; Agenda continua criando aulas de um aluno. Os enums legados INDIVIDUAL/PERSONALIZADO não definem o domínio da modalidade.
+- O valor de referência é opcional e, quando copiado, torna-se dado do próprio item publicado, sem leitura posterior do catálogo. `mostrarValores` controla sua exposição: desligado, a consulta pública retorna `valorReferencia=null`; ligado, retorna o valor armazenado na cópia. A consulta administrativa retorna o valor da cópia mesmo quando a exposição pública está desligada. O valor acordado em contratação pertence ao plano.
 - A consulta administrativa autenticada (`GET /publico/perfil` e resposta de `POST /publico/perfil/publicacao`) retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`. Desativar a exibição pública não apaga, não altera e não causa perda dos preços armazenados; o editor deve conseguir recuperá-los após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo.
-- Modalidades não publicadas continuam disponíveis na representação administrativa, mas não devem aparecer na página pública. A consulta pública disponibiliza somente modalidades publicadas.
+- Itens da publicação não publicados podem permanecer na representação administrativa, mas não aparecem na consulta pública. O editor administra as cópias armazenadas na própria Página pública, não o catálogo interno.
 - Exibir nome ou razão social, CNPJ e canais de contato conforme RN33/RF32. `email_contato`, `telefone_contato` e `instagram_url` pertencem a `PROFESSOR` e são editados no módulo `professor`.
 - CTA abre conversa de WhatsApp com `whatsapp_numero` e `whatsapp_mensagem` configurados em `PERFIL_PUBLICO` (RF07/RN34).
 - Página pública não exige login e deve funcionar desde 320 px.
@@ -36,22 +36,24 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 A14 v3.5:
 - `PROFESSOR`: `nome`, `razao_social`, `cnpj`, `email_contato`, `telefone_contato`, `instagram_url`. Os canais gerais de contato são mantidos pelo módulo `professor`; esta SPEC não duplica esses campos.
 - `PERFIL_PUBLICO`: `slug`, `titulo`, `apresentacao`, `whatsapp_numero`, `whatsapp_mensagem`, `mostrar_valores`, `publicado`, `publicado_em`.
-- `MODALIDADE_AULA`: serviço interno com `nome`, `descricao`, `valor` (valor de referência), `duracao_minutos`, `ativa` e `publicada`; `formato` é legado e não deve mais controlar regras do domínio. O cadastro também terá frequência de cobrança padrão. Os formatos de divulgação Particular/Grupo pertencem à configuração da publicação por modalidade, não à classificação operacional do serviço. A estratégia física de persistência (estrutura de associação ou equivalente) será definida junto da migration após inspeção do schema atual.
+- `MODALIDADE_AULA`: serviço interno com `nome`, `descricao`, `valor` (referência), `duracao_minutos`, `frequencia_cobranca_padrao` e `ativa`. `formato` deixa de controlar o domínio; `publicada` não será vínculo com a Página pública.
+- `PERFIL_PUBLICO_MODALIDADE` (nome lógico): cada registro pertence a `PERFIL_PUBLICO` e armazena cópia de `nome`, `descricao`, `valor_referencia`, `duracao_minutos` e estado de publicação. Não possui FK nem `modalidade_id` de origem.
+- `PERFIL_PUBLICO_MODALIDADE_FORMATO` (nome lógico): tabela filha da cópia publicada, com FK para o item publicado e um valor por tipo (`PARTICULAR`/`GRUPO`). Não existe associação com a modalidade interna.
 - `EVENTO_ANALYTICS`: `tipo_evento`, `data_hora`, associado ao professor/perfil, sem IP, cookies ou identificadores.
 - Não existe entidade/tabela de rascunho no MVP. A prévia é estado temporário do frontend e não é persistida.
-- A consulta pública é um DTO composto por allowlist: dados públicos de `PROFESSOR` + conteúdo de `PERFIL_PUBLICO` + modalidades publicadas de `MODALIDADE_AULA`. Não serializar Entities.
-- A representação administrativa autenticada é um DTO composto por allowlist: conteúdo editorial de `PERFIL_PUBLICO` + canais públicos de `PROFESSOR` + modalidades publicadas e não publicadas de `MODALIDADE_AULA`, com preços persistidos e datas de atualização independentemente de `mostrarValores`.
+- A consulta pública é um DTO allowlist: dados públicos de `PROFESSOR` + conteúdo editorial de `PERFIL_PUBLICO` + cópias publicadas associadas ao perfil e seus tipos. Não consultar `MODALIDADE_AULA` para montar a página.
+- A representação administrativa é um DTO allowlist do perfil, canais públicos e cópias publicadas/não publicadas armazenadas na própria Página pública.
 ## 5. API
 
 Contrato oficial em `docs/api/openapi.yaml`:
-- `GET /publico/perfil`: consulta autenticada da representação administrativa da configuração editorial, modalidades e canais públicos de contato lidos de `PROFESSOR`. Retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`; preços inexistentes continuam sendo representados por `null`. Inclui modalidades publicadas e não publicadas, para que o editor consiga recuperar os preços após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo. O frontend também consulta `GET /professor` para obter nome, razão social e CNPJ que compõem a prévia.
-- `POST /publico/perfil/publicacao`: recebe o snapshot completo aprovado (perfil, modalidades e canais públicos de contato) e persiste/publica tudo em uma única operação transacional coordenada por `application`. A resposta retorna a representação administrativa atualizada, com os mesmos critérios de `GET /publico/perfil`, incluindo preços persistidos independentemente de `mostrarValores`.
+- `GET /publico/perfil`: consulta autenticada da configuração editorial, das cópias de serviços mantidas na Página pública e dos canais públicos lidos de `PROFESSOR`. Retorna valores/durações das cópias independentemente de `mostrarValores`, incluindo itens publicados e não publicados. O frontend também consulta `GET /professor` para nome, razão social e CNPJ da prévia.
+- `POST /publico/perfil/publicacao`: recebe o conteúdo completo aprovado (perfil, cópias dos serviços, tipos de divulgação e canais públicos), sem ID de modalidade interna nem resolução de origem, e persiste/publica tudo em uma única operação transacional coordenada por `application`.
 - `PATCH /professor` não altera os canais públicos de contato; evita contornar a aprovação da página. `GET /professor` pode retorná-los para consulta, mas a escrita é feita pelo caso de uso de publicação.
-- `GET /publico/{slug}`: consulta pública composta por allowlist: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades publicadas e seus formatos de divulgação vêm da configuração pública associada. Quando `mostrarValores=true`, retorna `valorReferencia`; quando `mostrarValores=false`, retorna `valorReferencia=null`. Nunca expõe valor acordado de aluno, frequência contratual, dados de cobrança ou qualquer informação administrativa.
+- `GET /publico/{slug}`: consulta pública composta por allowlist: dados do professor, conteúdo editorial e serviços/tipos vindos exclusivamente das cópias publicadas associadas ao perfil. `mostrarValores` controla a exposição do valor armazenado na cópia. Nunca expõe valores acordados em planos, frequências internas/contratuais ou dados de cobrança.
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo. Aceita apenas os tipos `VISITA` e `CLIQUE_WHATSAPP`, mapeados na persistência para `visualizacao` e `clique_whatsapp`. Endpoint público sem autenticação de usuário, mas sujeito à proteção CSRF global (cookie `XSRF-TOKEN` e cabeçalho `X-XSRF-TOKEN`).
 - `GET /publico/indicadores`: totais autenticados do professor da sessão, sem parâmetro de professor e sem filtros temporais. Retorna `totalVisitas`, `totalCliques` e `taxaConversao`.
 
-Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui integralmente a configuração editorial e representa o snapshot completo das modalidades e dos canais públicos de contato gerenciados no editor. IDs informados identificam modalidades existentes do mesmo professor; modalidades sem ID são novas. Modalidades existentes omitidas do snapshot deixam de ser publicadas (`publicada=false`), sem exclusão física, pois podem estar referenciadas por aulas. Os canais gerais de contato ficam armazenados em `PROFESSOR`, mas só são alterados por esta operação de publicação.
+Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui a configuração editorial, a coleção de cópias de serviços/tipos e os canais públicos. Os itens enviados contêm os campos divulgáveis copiados; não há ID de modalidade interna nem reconciliação com o catálogo. Itens omitidos deixam a publicação vigente, sem efeito no catálogo. Os canais gerais de contato ficam em `PROFESSOR` e só são alterados por esta operação.
 
 ## 6. Validações e erros
 
@@ -80,9 +82,9 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - Não expor repositórios de professor.
 - O frontend mantém localmente os valores editados e monta a prévia sem persistência. Rejeitar a prévia, cancelar a edição ou sair do editor descarta esse estado sem chamada de escrita.
 - Os canais públicos (`email_contato`, `telefone_contato`, `instagram_url`) permanecem armazenados em `PROFESSOR`, mas são atualizados somente pela operação de publicação para não contornar RF09/RF10.
-- Ao aprovar, o frontend envia o snapshot completo de perfil, modalidades e canais públicos para `POST /publico/perfil/publicacao`. A camada `application` coordena, em uma única transação, a persistência do perfil e das modalidades no módulo `pagina_publica` e dos canais públicos no módulo `professor`. Se qualquer etapa falhar, tudo é revertido e a página anterior permanece disponível.
+- Ao aprovar, o frontend envia o conteúdo completo do perfil, das cópias de serviços/tipos e dos canais públicos. `application` coordena em uma transação a persistência de `PERFIL_PUBLICO`, cópias/tipos em `pagina_publica` e canais públicos em `professor`; qualquer falha reverte tudo.
 - Se a validação ou persistência falhar, a transação inteira é revertida e a versão pública anterior permanece disponível.
-- Modalidades removidas do snapshot completo são despublicadas, não excluídas fisicamente, para preservar vínculos históricos com aulas.
+- Cópias removidas do conteúdo completo deixam de integrar a publicação vigente; isso não desativa, exclui nem modifica a modalidade interna. A cópia pública não tem vínculo com aulas.
 - Não existe histórico de versões nem restauração de publicação no MVP.
 - Registro de analytics é operação curta e independente da resposta da página; não bloquear renderização por falha de indicador além do comportamento definido na implementação.
 
@@ -93,7 +95,11 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - `mostrarValores` controla apenas a exposição pública do valor de referência: quando desligado, a consulta pública retorna `valorReferencia=null`; quando ligado, disponibiliza o valor de referência publicado. Não altera o valor acordado em contratações existentes.
 - Prévia usa somente estado local do frontend: não chama endpoint de escrita, não altera o banco e não gera evento.
 - Rejeitar/cancelar a prévia mantém intacta a configuração persistida e a página pública.
-- A publicação envia o snapshot completo; sucesso persiste perfil e modalidades atomicamente e substitui o conteúdo visível publicamente.
+- A publicação envia conteúdo completo; sucesso persiste perfil, cópias independentes e tipos atomicamente.
+- Alterar nome, descrição, valor, duração ou status da modalidade interna não altera a cópia pública.
+- Editar a cópia no editor público altera somente a publicação.
+- Desativar a modalidade interna não remove nem altera a cópia já publicada.
+- Aviso de divergência e atualização automática ficam fora desta entrega.
 - Falha na publicação não deixa perfil e modalidades parcialmente atualizados.
 - Eventos não persistem IP/cookies/identificador do visitante.
 - Indicadores retornam totais agregados sem filtro temporal.
@@ -213,12 +219,21 @@ Exemplos:
 **Status:** decisão de produto aprovada; contrato e implementação ainda pendentes da entrega vertical PR 9 da reestruturação. Esta seção registra o destino aprovado, não afirma que os endpoints já existam.
 
 - A entidade e a tabela `MODALIDADE_AULA` existentes serão reutilizadas. Não criar uma segunda entidade/tabela nem backfill duplicando os registros atuais.
-- A migração deverá adicionar/ajustar os dados necessários para o catálogo de serviços (incluindo `ativa` com default `true`, se confirmado pelo schema atual), armazenar a frequência padrão e persistir os formatos públicos selecionados por modalidade. A coluna legada `formato` deve deixar de ser usada pelo domínio; remoção física só após plano de compatibilidade e preservação dos dados históricos. Preservar IDs e vínculos com aulas.
+- A migração ajustará o catálogo interno para armazenar `ativa`, frequência padrão, valor de referência e duração padrão. A coluna legada `formato` deixa de ser usada e pode ser removida. A publicação terá tabela própria de cópias vinculadas somente a `PERFIL_PUBLICO` e tabela filha para os tipos; nenhuma terá FK para `MODALIDADE_AULA`. Como os registros atuais serão descartados, não haverá backfill.
 - `ativa` controla disponibilidade para novas contratações/aulas; `publicada` controla presença na página pública vigente. Os estados são independentes.
-- Os formatos de divulgação permitidos são `PARTICULAR` e `GRUPO`, selecionáveis por modalidade no editor público. Eles não pertencem ao schema da modalidade interna nem implicam suporte operacional a turmas.
+- Os formatos de divulgação permitidos são `PARTICULAR` e `GRUPO`, selecionáveis em cada cópia da Página pública. Não pertencem ao schema da modalidade interna nem implicam suporte a turmas.
 - A gestão ficará na seção Aulas do frontend, em `/app/aulas/modalidades`; a rota antiga proposta `/app/modalidades` será mantida apenas como redirect legado, se tiver sido publicada.
 - Endpoints administrativos planejados: `GET /professor/modalidades`, `POST /professor/modalidades`, `PATCH /professor/modalidades/{id}` e `DELETE /professor/modalidades/{id}`. DELETE desativa logicamente; não exclui fisicamente.
-- Criar, editar ou desativar modalidade não publica nem modifica a página pública. O editor seleciona modalidades ativas e configura seus formatos públicos; somente a ação explícita de publicação altera o snapshot vigente e as opções de divulgação publicadas.
-- Desativar impede novas associações e seleção para a próxima publicação, mas preserva registros históricos e aulas existentes. Reativar não republica automaticamente.
-- A PR 9 deve formalizar este contrato no OpenAPI, atualizar esta SPEC e a SPEC da Agenda se necessário, implementar migração/backend/frontend e testar isolamento por professor, compatibilidade da publicação e preservação dos dados.
+- Criar, editar ou desativar modalidade não publica nem modifica a Página pública. Para incluir serviço, o editor copia os dados divulgáveis para um novo item independente e define seus tipos. Somente publicação explícita altera o conteúdo público vigente.
+- Desativar modalidade impede novas contratações/aulas, mas não afeta cópias públicas já existentes. Reativar não cria nem atualiza itens da Página pública.
+- A PR 6 implementa gestão das cópias independentes; a PR 9 implementa catálogo, defaults e contratação. OpenAPI e SPECs refletem a separação. Testar ausência de FK/ID de origem, independência transacional e que mudanças/desativação do catálogo não modificam itens publicados.
 
+
+
+## 13. Decisão aprovada — cópia independente de modalidade na Página pública (01/12/2026)
+
+- Ao adicionar um serviço à Página pública, o editor copia os dados divulgáveis da modalidade interna para um item próprio da publicação. A cópia guarda nome, descrição, valor de referência e duração quando aplicáveis, além de um ou ambos os tipos `PARTICULAR` e `GRUPO`.
+- A tabela de itens publicados terá FK somente para `PERFIL_PUBLICO`; uma tabela filha poderá registrar os tipos associados à cópia. Não haverá FK, `modalidade_id` nem identificador de origem apontando para `MODALIDADE_AULA`.
+- Depois da cópia, a publicação é independente: alterações no catálogo não propagam para a Página pública; editar a cópia não altera o catálogo; desativar a modalidade interna não remove nem altera a cópia publicada.
+- A publicação completa substitui os itens e os dados editoriais de forma transacional. A consulta pública usa exclusivamente os dados copiados, sem consultar o catálogo interno.
+- Futuramente poderá existir aviso de divergência e opção explícita de atualizar a cópia a partir do catálogo. Esse recurso não será implementado nem exigido nesta reestruturação.
