@@ -1,9 +1,9 @@
 # Plano de reestruturação da interface — Frontend Compasso
 
 > **Status:** planejamento funcional documental aprovado; contratos OpenAPI e SPECs impactados foram formalizados nesta etapa documental. A implementação permanece pendente. Nenhum código de interface foi alterado por este documento.
-> **Data:** 01/12/2026
-> **Base de análise:** `compasso-fluxos-corrigidos.md`, `Compasso — Wireframes do esqueleto.html` (quadros 1–8), `compasso-wireframes-complemento.html` (quadros 9–25), código atual do frontend em `frontend/src/`.
-> **Decisões D1–D8:** confirmadas pelo usuário nesta sessão de planejamento. O Notion não foi atualizado nesta revisão porque a IA local não dispõe de acesso à integração; a sincronização permanece pendente.
+> **Data:** 02/12/2026
+> **Base de análise:** `compasso-fluxos-corrigidos.md`, decisões D1–D8 e DP-01, contratos OpenAPI/SPECs formalizados, código atual do frontend em `frontend/src/` e HTMLs de wireframes fornecidos pelo Claude (quadros 1–25), adotados como baseline visual e funcional para reconstrução dos frames no Pen.dev.
+> **Decisões D1–D8 e DP-01:** confirmadas pelo usuário. As fontes normativas relacionadas no Notion foram sincronizadas com as decisões vigentes em 02/12/2026; os trechos anteriores permanecem como histórico, não como regra atual.
 > **Donos/Revisores:** Isaque (usuário) e ChatGPT.
 
 ## 1. Objetivo
@@ -15,11 +15,12 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | Fonte | Papel neste plano | Observação |
 |---|---|---|
 | Relatório `compasso-fluxos-corrigidos.md` | Base principal de problemas, fluxos F1–F15, decisões e ordem sugerida | Documento de trabalho fornecido pelo usuário; não substitui Notion/SDAs. |
-| Wireframes 1–8 (esqueleto) | Base visual de navegação e páginas principais | Extraídos do HTML bundlado fornecido. |
-| Wireframes 9–25 (complemento) | Detalhamento de fluxos, modais, estados e mobile | Complementam os quadros 1–8. |
+| Wireframes 1–8 (esqueleto) | Baseline visual e de navegação | HTMLs fornecidos pelo Claude; preservar sua intenção visual durante a reconstrução dos frames. |
+| Wireframes 9–25 (complemento) | Baseline visual de fluxos, modais, estados e mobile | HTMLs fornecidos pelo Claude; complementam os quadros 1–8 e também devem ser reconstruídos no Pen.dev. |
+| Pen.dev | Ferramenta de reconstrução e organização dos frames | MCP informado pelo usuário como conectado. Reconstruir os frames a partir dos HTMLs existentes, preservando sua linguagem visual; não redefinir o baseline. |
 | Código frontend atual | Estado real implementado | Fonte de verdade para impacto, preservação e testes. |
 | `docs/api/openapi.yaml` | Contrato HTTP vigente | Mudanças de API devem ser refletidas aqui antes/junto da implementação. |
-| Notion / SDAs / SPECs | Fontes normativas do projeto | Notion não consultado nesta sessão por ausência de acesso à integração; sincronização pendente. Confirmar no Notion antes de PRs que alterem fluxo canônico. |
+| Notion / SDAs / SPECs | Fontes normativas do projeto | Páginas UX01, UX02, A08, RN01, A11 e roteiro UX/UI sincronizadas em 02/12/2026. Consultar o estado vigente e preservar as notas históricas. |
 
 ## 3. Princípios
 
@@ -129,6 +130,78 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **Validação mínima antes do merge na base:** `npm run typecheck`, `npm run lint`, `npm run test:run` (ou subconjunto justificado), `npm run build` antes de E2E; E2E quando o fluxo tocado exigir.
 - **Contrato/API:** cada PR que altera contrato implementa o fluxo vertical completo na própria entrega: OpenAPI/SPEC + backend + frontend + testes. D2 pertence à PR 9; cobrança D6 à PR 5; aluno D6 à PR 8; regra de sobreposição à PR 4. Não criar PR backend separada nem deixar contrato provisório.
 - **Descrição do PR:** incluir IDs do relatório/wireframe, decisão aplicada, impacto em rotas/contrato/testes e checklist de preservação.
+
+## 6.1 Preparação técnica, dependências e bloqueios
+
+Esta seção define a ordem técnica entre as nove PRs. A numeração identifica o escopo, não determina a sequência de execução.
+
+### Dependências entre PRs
+
+| PR | Pré-requisitos | Pode avançar em paralelo com | Observação |
+|---|---|---|---|
+| **PR 1 — Fundação visual** | A11 alinhada como gate de acessibilidade; HTMLs existentes como baseline visual | Preparação técnica de PR9 e reconstrução dos frames no Pen.dev | Pode iniciar com base nos HTMLs e A11; a reconstrução no Pen.dev organiza e torna os frames reutilizáveis, sem reabrir a identidade visual. |
+| **PR 2 — Shell/navegação** | PR1 integrada à branch base | Preparação do contrato/modelo da PR9 | Depende dos componentes e padrões globais da PR1. |
+| **PR 3 — Início/rotas/áreas** | PR2 integrada | Preparação backend da PR9 | É o ponto de entrada para as telas e rotas das demais áreas. |
+| **PR 9 — Modalidades/contratações/onboarding** | Migration V8 corrigida e validada em PostgreSQL 17.11/Testcontainers antes de qualquer implementação que dependa do novo schema; PR2/PR3 para a UI integrada | PR6 pode desenvolver sua camada funcional sobre as tabelas públicas já previstas na V8, após validação do schema | Embora numerada como PR9, é pré-requisito de domínio/API para PR4, PR5 e PR8. Deve entregar contrato, backend, UI e testes verticalmente. |
+| **PR 4 — Agenda** | PR2/PR3; modelo de contratação e contrato de aula/plano entregues pela PR9; V8 validada | PR6 e PR7 | Não iniciar integração de aula baseada em plano antes da PR9. |
+| **PR 5 — Financeiro** | PR2/PR3; plano/contratação e semântica de cobrança entregues pela PR9; V8 validada | PR4, PR6, PR7 e PR8, respeitados os contratos | Consome a regra de período já cobrado definida e implementada pela PR9; não duplica a validação de criação de contratação. |
+| **PR 6 — Página pública** | PR2/PR3; tabelas de cópias públicas da V8 validadas | PR4, PR5, PR7 e PR8 | V8 é dona do schema compartilhado. PR6 implementa o comportamento de editor, cópias e publicação; não cria migration concorrente para as mesmas tabelas. Não depende do catálogo interno da PR9 em runtime. |
+| **PR 7 — Conta/legal** | PR2/PR3 | PR4, PR5, PR6, PR8 e PR9 | Pode avançar em paralelo após o shell e as rotas-base. |
+| **PR 8 — Alunos** | PR2/PR3; modelo de múltiplas contratações e `planosResumo` entregues pela PR9; V8 validada | PR4/PR5/PR6/PR7, com contratos estabilizados | A PR9 é dona do modelo de contratação; a PR8 consome e apresenta os resumos do aluno. |
+
+### Sequência recomendada
+
+1. PR1 → PR2 → PR3 para estabelecer a fundação e o shell.
+2. Corrigir e validar a V8 como gate técnico compartilhado. Essa validação é uma atividade prévia, não parte da PR9 nem da PR6.
+3. PR9 primeiro entre as entregas de domínio, pois estabelece modalidades, contratações e a base de API consumida por Agenda, Financeiro e Alunos.
+4. PR6 e PR7 podem avançar em paralelo depois das dependências de shell e schema.
+5. PR4, PR5 e PR8 podem ser paralelizadas quando os contratos da PR9 estiverem estáveis; cada PR continua responsável por seu fluxo vertical e seus testes.
+6. Executar integração cruzada e regressão antes do PR final para `main`.
+
+A ordem não exige que toda uma PR termine para outra começar quando os contratos necessários estiverem formalizados e estáveis. Não antecipar chamadas reais de API com DTOs provisórios.
+
+### Gate técnico da migration compartilhada
+
+A V8 cria tanto a base do novo modelo de modalidade/plano/aula quanto as tabelas de cópias da Página pública. Portanto:
+- A V8 é a única dona da criação/alteração inicial desse schema compartilhado.
+- PR6 não deve duplicar as migrations das tabelas de cópias públicas; deve implementar seu comportamento sobre o schema já entregue.
+- PR9 não deve recriar as tabelas públicas que não pertencem ao catálogo interno.
+- Nenhuma PR dependente deve presumir que a V8 está pronta apenas porque o arquivo SQL existe.
+- **Status atual:** validação PostgreSQL 17.11/Testcontainers, rollback, constraints/FKs compostas, triggers, seeds e preservação de roles/grants/`flyway_schema_history` continuam pendentes. Não executar a migration no Supabase nesta etapa.
+
+### Regra financeira pendente de especificação técnica — bloqueia PR9
+
+A decisão de produto está fechada: `POST /alunos/{alunoId}/planos` deve retornar 409 quando o início da nova contratação cair em período mensal já cobrado para o mesmo aluno e modalidade. A PR5 apenas consome esse contrato e seus efeitos.
+
+Antes de implementar a regra, PR9 deve registrar e testar:
+- Como o período mensal é calculado a partir das datas e condições reais do plano, sem assumir que todo ciclo corresponde ao mês-calendário.
+- Limites inclusivos/exclusivos e comparação de intervalos, incluindo ciclos iniciados nos dias 29, 30 e 31, meses curtos e anos bissextos.
+- Sobreposição parcial: início da nova contratação dentro de período já cobrado, início antes do período e término depois dele, e períodos adjacentes sem sobreposição.
+- Quais estados de cobrança contam como “já cobrado”, conforme o contrato financeiro vigente; não ampliar a regra silenciosamente para cobranças canceladas.
+- Concorrência: duas requisições simultâneas para o mesmo aluno/modalidade não podem passar pela validação e criar contratações conflitantes. A implementação deve usar serialização/lock transacional ou mecanismo equivalente no banco, com teste concorrente real em PostgreSQL.
+- O 409 deve ser determinístico e documentado no OpenAPI, com mensagem compreensível para a UI.
+
+A escolha do algoritmo e do mecanismo de concorrência é uma decisão técnica da implementação; não alterar a regra de produto nem introduzir prorrata, crédito ou estorno.
+
+### Gate de acessibilidade — A11
+
+PR1 deve transformar a A11 em critérios verificáveis, e todas as PRs devem respeitar os padrões globais. Critérios mínimos explicitados:
+- Meta AA para todos os requisitos aplicáveis; contraste-alvo de 7:1 no aplicativo e piso de 4,5:1 na Página pública.
+- Alvos de toque de pelo menos 44 px.
+- Operação completa por teclado, respeitando também o padrão de navegação aprovado para o menu (Tab/Shift+Tab entre seções; setas entre itens da seção).
+- Foco de dois tons, com anel externo de 3 px, visível em ambos os temas.
+- Tipografia Lora para títulos e Atkinson Hyperlegible para texto; base de 16 px e entrelinha 1,6.
+- Verificação automatizada (axe) combinada com avaliação manual por teclado/leitor de tela, zoom de 200%/400%, largura de 320 px e contraste nos dois temas.
+
+A A11 continua sendo a fonte normativa; esta lista é um gate de execução, não uma substituição do documento.
+
+### Fonte visual e reconstrução dos frames
+
+A base visual de referência já existe: são os HTMLs de wireframes fornecidos pelo Claude, que contêm a estrutura visual, os fluxos e os estados aprovados para orientar a reestruturação. Eles devem ser tratados como baseline visual existente, e não como meras referências de fluxo aguardando uma identidade visual nova.
+
+O Pen.dev será utilizado como ferramenta de reconstrução: os frames/telas serão recriados nele tomando os HTMLs como referência, para que o resultado possa ser utilizado como base de design nas etapas seguintes. O Pen.dev não substitui nem redefine arbitrariamente a linguagem visual dos HTMLs; a reconstrução deve preservar sua intenção visual e seus padrões, registrando divergências necessárias como decisões explícitas.
+
+O usuário informou que o MCP do Pen.dev está conectado. A execução dessa reconstrução/auditoria visual fica como atividade própria, sem bloquear a preparação documental já concluída. Ao concluir, registrar os artefatos/frames reconstruídos e a versão que passa a ser usada como referência de design. A A11 continua normativa para acessibilidade e tipografia; os HTMLs são a base visual, e o Pen.dev é o meio de reconstrução e organização dos frames.
 
 ## 7. Plano de execução por PR
 
