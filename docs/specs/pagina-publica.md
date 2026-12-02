@@ -37,7 +37,7 @@ A14 v3.5:
 - `PROFESSOR`: `nome`, `razao_social`, `cnpj`, `email_contato`, `telefone_contato`, `instagram_url`. Os canais gerais de contato são mantidos pelo módulo `professor`; esta SPEC não duplica esses campos.
 - `PERFIL_PUBLICO`: `slug`, `titulo`, `apresentacao`, `whatsapp_numero`, `whatsapp_mensagem`, `mostrar_valores`, `publicado`, `publicado_em`.
 - `MODALIDADE_AULA`: serviço interno com `nome`, `descricao`, `valor` (referência), `duracao_minutos`, `frequencia_cobranca_padrao` e `ativa`. `formato` deixa de controlar o domínio; `publicada` não será vínculo com a Página pública.
-- `PERFIL_PUBLICO_MODALIDADE` (nome lógico): cada registro pertence a `PERFIL_PUBLICO` e armazena cópia de `nome`, `descricao`, `valor_referencia`, `duracao_minutos` e estado de publicação. Não possui FK nem `modalidade_id` de origem.
+- `PERFIL_PUBLICO_MODALIDADE` (nome lógico): cada registro pertence a `PERFIL_PUBLICO` e armazena cópia de `nome`, `descricao`, `valor_referencia`, `duracao_minutos` e estado de publicação. Não possui FK nem `modalidade_id` de origem. Seu próprio ID identifica exclusivamente a cópia pública.
 - `PERFIL_PUBLICO_MODALIDADE_FORMATO` (nome lógico): tabela filha da cópia publicada, com FK para o item publicado e um valor por tipo (`PARTICULAR`/`GRUPO`). Não existe associação com a modalidade interna.
 - `EVENTO_ANALYTICS`: `tipo_evento`, `data_hora`, associado ao professor/perfil, sem IP, cookies ou identificadores.
 - Não existe entidade/tabela de rascunho no MVP. A prévia é estado temporário do frontend e não é persistida.
@@ -53,7 +53,7 @@ Contrato oficial em `docs/api/openapi.yaml`:
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo. Aceita apenas os tipos `VISITA` e `CLIQUE_WHATSAPP`, mapeados na persistência para `visualizacao` e `clique_whatsapp`. Endpoint público sem autenticação de usuário, mas sujeito à proteção CSRF global (cookie `XSRF-TOKEN` e cabeçalho `X-XSRF-TOKEN`).
 - `GET /publico/indicadores`: totais autenticados do professor da sessão, sem parâmetro de professor e sem filtros temporais. Retorna `totalVisitas`, `totalCliques` e `taxaConversao`.
 
-Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui a configuração editorial, a coleção de cópias de serviços/tipos e os canais públicos. Os itens enviados contêm os campos divulgáveis copiados; não há ID de modalidade interna nem reconciliação com o catálogo. Itens omitidos deixam a publicação vigente, sem efeito no catálogo. Os canais gerais de contato ficam em `PROFESSOR` e só são alterados por esta operação.
+Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O corpo de publicação substitui a configuração editorial, a coleção de cópias de serviços/tipos e os canais públicos. Os itens enviados contêm os campos divulgáveis copiados. Itens já existentes podem enviar seu próprio ID de cópia para preservar a identidade do registro; itens novos omitem esse ID. Nunca há ID/FK da modalidade interna nem reconciliação com o catálogo. Itens omitidos deixam a publicação vigente, sem efeito no catálogo. Os canais gerais de contato ficam em `PROFESSOR` e só são alterados por esta operação.
 
 ## 6. Validações e erros
 
@@ -233,7 +233,7 @@ Exemplos:
 ## 13. Decisão aprovada — cópia independente de modalidade na Página pública (01/12/2026)
 
 - Ao adicionar um serviço à Página pública, o editor copia os dados divulgáveis da modalidade interna para um item próprio da publicação. A cópia guarda nome, descrição, valor de referência e duração quando aplicáveis, além de um ou ambos os tipos `PARTICULAR` e `GRUPO`.
-- A tabela de itens publicados terá FK somente para `PERFIL_PUBLICO`; uma tabela filha poderá registrar os tipos associados à cópia. Não haverá FK, `modalidade_id` nem identificador de origem apontando para `MODALIDADE_AULA`.
+- A tabela de itens publicados terá FK somente para `PERFIL_PUBLICO`; uma tabela filha poderá registrar os tipos associados à cópia. Não haverá FK, `modalidade_id` nem identificador de origem apontando para `MODALIDADE_AULA`; o ID próprio do item publicado pode ser preservado nas atualizações.
 - Depois da cópia, a publicação é independente: alterações no catálogo não propagam para a Página pública; editar a cópia não altera o catálogo; desativar a modalidade interna não remove nem altera a cópia publicada.
 - A publicação completa substitui os itens e os dados editoriais de forma transacional. A consulta pública usa exclusivamente os dados copiados, sem consultar o catálogo interno.
 - Futuramente poderá existir aviso de divergência e opção explícita de atualizar a cópia a partir do catálogo. Esse recurso não será implementado nem exigido nesta reestruturação.
