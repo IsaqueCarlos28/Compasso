@@ -1031,8 +1031,9 @@ paths:
         pode ser reativada e permanece como histórico. O encerramento não altera, cancela, transfere ou recria aulas e
         cobranças já existentes. Regra aprovada: o encerramento é bloqueado com 409 enquanto existirem aulas futuras
         não canceladas vinculadas à contratação; o professor deve cancelá-las ou remarcá-las antes. O sistema não
-        transfere cobranças automaticamente. Na interface, a ação informa a quantidade de aulas futuras e orienta o
-        cancelamento ou a remarcação antes de nova tentativa.
+        transfere cobranças automaticamente. Na interface, a ação informa a existência de aulas futuras não canceladas
+        vinculadas à contratação e orienta o cancelamento ou a remarcação antes de nova tentativa. A resposta 409
+        reutiliza o schema `Problem` genérico e não inclui contagem de aulas.
       operationId: closePlano
       responses:
         '204': { description: Plano encerrado e mantido como histórico. }
