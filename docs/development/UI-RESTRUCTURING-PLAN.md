@@ -719,6 +719,15 @@ Definir antes das PRs 4/5/8 e reutilizar:
 
 **Regra:** não criar variação local se o caso for coberto por componente compartilhado, salvo necessidade documentada.
 
+### 14.8 Migration V8 — estado de implementação
+
+- Arquivo criado: `backend/src/main/resources/db/migration/V8__reset_discardable_data_and_model_service_contracts.sql`.
+- Escopo do SQL: truncate explícito das 13 tabelas de aplicação sem `CASCADE`; preservação de `flyway_schema_history`, roles/grants e objetos estruturais; evolução do catálogo, planos e aulas; integridade composta aula–plano–modalidade; unicidade ativa por aluno/modalidade; cópias públicas independentes e tipos normalizados; recriação das duas versões legais da V3.
+- A migration não foi executada no Supabase nem em outro banco compartilhado.
+- **Não declarar V8 validada:** ainda precisa ser executada em PostgreSQL 17.11/Testcontainers, com testes de rollback, preservação de roles/grants e histórico Flyway, integridade de FK/índices/triggers, seeds legais e verificação de privilégios.
+- A aplicação Java ainda precisa ser adaptada nas entregas verticais para mapear o novo schema; até essa integração, o backend atual não deve ser tratado como compatível com V8.
+- Não iniciar deploy nem aplicar no Supabase enquanto a validação automatizada e a integração do código não estiverem concluídas.
+
 ### 14.7 Microcopy e revisão
 
 **Decisão**
