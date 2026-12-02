@@ -45,7 +45,7 @@ O Spring Boot carrega o arquivo `.env` local quando presente. Variáveis do ambi
 
 Flyway é a única fonte de verdade do schema. As migrations versionadas ficam em `backend/src/main/resources/db/migration`. Não manter nem aplicar snapshots SQL paralelos para instalar, atualizar, validar ou reconstruir o banco; use a cadeia Flyway em um banco vazio ou já existente conforme o procedimento documentado.
 
-### Cadeia versionada (V1–V7)
+### Cadeia versionada (V1–V8)
 
 - **V1** — schema inicial.
 - **V2** — integridade de planos, aulas e cobranças; remove `DELETE` de `plano_pagamento` e `pagamento` do runtime.
@@ -54,6 +54,7 @@ Flyway é a única fonte de verdade do schema. As migrations versionadas ficam e
 - **V5** — unicidade de cobrança mensal por plano e início de período.
 - **V6** — backfill de perfis públicos para professores existentes.
 - **V7** — ajuste para anonimização de descrição de pagamento cancelado.
+- **V8** — reinicialização explícita dos dados descartáveis, catálogo interno de modalidades, contratação aluno–modalidade, vínculo obrigatório aula–plano, unicidade ativa por aluno/modalidade, cópias independentes da Página pública e recriação das versões legais. **Arquivo criado; ainda pendente de validação em PostgreSQL 17.11/Testcontainers e não aplicado ao Supabase compartilhado.**
 
 A V1 configura privilégios padrão para tabelas futuras criadas pelo papel que executa migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` devem existir antes da execução; criação/credenciais são responsabilidade administrativa do ambiente.
 
@@ -78,6 +79,8 @@ SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
 ```
 
 O profile `migration` usa conexão própria para Flyway; a API mantém `DB_*` para runtime. Após executar, confira `flyway_schema_history` e não mantenha o profile ativo no uso diário.
+
+A V8 é intencionalmente destrutiva para os dados das 13 tabelas de aplicação listadas no próprio SQL. Preserva `flyway_schema_history`, os papéis `compasso_runtime`/`compasso_migrator`, seus grants, schema e objetos estruturais. Não executar no Supabase antes da validação integral em PostgreSQL 17.11/Testcontainers e de uma autorização operacional específica para a aplicação.
 
 Antes de aplicar migration no banco compartilhado:
 
