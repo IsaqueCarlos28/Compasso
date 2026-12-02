@@ -111,7 +111,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - D-015: após recarregar o editor, sair da sessão ou acessar em outro dispositivo, os preços persistidos continuam disponíveis na consulta administrativa.
 - D-015: com `mostrarValores=false`, `GET /publico/{slug}` retorna `valorReferencia=null` nas modalidades (campo presente) enquanto a opção estiver desligada.
 - D-015: professor reativa a exibição (`mostrarValores=true`) sem precisar cadastrar novamente os preços; `GET /publico/{slug}` passa a disponibilizar os preços conforme a configuração.
-- D-015: modalidades não publicadas continuam disponíveis na representação administrativa e ausentes da consulta pública.
+- D-015: cópias não publicadas continuam disponíveis na representação administrativa e ausentes da consulta pública.
 
 ## 10. Analytics anônimo (Fase 2.5)
 
@@ -211,7 +211,7 @@ Exemplos:
 ## 11. Modelagem e limites aprovados
 
 - A14 v3.5 e migrations vigentes são as referências de modelagem; os campos e limites usados pela implementação devem permanecer alinhados a ambas.
-- A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados. A `MODALIDADE_AULA` usa `publicada` e `valor_atualizado_em`; a evolução aprovada adicionará `ativa` como estado interno separado, sem substituir `publicada` nem permitir que o frontend defina a data de atualização do valor.
+- A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados. A `MODALIDADE_AULA` terá `ativa` como estado interno; a publicação será representada por cópias próprias em tabelas associadas a `PERFIL_PUBLICO`, sem coluna `publicada` nem FK para a modalidade interna.
 - A prévia temporária no frontend e a publicação transacional são decisões aprovadas para o MVP; não introduzir tabela de rascunho, versionamento ou endpoint de salvamento provisório sem nova decisão da equipe.
 
 ## 12. Evolução aprovada — cadastro independente de modalidades (01/12/2026)
@@ -220,7 +220,7 @@ Exemplos:
 
 - A entidade e a tabela `MODALIDADE_AULA` existentes serão reutilizadas. Não criar uma segunda entidade/tabela nem backfill duplicando os registros atuais.
 - A migração ajustará o catálogo interno para armazenar `ativa`, frequência padrão, valor de referência e duração padrão. A coluna legada `formato` deixa de ser usada e pode ser removida. A publicação terá tabela própria de cópias vinculadas somente a `PERFIL_PUBLICO` e tabela filha para os tipos; nenhuma terá FK para `MODALIDADE_AULA`. Como os registros atuais serão descartados, não haverá backfill.
-- `ativa` controla disponibilidade para novas contratações/aulas; `publicada` controla presença na página pública vigente. Os estados são independentes.
+- `ativa` controla somente a disponibilidade interna para novas contratações/aulas. A existência/publicação da cópia pública é gerenciada exclusivamente pelas tabelas próprias da Página pública e não depende do estado `ativa` após a cópia.
 - Os formatos de divulgação permitidos são `PARTICULAR` e `GRUPO`, selecionáveis em cada cópia da Página pública. Não pertencem ao schema da modalidade interna nem implicam suporte a turmas.
 - A gestão ficará na seção Aulas do frontend, em `/app/aulas/modalidades`; a rota antiga proposta `/app/modalidades` será mantida apenas como redirect legado, se tiver sido publicada.
 - Endpoints administrativos planejados: `GET /professor/modalidades`, `POST /professor/modalidades`, `PATCH /professor/modalidades/{id}` e `DELETE /professor/modalidades/{id}`. DELETE desativa logicamente; não exclui fisicamente.
