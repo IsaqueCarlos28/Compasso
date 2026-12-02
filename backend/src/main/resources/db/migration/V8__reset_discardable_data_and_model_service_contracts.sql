@@ -447,6 +447,11 @@ BEGIN
                 USING ERRCODE = 'foreign_key_violation';
         END IF;
 
+        IF v_aula.plano_id IS DISTINCT FROM NEW.plano_id THEN
+            RAISE EXCEPTION 'A cobrança por aula deve usar o mesmo plano associado à aula.'
+                USING ERRCODE = 'check_violation';
+        END IF;
+
         IF v_aula.status = 'cancelada' AND NEW.status IN ('pendente', 'pago') THEN
             IF TG_OP = 'INSERT' THEN
                 RAISE EXCEPTION 'Uma aula cancelada não pode receber nem reativar uma cobrança.'
@@ -467,7 +472,7 @@ BEGIN
                 USING ERRCODE = 'check_violation';
         END IF;
     ELSE
-        RAISE EXCEPTION 'Periodicidade de plano não reconhecida.'
+        RAISE EXCEPTION 'Frequência de cobrança não reconhecida.'
             USING ERRCODE = 'check_violation';
     END IF;
 
@@ -538,12 +543,6 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-
-CREATE CONSTRAINT TRIGGER trg_aula_integridade_pagamento
-    AFTER UPDATE OF inicio_em, status ON aula
-    DEFERRABLE INITIALLY DEFERRED
-    FOR EACH ROW
-    EXECUTE FUNCTION verificar_integridade_aula_pagamento();
 
 -- 11. Grants explícitos para as novas tabelas. Os grants dos objetos existentes,
 --     inclusive os REVOKE de DELETE em plano_pagamento/pagamento, permanecem.
