@@ -1,6 +1,6 @@
 # SPEC — Agenda
 
-**Status:** implementação original integrada à `main`. Em 01/12/2026 foi aprovada uma alteração de regra para bloquear sobreposição de aulas; a mudança ainda precisa ser implementada e validada na entrega vertical da reestruturação (PR 4).  
+**Status:** implementação original integrada à `main`. As evoluções aprovadas de bloqueio de sobreposição (PR 4) e vínculo obrigatório da aula à contratação aluno–modalidade (`planoId`, PR 9) ainda precisam ser implementadas e validadas nas respectivas entregas verticais.  
 **Módulo:** `agenda`  
 **Rastreabilidade:** RF16–RF21, RF61; RN01–RN14; A14; D-012.
 
@@ -33,7 +33,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 3. Regras de negócio
 
 - Duração padrão 60 minutos; fim sugerido pelo início + 60 minutos e editável (RN01).
-- Cada aula pertence a um aluno e identifica a contratação aplicável por `planoId`. Mantém também `modalidadeId`, que deve ser exatamente a modalidade do plano; o banco garante essa coerência por integridade composta, não apenas por validação Java. O plano determina condições comerciais; a aula não recalcula preço/duração consultando defaults atuais. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
+- **Modelo-alvo aprovado, pendente da PR 9:** cada aula pertence a um aluno e identifica a contratação aplicável por `planoId`. Mantém também `modalidadeId`, que deve ser exatamente a modalidade do plano; o banco garante essa coerência por integridade composta, não apenas por validação Java. O plano determina condições comerciais; a aula não recalcula preço/duração consultando defaults atuais. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
 - Local não é campo específico; professor registra em observações (RN04).
 - Aluno inativo não pode receber novas aulas. A validação ocorre no backend, independentemente do frontend.
 - Repetição cria uma aula por semana até a data final. Antes de confirmar, informar quantidade de aulas e, no plano por aula, quantidade de cobranças previstas (RF61).
