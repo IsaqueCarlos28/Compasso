@@ -3,7 +3,7 @@
 > **Status:** planejamento aprovado para execução incremental. Nenhum código de interface foi alterado por este documento.  
 > **Data:** 01/12/2026  
 > **Base de análise:** `compasso-fluxos-corrigidos.md`, `Compasso — Wireframes do esqueleto.html` (quadros 1–8), `compasso-wireframes-complemento.html` (quadros 9–22), código atual do frontend em `frontend/src/`.  
-> **Decisões D1–D8:** confirmadas pelo usuário nesta sessão de planejamento. Registro no Notion adiado por decisão do usuário; contratos OpenAPI/SPEC ainda devem ser formalizados quando houver impacto de API.  
+> **Decisões D1–D8:** confirmadas pelo usuário nesta sessão de planejamento. O Notion não foi atualizado nesta revisão porque a IA local não dispõe de acesso à integração; a sincronização permanece pendente. Contratos OpenAPI/SPEC ainda devem ser formalizados quando houver impacto de API.\
 > **Donos/Revisores:** Isaque (usuário) e ChatGPT.
 
 ## 1. Objetivo
@@ -19,7 +19,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | Wireframes 9–22 (complemento) | Detalhamento de fluxos, modais, estados e mobile | Complementam os quadros 1–8. |
 | Código frontend atual | Estado real implementado | Fonte de verdade para impacto, preservação e testes. |
 | `docs/api/openapi.yaml` | Contrato HTTP vigente | Mudanças de API devem ser refletidas aqui antes/junto da implementação. |
-| Notion / SDAs / SPECs | Fontes normativas do projeto | Não consultados diretamente nesta sessão; confirmar antes de PRs que alterem fluxo canônico. |
+| Notion / SDAs / SPECs | Fontes normativas do projeto | Notion não consultado nesta sessão por ausência de acesso à integração; sincronização pendente. Confirmar no Notion antes de PRs que alterem fluxo canônico. |
 
 ## 3. Princípios
 
@@ -234,7 +234,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Baixa e cancelamento exibem contexto completo, incluindo modalidade derivada do plano.
 - Cobrança paga não oferece cancelamento inválido.
 - Exportação respeita o mês visível.
-- Encerramento com aula futura é bloqueado; encerrar não cancela nem transfere aulas/cobranças; DP-01 permanece registrada.
+- Encerramento com aula futura é bloqueado com 409; encerrar não cancela nem transfere aulas/cobranças; nova contratação com `inicioEm` em período mensal já cobrado para o mesmo aluno e modalidade também retorna 409.
 
 ## PR 6 — Página pública
 
@@ -246,7 +246,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **T6.3** Publicar/Descartar na prévia; prévia nunca publica. Voltar a editar preserva o rascunho; descartar exige confirmação e limpa-o; acesso direto sem rascunho apresenta orientação para abrir o editor. O rascunho deve ser isolado por usuário/contexto, versionado, validado ao recuperar e limpo após publicação confirmada, descarte, logout e encerramento de conta. Não armazenar tokens, credenciais ou segredos; tratar indisponibilidade/quota do localStorage com fallback em memória e aviso claro. Atualização/fechamento da aba nunca publica automaticamente. Não criar persistência de rascunho no backend.
 - **T6.4** Página pública com rodapé V01g, aviso de medição anônima, Política/Termos e data de atualização de valores (Q16/N-04).
 - **T6.5** Ocultar campos vazios e garantir CTA WhatsApp acessível.
-- **T6.6** Ao incluir um serviço do catálogo interno na Página pública, copiar para um item independente os campos divulgáveis (nome, descrição, valor de referência e duração) e associar um ou ambos os tipos `PARTICULAR`/`GRUPO`. A cópia publicada terá vínculo somente com `PERFIL_PUBLICO`, sem FK/ID da modalidade de origem. Permitir editar e remover a cópia diretamente no editor; essas ações não alteram o catálogo. A consulta pública deve renderizar exclusivamente os dados copiados, sem consultar `MODALIDADE_AULA`.
+- **T6.6** Ao incluir um serviço do catálogo interno na Página pública, copiar para um item independente os campos divulgáveis (nome, descrição, valor de referência e duração) e associar um ou ambos os tipos `PARTICULAR`/`GRUPO`. A cópia publicada terá vínculo somente com `PERFIL_PUBLICO`, sem FK/ID da modalidade de origem. Permitir editar e remover a cópia diretamente no editor; essas ações não alteram o catálogo. A consulta pública deve renderizar exclusivamente os dados copiados, sem consultar `MODALIDADE_AULA`. Ao incluir, o editor compara o nome normalizado (trim, colapso de espaços consecutivos, Unicode NFC, comparação sem diferenciar maiúsculas/minúsculas com `Locale.ROOT`, acentos significativos, sem transliteração e sem NFKC) com as cópias existentes e, se houver coincidência, avisa e pede confirmação; confirmar cria outra cópia, cancelar não cria. A regra é apenas de UX: não cria FK/vínculo, não bloqueia a publicação e permite duplicatas intencionais.
 
 ### Aceite
 - Nenhuma publicação ocorre ao pré-visualizar, navegar, atualizar ou fechar a aba.
@@ -256,6 +256,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Indisponibilidade/quota do localStorage não perde o estado durante a sessão sem aviso e fallback.
 - Página pública exibe rodapé legal/informativo exigido.
 - Itens publicados guardam cópias independentes e seus tipos; nenhum vínculo com modalidade interna é persistido.
+- Duplicidade por nome normalizado (trim, colapso de espaços, NFC, `Locale.ROOT`, acentos significativos) gera aviso/confirmação no editor, nunca bloqueio; duplicatas intencionais são permitidas.
 - Alterar/desativar modalidade interna não altera cópias publicadas; editar/remover cópia afeta somente a Página pública.
 - A consulta pública continua completa se a modalidade interna for alterada ou desativada, pois não depende do catálogo.
 - Layout público funciona a partir de 320px.
@@ -314,7 +315,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Modalidade pode ser criada antes da publicação da página e administrada pela seção Aulas.
 - Criar, editar ou desativar modalidade não altera cópias já existentes na Página pública; incluir/editar/remover cópias exige ação explícita de publicação.
 - Onboarding completo leva à primeira aula sem depender de publicação nem de PR backend separada.
-- A aula nasce de uma contratação ativa e mantém o vínculo imutável; a modalidade é derivada e não enviada no payload; encerramento com aula futura é bloqueado e DP-01 permanece pendente.
+- A aula nasce de uma contratação ativa e mantém o vínculo imutável; a modalidade é derivada e não enviada no payload; encerramento com aula futura é bloqueado com 409; nova contratação com início em período mensal já cobrado para o mesmo aluno e modalidade também retorna 409.
 
 
 ## 7.1 Critérios de aceite verificáveis por tarefa
@@ -358,7 +359,7 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 - **T5.4 — Cancelamento:** confirmação N1 descreve consequência; plano mensal exibe aviso definido; cobrança paga não oferece ação inválida; cancelamento respeita regras backend e apresenta conflito/erro sem estado visual falso.
 - **T5.5 — CSV:** arquivo corresponde ao mês e filtros explicitamente definidos no contrato/UX; cabeçalho, encoding, escaping e ausência de dados fora do escopo são testados; erro informa falha e permite retry.
 - **T5.6 — Ações na ficha:** baixa/cancelamento usam os mesmos casos de uso e regras do Financeiro, não duplicam lógica; contexto do aluno/cobrança é correto; atualização da ficha e Financeiro fica consistente.
-- **T5.7 — Entrega vertical:** OpenAPI/SPEC, DTO/query/repository/backend, UI e testes são entregues juntos; sem endpoint provisório; isolamento por professor, aluno anonimizado, erros e regressões cobertos. Encerramento com aula futura é bloqueado; encerrar não cancela/transfere cobranças; a troca não é atômica e a UI trata falha da criação; DP-01 permanece explicitamente pendente.
+- **T5.7 — Entrega vertical:** OpenAPI/SPEC, DTO/query/repository/backend, UI e testes são entregues juntos; sem endpoint provisório; isolamento por professor, aluno anonimizado, erros e regressões cobertos. Encerramento com aula futura é bloqueado com 409; encerrar não cancela/transfere cobranças; nova contratação com `inicioEm` em período mensal já cobrado para o mesmo aluno e modalidade retorna 409; a troca não é atômica e a UI informa a falha da criação e permite nova tentativa.
 
 ### PR 6 — Página pública e prévia
 - **T6.1 — Editor:** três seções seguem ordem e campos do wireframe; validação de campos obrigatórios/opcionais é coerente com contrato; salvar/publicar não ocorre implicitamente ao editar.
@@ -366,6 +367,7 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 - **T6.3 — Publicar/Descartar:** prévia nunca publica; somente ação explícita envia publicação; rascunho só é limpo após sucesso confirmado; falha preserva; descarte exige confirmação; logout/encerramento limpam rascunho; indisponibilidade/quota do armazenamento usa fallback em memória e informa limitação; não há token/segredo no armazenamento.
 - **T6.4 — Página pública:** rodapé contém Política/Termos, aviso de medição anônima e data de atualização de valores conforme fontes reais; links abrem destinos corretos; conteúdo público não expõe campos internos.
 - **T6.5 — Campos/CTA:** campos vazios são omitidos sem espaços quebrados; CTA WhatsApp usa destino válido e acessível, com nome acessível e comportamento responsivo; 320px e teclado testados.
+- **T6.6 — Duplicidade:** ao incluir serviço com nome normalizado já existente (trim, colapso de espaços, NFC, comparação sem diferenciar maiúsculas/minúsculas com `Locale.ROOT`, acentos significativos, sem transliteração/NFKC), o editor avisa e exige confirmação; confirmar cria outra cópia independente; cancelar não cria nada; a regra não cria FK/vínculo nem bloqueia a publicação; `Violão`/`violão` disparam o aviso e `Violão`/`Violao` não são equivalentes.
 
 ### PR 7 — Conta, aceite e encerramento
 - **T7.1 — Aceite legal:** layout focado sem menu administrativo; documentos e ações legais continuam acessíveis; aceite só é registrado após ação explícita.
@@ -386,7 +388,7 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 
 ### PR 9 — Modalidades e onboarding
 - **T9.1 — Navegação/modalidades:** seção Aulas contém Agenda e Modalidades; rota canônica abre e redirect legado não cria loop; acesso também existe no fluxo de criação de aula.
-- **T9.2 — Gestão vertical:** modalidade é um serviço sem formato; valor, duração e frequência são padrões editáveis; cada contratação registra valor, duração e frequência acordados; a Agenda envia apenas `planoId` e o backend deriva `modalidadeId`/`modalidadeNome`, com coerência garantida no banco; o vínculo da aula com a contratação é imutável após a criação; o Financeiro usa o plano da aula e retorna `modalidadeNome`; a lista de alunos usa `planosResumo`; `ativa` controla somente o catálogo; cópias públicas e tipos são independentes e pertencem à PR 6; encerramento com aula futura é bloqueado e DP-01 permanece pendente; contrato, migration, backend, UI e testes estão alinhados.
+- **T9.2 — Gestão vertical:** modalidade é um serviço sem formato; valor, duração e frequência são padrões editáveis; cada contratação registra valor, duração e frequência acordados; a Agenda envia apenas `planoId` e o backend deriva `modalidadeId`/`modalidadeNome`, com coerência garantida no banco; o vínculo da aula com a contratação é imutável após a criação; o Financeiro usa o plano da aula e retorna `modalidadeNome`; a lista de alunos usa `planosResumo`; `ativa` controla somente o catálogo; cópias públicas e tipos são independentes e pertencem à PR 6; encerramento com aula futura é bloqueado com 409 e nova contratação com `inicioEm` em período mensal já cobrado para o mesmo aluno e modalidade também retorna 409; contrato, migration, backend, UI e testes estão alinhados.
 - **T9.3 — Onboarding:** progresso deriva de dados persistidos reais; modalidade e aluno precisam existir antes de habilitar primeira aula; etapa de aluno reutiliza cadastro existente; cada CTA leva ao fluxo correto; estados de erro/sem dados não marcam etapa concluída.
 - **T9.4 — Publicação:** criar/editar/desativar modalidade não altera cópias já publicadas; somente editar as cópias no editor da Página pública e confirmar a publicação altera o conteúdo público; desativar a modalidade interna não remove a cópia; falha preserva estado público anterior e rascunho.
 
@@ -552,7 +554,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - [x] Decisões e baselines de contrato para D2 e D6 aprovadas e documentadas (seções 8.1, 8.2 e 14).
 - [x] Estratégia de branches definida: base `feature/ui-restructuring`, PRs de tarefa mergeados na base, merge final da base em `main`.
 - [x] Donos/revisores definidos: Isaque (usuário) e ChatGPT.
-- [x] Notion adiado por decisão do usuário nesta sessão (não bloqueia esta fase do plano).
+- [ ] Sincronização com o Notion pendente: a IA local não possui acesso à integração; o registro não foi atualizado nesta revisão.
 - [x] Telas/elementos fora do wireframe serão mantidos como estão.
 - [x] Baseline D2 aprovada: reutilizar MODALIDADE_AULA e implementar contrato/backend/frontend integralmente na PR 9.
 - [x] Baseline técnica D6 definida no plano (seção 14.2) — formalizar em OpenAPI/SPEC na execução.
@@ -580,13 +582,15 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - Matriz de preservação e mapa de rotas confirmados.
 - Estratégia de branches/PRs definida.
 - Donos/revisores definidos: **Isaque (usuário) e ChatGPT**.
-- Notion adiado por decisão do usuário nesta sessão.
+- Sincronização com o Notion pendente: a IA local não possui acesso à integração; o registro não foi atualizado nesta revisão.
 - Telas/elementos fora do wireframe mantidos como estão.
 - Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA como serviço, sem formato de aula; valor, duração e frequência da modalidade são padrões; cada contratação registra valor, duração e frequência acordados; Agenda referencia plano e modalidade com integridade no banco; Página pública guarda cópias independentes com FK somente para o perfil, e Particular/Grupo são tipos associados à cópia. D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha e persiste rascunho no `localStorage`; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
+- DP-01 aprovada em 02/12/2026: encerramento bloqueado com 409 enquanto houver aulas futuras não canceladas; nova contratação bloqueada com 409 quando o `inicioEm` cair em período mensal já cobrado para o mesmo aluno e modalidade; troca não atômica no MVP, com falha de criação informada e nova tentativa permitida na UI.
+- Normalização de nomes na Página pública aprovada em 02/12/2026: trim, colapso de espaços consecutivos, Unicode NFC, comparação sem diferenciar maiúsculas/minúsculas com `Locale.ROOT`, acentos significativos, sem transliteração e sem NFKC; a detecção continua sendo apenas aviso/confirmação no editor.
 
 ### Pendente de execução (não bloqueia PR 1)
 - OpenAPI: contratos-alvo de D2, D6 e sobreposição formalizados na branch. Permanecem o alinhamento das SPECs e a implementação/testes de backend nas respectivas entregas verticais (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; sobreposição na PR 4).
-- **DP-01 pendente de decisão de produto:** destino das aulas futuras ao encerrar/trocar contratação e tratamento de cobrança mensal no mesmo período. Regra interina documentada (bloquear encerramento com aulas futuras; não transferir/cancelar automaticamente; sem troca atômica). Não implementar prorrata, crédito, estorno ou transferência automática sem aprovação.
+- Implementação das regras aprovadas de contratação (02/12/2026): bloqueio de encerramento com aulas futuras, bloqueio de nova contratação em período mensal já cobrado e não atomicidade da troca estão documentados e dependem das PRs 4, 5 e 9.
 - Iniciar PR 1.
 
 ## 14. Definições técnicas registradas (ChatGPT, sujeitas a revisão de Isaque)
@@ -642,7 +646,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - Página pública mantém cópias independentes dos dados divulgáveis e associa Particular, Grupo ou ambos, sem FK para o catálogo nem gestão de turmas.
 - Contratação registra modalidade, valor, duração e frequência efetivamente acordados; defaults podem ser alterados antes da confirmação.
 - Aulas identificam `planoId` na criação; `modalidadeId`/`modalidadeNome` são derivados da contratação, imutáveis após a criação e com coerência garantida pelo banco; cobranças usam o plano da aula e retornam `modalidadeNome`.
-- Encerramento de contratação com aula futura é bloqueado; não há transferência automática de aulas/cobranças; a troca não é atômica e DP-01 permanece pendente.
+- Encerramento de contratação com aula futura é bloqueado com 409; não há transferência automática de aulas/cobranças; nova contratação com `inicioEm` em período mensal já cobrado para o mesmo aluno e modalidade retorna 409; a troca não é atômica e a UI permite nova tentativa após falha.
 - Reajustar defaults não altera contratações existentes nem cobranças já geradas.
 - `ativa` controla o catálogo; a publicação é independente e permanece intacta mesmo se a modalidade interna for alterada ou desativada.
 - Dados atuais descartáveis não recebem backfill; preservar estrutura, papéis/grants e histórico Flyway.
@@ -663,7 +667,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - Incluir resumo leve no DTO de listagem (`AlunoResumo` ou equivalente):
   - `planosResumo`: array com uma entrada por contratação (`planoId`, `modalidadeId`, `modalidadeNome`, `frequenciaCobranca`, `valor`, `status: 'ATIVO'|'ENCERRADO'`, `encerradoEm: date|null`). Array vazio quando não há contratação; inclui ativas e encerradas.
   - `pendenciasResumo`: `{ qtdEmAtraso: number, qtdPendentes: number }`
-- Cálculo no backend por projeção/agregação; evitar N+1. Ordenação: ativas primeiro (por `modalidadeNome`), depois encerradas por `encerradoEm` decrescente, com empate por `modalidadeNome`.
+- Cálculo no backend por projeção/agregação; evitar N+1. Ordenação total e determinística: ativas primeiro (por `modalidadeNome`), depois encerradas por `encerradoEm` decrescente, com empate por `modalidadeNome` e, por fim, `planoId` crescente.
 
 **Compatibilidade**
 - `modalidadeNome` é campo novo e obrigatório nas respostas de `Cobranca` e `Aula`; `planosResumo` substitui o antigo `planoResumo` singular no DTO de listagem (mudança incompatível). Como o modelo e os dados atuais serão descartados na V8+, não há período de convivência nem fallback: frontend e backend devem ser entregues juntos na PR 5/PR 8 com o contrato final. A branch base pode conter o contrato antigo até a entrega vertical.
