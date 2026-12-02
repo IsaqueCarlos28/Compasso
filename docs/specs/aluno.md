@@ -107,6 +107,6 @@ A14 v3.5:
 
 **Status:** decisão de domínio aprovada; implementação ainda pendente.
 
-- Um aluno pode manter contratações de modalidades diferentes simultaneamente (por exemplo, Violão e Piano). A regra de um plano ativo por aluno será substituída por um plano ativo por combinação aluno–modalidade.
-- Cada contratação registra suas próprias condições comerciais; a modalidade oferece apenas defaults. Inativar o aluno encerra todas as contratações ativas e mantém as regras de cancelamento de aulas/cobranças e preservação do histórico criado após a migração.
-- A relação da contratação com a aula será implementada diretamente no novo modelo. Não haverá backfill: todos os registros atuais de negócio, inclusive usuários, professores, alunos, planos, aulas e cobranças, serão descartados conforme autorização registrada no plano de reestruturação e recriados depois.
+- Um aluno pode manter contratações de modalidades diferentes simultaneamente (por exemplo, Violão e Piano). A regra é um plano ativo por combinação aluno–modalidade; não pode haver dois planos ativos da mesma modalidade para o mesmo aluno.
+- Cada contratação registra valor, duração e frequência efetivamente acordados; a modalidade oferece defaults editáveis antes da confirmação. Alterar defaults depois não modifica planos existentes. Inativar o aluno encerra todas as contratações ativas e mantém as regras de cancelamento de aulas/cobranças e preservação do histórico criado após a migração.
+- A relação da contratação com a aula será implementada diretamente no novo modelo, com `plano_id` obrigatório e coerência com `modalidade_id` garantida no banco. Não haverá backfill: todos os registros atuais de negócio, inclusive usuários, professores, alunos, planos, aulas e cobranças, serão descartados conforme autorização registrada no plano de reestruturação e recriados depois.
