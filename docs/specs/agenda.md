@@ -32,7 +32,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 
 ## 3. Regras de negócio
 
-- Duração padrão 60 minutos; fim sugerido pelo início + 60 minutos e editável (RN01).
+- A duração sugerida da aula vem de `duracaoMinutos` da contratação (`planoId`); o fim é sugerido pelo início + duração acordada e permanece editável. Ao criar a contratação, a modalidade fornece o default de duração, que o professor pode alterar. Alterar o default da modalidade não modifica contratações nem aulas existentes.
 - **Modelo-alvo aprovado, pendente da PR 9:** cada aula pertence a um aluno e identifica a contratação aplicável por `planoId`. Mantém também `modalidadeId`, que deve ser exatamente a modalidade do plano; o banco garante essa coerência por integridade composta, não apenas por validação Java. O plano determina condições comerciais; a aula não recalcula preço/duração consultando defaults atuais. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
 - Local não é campo específico; professor registra em observações (RN04).
 - Aluno inativo não pode receber novas aulas. A validação ocorre no backend, independentemente do frontend.
