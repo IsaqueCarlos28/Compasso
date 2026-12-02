@@ -21,7 +21,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 
 ## 3. Regras de negócio
 
-- Um plano ativo por aluno (RN20).
+- Um plano ativo por combinação aluno–modalidade: modalidades diferentes podem coexistir, mas não há dois planos ativos da mesma modalidade para o mesmo aluno.
 - Aluno inativo não pode receber novos planos. A validação ocorre no backend, independentemente do frontend.
 - Somente periodicidade mensal ou por aula (RN20, D-012).
 - Mensal: valor fixo, adiantado, cobrança no início do ciclo; vencimento de 1 a 28.
@@ -34,7 +34,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Cobrança paga é final e não pode ser cancelada/estornada.
 - Cobrança cancelada é estado final e imutável para operações financeiras. Exceção RF40: a V7 permite limpar somente `descricao` durante anonimização, sem alterar os demais campos; não permite reabrir ou reemitir a cobrança.
 - **Cobrança mensal cancelada (aprovado):** uma cobrança mensal cancelada permanece como registro histórico final e imutável. O gerador automático não pode criar outra cobrança para o mesmo `plano_id` e `periodo_inicio`, mesmo que a cobrança existente esteja cancelada. A existência deve ser considerada independentemente do status. A reemissão, caso seja necessária futuramente, deverá ser um caso de uso explícito e auditável, fora do gerador automático.
-- Plano ativo sem nenhuma cobrança pode ter configurações financeiras alteradas, incluindo periodicidade, valor, início, dia de vencimento e prazo. Depois da primeira cobrança (inclusive cancelada), todos esses campos ficam protegidos.
+- Plano ativo sem cobranças pode ter frequência, valor, duração, início, dia de vencimento e prazo alterados. Após a primeira cobrança, inclusive cancelada, esses campos ficam protegidos. Defaults de modalidade só preenchem a criação e nunca atualizam plano existente.
 - Plano encerrado não pode ser reativado; data de encerramento pode ser corrigida conforme regra aprovada.
 - **Encerramento de plano com início futuro:** o encerramento produz efeito imediato. Como `encerrado_em` não pode anteceder `inicio_em` (`ck_plano_encerramento`) e a atividade do plano é definida por `encerrado_em IS NULL`, registrar `encerrado_em = inicio_em` quando o plano ainda não começou. O plano passa imediatamente ao estado encerrado, deixa de ocupar o slot de plano ativo do aluno e não participa de gerações mensais posteriores; não existe cancelamento agendado para a data futura. No encerramento da conta, aplicar primeiro os efeitos de inativação previstos no RF15 e então encerrar o plano. Essa regra representa o encerramento de um plano que nunca chegou a se tornar efetivo.
 - Para alterar condições protegidas, encerrar plano anterior e criar outro. Histórico de cobranças permanece.
@@ -47,7 +47,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 ## 4. Modelo e persistência
 
 A14 v3.5 e migrations Flyway V1–V7:
-- `PLANO_PAGAMENTO` e `PAGAMENTO`.
+- `PLANO_PAGAMENTO` identifica a modalidade e armazena valor, duração e frequência acordados; `PAGAMENTO` permanece ligado ao plano específico. Unicidade de plano ativo por `(aluno_id, modalidade_id)`.
 - `vw_pagamento_situacao` calcula atraso; atraso não é persistido como estado separado.
 - Chaves compostas garantem mesmo aluno/professor/plano/aula.
 - `compasso_runtime` não possui DELETE em plano/cobrança; preservar histórico.
@@ -151,7 +151,7 @@ Os itens abaixo separam o que está implementado das limitações reais do MVP. 
 **Status:** decisão de domínio aprovada; alteração de banco, backend, OpenAPI e frontend ainda pendente. As regras descritas nas seções anteriores representam o comportamento implementado atual até a entrega desta evolução.
 
 - Um aluno poderá manter mais de uma contratação ativa simultaneamente, desde que cada uma corresponda a uma modalidade diferente. A regra-alvo será um plano ativo por combinação aluno–modalidade, substituindo a unicidade atual de um plano ativo por aluno.
-- O plano passa a representar a contratação aluno–modalidade e deve identificar a modalidade contratada. O valor do plano é o valor acordado com aquele aluno; sua frequência de cobrança é a frequência acordada. Esses valores podem partir dos defaults da modalidade, mas ficam registrados no plano.
+- O plano representa contratação aluno–modalidade. Valor, duração e frequência são condições acordadas, sugeridas pelos defaults da modalidade, mas editáveis antes da confirmação e persistidas no plano.
 - Alterar valor de referência ou frequência padrão da modalidade não altera planos/contratações existentes nem cobranças já geradas. Para alterar condições protegidas, permanecem as regras atuais: encerrar o plano anterior e criar outro, preservando o histórico.
 - A Agenda deve identificar o plano/contratação específico associado à aula. A modalidade informada na aula deve corresponder à modalidade desse plano. O Financeiro gera cobranças por aula usando o plano explicitamente associado, sem procurar um único plano ativo genérico do aluno.
 - Permanecem válidas as frequências atualmente suportadas: MENSAL e POR_AULA. Frequência SEMANAL ainda não integra o contrato: definir duração do ciclo, âncora, vencimento, geração, idempotência e comportamento de meses/calendário antes de incluí-la.
