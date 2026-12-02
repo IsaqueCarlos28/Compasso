@@ -1,6 +1,6 @@
 # SPEC — Financeiro
 
-**Status:** regras do modelo V1–V7 implementadas; evolução para contratações por modalidade, com duração acordada e unicidade aluno–modalidade, aprovada e pendente de migration/backend/frontend.  
+**Status:** regras do modelo V1–V7 implementadas; evolução para contratações por modalidade, com duração acordada e unicidade aluno–modalidade, aprovada. O arquivo da V8 foi criado, mas ainda depende de validação PostgreSQL/Testcontainers; integração backend/frontend permanece pendente.  
 **Módulo:** `financeiro`  
 **Rastreabilidade:** RF22–RF25, RF42, RF57–RF60; RN03, RN12, RN17, RN20–RN30; A14; D-012.
 
