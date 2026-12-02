@@ -244,6 +244,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - **T6.3** Publicar/Descartar na prévia; prévia nunca publica. Voltar a editar preserva o rascunho; descartar exige confirmação e limpa-o; acesso direto sem rascunho apresenta orientação para abrir o editor. O rascunho deve ser isolado por usuário/contexto, versionado, validado ao recuperar e limpo após publicação confirmada, descarte, logout e encerramento de conta. Não armazenar tokens, credenciais ou segredos; tratar indisponibilidade/quota do localStorage com fallback em memória e aviso claro. Atualização/fechamento da aba nunca publica automaticamente. Não criar persistência de rascunho no backend.
 - **T6.4** Página pública com rodapé V01g, aviso de medição anônima, Política/Termos e data de atualização de valores (Q16/N-04).
 - **T6.5** Ocultar campos vazios e garantir CTA WhatsApp acessível.
+- **T6.6** Ao incluir um serviço do catálogo interno na Página pública, copiar para um item independente os campos divulgáveis (nome, descrição, valor de referência e duração) e associar um ou ambos os tipos `PARTICULAR`/`GRUPO`. A cópia publicada terá vínculo somente com `PERFIL_PUBLICO`, sem FK/ID da modalidade de origem. Permitir editar e remover a cópia diretamente no editor; essas ações não alteram o catálogo. A consulta pública deve renderizar exclusivamente os dados copiados, sem consultar `MODALIDADE_AULA`.
 
 ### Aceite
 - Nenhuma publicação ocorre ao pré-visualizar, navegar, atualizar ou fechar a aba.
@@ -252,6 +253,9 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 - Descartar exige confirmação e mantém a versão pública atual; logout e encerramento limpam o rascunho da sessão/conta correspondente.
 - Indisponibilidade/quota do localStorage não perde o estado durante a sessão sem aviso e fallback.
 - Página pública exibe rodapé legal/informativo exigido.
+- Itens publicados guardam cópias independentes e seus tipos; nenhum vínculo com modalidade interna é persistido.
+- Alterar/desativar modalidade interna não altera cópias publicadas; editar/remover cópia afeta somente a Página pública.
+- A consulta pública continua completa se a modalidade interna for alterada ou desativada, pois não depende do catálogo.
 - Layout público funciona a partir de 320px.
 
 ## PR 7 — Conta, aceite e encerramento
