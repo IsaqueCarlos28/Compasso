@@ -1804,9 +1804,10 @@ components:
     ModalidadePublicacao:
       type: object
       additionalProperties: false
-      description: Dados copiados para um item independente da Página pública. Não recebe ID nem FK da modalidade interna; formatosPublicos define um ou ambos os tipos de divulgação e não habilita aulas em grupo.
+      description: Dados copiados para um item independente da Página pública. O id opcional identifica somente uma cópia já existente e nunca a modalidade interna; omitir ao adicionar uma nova cópia. Não há FK nem ID de origem da modalidade interna. formatosPublicos define um ou ambos os tipos de divulgação e não habilita aulas em grupo.
       required: [nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
       properties:
+        id: { type: string, format: uuid, description: Identificador de uma cópia já existente na Página pública; nunca é o ID da modalidade interna. Omitir para uma nova cópia. }
         nome: { type: string, minLength: 1, maxLength: 100 }
         descricao: { type: [string, 'null'], maxLength: 500 }
         valorReferencia: { type: [number, 'null'], minimum: 0 }
