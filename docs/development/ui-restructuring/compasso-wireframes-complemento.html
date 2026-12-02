@@ -2,7 +2,7 @@
 <html lang="pt-BR"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Compasso — Wireframes complementares (9 a 22)</title>
+<title>Compasso — Wireframes complementares (9 a 25)</title>
 <style>
 html{background:#f5f4ef;color:#1f1e1d;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 body{margin:0;padding:48px;display:flex;flex-direction:column;align-items:flex-start;gap:48px}
@@ -43,33 +43,47 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 .step{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #ddd;border-radius:8px}
 .step b{width:28px;height:28px;border-radius:50%;background:#6b3a1f;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
 .cen{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+nav .grp{font-size:12px;font-weight:700;color:#555;padding:10px 12px 2px}nav .sub{padding-left:28px}
+.cb{width:20px;height:20px;border:1px solid #777;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.off{background:#eee;color:#777;border-color:#ccc}
+.open{border:2px dashed #a32020;color:#a32020;font-weight:700;font-size:12px;border-radius:6px;padding:4px 10px;align-self:flex-start;background:#fff}
 .dev{color:#8a5a2b;font-size:12px;border:1px dashed #c9a27a;border-radius:6px;padding:6px 10px;background:#fffaf2}
 </style></head><body>
 
 <!-- 9 NOVA AULA -->
-<section class="board"><h2>9. Nova aula (painel lateral) — P22 / Fluxo 4</h2>
-<p class="n">Corrige PO-01 (data cortada), PO-06 (painel fora de vista), PO-16 (dois campos de aluno), A-04 (Esc perde dados) e N-02 (sem modalidade).</p>
+<section class="board"><h2>9. Nova aula (painel lateral em 2 passos) — P22 / Fluxo 4 / D2 / T4.8</h2>
+<p class="n">Corrige PO-01 (data cortada), PO-06 (painel fora de vista), PO-16 (dois campos de aluno), A-04 (Esc perde dados) e N-02 (sem modalidade). A aula nasce de uma <b>contratação</b> (aluno + modalidade + condições acordadas): a modalidade deixa de ser um campo separado e a duração sugerida vem da contratação. O passo 2 mostra a prévia (aulas, cobranças e conflitos) antes de gravar.</p>
 <div class="f d">
-<nav><strong>Compasso</strong><a>Início</a><a class="on">Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
-<main><div class="row"><h1>Agenda</h1><button class="btn sm">‹</button><button class="btn sm">Hoje</button><button class="btn sm">›</button><span>30 nov – 6 dez</span><span class="sp"></span><button class="btn sm">Dia</button><button class="btn sm">Semana</button></div>
-<div class="ph" style="flex:1">calendário da semana (permanece visível e rolável ao lado do painel)</div></main>
-<div class="side">
-<div class="row"><h2 class="t sp">Nova aula</h2><button class="btn sm">Fechar</button></div>
-<div class="fld">Aluno<i>Digite o nome do aluno ▾ (campo único com sugestões)</i></div>
-<div class="fld">Modalidade<i>Violão ▾</i></div>
+<nav><strong>Compasso</strong><a>Início</a><span class="grp">Aulas</span><a class="on sub">Agenda</a><a class="sub">Modalidades</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<main style="padding:16px"><h1>Agenda</h1><div class="ph" style="flex:1">calendário da semana (continua visível ao lado do painel)</div></main>
+<div class="side" style="width:400px;padding:0;gap:0">
+<div class="row" style="padding:16px 20px;border-bottom:1px solid #ddd"><h2 class="t sp">Nova aula</h2><span class="tag">Passo 1 de 2</span><button class="btn sm">Fechar</button></div>
+<div style="flex:1;overflow:hidden;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<div class="fld">Aluno<i>Digite o nome do aluno ▾</i><small>Campo único com sugestões; só alunos ativos.</small></div>
+<div class="fld">Contratação<i>Violão · Mensal · 60 min ▾</i><small>Lista só as contratações ativas deste aluno. Modalidade, valor e duração vêm da contratação.</small></div>
 <div class="fld">Data<i>seg, 30/11/2026</i></div>
-<div class="g2"><div class="fld">Início<i>09:00</i></div><div class="fld">Término<i>10:00</i><small>Sugerido: 60 min</small></div></div>
-<div class="fld">Observações (opcional)<i class="ta"></i></div>
-<label class="row"><span style="width:20px;height:20px;border:1px solid #777;background:#fff;display:inline-block"></span> Repetir toda semana, até <b>[data final]</b></label>
-<div class="note">Serão criadas <b>8 aulas</b>. Plano por aula: cobrança de <b>R$ [valor]</b>, vence <b>[n] dias</b> após cada aula.</div>
-<div class="note warn">Se você fechar agora, os dados preenchidos serão perdidos. [Descartar] [Continuar editando]</div>
-<span class="sp"></span><div class="row"><button class="btn">Cancelar</button><span class="sp"></span><button class="btn pri">Revisar e criar</button></div>
-</div></div>
-<p class="n" style="margin-top:8px">Estado sem modalidade: aviso “Você ainda não tem modalidades. [Cadastrar modalidade]” (quadro 18). Impedir qualquer sobreposição com outra aula do mesmo professor; horários adjacentes são permitidos. A prévia da série valida todas as ocorrências.</p></section>
+<div class="g2"><div class="fld">Início<i>09:00</i></div><div class="fld">Término<i>10:00</i><small>Sugerido: 60 min (duração da contratação)</small></div></div>
+<div class="fld">Observações (opcional)<i class="ta" style="min-height:52px"></i></div>
+<label class="row"><span class="cb">✓</span> Repetir toda semana, até <b>[data final]</b></label>
+</div>
+<div class="row" style="padding:12px 20px;border-top:1px solid #ddd"><button class="btn">Cancelar</button><span class="sp"></span><button class="btn pri">Revisar e criar</button></div>
+</div>
+<div class="side" style="width:400px;padding:0;gap:0">
+<div class="row" style="padding:16px 20px;border-bottom:1px solid #ddd"><h2 class="t sp">Revisar aulas</h2><span class="tag">Passo 2 de 2</span></div>
+<div style="flex:1;overflow:hidden;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<div class="card" style="background:#f6f6f4"><span>Aluno A · <b>Violão</b> (contratação mensal)</span><span>Seg 30/11, 09:00–10:00, toda semana até [data final]</span><span><b>8 aulas</b> serão criadas</span></div>
+<div class="note"><b>Cobranças:</b> plano mensal — nenhuma cobrança nova por aula; as cobranças mensais seguem a contratação.<br><small>Em plano por aula apareceria: “8 cobranças de R$ [valor]; cada uma vence [n] dias após a aula”.</small></div>
+<div class="note err"><b>2 aulas coincidem com outra aula sua:</b> seg 07/12, 09:00–10:00 (Aluno B) e seg 14/12, 09:00–10:00 (Aluno B). Nada é criado enquanto houver conflito.<br><small>Uma aula que começa quando a outra termina não conflita.</small></div>
+<button class="btn" style="align-self:flex-start">Voltar e ajustar horário</button>
+</div>
+<div class="row" style="padding:12px 20px;border-top:1px solid #ddd"><button class="btn">Voltar</button><span class="sp"></span><button class="btn off">Criar 8 aulas</button></div>
+</div>
+</div>
+<p class="n" style="margin-top:8px"><b>Estados.</b> Sem modalidade: “Você ainda não tem modalidades. [Cadastrar modalidade]” (quadro 18). Aluno sem contratação ativa: “Este aluno ainda não tem contratação. [Criar contratação]” (quadro 23). Horário ocupado entre a prévia e a confirmação (409): “Este horário acabou de ser ocupado. Ajuste e tente de novo.” — a série inteira é recusada, sem criar parte dela. Esc ou Fechar com dados preenchidos: “Descartar a nova aula? [Continuar editando] [Descartar]”. Remarcar e Marcar reposição reutilizam este painel e mantêm a contratação da aula. Encerrar ou trocar contratação com aulas futuras: quadro 24 (decisão pendente).</p></section>
 
 <!-- 10 MODAIS DA AGENDA -->
 <section class="board"><h2>10. Detalhe, cancelar e reposição — P23 / P25 / P26 / P27 / Fluxos 5 e 6</h2>
-<p class="n">Remarcar move a mesma aula; “Marcar reposição” cria aula nova. Cancelamento (N1) avisa sobre cobrança paga. Sem texto técnico (A-09/V-08).</p>
+<p class="n">Remarcar move a mesma aula; “Marcar reposição” cria aula nova. Cancelamento (N1) avisa sobre cobrança paga. Sem texto técnico (A-09/V-08). Remarcar e reposição abrem o painel do quadro 9 com a contratação preservada; a prévia verifica sobreposição.</p>
 <div class="f d" style="background:#ddd">
 <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:24px;padding:24px">
 <div class="dlg" style="width:360px"><h3>Aluno A — cancelada</h3><span>Seg 30 nov, 09:00–10:00 · Violão<br><span class="tag">Cancelada</span></span>
@@ -78,41 +92,41 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 <div class="dlg" style="width:420px"><h3>Cancelar esta aula?</h3><span>Aluno A · seg 30 nov, 09:00</span>
 <div class="note warn">O cancelamento é definitivo. No plano por aula, a cobrança pendente desta aula será cancelada. Cobrança já paga não muda.</div>
 <div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Cancelar aula</button></div></div>
-<div class="dlg" style="width:360px"><h3>Aula agendada</h3><span>Aluno A · seg 30 nov, 09:00–10:00<br>Violão · <span class="tag">Agendada</span></span>
+<div class="dlg" style="width:360px"><h3>Aula agendada</h3><span>Aluno A · seg 30 nov, 09:00–10:00<br>Violão (contratação mensal) · <span class="tag">Agendada</span></span>
 <button class="btn">Marcar como dada</button><button class="btn">Marcar falta</button><button class="btn">Remarcar</button><button class="btn">Editar</button><button class="btn" style="color:#a32020">Cancelar aula</button>
 <small>“Dada” e “falta” ficam disponíveis a partir do horário de início e podem ser desfeitas. Falta mantém a cobrança.</small></div>
 </div></div></section>
 
 <!-- 11 BAIXA E CANCELAR COBRANCA -->
 <section class="board"><h2>11. Dar baixa e cancelar cobrança — P30 (N2) / P50 (N1) / Fluxo 7</h2>
-<p class="n">Modal junto da ação (PO-07). Mostra aluno, período e valor (P30). Aviso de plano mensal ativo (P50).</p>
+<p class="n">Modal junto da ação (PO-07). Mostra aluno, <b>modalidade</b>, período e valor (P30). A modalidade vem da contratação da cobrança: o contrato de cobrança (PR 5) precisa trazer esse campo. Aviso de plano mensal ativo (P50).</p>
 <div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:center;justify-content:center;gap:32px;padding:24px">
 <div class="dlg"><h3>Dar baixa na cobrança</h3>
-<div class="card" style="background:#f6f6f4"><span>Aluno: <b>Aluno A</b></span><span>Período: <b>novembro/2026</b></span><span>Valor integral: <b>R$ [valor]</b></span></div>
+<div class="card" style="background:#f6f6f4"><span>Aluno: <b>Aluno A</b></span><span>Modalidade: <b>Violão</b></span><span>Período: <b>novembro/2026</b></span><span>Valor integral: <b>R$ [valor]</b></span></div>
 <div class="g2"><div class="fld">Data do recebimento<i>30/11/2026</i></div><div class="fld">Forma de pagamento (opcional)<i>Pix ▾</i></div></div>
 <small>Não há pagamento parcial nem processamento de transação.</small>
 <div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Confirmar recebimento</button></div></div>
-<div class="dlg"><h3>Cancelar cobrança?</h3><span>Aluno A · novembro/2026 · R$ [valor]</span>
+<div class="dlg"><h3>Cancelar cobrança?</h3><span>Aluno A · Violão · novembro/2026 · R$ [valor]</span>
 <div class="note warn">A cobrança deixa de contar como atraso, fica no histórico e não pode ser reaberta. Cobrança paga não pode ser cancelada.</div>
-<div class="note">Esta cobrança é do período atual de um plano <b>mensal ativo</b>: uma nova cobrança pode ser gerada. Se o plano não vale mais, <a href="#">encerre o plano</a>.</div>
+<div class="note">Esta cobrança é do período atual de um plano <b>mensal ativo de Violão</b>: uma nova cobrança pode ser gerada. Se o plano não vale mais, <a href="#">encerre o plano</a>.</div>
 <div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Cancelar cobrança</button></div></div>
 </div></div></section>
 
 <!-- 12 CADASTRO DE ALUNO -->
 <section class="board"><h2>12. Cadastrar aluno — P12 / P49 / Fluxo 3</h2>
-<p class="n">Corrige PO-13 (largura máxima), PO-14 (responsável junto da data), E-07 (plano no cadastro) e E-08 (próximo passo).</p>
+<p class="n">Corrige PO-13 (largura máxima), PO-14 (responsável junto da data), E-07 (contratação no cadastro) e E-08 (próximo passo). A contratação é opcional e usa o mesmo formulário do quadro 23; um aluno pode ter várias (uma por modalidade), as demais entram depois pela ficha.</p>
 <div class="f d">
-<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a class="on">Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<nav><strong>Compasso</strong><a>Início</a><span class="grp">Aulas</span><a class="sub">Agenda</a><a class="sub">Modalidades</a><a class="on">Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
 <main><a>‹ Alunos</a><h1>Cadastrar aluno</h1>
 <div class="card" style="max-width:640px">
 <h2 class="t">Dados do aluno</h2>
 <div class="fld">Nome<i></i></div>
 <div class="g2"><div class="fld">Telefone / WhatsApp<i></i></div><div class="fld">Data de nascimento<i></i></div></div>
 <div class="note warn">Aluno menor de 18 anos: informe nome e contato do responsável legal.<br><div class="g2" style="margin-top:8px"><div class="fld">Responsável legal<i></i></div><div class="fld">Contato do responsável<i></i></div></div></div>
-<div class="fld">E-mail (opcional)<i></i></div><div class="fld">Observações (opcional)<i class="ta"></i><small>Não registre dados pessoais sensíveis sem necessidade ou base legal.</small></div>
-<h2 class="t">Plano de pagamento (opcional)</h2>
-<div class="row"><span class="btn sm">Sem plano</span><span class="btn sm">Mensal</span><span class="btn sm">Por aula</span></div>
-<div class="g2"><div class="fld">Valor<i></i></div><div class="fld">Vencimento (dia 1 a 28)<i></i></div></div>
+<div class="fld">E-mail (opcional)<i></i></div><div class="fld">Observações (opcional)<i class="ta" style="min-height:52px"></i><small>Não registre dados pessoais sensíveis sem necessidade ou base legal.</small></div>
+<h2 class="t">Contratação (opcional)</h2>
+<div class="row"><span class="btn sm" style="background:#ddd;font-weight:700">Sem contratação</span><span class="btn sm">Adicionar contratação</span></div>
+<small>“Adicionar contratação” abre, aqui mesmo, o formulário do quadro 23: modalidade, frequência, valor, duração e vencimento. Sem modalidade cadastrada: “Cadastre uma modalidade primeiro. [Ir para Modalidades]”.</small>
 <div class="row"><button class="btn">Cancelar</button><span class="sp"></span><button class="btn pri">Salvar aluno</button></div></div>
 <div class="note ok" style="max-width:640px">Depois de salvar: “Aluno cadastrado.” [Agendar aula] [Ir para a ficha]</div>
 </main></div></section>
@@ -130,7 +144,7 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 <section class="board"><h2>14. Indicadores — P42 / Fluxo 11 (C5)</h2>
 <p class="n">Escopo da C5: só visitas, cliques e taxa. Sem filtro de período. Estados: carregando, erro, sem dados, zero.</p>
 <div class="f d">
-<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a class="on">Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<nav><strong>Compasso</strong><a>Início</a><span class="grp">Aulas</span><a class="sub">Agenda</a><a class="sub">Modalidades</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a class="on">Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
 <main><h1>Indicadores da página pública</h1>
 <div class="g3"><div class="card">Visitas<b style="font-size:28px">[n]</b><small>Total acumulado, sem identificar visitantes</small></div><div class="card">Cliques no WhatsApp<b style="font-size:28px">[n]</b></div><div class="card">Conversão<b style="font-size:28px">[%]</b><small>cliques ÷ visitas</small></div></div>
 <div class="card">Leitura em texto: “De cada 100 visitas, cerca de [n] viraram um clique no WhatsApp.”</div>
@@ -139,19 +153,19 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 
 <!-- 15 PREVIA E PUBLICACAO -->
 <section class="board"><h2>15. Prévia e publicação — P40 / P41 / Fluxo 9</h2>
-<p class="n">A prévia tem tela própria. Publicar e Descartar ficam aqui, não no fim do formulário (PO-10). Voltar a editar preserva o rascunho em memória; descartar pede confirmação. Não há salvamento de rascunho no servidor.</p>
+<p class="n">A prévia tem tela própria. Publicar e Descartar ficam aqui, não no fim do formulário (PO-10). O rascunho é compartilhado com o editor e fica salvo neste navegador (localStorage), separado por usuário; não existe rascunho no servidor.</p>
 <div class="f d">
-<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a class="on">Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<nav><strong>Compasso</strong><a>Início</a><span class="grp">Aulas</span><a class="sub">Agenda</a><a class="sub">Modalidades</a><a>Alunos</a><a>Financeiro</a><a class="on">Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
 <main><div class="row"><h1>Prévia da página</h1><span class="sp"></span><button class="btn">Voltar a editar</button><button class="btn">Descartar alterações</button><button class="btn pri">Publicar</button></div>
-<div class="note warn">Esta é uma prévia. A página pública só muda quando você publicar. Voltar a editar preserva as alterações. Descartar pede confirmação. Acessar esta rota sem rascunho mostra orientação para abrir o editor; atualizar ou fechar a aba não publica nada.</div>
-<div class="ph" style="flex:1">visualização da página como o visitante verá (quadro 16)</div></main></div></section>
+<div class="note warn">Esta é uma prévia. A página pública só muda quando você publicar. Voltar a editar mantém suas alterações; Descartar pede confirmação e apaga o rascunho. Atualizar ou fechar a aba não publica nada.</div>
+<div class="ph" style="flex:1">visualização da página como o visitante verá (quadro 16)</div><div class="note"><b>Estados.</b> Sem rascunho (acesso direto à rota): “Você não tem alterações para pré-visualizar. [Abrir o editor]”. Falha ao publicar: mensagem de erro e o rascunho continua guardado. Publicou: o rascunho é apagado. Sair da conta ou encerrar a conta também apaga o rascunho. Navegador sem armazenamento: “Não foi possível guardar o rascunho neste navegador; ele vale só até você fechar esta aba.”</div></main></div></section>
 
 <!-- 16 PAGINA PUBLICA VISITANTE (mobile) -->
 <section class="board"><h2>16. Página pública do visitante — V01 / Fluxo 10 (320 px em diante)</h2>
-<p class="n">Corrige N-01 (botão WhatsApp com texto invisível), N-04 (rodapé V01g, data dos valores) e V-07 (ocultar o que está vazio).</p>
+<p class="n">Corrige N-01 (botão WhatsApp com texto invisível), N-04 (rodapé V01g, data dos valores) e V-07 (ocultar o que está vazio). Os serviços vêm só das cópias publicadas (nome, descrição, valor, duração e tipos), nunca do catálogo interno. “Grupo” é só um rótulo: não há turmas. A data dos valores segue em confirmação (plano, seção 8.6).</p>
 <div class="f m" style="background:#faf7f0">
 <div class="mb" style="gap:14px"><h1>[Nome do professor]</h1><span>[Apresentação, formação e experiência]</span>
-<div class="card"><h2 class="t">Modalidades</h2><span>Violão · individual · [min] <b>R$ [valor]</b></span><span>Canto · individual · [min] <b>R$ [valor]</b></span><small>Valores atualizados em [data]. (só aparece com “mostrar valores” ligado)</small></div>
+<div class="card"><h2 class="t">Serviços</h2><span>Violão · <span class="tag">Particular</span> <span class="tag">Grupo</span> · [min] <b>R$ [valor]</b></span><span>Canto · <span class="tag">Particular</span> · [min] <b>R$ [valor]</b></span><small>Valores atualizados em [data]. (só aparece com “mostrar valores” ligado)</small></div>
 <button class="btn pri" style="justify-content:center">Conversar no WhatsApp</button>
 <div class="card"><h2 class="t">Outros contatos</h2><span>Instagram · e-mail (só os preenchidos)</span></div>
 <span class="sp"></span>
@@ -161,8 +175,7 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 <section class="board"><h2>17. Minha conta e configurações — P43 / P45 / P46 / P48 / Fluxos 12 e 13</h2>
 <p class="n">Menu da conta com Meus dados, Configurações e Sair (sai do cabeçalho no celular, PO-02). Encerrar conta fica numa área de perigo recolhida.</p>
 <div class="f d">
-<nav><strong>Compasso</strong><a>Início</a><a>Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a>
-<div class="card" style="margin-top:auto;gap:2px;padding:8px"><span>Meus dados</span><span class="on">Configurações</span><span>Sair</span></div><div class="acc" style="margin-top:6px">Minha conta ▴</div><span class="pp">Política de Privacidade</span></nav>
+<nav><strong>Compasso</strong><a>Início</a><span class="grp">Aulas</span><a class="sub">Agenda</a><a class="sub">Modalidades</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="card" style="margin-top:auto;gap:2px;padding:8px"><span>Meus dados</span><span class="on">Configurações</span><span>Sair</span></div><div class="acc" style="margin-top:6px">Minha conta ▴</div><span class="pp">Política de Privacidade</span></nav>
 <main><h1>Configurações</h1>
 <div class="card" style="max-width:640px"><h2 class="t">Aparência</h2><div class="row"><span class="btn sm">Automático</span><span class="btn sm">Claro</span><span class="btn sm">Escuro</span></div></div>
 <div class="card" style="max-width:640px"><h2 class="t">Documentos</h2><a href="#">Termos de Uso</a><a href="#">Política de Privacidade</a></div>
@@ -170,16 +183,26 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 <div class="note ok" style="max-width:640px">Tela final após encerrar: “Conta encerrada. Enviamos um e-mail de confirmação.” [Ir para a página inicial]</div></main></div></section>
 
 <!-- 18 MODALIDADES -->
-<section class="board"><h2>18. Aulas — Modalidades (cadastro próprio) — D2 / F14 / F15</h2>
-<p class="n">A seção Aulas agrupa Agenda e Modalidades. O cadastro reutiliza os registros de modalidade existentes e não publica na página pública. Ativa/inativa é estado interno; publicada/oculta é estado da página.</p>
+<section class="board"><h2>18. Aulas — Modalidades (catálogo interno) — D2 / F14 / F15</h2>
+<p class="n">A seção Aulas agrupa Agenda e Modalidades. Modalidade é o serviço que o professor oferece (Violão, Piano, Teoria musical), sem formato de aula. Duração, valor e frequência são sugestões para novas contratações. Ativa/inativa é o único estado da modalidade; a Página pública guarda cópias próprias (quadro 25).</p>
 <div class="f d">
-<nav><strong>Compasso</strong><a>Início</a><div class="acc">Aulas ▾</div><a>Agenda</a><a class="on">Modalidades</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<nav><strong>Compasso</strong><a>Início</a><span class="grp">Aulas</span><a class="sub">Agenda</a><a class="on sub">Modalidades</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
 <main><div class="row"><h1>Modalidades</h1><span class="sp"></span><button class="btn pri">+ Nova modalidade</button></div>
-<div class="card"><div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr"><span class="th">Nome</span><span class="th">Formato</span><span class="th">Duração</span><span class="th">Valor (opcional)</span><span class="th">Cadastro</span><span class="th">Na página</span></div>
-<div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr"><b>Violão</b><span>Individual</span><span>60 min</span><span>R$ [valor]</span><span class="tag">Ativa</span><span class="tag">Publicada</span></div>
-<div class="tr" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr"><b>Canto</b><span>Personalizada</span><span>60 min</span><span>—</span><span class="tag">Ativa</span><span class="tag">Oculta</span></div></div>
-<div class="note">Cadastrar, editar ou desativar modalidade não publica nada. Para aparecer para o visitante, selecione uma modalidade ativa e use “Publicar” na Página pública. Desativar preserva aulas e histórico; reativar não republica automaticamente.</div>
-<div class="dev">Formato do MVP: Individual ou Personalizada. Aulas em grupo não fazem parte do MVP. A exclusão é lógica: modalidade é desativada, não apagada fisicamente.</div></main></div></section>
+<div class="row" style="align-items:flex-start;gap:16px">
+<div class="card" style="flex:1;min-width:0"><div class="tr" style="grid-template-columns:1.3fr .9fr 1fr 1fr .8fr 1.2fr"><span class="th">Nome</span><span class="th">Duração padrão</span><span class="th">Valor de referência</span><span class="th">Frequência padrão</span><span class="th">Situação</span><span class="th">Ações</span></div>
+<div class="tr" style="grid-template-columns:1.3fr .9fr 1fr 1fr .8fr 1.2fr"><b>Violão</b><span>60 min</span><span>R$ [valor]</span><span>Mensal</span><span class="tag">Ativa</span><span>Editar · Desativar</span></div>
+<div class="tr" style="grid-template-columns:1.3fr .9fr 1fr 1fr .8fr 1.2fr"><b>Canto</b><span>45 min</span><span>—</span><span>Por aula</span><span class="tag">Ativa</span><span>Editar · Desativar</span></div>
+<div class="tr" style="grid-template-columns:1.3fr .9fr 1fr 1fr .8fr 1.2fr"><b>Piano</b><span>60 min</span><span>R$ [valor]</span><span>Mensal</span><span class="tag">Inativa</span><span>Editar · Reativar</span></div></div>
+<div class="card" style="width:330px;flex:none"><h2 class="t">Nova modalidade</h2>
+<div class="fld">Nome<i>Ex.: Violão</i></div>
+<div class="fld">Descrição (opcional)<i class="ta" style="min-height:52px"></i></div>
+<div class="g2"><div class="fld">Duração (min)<i>60</i></div><div class="fld">Valor (opcional)<i>R$</i></div></div>
+<div class="fld">Frequência de cobrança<i>Mensal ▾</i></div>
+<div class="row"><button class="btn">Cancelar</button><span class="sp"></span><button class="btn pri">Salvar</button></div></div>
+</div>
+<div class="note">Criar, editar ou desativar modalidade <b>não muda a Página pública</b>. Para divulgar um serviço, use “Incluir serviço do catálogo” no editor da página: ele copia nome, descrição, valor e duração para um item independente (quadro 25).</div>
+<div class="note warn">Mudar duração, valor ou frequência só vale para <b>novas</b> contratações; as existentes e as cobranças já geradas não mudam. Desativar impede novas contratações e aulas, e preserva aulas, contratações e histórico. Reativar não republica nada.</div>
+<div class="dev">Sem campo “Formato”: Particular e Grupo existem apenas como rótulos na cópia da Página pública. A exclusão é lógica: a modalidade é desativada, nunca apagada.</div></main></div></section>
 
 <!-- 19 MENU MOBILE -->
 <section class="board"><h2>19. Celular — cabeçalho e menu — G01 / PO-02</h2>
@@ -210,11 +233,77 @@ h1{margin:0;font-size:24px}h2.t{margin:0;font-size:16px}
 <section class="board"><h2>22. Agenda semana — ajustes ao quadro 8 — P21</h2>
 <p class="n">Marca o que mudar no quadro 8: faixa de indicadores (RN37), células vazias em branco (V-02), fim de semana, e estado vazio único.</p>
 <div class="f d">
-<nav><strong>Compasso</strong><a>Início</a><a class="on">Agenda</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
+<nav><strong>Compasso</strong><a>Início</a><span class="grp">Aulas</span><a class="on sub">Agenda</a><a class="sub">Modalidades</a><a>Alunos</a><a>Financeiro</a><a>Página pública</a><a>Indicadores</a><div class="acc">Minha conta ▾</div><span class="pp">Política de Privacidade</span></nav>
 <main><div class="row"><h1>Agenda</h1><button class="btn sm">‹</button><button class="btn sm">Hoje</button><button class="btn sm">›</button><span>30 nov – 6 dez</span><span class="sp"></span><button class="btn sm">Dia</button><button class="btn sm">Semana</button><button class="btn pri sm">+ Nova aula</button></div>
 <div class="row" style="gap:24px"><span>Recebido no mês <b>[R$]</b></span><span>Cobranças atualmente em atraso <b>[n]</b></span><span>Visitas <b>[n]</b></span><span>Cliques <b>[n]</b></span><span class="sp"></span><span class="btn sm">Filtrar ▾</span></div>
 <div class="ph" style="flex:1">grade da semana: Seg a Dom (ver decisão abaixo); horas só entre a primeira e a última aula; célula vazia sem texto</div>
 <div class="note">Semana sem aulas: uma única mensagem “Nenhuma aula nesta semana. [+ Nova aula]”.</div>
 <div class="dev">Semana fixa de segunda a domingo. O indicador de cobranças atualmente em atraso é global/atual; não representa apenas cobranças vencidas no mês selecionado.</div></main></div></section>
+
+<!-- 23 CONTRATACAO -->
+<section class="board"><h2>23. Nova contratação (aluno + modalidade) — D2 / D6 / PR 8 e PR 9</h2>
+<p class="n">Formulário único, usado na ficha (“+ Nova contratação”) e, opcionalmente, no cadastro do aluno (quadro 12). Um aluno pode ter várias contratações ativas, <b>uma por modalidade</b>. Campos do contrato de plano: modalidade, frequência, valor, duração, início, vencimento.</p>
+<div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:flex-start;justify-content:center;gap:24px;padding:24px">
+<div class="dlg" style="width:540px"><h3>Nova contratação — Aluno A</h3>
+<div class="fld">Modalidade<i>Violão ▾</i><small>Só aparecem modalidades ativas que o aluno ainda não contrata.</small></div>
+<div class="note">Sugerido pela modalidade: <b>Mensal · R$ [valor] · 60 min</b>. Ajuste para este aluno se o combinado for diferente.</div>
+<div class="fld">Frequência de cobrança<span class="row"><span class="btn sm" style="background:#ddd;font-weight:700">Mensal</span><span class="btn sm">Por aula</span></span></div>
+<div class="g2"><div class="fld">Valor mensal (R$)<i></i></div><div class="fld">Duração de cada aula (min)<i>60</i></div></div>
+<div class="g2"><div class="fld">Início da contratação<i></i></div><div class="fld">Dia de vencimento (1 a 28)<i></i></div></div>
+<small>Em “Por aula”, o valor é por aula e o vencimento passa a ser “dias após cada aula”.</small>
+<div class="note warn">Depois da primeira cobrança, valor, frequência, duração e vencimento não podem mais ser editados. Para mudar, encerre a contratação e crie outra.</div>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Criar contratação</button></div></div>
+<div style="width:420px;display:flex;flex-direction:column;gap:12px">
+<div class="note err"><b>Erro (409):</b> Este aluno já tem uma contratação ativa de Violão. Encerre a atual para criar outra.</div>
+<div class="note">Alterar depois o valor, a duração ou a frequência da modalidade <b>não muda</b> esta contratação nem cobranças já geradas.</div>
+<div class="note">A duração informada aqui é a sugerida ao agendar aulas deste aluno nesta modalidade (quadro 9).</div>
+<div class="dev">Periodicidade semanal não existe no contrato (apenas Mensal e Por aula); não oferecer essa opção.</div>
+<div class="dev">Lista do aluno (quadro 4) e ficha (quadro 5) mostram uma linha por contratação. O contrato de listagem hoje traz um único resumo de plano e precisa virar uma lista (PR 8).</div>
+</div></div></div></section>
+
+<!-- 24 TROCA DE CONTRATACAO -->
+<section class="board"><h2>24. Encerrar ou trocar contratação — proposta aberta (PR 4 / PR 5 / PR 9)</h2>
+<p class="n">Regra já definida: para mudar condições protegidas, encerra-se a contratação e cria-se outra, sem perder o histórico de cobranças. <b>Ainda não definido:</b> o que acontece com as aulas futuras ligadas à contratação encerrada. Este quadro mostra a pergunta e as opções para decidir antes das PRs 4 e 9; não é um desenho final.</p>
+<div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:flex-start;justify-content:center;gap:24px;padding:24px">
+<div class="dlg" style="width:520px"><span class="open">DECISÃO PENDENTE</span><h3>Encerrar contratação de Violão?</h3>
+<div class="card" style="background:#f6f6f4"><span>Violão · Mensal · R$ [valor] · 60 min</span><span><b>[n]</b> cobranças pendentes: continuam disponíveis para baixa ou cancelamento</span><span><b>[n]</b> aulas futuras ligadas a esta contratação</span></div>
+<div class="fld">O que fazer com as aulas futuras? (opções em avaliação)</div>
+<div class="step"><span class="cb"></span><span><strong>A.</strong> Só encerrar quando não houver aulas futuras ligadas; o professor cancela ou remarca antes.</span></div>
+<div class="step"><span class="cb"></span><span><strong>B.</strong> Passar as aulas futuras para a nova contratação da mesma modalidade (fluxo “Trocar”, abaixo).</span></div>
+<div class="step"><span class="cb"></span><span><strong>C.</strong> Cancelar as aulas futuras (como em Inativar aluno) e suas cobranças pendentes por aula.</span></div>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn dng">Encerrar</button></div></div>
+<div class="dlg" style="width:520px"><span class="open">DECISÃO PENDENTE</span><h3>Trocar contratação de Violão</h3>
+<div class="g2"><div class="card" style="background:#f6f6f4"><b>Atual</b><span>Mensal · R$ [valor]</span><span>60 min</span></div><div class="card"><b>Nova</b><span>Mensal · R$ [novo valor]</span><span>60 min</span></div></div>
+<div class="note">Passo a passo: encerrar a atual e criar a nova na mesma operação, sem deixar o aluno sem contratação no meio.</div>
+<div class="note warn">Aulas futuras ([n]): [ Passar para a nova contratação ] [ Manter na atual ]. O sistema não cria cobrança em período já ocupado e avisa se houver.</div>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Trocar contratação</button></div></div>
+</div></div>
+<p class="n" style="margin-top:8px">Para decidir: (1) aula guarda a contratação à qual pertence; encerrar a contratação deixa essa aula sem plano ativo? (2) cobrança por aula já gerada segue com o plano antigo? (3) a nova contratação vale a partir de qual data? Ao fechar, registrar a regra na SPEC da Agenda e do Financeiro.</p></section>
+
+<!-- 25 PAGINA PUBLICA COPIA -->
+<section class="board"><h2>25. Página pública — incluir serviço do catálogo e editar a cópia — T6.6 / D2</h2>
+<p class="n">Incluir um serviço <b>copia</b> nome, descrição, valor de referência e duração para um item da própria página, com tipo Particular, Grupo ou ambos. A cópia não guarda vínculo com a modalidade: mudar ou desativar o catálogo não altera a página, e editar ou remover aqui não altera o catálogo. Tudo isso vai para o rascunho e só vale depois de publicar.</p>
+<div class="f d" style="background:#ddd"><div style="flex:1;display:flex;align-items:flex-start;justify-content:center;gap:20px;padding:24px">
+<div class="dlg" style="width:340px"><h3>2. Serviços e valores</h3>
+<label class="row"><span class="cb"></span> Mostrar valores</label>
+<div class="card"><div class="row"><b class="sp">Violão</b><span class="tag">Publicado</span></div><span><span class="tag">Particular</span> <span class="tag">Grupo</span> · 60 min · R$ [valor]</span><div class="row"><button class="btn sm">Editar</button><button class="btn sm" style="color:#a32020">Remover</button></div></div>
+<div class="card"><div class="row"><b class="sp">Canto</b><span class="tag" style="background:#fff4db">Não publicado</span></div><span><span class="tag">Particular</span> · 45 min · sem valor</span><div class="row"><button class="btn sm">Editar</button><button class="btn sm" style="color:#a32020">Remover</button></div></div>
+<button class="btn" style="align-self:flex-start">+ Incluir serviço do catálogo</button>
+<small>Cada item é uma cópia independente. Editar ou remover aqui não muda o catálogo de Modalidades.</small></div>
+<div class="dlg" style="width:340px"><h3>Incluir serviço do catálogo</h3>
+<small>Só modalidades ativas. A página recebe uma cópia; depois disso, mudar o catálogo não muda a página.</small>
+<div class="step"><span class="sp"><strong>Violão</strong><br><small>60 min · R$ [valor]</small></span><button class="btn sm">Incluir</button></div>
+<div class="step"><span class="sp"><strong>Canto</strong><br><small>45 min · sem valor</small></span><button class="btn sm">Incluir</button></div>
+<div class="step"><span class="sp"><strong>Teoria musical</strong><br><small>60 min · R$ [valor]</small></span><button class="btn sm">Incluir</button></div>
+<div class="note warn">A página não sabe de qual modalidade veio cada item; por isso este seletor não marca o que já foi incluído. Incluir o mesmo serviço de novo cria outro item.</div>
+<div class="row"><span class="sp"></span><button class="btn">Fechar</button></div></div>
+<div class="dlg" style="width:340px"><h3>Editar serviço da página</h3>
+<div class="fld">Nome<i>Violão</i></div>
+<div class="fld">Descrição<i class="ta" style="min-height:52px"></i></div>
+<div class="g2"><div class="fld">Valor de referência (R$)<i></i></div><div class="fld">Duração (min)<i>60</i></div></div>
+<div class="fld">Tipos de divulgação (marque ao menos um)<span class="row"><span class="cb">✓</span> Particular <span class="cb">✓</span> Grupo</span><small>Grupo é só um rótulo na página: não cria turmas nem aulas em grupo.</small></div>
+<div class="row"><span class="sp"></span><button class="btn">Voltar</button><button class="btn pri">Salvar no rascunho</button></div></div>
+</div></div>
+<p class="n" style="margin-top:8px"><b>Remover:</b> “Remover Violão da página? O serviço continua no catálogo. A mudança só vale depois de você publicar.” [Voltar] [Remover]. <b>Valor:</b> aparece para o visitante só com “Mostrar valores” ligado; o valor guardado na cópia não se perde ao desligar. <b>Fora desta entrega:</b> aviso de divergência com o catálogo e atualização automática da cópia.</p></section>
 
 </body></html>
