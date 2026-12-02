@@ -33,7 +33,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 3. Regras de negócio
 
 - Duração padrão 60 minutos; fim sugerido pelo início + 60 minutos e editável (RN01).
-- Cada aula pertence a um aluno e deve identificar a contratação aluno–modalidade aplicável. O vínculo com a contratação determina as condições comerciais usadas pelo Financeiro; a aula não deve recalcular preço consultando o catálogo atual. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
+- Cada aula pertence a um aluno e identifica a contratação aplicável por `planoId`. Mantém também `modalidadeId`, que deve ser exatamente a modalidade do plano; o banco garante essa coerência por integridade composta, não apenas por validação Java. O plano determina condições comerciais; a aula não recalcula preço/duração consultando defaults atuais. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
 - Local não é campo específico; professor registra em observações (RN04).
 - Aluno inativo não pode receber novas aulas. A validação ocorre no backend, independentemente do frontend.
 - Repetição cria uma aula por semana até a data final. Antes de confirmar, informar quantidade de aulas e, no plano por aula, quantidade de cobranças previstas (RF61).
@@ -49,7 +49,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 4. Modelo e persistência
 
 A14:
-- `AULA` pertence ao professor, aluno e modalidade por chaves estrangeiras compostas.
+- `AULA` pertence ao professor, aluno e modalidade por chaves estrangeiras compostas e terá `plano_id` obrigatório. A integridade relacional garante mesmo professor/aluno/modalidade entre aula e plano.
 - Estados de negócio incluem agendada, dada, falta e cancelada; mapear para enums HTTP `AGENDADA`, `DADA`, `FALTA`, `CANCELADA`.
 - V1 possui trigger `trg_aula_cancelada_final`, que impede transição de CANCELADA para outro status. Esta trigger é proteção de integridade no PostgreSQL, não implementação do caso de uso. A aplicação continua responsável por validar e executar o cancelamento.
 - Não criar tabela de recorrência como entidade permanente sem necessidade: recorrência é comando de criação que materializa aulas independentes.
@@ -72,7 +72,7 @@ Não existe endpoint para reabrir aula cancelada nem para alterar toda uma séri
 ## 6. Validações e erros
 
 - Início anterior ao fim; duração positiva.
-- Aluno, modalidade e contratação pertencem ao professor autenticado; a contratação deve pertencer ao aluno informado e à modalidade selecionada.
+- Aluno, modalidade e contratação pertencem ao professor autenticado; `planoId` é obrigatório e deve pertencer ao mesmo aluno e modalidade. A coerência também é garantida no PostgreSQL.
 - Série semanal exige data final válida e quantidade positiva; limite técnico de segurança de 520 ocorrências por comando (aprox. 10 anos de semanas), implementado como proteção operacional (não regra de produto).
 - Aula cancelada não aceita edição/remarcação nem alteração de status.
 - O endpoint de status aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados; `DADA` e `FALTA` só podem ser atribuídos a partir do horário de início. Retornar para `AGENDADA` não altera cobranças nem gera nova cobrança.
