@@ -161,6 +161,62 @@ CREATE TABLE perfil_publico_modalidade_formato (
         ON DELETE CASCADE
 );
 
+-- A cópia deve possuir ao menos um tipo de divulgação. A validação é diferida
+-- para permitir inserir a cópia e seus tipos na mesma transação.
+CREATE OR REPLACE FUNCTION verificar_perfil_publico_modalidade_com_formato()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $
+DECLARE
+    v_ids UUID[];
+    v_id UUID;
+BEGIN
+    IF TG_TABLE_NAME = 'perfil_publico_modalidade' THEN
+        IF TG_OP = 'DELETE' THEN
+            RETURN NULL;
+        END IF;
+        v_ids := ARRAY[NEW.id_modalidade_publica];
+    ELSIF TG_OP = 'DELETE' THEN
+        v_ids := ARRAY[OLD.modalidade_publica_id];
+    ELSIF TG_OP = 'UPDATE' THEN
+        v_ids := ARRAY[OLD.modalidade_publica_id, NEW.modalidade_publica_id];
+    ELSE
+        v_ids := ARRAY[NEW.modalidade_publica_id];
+    END IF;
+
+    FOREACH v_id IN ARRAY v_ids LOOP
+        IF v_id IS NOT NULL
+           AND EXISTS (
+               SELECT 1
+               FROM perfil_publico_modalidade m
+               WHERE m.id_modalidade_publica = v_id
+           )
+           AND NOT EXISTS (
+               SELECT 1
+               FROM perfil_publico_modalidade_formato f
+               WHERE f.modalidade_publica_id = v_id
+           ) THEN
+            RAISE EXCEPTION 'Uma cópia de serviço da Página pública precisa ter ao menos um tipo de divulgação.'
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END LOOP;
+
+    RETURN NULL;
+END;
+$;
+
+CREATE CONSTRAINT TRIGGER trg_perfil_publico_modalidade_requer_formato
+    AFTER INSERT OR UPDATE ON perfil_publico_modalidade
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW
+    EXECUTE FUNCTION verificar_perfil_publico_modalidade_com_formato();
+
+CREATE CONSTRAINT TRIGGER trg_perfil_publico_modalidade_formato_obrigatorio
+    AFTER INSERT OR UPDATE OR DELETE ON perfil_publico_modalidade_formato
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW
+    EXECUTE FUNCTION verificar_perfil_publico_modalidade_com_formato();
+
 -- 7. Recria as versões legais obrigatórias. Os IDs e o conteúdo lógico da
 --    seed original V3 são mantidos; apenas os aceites antigos foram descartados.
 INSERT INTO versao_documento_legal (id_versao, tipo, versao, publicada_em)
