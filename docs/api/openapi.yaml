@@ -749,6 +749,9 @@ paths:
       tags: [Agenda]
       summary: Criar uma aula ou uma série semanal
       description: >-
+        A aula nasce de uma contratação ativa do aluno informada por `planoId`; o backend deriva a modalidade, o valor e
+        a duração da contratação. A contratação deve pertencer ao aluno e ao professor autenticado, e sua modalidade
+        deve estar ativa. O vínculo com a contratação é imutável após a criação: para trocar, cancele a aula e crie outra.
         Não permite sobreposição com qualquer outra aula não cancelada do mesmo professor,
         independentemente do aluno. Intervalos são semiabertos [início,fim), portanto horários
         adjacentes são permitidos. Em séries, todas as ocorrências são validadas antes de qualquer
@@ -788,7 +791,9 @@ paths:
       tags: [Agenda]
       summary: Editar dados de uma aula
       description: >-
-        Alterações de horário devem respeitar a regra global de não sobreposição com qualquer
+        Edita somente dados mutáveis da aula (horário e observações). O vínculo com a contratação (`planoId`) e a
+        modalidade derivada são imutáveis; para trocar a contratação, cancele a aula e crie outra, respeitando as regras
+        financeiras. Alterações de horário devem respeitar a regra global de não sobreposição com qualquer
         outra aula não cancelada do mesmo professor, independentemente do aluno. Intervalos
         adjacentes são permitidos; conflito retorna 409 e nenhuma alteração parcial é persistida.
       operationId: updateAula
@@ -817,7 +822,9 @@ paths:
       description: >-
         A nova faixa de horário não pode sobrepor outra aula não cancelada do mesmo professor,
         independentemente do aluno. Intervalos adjacentes são permitidos; a validação é protegida
-        contra concorrência e conflito retorna 409 sem alterar a aula nem sua cobrança.
+        contra concorrência e conflito retorna 409 sem alterar a aula nem sua cobrança. A remarcação
+        preserva o vínculo com a contratação (`planoId`/`modalidadeId`); para trocar a contratação,
+        cancele a aula e crie outra.
       operationId: rescheduleAula
       requestBody:
         required: true
@@ -923,6 +930,11 @@ paths:
     get:
       tags: [Financeiro]
       summary: Consultar planos de pagamento do aluno
+      description: >
+        Retorna todas as contratações do aluno, ativas e encerradas. Ordenação total e determinística: ativas
+        primeiro, ordenadas por `modalidadeNome`; depois encerradas por `encerradoEm` decrescente, com empate por
+        `modalidadeNome`; em qualquer empate remanescente, `planoId` crescente. A lista vazia indica aluno sem
+        contratação. O encerramento não remove o registro histórico nem altera aulas ou cobranças já existentes.
       operationId: listPlanosAluno
       responses:
         '200':
@@ -935,6 +947,17 @@ paths:
     post:
       tags: [Financeiro]
       summary: Criar plano de pagamento para o aluno
+      description: >
+        Cria uma contratação aluno–modalidade ativa. A modalidade deve estar ativa. Retorna 409 em dois conflitos
+        distintos: (a) já existe outra contratação ativa do mesmo aluno para a mesma modalidade; (b) o `inicioEm`
+        informado cai em período mensal já cobrado para o mesmo aluno e modalidade, considerando a contratação anterior
+        e as cobranças mensais efetivamente geradas, para impedir duplicidade financeira entre planos. A idempotência
+        por `(plano_id, periodo_inicio)` continua válida para a geração mensal, mas não cobre sozinha planos diferentes.
+        A nova contratação vale a partir do seu `inicioEm`, nunca de forma retroativa, e não altera aulas, cobranças ou
+        contratações existentes. Para trocar condições protegidas, encerre a contratação anterior e crie outra; não há
+        transferência automática de aulas ou cobranças e não existe troca atômica no MVP. Se a criação falhar após o
+        encerramento, o aluno pode ficar sem contratação ativa daquela modalidade; a UI deve informar a falha e permitir
+        nova tentativa.
       operationId: createPlano
       requestBody:
         required: true
@@ -950,7 +973,11 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: >
+            Conflito: já existe contratação ativa da mesma modalidade ou o `inicioEm` cai em período mensal já
+            cobrado para o mesmo aluno e modalidade. O corpo segue o schema `Problem` da resposta padrão de conflito.
   /planos/{planoId}:
     parameters:
       - name: planoId
@@ -998,12 +1025,25 @@ paths:
     post:
       tags: [Financeiro]
       summary: Encerrar plano
+      description: >
+        Encerra a contratação de forma imediata. `encerradoEm` é a data local da operação, limitada a `inicioEm` quando
+        a contratação ainda não começou; não existe encerramento agendado para data futura. A contratação encerrada não
+        pode ser reativada e permanece como histórico. O encerramento não altera, cancela, transfere ou recria aulas e
+        cobranças já existentes. Regra aprovada: o encerramento é bloqueado com 409 enquanto existirem aulas futuras
+        não canceladas vinculadas à contratação; o professor deve cancelá-las ou remarcá-las antes. O sistema não
+        transfere cobranças automaticamente. Na interface, a ação informa a existência de aulas futuras não canceladas
+        vinculadas à contratação e orienta o cancelamento ou a remarcação antes de nova tentativa. A resposta 409
+        reutiliza o schema `Problem` genérico e não inclui contagem de aulas.
       operationId: closePlano
       responses:
         '204': { description: Plano encerrado e mantido como histórico. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: >
+            Conflito: existem aulas futuras não canceladas vinculadas à contratação. O corpo segue o schema `Problem`
+            da resposta padrão de conflito.
   /cobrancas:
     get:
       tags: [Financeiro]
@@ -1450,12 +1490,15 @@ components:
         ativo: { type: boolean }
     AlunoListItem:
       type: object
-      description: Item da listagem administrativa de alunos. Os resumos são calculados no backend e sempre presentes nesta operação; não exigem chamadas adicionais por aluno.
+      description: >
+        Item da listagem administrativa de alunos. Os resumos são calculados no backend e sempre presentes nesta operação;
+        não exigem chamadas adicionais por aluno. `planosResumo` contém uma entrada por contratação do aluno, ativas e
+        encerradas, e é vazio quando não há contratação.
       additionalProperties: false
-      required: [id, nome, ativo, planoResumo, pendenciasResumo]
+      required: [id, nome, ativo, planosResumo, pendenciasResumo]
       properties:
         id: { type: string, format: uuid }
-        nome: { type: string, maxLength: 150, description: Para aluno anonimizado, retorna o marcador canônico Aluno anonimizado. }
+        nome: { type: string, maxLength: 150, description: 'Para aluno anonimizado, retorna o marcador canônico Aluno anonimizado.' }
         telefone: { type: [string, 'null'], maxLength: 30 }
         email: { type: [string, 'null'], format: email }
         dataNascimento: { type: [string, 'null'], format: date }
@@ -1465,17 +1508,25 @@ components:
             - { $ref: '#/components/schemas/ResponsavelLegal' }
             - { type: 'null' }
         ativo: { type: boolean }
-        planoResumo:
-          type: object
-          additionalProperties: false
-          required: [tipo, valor, status]
-          properties:
-            tipo:
-              oneOf:
-                - { type: string, enum: [MENSAL, POR_AULA] }
-                - { type: 'null' }
-            valor: { type: [number, 'null'], minimum: 0 }
-            status: { type: string, enum: [ATIVO, INATIVO, SEM_PLANO] }
+        planosResumo:
+          type: array
+          description: >
+            Uma entrada por contratação do aluno, incluindo ativas e encerradas. Ordenação total e determinística:
+            ativas primeiro, ordenadas por `modalidadeNome`; depois encerradas por `encerradoEm` decrescente, com
+            empate por `modalidadeNome`; em qualquer empate remanescente, `planoId` crescente. Array vazio quando o
+            aluno não possui contratação. A anonimização não remove as contratações nem o nome da modalidade.
+          items:
+            type: object
+            additionalProperties: false
+            required: [planoId, modalidadeId, modalidadeNome, frequenciaCobranca, valor, status, encerradoEm]
+            properties:
+              planoId: { type: string, format: uuid }
+              modalidadeId: { type: string, format: uuid }
+              modalidadeNome: { type: string, minLength: 1, maxLength: 150, description: Nome atual da modalidade da contratação; não é dado pessoal e permanece após a anonimização do aluno. }
+              frequenciaCobranca: { $ref: '#/components/schemas/FrequenciaCobranca' }
+              valor: { type: number, minimum: 0 }
+              status: { type: string, enum: [ATIVO, ENCERRADO] }
+              encerradoEm: { type: [string, 'null'], format: date, description: Nulo quando a contratação está ativa. }
         pendenciasResumo:
           type: object
           additionalProperties: false
@@ -1501,12 +1552,16 @@ components:
       enum: [AGENDADA, DADA, FALTA, CANCELADA]
     AulaCreate:
       type: object
+      description: >
+        A aula nasce de uma contratação ativa do aluno. O vínculo é definido exclusivamente por `planoId`; o backend
+        deriva `modalidadeId`, `modalidadeNome`, valor e duração da contratação. Não enviar `modalidadeId`; a coerência
+        plano–aluno–professor–modalidade é garantida no banco. A contratação e a modalidade devem estar ativas na
+        criação; aulas existentes permanecem consultáveis após desativação.
       additionalProperties: false
-      required: [alunoId, inicioEm, fimEm, modalidadeId, planoId]
+      required: [alunoId, planoId, inicioEm, fimEm]
       properties:
         alunoId: { type: string, format: uuid }
-        modalidadeId: { type: string, format: uuid, description: Deve corresponder à modalidade da contratação informada. }
-        planoId: { type: string, format: uuid, description: Contratação ativa do aluno para a modalidade; determina as condições comerciais usadas na geração de cobranças. }
+        planoId: { type: string, format: uuid, description: 'Contratação ativa do aluno que define modalidade, valor e duração da aula. Deve pertencer ao aluno e ao professor autenticado.' }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         observacoes: { type: [string, 'null'] }
@@ -1519,22 +1574,25 @@ components:
     Aula:
       type: object
       additionalProperties: false
-      required: [id, alunoId, modalidadeId, planoId, inicioEm, fimEm, status]
+      required: [id, alunoId, planoId, modalidadeId, modalidadeNome, inicioEm, fimEm, status]
       properties:
         id: { type: string, format: uuid }
         alunoId: { type: string, format: uuid }
-        modalidadeId: { type: string, format: uuid, description: Modalidade da contratação vinculada à aula; o vínculo histórico permanece após desativação. }
-        planoId: { type: string, format: uuid, description: Contratação aluno–modalidade que define as condições comerciais da aula. }
+        planoId: { type: string, format: uuid, description: 'Contratação da aula; imutável após a criação. Para trocar, cancele a aula e crie outra.' }
+        modalidadeId: { type: string, format: uuid, description: Derivada da contratação; imutável após a criação. O vínculo histórico permanece após desativação da modalidade. }
+        modalidadeNome: { type: string, minLength: 1, maxLength: 150, description: Nome atual da modalidade derivada da contratação; não é editável pelo cliente. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         status: { $ref: '#/components/schemas/StatusAula' }
         observacoes: { type: [string, 'null'] }
     AulaPatch:
       type: object
+      description: >
+        Edição de dados da aula. O vínculo com a contratação (`planoId`) e a modalidade derivada são imutáveis;
+        para trocar a contratação, cancele a aula e crie outra, respeitando as regras financeiras. A remarcação usa
+        endpoint próprio e também preserva o vínculo.
       additionalProperties: false
       properties:
-        modalidadeId: { type: string, format: uuid, description: Deve corresponder à modalidade da contratação informada. }
-        planoId: { type: string, format: uuid, description: Contratação aluno–modalidade que determina as condições comerciais da aula. }
         inicioEm: { type: string, format: date-time }
         fimEm: { type: string, format: date-time }
         observacoes: { type: [string, 'null'] }
@@ -1572,7 +1630,7 @@ components:
       additionalProperties: false
       required: [modalidadeId, frequenciaCobranca, valor, duracaoMinutos, inicioEm]
       properties:
-        modalidadeId: { type: string, format: uuid, description: Modalidade contratada, pertencente ao professor autenticado e ativa no início da contratação. }
+        modalidadeId: { type: string, format: uuid, description: 'Modalidade contratada, pertencente ao professor autenticado e ativa no início da contratação.' }
         frequenciaCobranca: { $ref: '#/components/schemas/FrequenciaCobranca' }
         valor: { type: number, minimum: 0, description: Valor acordado com este aluno; não é recalculado quando o valor de referência da modalidade muda. }
         duracaoMinutos: { type: integer, minimum: 1, maximum: 32767, description: Duração acordada para esta contratação; pode diferir do default da modalidade. }
@@ -1609,12 +1667,13 @@ components:
     Cobranca:
       type: object
       additionalProperties: false
-      required: [id, alunoId, alunoNome, planoId, aulaId, valor, periodoInicio, periodoFim, vencimentoEm, status, recebidoEm, formaPagamento]
+      required: [id, alunoId, alunoNome, planoId, modalidadeNome, aulaId, valor, periodoInicio, periodoFim, vencimentoEm, status, recebidoEm, formaPagamento]
       properties:
         id: { type: string, format: uuid }
         alunoId: { type: string, format: uuid }
-        alunoNome: { type: string, minLength: 1, maxLength: 150, description: Nome do aluno associado à cobrança; para aluno anonimizado, retorna o marcador canônico Aluno anonimizado. }
-        planoId: { type: string, format: uuid }
+        alunoNome: { type: string, minLength: 1, maxLength: 150, description: 'Nome do aluno associado à cobrança; para aluno anonimizado, retorna o marcador canônico Aluno anonimizado.' }
+        planoId: { type: string, format: uuid, description: Contratação que originou a cobrança; permanece a mesma após o encerramento da contratação. }
+        modalidadeNome: { type: string, minLength: 1, maxLength: 150, description: 'Nome atual da modalidade da contratação associada, calculado no backend. Nunca inferido pelo frontend; não é dado pessoal e permanece após a anonimização do aluno.' }
         aulaId: { type: [string, 'null'], format: uuid }
         valor: { type: number, minimum: 0 }
         periodoInicio: { type: [string, 'null'], format: date }
@@ -1777,7 +1836,7 @@ components:
         id: { type: string, format: uuid, description: Identificador da cópia na Página pública; não identifica nem referencia a modalidade interna de origem. }
         nome: { type: string, maxLength: 100 }
         descricao: { type: [string, 'null'] }
-        valorReferencia: { type: [number, 'null'], minimum: 0, description: Valor copiado e mantido na Página pública, independentemente de alterações no catálogo. }
+        valorReferencia: { type: [number, 'null'], minimum: 0, description: 'Valor copiado e mantido na Página pública, independentemente de alterações no catálogo.' }
         formatosPublicos:
           type: array
           uniqueItems: true
@@ -1790,7 +1849,7 @@ components:
       additionalProperties: false
       required: [id, nome, descricao, valorReferencia, formatosPublicos, duracaoMinutos, publicada]
       properties:
-        id: { type: string, format: uuid, description: Identificador do item publicado, sem vínculo com o catálogo interno. }
+        id: { type: string, format: uuid, description: 'Identificador do item publicado, sem vínculo com o catálogo interno.' }
         nome: { type: string, maxLength: 100 }
         descricao: { type: [string, 'null'] }
         valorReferencia: { type: [number, 'null'], minimum: 0, description: Sempre presente; null quando mostrarValores=false. }

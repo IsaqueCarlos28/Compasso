@@ -33,7 +33,10 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 3. Regras de negócio
 
 - A duração sugerida da aula vem de `duracaoMinutos` da contratação (`planoId`); o fim é sugerido pelo início + duração acordada e permanece editável. Ao criar a contratação, a modalidade fornece o default de duração, que o professor pode alterar. Alterar o default da modalidade não modifica contratações nem aulas existentes.
-- **Modelo-alvo aprovado, pendente da PR 9:** cada aula pertence a um aluno e identifica a contratação aplicável por `planoId`. Mantém também `modalidadeId`, que deve ser exatamente a modalidade do plano; o banco garante essa coerência por integridade composta, não apenas por validação Java. O plano determina condições comerciais; a aula não recalcula preço/duração consultando defaults atuais. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
+- **Modelo-alvo aprovado, pendente da PR 9:** cada aula pertence a um aluno e identifica a contratação aplicável por `planoId`. O cliente identifica a contratação somente por `planoId`; o backend deriva `modalidadeId`, `modalidadeNome`, valor e duração da contratação. A coerência plano–aluno–professor–modalidade é garantida por integridade composta no banco, não apenas por validação Java. O plano determina condições comerciais; a aula não recalcula preço/duração consultando defaults atuais. Um professor não pode manter aulas com intervalos sobrepostos, mesmo para alunos diferentes (RN02 revisada em 01/12/2026). Horários adjacentes são permitidos quando uma aula termina exatamente no início da outra.
+- **Vínculo imutável:** após a criação, `planoId` e a modalidade derivada não podem ser alterados por `PATCH /aulas/{aulaId}` nem pela remarcação. Para trocar a contratação de uma aula, cancele a aula e crie outra, respeitando as regras financeiras de cancelamento. Não existe transferência de aula entre contratações.
+- **Criação e estados:** a contratação informada deve estar ativa, pertencer ao aluno e ao professor autenticado, e sua modalidade deve estar ativa para novas aulas. Aluno inativo, contratação encerrada ou modalidade inativa impedem nova aula; aulas e contratos históricos permanecem consultáveis após desativação/encerramento.
+- **Encerramento da contratação:** a Agenda não cancela nem transfere aulas automaticamente. Regra aprovada: o encerramento é bloqueado com HTTP `409 Conflict` enquanto existirem aulas futuras não canceladas vinculadas à contratação; o professor deve cancelá-las ou remarcá-las antes. O sistema não transfere, recria ou cancela aulas ou cobranças automaticamente. Na interface, a ação de encerrar informa a existência de aulas futuras não canceladas vinculadas à contratação e orienta o cancelamento ou a remarcação antes de nova tentativa. O contrato não exige contagem de aulas na resposta `409`.
 - Local não é campo específico; professor registra em observações (RN04).
 - Aluno inativo não pode receber novas aulas. A validação ocorre no backend, independentemente do frontend.
 - Repetição cria uma aula por semana até a data final. Antes de confirmar, informar quantidade de aulas e, no plano por aula, quantidade de cobranças previstas (RF61).
@@ -50,6 +53,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 
 A14:
 - `AULA` pertence ao professor, aluno e modalidade por chaves estrangeiras compostas e terá `plano_id` obrigatório. A migration deve criar uma chave candidata composta no plano que inclua seu identificador e o contexto professor/aluno/modalidade, e uma FK composta equivalente na aula; assim, `plano_id` e `modalidade_id` não podem divergir. Não confiar apenas na validação da aplicação.
+- O contrato de criação (`AulaCreate`) recebe apenas `alunoId`, `planoId`, `inicioEm`, `fimEm`, `observacoes` e `repetirSemanalmente`; não recebe `modalidadeId`. O contrato de edição (`AulaPatch`) aceita apenas horário e observações; não aceita `planoId` nem `modalidadeId`. A resposta `Aula` inclui `planoId`, `modalidadeId` e `modalidadeNome` derivados da contratação.
 - Estados de negócio incluem agendada, dada, falta e cancelada; mapear para enums HTTP `AGENDADA`, `DADA`, `FALTA`, `CANCELADA`.
 - V1 possui trigger `trg_aula_cancelada_final`, que impede transição de CANCELADA para outro status. Esta trigger é proteção de integridade no PostgreSQL, não implementação do caso de uso. A aplicação continua responsável por validar e executar o cancelamento.
 - Não criar tabela de recorrência como entidade permanente sem necessidade: recorrência é comando de criação que materializa aulas independentes.
@@ -59,10 +63,10 @@ A14:
 Contrato em `docs/api/openapi.yaml`:
 - `GET /aulas` por intervalo, aluno e status, com paginação `page`/`size` e ordenação `sort` já previstas no OpenAPI. A lista usa `size=20` por padrão; respeita o máximo contratual de 100. O calendário consulta o intervalo visível e pode percorrer páginas adicionais somente com limite explícito para evitar carregamento ilimitado.
 - `POST /aulas/previa` calcula quantidade de aulas e cobranças previstas sem persistir nada; para plano por aula, apresenta valores e vencimentos antes da confirmação.
-- `POST /aulas` cria aula única ou série semanal e recalcula/valida os dados da prévia antes de persistir.
-- `GET /aulas/{aulaId}`.
-- `PATCH /aulas/{aulaId}` edita aula.
-- `POST /aulas/{aulaId}/remarcacao`.
+- `POST /aulas` cria aula única ou série semanal a partir de `planoId`, deriva a modalidade da contratação e recalcula/valida os dados da prévia antes de persistir. Não aceita `modalidadeId` no corpo.
+- `GET /aulas/{aulaId}` retorna a aula com `planoId`, `modalidadeId` e `modalidadeNome`.
+- `PATCH /aulas/{aulaId}` edita apenas horário e observações; `planoId` e a modalidade são imutáveis.
+- `POST /aulas/{aulaId}/remarcacao` move a mesma aula e preserva o vínculo com a contratação.
 - `GET /aulas/{aulaId}/cancelamento/previa` informa se há cobrança vinculada e o impacto financeiro, sem mutação.
 - `POST /aulas/{aulaId}/cancelamento` executa o cancelamento após confirmação.
 - `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`; cancelamento é realizado pela operação específica.
@@ -72,7 +76,10 @@ Não existe endpoint para reabrir aula cancelada nem para alterar toda uma séri
 ## 6. Validações e erros
 
 - Início anterior ao fim; duração positiva.
-- Aluno, modalidade e contratação pertencem ao professor autenticado; `planoId` é obrigatório e deve pertencer ao mesmo aluno e modalidade. A coerência também é garantida no PostgreSQL.
+- Aluno e contratação pertencem ao professor autenticado; `planoId` é obrigatório e deve pertencer ao mesmo aluno. A modalidade é derivada da contratação e não é aceita no payload de criação/edição. A coerência também é garantida no PostgreSQL.
+- A contratação deve estar ativa e a modalidade da contratação ativa para novas aulas; contratação encerrada ou modalidade inativa retornam conflito. Aulas e contratos históricos permanecem consultáveis.
+- `planoId` e `modalidadeId` são imutáveis após a criação; tentativa de enviá-los em `PATCH` ou de trocá-los na remarcação é rejeitada (400/409). Para trocar, cancele a aula e crie outra.
+- Encerramento de contratação com aulas futuras não canceladas é bloqueado (409) e não altera a aula nem a cobrança.
 - Série semanal exige data final válida e quantidade positiva; limite técnico de segurança de 520 ocorrências por comando (aprox. 10 anos de semanas), implementado como proteção operacional (não regra de produto).
 - Aula cancelada não aceita edição/remarcação nem alteração de status.
 - O endpoint de status aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados; `DADA` e `FALTA` só podem ser atribuídos a partir do horário de início. Retornar para `AGENDADA` não altera cobranças nem gera nova cobrança.
@@ -98,6 +105,10 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 ## 9. Testes e critérios de aceite
 
 - Duração sugerida 60 min, editável.
+- Aula é criada somente com `planoId` de contratação ativa do aluno; a modalidade, o valor e a duração são derivados da contratação e não aceitos no payload.
+- `PATCH` e remarcação preservam `planoId`/`modalidadeId`; tentativa de alterar o vínculo é rejeitada.
+- Troca de contratação exige cancelar a aula e criar outra; não há transferência automática.
+- Encerramento de contratação com aula futura não cancelada é bloqueado; a aula e a cobrança permanecem inalteradas.
 - Não permitir sobreposição de aulas do mesmo professor. A validação deve cobrir criação, edição de horário, remarcação, reposição e todas as ocorrências de uma série; aulas canceladas não bloqueiam horários.
 - Calendário e lista paginada apresentam dados coerentes para o mesmo intervalo e filtros; a lista inicia com 20 aulas por página, mantém ordenação estável e navegação entre páginas, enquanto o calendário respeita limite explícito de carregamento.
 - Prévia de aula única/série apresenta quantidade e, para plano por aula, valores e vencimentos previstos sem persistência.
@@ -119,6 +130,7 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 - Implementar a nova regra RN02 de bloqueio de sobreposição na entrega vertical da reestruturação (PR 4): OpenAPI, backend, prévia, persistência segura sob concorrência e testes de integração.
 - Na PR 9, alinhar a validação de modalidade com o novo estado interno: somente modalidades ativas podem ser usadas em novas contratações; aulas novas devem apontar para uma contratação válida do aluno e da modalidade. Aulas existentes e contratos históricos permanecem consultáveis mesmo após desativação.
-- Revisar o contrato de criação/edição de aula para identificar a contratação específica (`planoId`) sem duplicar ou deixar ambíguo o vínculo já existente `modalidadeId`. A migration criará o vínculo obrigatório diretamente no novo modelo; não haverá backfill de aulas/planos legados, pois todos os registros atuais do banco serão descartados conforme autorização documentada no plano de reestruturação.
+- **Resolvido no contrato-alvo:** a criação de aula identifica a contratação apenas por `planoId`; `modalidadeId` e `modalidadeNome` são derivados e imutáveis após a criação. `AulaPatch` não expõe `planoId` nem `modalidadeId`. Para trocar a contratação, cancelar a aula e criar outra. A migration cria o vínculo obrigatório diretamente no novo modelo; não haverá backfill de aulas/planos legados, pois todos os registros atuais do banco serão descartados conforme autorização documentada no plano de reestruturação.
+- **Regra aprovada de encerramento:** o destino das aulas futuras ao encerrar/trocar uma contratação é definido: o encerramento é bloqueado com 409 enquanto houver aulas futuras não canceladas, e o sistema nunca transfere ou cancela aulas automaticamente. O professor deve cancelar ou remarcar antes. A Agenda não implementa transferência automática de aulas entre contratações.
 - A regra de não sobreposição vale para todos os registros criados após a migração: novas criações e alterações de horário devem respeitá-la. Não haverá aulas antigas no banco a preservar durante essa transição.
 - Não há pendências específicas adicionais do escopo original da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
