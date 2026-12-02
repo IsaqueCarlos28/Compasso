@@ -195,9 +195,13 @@ PR1 deve transformar a A11 em critérios verificáveis, e todas as PRs devem res
 
 A A11 continua sendo a fonte normativa; esta lista é um gate de execução, não uma substituição do documento.
 
-### Fonte visual — decisão ainda aberta
+### Fonte visual e reconstrução dos frames
 
-Os wireframes HTML existentes continuam úteis para estrutura, fluxos e estados, mas não foram homologados como referência visual final. O usuário informou que possui Pen.dev e que seu MCP está conectado. Isso registra uma ferramenta disponível para a próxima etapa de exploração/auditoria, não uma decisão de que o Pen.dev, um arquivo específico ou um protótipo já seja a fonte visual normativa. Antes de telas de alta fidelidade, deve-se escolher explicitamente a fonte visual e registrar o artefato/versão de referência. Não bloquear a PR1 quando ela estiver limitada aos tokens e requisitos já definidos na A11.
+A base visual de referência já existe: são os HTMLs de wireframes fornecidos pelo Claude, que contêm a estrutura visual, os fluxos e os estados aprovados para orientar a reestruturação. Eles devem ser tratados como baseline visual existente, e não como meras referências de fluxo aguardando uma identidade visual nova.
+
+O Pen.dev será utilizado como ferramenta de reconstrução: os frames/telas serão recriados nele tomando os HTMLs como referência, para que o resultado possa ser utilizado como base de design nas etapas seguintes. O Pen.dev não substitui nem redefine arbitrariamente a linguagem visual dos HTMLs; a reconstrução deve preservar sua intenção visual e seus padrões, registrando divergências necessárias como decisões explícitas.
+
+O usuário informou que o MCP do Pen.dev está conectado. A execução dessa reconstrução/auditoria visual fica como atividade própria, sem bloquear a preparação documental já concluída. Ao concluir, registrar os artefatos/frames reconstruídos e a versão que passa a ser usada como referência de design. A A11 continua normativa para acessibilidade e tipografia; os HTMLs são a base visual, e o Pen.dev é o meio de reconstrução e organização dos frames.
 
 ## 7. Plano de execução por PR
 
