@@ -29,16 +29,16 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Primeiro vencimento mensal não pode anteceder o início do plano.
 - Por aula: aula agendada gera cobrança; vencimento é a data local da aula acrescida do prazo em dias; zero significa vencer no dia.
 - Atraso começa no dia seguinte ao vencimento, em `America/Sao_Paulo`. Não há multa, juros ou suspensão de aulas.
-- Não gerar cobrança para período já ocupado por cobrança ativa do mesmo aluno; avisar professor (RN29).
+- Não gerar cobrança duplicada para o mesmo plano e período; modalidades diferentes do mesmo aluno podem gerar cobranças próprias no mesmo período. Avisar o professor quando a regra de idempotência impedir nova cobrança (RN29).
 - Baixa é integral, registra data de recebimento e forma opcional. Não existe pagamento parcial.
 - Cobrança paga é final e não pode ser cancelada/estornada.
 - Cobrança cancelada é estado final e imutável para operações financeiras. Exceção RF40: a V7 permite limpar somente `descricao` durante anonimização, sem alterar os demais campos; não permite reabrir ou reemitir a cobrança.
 - **Cobrança mensal cancelada (aprovado):** uma cobrança mensal cancelada permanece como registro histórico final e imutável. O gerador automático não pode criar outra cobrança para o mesmo `plano_id` e `periodo_inicio`, mesmo que a cobrança existente esteja cancelada. A existência deve ser considerada independentemente do status. A reemissão, caso seja necessária futuramente, deverá ser um caso de uso explícito e auditável, fora do gerador automático.
 - Plano ativo sem cobranças pode ter frequência, valor, duração, início, dia de vencimento e prazo alterados. Após a primeira cobrança, inclusive cancelada, esses campos ficam protegidos. Defaults de modalidade só preenchem a criação e nunca atualizam plano existente.
 - Plano encerrado não pode ser reativado; data de encerramento pode ser corrigida conforme regra aprovada.
-- **Encerramento de plano com início futuro:** o encerramento produz efeito imediato. Como `encerrado_em` não pode anteceder `inicio_em` (`ck_plano_encerramento`) e a atividade do plano é definida por `encerrado_em IS NULL`, registrar `encerrado_em = inicio_em` quando o plano ainda não começou. O plano passa imediatamente ao estado encerrado, deixa de ocupar o slot de plano ativo do aluno e não participa de gerações mensais posteriores; não existe cancelamento agendado para a data futura. No encerramento da conta, aplicar primeiro os efeitos de inativação previstos no RF15 e então encerrar o plano. Essa regra representa o encerramento de um plano que nunca chegou a se tornar efetivo.
+- **Encerramento de plano com início futuro:** o encerramento produz efeito imediato. Como `encerrado_em` não pode anteceder `inicio_em` (`ck_plano_encerramento`) e a atividade do plano é definida por `encerrado_em IS NULL`, registrar `encerrado_em = inicio_em` quando o plano ainda não começou. O plano passa imediatamente ao estado encerrado, deixa de ocupar o slot ativo daquela combinação aluno–modalidade e não participa de gerações mensais posteriores; não existe cancelamento agendado para a data futura. No encerramento da conta, aplicar primeiro os efeitos de inativação previstos no RF15 e então encerrar o plano. Essa regra representa o encerramento de um plano que nunca chegou a se tornar efetivo.
 - Para alterar condições protegidas, encerrar plano anterior e criar outro. Histórico de cobranças permanece.
-- Inativar aluno encerra plano e cancela apenas cobranças pendentes vinculadas a aulas futuras canceladas; demais cobranças permanecem.
+- Inativar aluno encerra todas as contratações ativas e cancela apenas cobranças pendentes vinculadas a aulas futuras canceladas; demais cobranças permanecem.
 - Exportação mensal inclui somente cobranças pagas.
 - Não processar pagamento, não oferecer parcial, estorno ou integração bancária.
 - Não existe criação manual/avulsa de cobrança no MVP (D-012). Toda cobrança nasce de um caso de uso previsto: geração mensal do plano ou agendamento de aula em plano por aula. O professor pode consultar, baixar ou cancelar cobranças existentes.
@@ -58,7 +58,7 @@ A14 v3.5 e migrations Flyway V1–V7:
 
 Contrato em `docs/api/openapi.yaml`:
 - `GET/POST /alunos/{alunoId}/planos`
-- `GET/PATCH /planos/{planoId}` — o PATCH aceita periodicidade, valor, início, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobranças.
+- `GET/PATCH /planos/{planoId}` — o PATCH aceita frequência, valor, duração, início, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobranças.
 - `POST /planos/{planoId}/encerramento`
 - `GET /cobrancas`
 - `GET /cobrancas/resumo?mes=YYYY-MM`
@@ -100,7 +100,7 @@ A consulta é agregada no Backend e escopada pelo professor autenticado. O Front
 ## 8. Transações e dependências
 
 - **Direção arquitetural e dependências:** Financeiro pode depender de professor/aluno; não depende de agenda. A integração é feita pela Agenda, que invoca o Financeiro somente por Service público para operações relacionadas a aulas; o Financeiro não importa classes do módulo Agenda.
-- **Integração com Agenda (implementada):** o Financeiro expõe `GeracaoCobrancaService` com operações usadas pela Agenda: previsão de cobranças por aula, consulta da cobrança da aula, bloqueio do plano relacionado à aula/plano ativo do aluno, ajuste de cobrança pendente e cancelamento de cobrança pendente por aula. A Agenda é responsável por validar o estado da aula, calcular as datas finais e coordenar a transação; o Financeiro valida o vínculo e as regras financeiras após os locks. O Financeiro adquire primeiro o lock do plano; em seguida, a Agenda bloqueia a linha de Aula (`AulaRepository` com lock pessimista), e o Financeiro adquire o lock da cobrança quando necessário. A ordem efetiva é Plano → Aula → Cobrança.
+- **Integração com Agenda (implementada):** o Financeiro expõe `GeracaoCobrancaService` com operações usadas pela Agenda: previsão de cobranças por aula, consulta da cobrança da aula, bloqueio do plano explicitamente associado à aula, ajuste de cobrança pendente e cancelamento de cobrança pendente por aula. A Agenda é responsável por validar o estado da aula, calcular as datas finais e coordenar a transação; o Financeiro valida o vínculo e as regras financeiras após os locks. O Financeiro adquire primeiro o lock do plano; em seguida, a Agenda bloqueia a linha de Aula (`AulaRepository` com lock pessimista), e o Financeiro adquire o lock da cobrança quando necessário. A ordem efetiva é Plano → Aula → Cobrança.
 - **Operações transversais implementadas:** criação/gestão de plano e operações financeiras indivisíveis continuam coordenadas no próprio contexto. Remarcação e cancelamento de aula com suas cobranças são coordenados pela Agenda na mesma transação, respeitando as garantias das triggers.
 - **Geração mensal:** `GeracaoCobrancaAgendador` executa diariamente às 06:00 em `America/Sao_Paulo` e chama diretamente `GeracaoCobrancaService.gerarCobrancasMensais()` no módulo Financeiro. Não há UseCase `application` intermediário nesse fluxo. O serviço recupera períodos não processados após indisponibilidade.
 - **Concorrência e integridade:** constraints PostgreSQL evitam duplicidade. Nos fluxos por aula, a Agenda coordena os locks de conta/aluno quando aplicável e a integração Agenda↔Financeiro observa a ordem financeira **Plano → Aula → Cobrança**, com responsabilidades distribuídas entre `AgendaService` e `GeracaoCobrancaService`. Cobranças mensais não envolvem lock de Aula. As triggers do PostgreSQL (`validar_e_proteger_pagamento`/`trg_pagamento_validar_integridade` e `verificar_integridade_aula_pagamento`/`trg_aula_integridade_pagamento`) impõem as garantias descritas em `backend/docs/database/INTEGRITY-RULES.md`.
@@ -109,7 +109,7 @@ A consulta é agregada no Backend e escopada pelo professor autenticado. O Front
 
 ## 9. Testes e critérios de aceite
 
-- Um plano ativo por aluno.
+- Um plano ativo por aluno–modalidade; permitir modalidades distintas simultâneas e rejeitar duplicidade ativa da mesma modalidade.
 - Ciclo mensal individual e ajuste de fim de mês corretos.
 - Vencimento mensal limitado ao início do plano quando aplicável.
 - Por aula: prazo 0 vence no dia da aula local.
@@ -152,7 +152,7 @@ Os itens abaixo separam o que está implementado das limitações reais do MVP. 
 
 - Um aluno poderá manter mais de uma contratação ativa simultaneamente, desde que cada uma corresponda a uma modalidade diferente. A regra-alvo será um plano ativo por combinação aluno–modalidade, substituindo a unicidade atual de um plano ativo por aluno.
 - O plano representa contratação aluno–modalidade. Valor, duração e frequência são condições acordadas, sugeridas pelos defaults da modalidade, mas editáveis antes da confirmação e persistidas no plano.
-- Alterar valor de referência ou frequência padrão da modalidade não altera planos/contratações existentes nem cobranças já geradas. Para alterar condições protegidas, permanecem as regras atuais: encerrar o plano anterior e criar outro, preservando o histórico.
+- Alterar valor de referência, duração padrão ou frequência padrão da modalidade não altera planos/contratações existentes nem cobranças já geradas. Para alterar condições protegidas, permanecem as regras atuais: encerrar o plano anterior e criar outro, preservando o histórico.
 - A Agenda deve identificar o plano/contratação específico associado à aula. A modalidade informada na aula deve corresponder à modalidade desse plano. O Financeiro gera cobranças por aula usando o plano explicitamente associado, sem procurar um único plano ativo genérico do aluno.
 - Permanecem válidas as frequências atualmente suportadas: MENSAL e POR_AULA. Frequência SEMANAL ainda não integra o contrato: definir duração do ciclo, âncora, vencimento, geração, idempotência e comportamento de meses/calendário antes de incluí-la.
 - A migração deverá revisar a constraint/índice de unicidade de plano ativo para aluno–modalidade e adicionar os vínculos necessários entre PLANO, MODALIDADE_AULA e AULA. Como todos os registros atuais do banco foram autorizados para descarte, não haverá backfill nem compatibilidade temporária: planos e cobranças atuais serão removidos e recriados no modelo novo.
