@@ -379,9 +379,9 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 
 ### PR 9 — Modalidades e onboarding
 - **T9.1 — Navegação/modalidades:** seção Aulas contém Agenda e Modalidades; rota canônica abre e redirect legado não cria loop; acesso também existe no fluxo de criação de aula.
-- **T9.2 — Gestão vertical:** modalidade é um serviço sem campo formato; valor e frequência são padrões editáveis; formatos públicos Particular/Grupo são configurados independentemente por modalidade; cada contratação aluno–modalidade registra valor e frequência acordados; agenda referencia a contratação; financeiro usa suas condições históricas; ativa e publicada mantêm responsabilidades distintas; desativação é lógica; contrato, migrações, backend, UI e testes estão alinhados.
+- **T9.2 — Gestão vertical:** modalidade é um serviço sem formato; valor, duração e frequência são padrões editáveis; cada contratação registra valor, duração e frequência acordados; Agenda referencia plano e modalidade, com coerência garantida no banco; Financeiro usa o plano da aula; `ativa` controla somente o catálogo; cópias públicas e tipos são independentes e pertencem à PR 6; contrato, migration, backend, UI e testes estão alinhados.
 - **T9.3 — Onboarding:** progresso deriva de dados persistidos reais; modalidade e aluno precisam existir antes de habilitar primeira aula; etapa de aluno reutiliza cadastro existente; cada CTA leva ao fluxo correto; estados de erro/sem dados não marcam etapa concluída.
-- **T9.4 — Publicação:** criar/editar/desativar modalidade não altera página publicada; somente publicar explicitamente atualiza o snapshot; modalidade inativa é omitida da próxima publicação; falha de publicação preserva estado público anterior e rascunho.
+- **T9.4 — Publicação:** criar/editar/desativar modalidade não altera cópias já publicadas; somente editar as cópias no editor da Página pública e confirmar a publicação altera o conteúdo público; desativar a modalidade interna não remove a cópia; falha preserva estado público anterior e rascunho.
 
 ## 8. Efeitos no contrato de API e na API
 
@@ -392,12 +392,12 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 A entidade e a tabela MODALIDADE_AULA já existem. A PR 9 evolui o catálogo para gestão independente; a PR 6 mantém as tabelas de cópias da Página pública, sem vínculo com a modalidade de origem.
 
 - Reutilizar a entidade/tabela interna, mas não preservar IDs ou vínculos dos dados atuais, que serão descartados. As novas aulas terão `plano_id` e `modalidade_id` coerentes por integridade relacional.
-- Adicionar o estado interno ativa por migração, default true para registros atuais. O campo publicada já existe e continua controlando a presença na página pública.
+- Adicionar o estado interno `ativa` por migration, com default `true`. A presença pública deixa de ser atributo da modalidade interna e passa a ser controlada pelos registros de cópia associados a `PERFIL_PUBLICO`.
 - Modalidade não possui formato operacional. Os tipos PARTICULAR e GRUPO são configurados por cópia independente na Página pública; isso não implementa aulas em grupo na Agenda.
 - Gestão na rota /app/aulas/modalidades, dentro da seção Aulas. /app/modalidades será redirect legado se necessário.
 - Endpoints propostos: GET/POST /professor/modalidades, PATCH/DELETE /professor/modalidades/{id}. DELETE desativa logicamente e nunca exclui fisicamente nesta entrega.
-- Criar/editar/desativar não publica nem altera a página pública. Somente o fluxo explícito de publicação atualiza o estado publicada.
-- A PR 9 implementa em conjunto contrato OpenAPI, SPEC, migração, backend, frontend, compatibilidade com publicação e testes de isolamento/preservação. Não há PR backend independente.
+- Criar/editar/desativar modalidade não publica nem altera cópias existentes. O fluxo explícito da Página pública cria/edita/remove cópias e publica seu conjunto, sem consultar o estado atual da modalidade de origem.
+- A PR 9 implementa em conjunto contrato OpenAPI, SPEC, migration, backend, frontend e testes do catálogo/contratação. A PR 6 implementa contrato e persistência das cópias públicas. Não há PR backend independente.
 
 A baseline completa e os critérios de aceite estão na seção 14.1.
 
