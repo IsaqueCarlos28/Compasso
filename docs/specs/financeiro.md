@@ -1,6 +1,6 @@
 # SPEC — Financeiro
 
-**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
+**Status:** regras do modelo V1–V7 implementadas; evolução para contratações por modalidade, com duração acordada e unicidade aluno–modalidade, aprovada e pendente de migration/backend/frontend.  
 **Módulo:** `financeiro`  
 **Rastreabilidade:** RF22–RF25, RF42, RF57–RF60; RN03, RN12, RN17, RN20–RN30; A14; D-012.
 
@@ -21,7 +21,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 
 ## 3. Regras de negócio
 
-- Um plano ativo por combinação aluno–modalidade: modalidades diferentes podem coexistir, mas não há dois planos ativos da mesma modalidade para o mesmo aluno.
+- **Regra-alvo aprovada, pendente da migration:** um plano ativo por combinação aluno–modalidade; modalidades diferentes podem coexistir, mas não haverá dois planos ativos da mesma modalidade para o mesmo aluno. No modelo V1–V7 atual, a unicidade ainda é um plano ativo por aluno.
 - Aluno inativo não pode receber novos planos. A validação ocorre no backend, independentemente do frontend.
 - Somente periodicidade mensal ou por aula (RN20, D-012).
 - Mensal: valor fixo, adiantado, cobrança no início do ciclo; vencimento de 1 a 28.
