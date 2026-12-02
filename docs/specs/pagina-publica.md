@@ -1,6 +1,6 @@
 # SPEC — Página pública
 
-**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
+**Status:** fluxo atual consolidado; o modelo aprovado de cópias independentes de serviços na Página pública está documentado como evolução pendente da PR 6 e não deve ser confundido com implementação já integrada.  
 **Módulo:** `pagina_publica`  
 **Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 
