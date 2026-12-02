@@ -1,6 +1,6 @@
 # SPEC — Agenda
 
-**Status:** implementação original integrada à `main`. As evoluções aprovadas de bloqueio de sobreposição (PR 4) e vínculo obrigatório da aula à contratação aluno–modalidade (`planoId`, PR 9) ainda precisam ser implementadas e validadas nas respectivas entregas verticais.  
+**Status:** implementação original integrada à `main`. As evoluções aprovadas de bloqueio de sobreposição (PR 4) e vínculo obrigatório da aula à contratação aluno–modalidade (`planoId`, PR 9) ainda precisam ser integradas ao código. O arquivo da V8 que cria a coluna e a FK composta foi criado, mas aguarda validação PostgreSQL/Testcontainers e integração vertical.  
 **Módulo:** `agenda`  
 **Rastreabilidade:** RF16–RF21, RF61; RN01–RN14; A14; D-012.
 
