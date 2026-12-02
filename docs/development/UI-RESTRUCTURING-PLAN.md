@@ -2,7 +2,7 @@
 
 > **Status:** planejamento funcional documental aprovado; contratos OpenAPI e SPECs impactados foram formalizados nesta etapa documental. A implementação permanece pendente. Nenhum código de interface foi alterado por este documento.
 > **Data:** 02/12/2026
-> **Base de análise:** `compasso-fluxos-corrigidos.md`, decisões D1–D8 e DP-01, contratos OpenAPI/SPECs formalizados, código atual do frontend em `frontend/src/`. Os wireframes HTML (quadros 1–25) permanecem referências de fluxo e estrutura, não uma fonte visual final homologada.
+> **Base de análise:** `compasso-fluxos-corrigidos.md`, decisões D1–D8 e DP-01, contratos OpenAPI/SPECs formalizados, código atual do frontend em `frontend/src/` e HTMLs de wireframes fornecidos pelo Claude (quadros 1–25), adotados como baseline visual e funcional para reconstrução dos frames no Pen.dev.
 > **Decisões D1–D8 e DP-01:** confirmadas pelo usuário. As fontes normativas relacionadas no Notion foram sincronizadas com as decisões vigentes em 02/12/2026; os trechos anteriores permanecem como histórico, não como regra atual.
 > **Donos/Revisores:** Isaque (usuário) e ChatGPT.
 
@@ -15,9 +15,9 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | Fonte | Papel neste plano | Observação |
 |---|---|---|
 | Relatório `compasso-fluxos-corrigidos.md` | Base principal de problemas, fluxos F1–F15, decisões e ordem sugerida | Documento de trabalho fornecido pelo usuário; não substitui Notion/SDAs. |
-| Wireframes 1–8 (esqueleto) | Referência de estrutura e navegação | Extraídos do HTML bundlado fornecido; não foram homologados como baseline visual final. |
-| Wireframes 9–25 (complemento) | Referência de fluxos, modais, estados e mobile | Complementam os quadros 1–8; fidelidade visual final ainda pendente. |
-| Pen.dev | Ferramenta disponível para exploração/prototipação visual | MCP informado pelo usuário como conectado. Ainda não foi escolhida uma fonte visual definitiva nem auditado um protótipo; não presumir que o Pen.dev já seja o baseline. |
+| Wireframes 1–8 (esqueleto) | Baseline visual e de navegação | HTMLs fornecidos pelo Claude; preservar sua intenção visual durante a reconstrução dos frames. |
+| Wireframes 9–25 (complemento) | Baseline visual de fluxos, modais, estados e mobile | HTMLs fornecidos pelo Claude; complementam os quadros 1–8 e também devem ser reconstruídos no Pen.dev. |
+| Pen.dev | Ferramenta de reconstrução e organização dos frames | MCP informado pelo usuário como conectado. Reconstruir os frames a partir dos HTMLs existentes, preservando sua linguagem visual; não redefinir o baseline. |
 | Código frontend atual | Estado real implementado | Fonte de verdade para impacto, preservação e testes. |
 | `docs/api/openapi.yaml` | Contrato HTTP vigente | Mudanças de API devem ser refletidas aqui antes/junto da implementação. |
 | Notion / SDAs / SPECs | Fontes normativas do projeto | Páginas UX01, UX02, A08, RN01, A11 e roteiro UX/UI sincronizadas em 02/12/2026. Consultar o estado vigente e preservar as notas históricas. |
@@ -139,7 +139,7 @@ Esta seção define a ordem técnica entre as nove PRs. A numeração identifica
 
 | PR | Pré-requisitos | Pode avançar em paralelo com | Observação |
 |---|---|---|---|
-| **PR 1 — Fundação visual** | A11 alinhada como gate de acessibilidade; tokens e padrões semânticos definidos a partir dos requisitos documentados | Preparação técnica de PR9 e definição da fonte visual | Pode começar sem aguardar a decisão de fonte visual final, desde que não invente cores/tipografia fora da A11. |
+| **PR 1 — Fundação visual** | A11 alinhada como gate de acessibilidade; HTMLs existentes como baseline visual | Preparação técnica de PR9 e reconstrução dos frames no Pen.dev | Pode iniciar com base nos HTMLs e A11; a reconstrução no Pen.dev organiza e torna os frames reutilizáveis, sem reabrir a identidade visual. |
 | **PR 2 — Shell/navegação** | PR1 integrada à branch base | Preparação do contrato/modelo da PR9 | Depende dos componentes e padrões globais da PR1. |
 | **PR 3 — Início/rotas/áreas** | PR2 integrada | Preparação backend da PR9 | É o ponto de entrada para as telas e rotas das demais áreas. |
 | **PR 9 — Modalidades/contratações/onboarding** | Migration V8 corrigida e validada em PostgreSQL 17.11/Testcontainers antes de qualquer implementação que dependa do novo schema; PR2/PR3 para a UI integrada | PR6 pode desenvolver sua camada funcional sobre as tabelas públicas já previstas na V8, após validação do schema | Embora numerada como PR9, é pré-requisito de domínio/API para PR4, PR5 e PR8. Deve entregar contrato, backend, UI e testes verticalmente. |
