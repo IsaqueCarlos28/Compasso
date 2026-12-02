@@ -39,7 +39,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | **D3** | Meus dados | **A** — criar área própria “Meus dados”. Split confirmado: **Meus dados** (`/app/meus-dados`) = dados cadastrais do professor (nome e razão social editáveis; CNPJ somente leitura; e-mail/telefone/Instagram públicos somente leitura com CTA para Página pública). **Configurações** (`/app/conta`) = aparência/tema, documentos legais, exportação da conta, encerramento. `/app/perfil` → redirect para `/app/meus-dados`. | Navegação, rotas, migração de Perfil, AccountPage/ProfilePage. |
 | **D4** | Prévia financeira no Início/Agenda | **A** — incluir recebido no mês e quantidade de cobranças atualmente em atraso. Reutilizar o endpoint existente, sem extensão inicial: o total em atraso é global/atual, não limitado ao mês selecionado. | Início, Agenda, rótulos e estados de carregamento/erro. |
 | **D5** | Semana da Agenda | **A** — Seg–Dom. | Cálculo de período, grade semanal, testes. |
-| **D6** | Dados amigáveis em cobrança/aluno | **A** — incluir nome do aluno nas cobranças e resumos de plano/pendências na lista de alunos. Cada fluxo implementa seu próprio contrato e backend na PR correspondente. | PR 5 Financeiro e PR 8 Alunos, incluindo OpenAPI, backend e testes em cada uma. |
+| **D6** | Dados amigáveis em cobrança/aluno | **A** — incluir `alunoNome` e `modalidadeNome` nas cobranças; na lista de alunos, incluir `planosResumo` (coleção de contratações ativas e encerradas) e `pendenciasResumo`. Cada fluxo implementa seu próprio contrato e backend na PR correspondente. | PR 5 Financeiro (`alunoNome`/`modalidadeNome`) e PR 8 Alunos (`planosResumo`/`pendenciasResumo`), incluindo OpenAPI, backend e testes em cada uma. |
 | **D7** | Indicadores | **A** — rota/item de Indicadores na reestruturação. Reaproveitar `GET /publico/indicadores` existente (`totalVisitas`, `totalCliques`, `taxaConversao`) como contrato base; sem filtro temporal no MVP. | Menu, rota `/app/indicadores`, card do Início, Agenda, frontend. |
 | **D8** | Rotas legadas | **Conforme sugestão** — manter compatibilidade com redirects canônicos (`replace`). | Router, testes, deep links, bookmarks. |
 
@@ -557,7 +557,7 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - [ ] Sincronização com o Notion pendente: a IA local não possui acesso à integração; o registro não foi atualizado nesta revisão.
 - [x] Telas/elementos fora do wireframe serão mantidos como estão.
 - [x] Baseline D2 aprovada: reutilizar MODALIDADE_AULA e implementar contrato/backend/frontend integralmente na PR 9.
-- [x] Baseline técnica D6 definida no plano (seção 14.2) — formalizar em OpenAPI/SPEC na execução.
+- [x] Baseline técnica D6 definida e formalizada no OpenAPI e nas SPECs para implementação vertical nas PRs 5 e 8 (seção 14.2).
 - [x] D4 definido: usar `/cobrancas/resumo` sem extensão no MVP, distinguindo recebido mensal de atrasos globais atuais (seção 14.3).
 - [x] Gate de merge da base para `main` definido (seção 14.4).
 - [x] Estratégia de tema definida: `ThemeProvider` global na PR 1; controle em Configurações na PR 7 (seção 14.5).
