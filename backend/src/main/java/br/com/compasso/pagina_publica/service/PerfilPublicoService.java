@@ -147,6 +147,12 @@ public class PerfilPublicoService {
             erros.add(new ValidationError("instagramUrl", "INVALID_FORMAT",
                     "Informe uma URL de Instagram válida."));
         }
+        if (request.fotoUrl() != null && !request.fotoUrl().isBlank() && !uriValida(request.fotoUrl())) {
+            // TODO(storage): quando o upload real existir, validar também a origem confiável
+            // da URL retornada pelo storage antes de publicar. Credenciais não passam por aqui.
+            erros.add(new ValidationError("fotoUrl", "INVALID_FORMAT",
+                    "Informe uma URL de foto válida (http ou https)."));
+        }
 
         Set<UUID> idsVistos = new HashSet<>();
         List<ModalidadePublicacaoRequest> modalidades = request.modalidades() == null ? List.of() : request.modalidades();
@@ -187,6 +193,7 @@ public class PerfilPublicoService {
                 slug,
                 normalizarOpcional(request.titulo()),
                 normalizarOpcional(request.apresentacao()),
+                normalizarOpcional(request.fotoUrl()),
                 normalizarOpcional(request.whatsappNumero()),
                 normalizarOpcional(request.whatsappMensagem()),
                 Boolean.TRUE.equals(request.mostrarValores()),

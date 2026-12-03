@@ -22,6 +22,16 @@ public record PublicProfilePublicationRequest(
 
         String apresentacao,
 
+        /**
+         * URL pública da foto de perfil.
+         *
+         * TODO(storage): este contrato já aceita a URL retornada pelo storage. O upload
+         * binário e as credenciais externas ficam para a etapa de integração; manter o
+         * campo opcional e nunca trafegar segredos neste JSON.
+         */
+        @Size(max = 1000, message = "A URL da foto deve ter no máximo 1000 caracteres.")
+        String fotoUrl,
+
         @Size(max = 20, message = "O número de WhatsApp deve ter no máximo 20 caracteres.")
         @Pattern(regexp = "^[0-9]+$", message = "O número de WhatsApp deve conter apenas dígitos.")
         String whatsappNumero,

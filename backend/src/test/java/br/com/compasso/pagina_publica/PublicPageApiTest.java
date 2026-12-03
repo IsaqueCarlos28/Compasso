@@ -195,7 +195,7 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         JsonNode body = json(getJson("/api/v1/publico/slug-contrato", null).andExpect(status().isOk()).andReturn());
 
         assertThat(campos(body)).containsExactlyInAnyOrder(
-                "nome", "razaoSocial", "cnpj", "titulo", "apresentacao", "modalidades",
+                "nome", "razaoSocial", "cnpj", "titulo", "apresentacao", "fotoUrl", "modalidades",
                 "mostrarValores", "publicado", "emailContato", "telefoneContato", "instagramUrl",
                 "whatsappNumero", "whatsappMensagem");
 
@@ -243,6 +243,7 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
 
         assertThat(body.get("titulo").isNull()).isTrue();
         assertThat(body.get("apresentacao").isNull()).isTrue();
+        assertThat(body.get("fotoUrl").isNull()).isTrue();
         assertThat(body.get("whatsappNumero").isNull()).isTrue();
         assertThat(body.get("whatsappMensagem").isNull()).isTrue();
         assertThat(body.get("emailContato").isNull()).isTrue();

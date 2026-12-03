@@ -41,7 +41,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         JsonNode body = json(resultado);
         assertThat(body.properties().stream().map(Map.Entry::getKey))
                 .containsExactlyInAnyOrder(
-                        "id", "slug", "titulo", "apresentacao", "whatsappNumero", "whatsappMensagem",
+                        "id", "slug", "titulo", "apresentacao", "fotoUrl", "whatsappNumero", "whatsappMensagem",
                         "mostrarValores", "publicado", "publicadoEm", "emailContato", "telefoneContato",
                         "instagramUrl", "modalidades");
     }

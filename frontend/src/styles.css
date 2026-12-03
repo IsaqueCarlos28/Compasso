@@ -376,3 +376,102 @@ p {
   border-top: 1px solid var(--border);
 }
 }
+
+/* Página pública: paleta clara fixa, independente do tema escolhido no painel. */
+.public-page {
+  color-scheme: light;
+  --bg: #f5efe4;
+  --surface: #fffdf8;
+  --surface-muted: #efe7d9;
+  --text: #4a3c33;
+  --ink: #2b1e17;
+  --muted: #6d5b4e;
+  --link: #7a3f1f;
+  --border: #e0d3c4;
+  --border-strong: #8a7565;
+  --success: #1f6b45;
+  --success-bg: #e4f1e8;
+  --warning: #7a4e00;
+  --warning-bg: #fbf0d7;
+  --info: #2f5d8a;
+  --info-bg: #e6eef8;
+  --shadow: 0 1px 2px rgba(43, 30, 23, 0.05), 0 12px 32px rgba(43, 30, 23, 0.06);
+  --pp-green: #1f7a4d;
+  --pp-footer: #382116;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.public-page .pp-display {
+  font-family: 'Lora', Georgia, serif;
+}
+
+/* Links da página pública não devem herdar o terracota global em superfícies escuras. */
+.public-page .pp-header {
+  background: var(--pp-footer);
+  color: #f6ead9;
+}
+
+.public-page .pp-avatar-foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.public-page .pp-header-brand {
+  color: #f6ead9;
+}
+
+.public-page .pp-header-brand:hover {
+  color: #ffffff;
+}
+
+.public-page .pp-header-link {
+  color: rgba(246, 234, 217, 0.82);
+}
+
+.public-page .pp-header-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.public-page .pp-header :focus-visible {
+  outline-color: #f6ead9;
+}
+
+.public-page .pp-footer a {
+  color: #f6ead9;
+}
+
+.public-page .pp-footer a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.public-page .pp-cta {
+  color: #ffffff;
+}
+
+.public-page .pp-cta:hover {
+  color: #ffffff;
+}
+
+.public-page .pp-canal,
+.public-page .pp-hero-secondary {
+  color: var(--ink);
+}
+
+.public-page .pp-canal:hover,
+.public-page .pp-hero-secondary:hover {
+  color: var(--link);
+}
+
+/* O alvo do link "Pular para o conteúdo" não é interativo e não precisa de anel. */
+.public-page main:focus,
+.public-page main:focus-visible {
+  outline: none;
+}

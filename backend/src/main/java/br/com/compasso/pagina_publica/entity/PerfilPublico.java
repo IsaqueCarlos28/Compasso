@@ -32,6 +32,16 @@ public class PerfilPublico {
     @Column(name = "apresentacao")
     private String apresentacao;
 
+    /**
+     * URL pública da foto de perfil.
+     *
+     * TODO(storage): quando o upload real for habilitado, persistir aqui apenas a URL
+     * retornada pelo provedor de storage. Nunca armazenar binário, chaves ou credenciais
+     * nesta tabela; a integração com o bucket deve ser configurada por variáveis de ambiente.
+     */
+    @Column(name = "foto_url", length = 1000)
+    private String fotoUrl;
+
     @Column(name = "whatsapp_numero", length = 20)
     private String whatsappNumero;
 
@@ -101,6 +111,10 @@ public class PerfilPublico {
         return apresentacao;
     }
 
+    public String getFotoUrl() {
+        return fotoUrl;
+    }
+
     public String getWhatsappNumero() {
         return whatsappNumero;
     }
@@ -130,11 +144,12 @@ public class PerfilPublico {
     }
 
     /** Aplica o snapshot aprovado da publicação. */
-    public void publicar(String slug, String titulo, String apresentacao, String whatsappNumero,
-            String whatsappMensagem, boolean mostrarValores, Instant publicadoEm) {
+    public void publicar(String slug, String titulo, String apresentacao, String fotoUrl,
+            String whatsappNumero, String whatsappMensagem, boolean mostrarValores, Instant publicadoEm) {
         this.slug = slug;
         this.titulo = titulo;
         this.apresentacao = apresentacao;
+        this.fotoUrl = fotoUrl;
         this.whatsappNumero = whatsappNumero;
         this.whatsappMensagem = whatsappMensagem;
         this.mostrarValores = mostrarValores;

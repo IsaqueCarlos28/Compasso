@@ -16,7 +16,10 @@ public class PublicProfilePublicationRequestDeserializer extends ValueDeserializ
     private static final Set<String> CAMPOS_OBRIGATORIOS = Set.of(
             "slug", "titulo", "apresentacao", "whatsappNumero", "whatsappMensagem",
             "mostrarValores", "emailContato", "telefoneContato", "instagramUrl", "modalidades");
-    private static final Set<String> CAMPOS_PERMITIDOS = CAMPOS_OBRIGATORIOS;
+    /** A foto é opcional para manter compatibilidade com snapshots anteriores. */
+    private static final Set<String> CAMPOS_PERMITIDOS = Set.of(
+            "slug", "titulo", "apresentacao", "fotoUrl", "whatsappNumero", "whatsappMensagem",
+            "mostrarValores", "emailContato", "telefoneContato", "instagramUrl", "modalidades");
 
     @Override
     public PublicProfilePublicationRequest deserialize(JsonParser p, DeserializationContext ctxt) {
@@ -43,6 +46,7 @@ public class PublicProfilePublicationRequestDeserializer extends ValueDeserializ
         String slug = lerString(node.get("slug"), "slug", p, ctxt);
         String titulo = lerString(node.get("titulo"), "titulo", p, ctxt);
         String apresentacao = lerString(node.get("apresentacao"), "apresentacao", p, ctxt);
+        String fotoUrl = lerString(node.get("fotoUrl"), "fotoUrl", p, ctxt);
         String whatsappNumero = lerString(node.get("whatsappNumero"), "whatsappNumero", p, ctxt);
         String whatsappMensagem = lerString(node.get("whatsappMensagem"), "whatsappMensagem", p, ctxt);
         Boolean mostrarValores = lerBoolean(node.get("mostrarValores"), "mostrarValores", p, ctxt);
@@ -51,8 +55,8 @@ public class PublicProfilePublicationRequestDeserializer extends ValueDeserializ
         String instagramUrl = lerString(node.get("instagramUrl"), "instagramUrl", p, ctxt);
         List<ModalidadePublicacaoRequest> modalidades = lerModalidades(node.get("modalidades"), p, ctxt);
 
-        return new PublicProfilePublicationRequest(slug, titulo, apresentacao, whatsappNumero, whatsappMensagem,
-                mostrarValores, emailContato, telefoneContato, instagramUrl, modalidades);
+        return new PublicProfilePublicationRequest(slug, titulo, apresentacao, fotoUrl, whatsappNumero,
+                whatsappMensagem, mostrarValores, emailContato, telefoneContato, instagramUrl, modalidades);
     }
 
     private List<ModalidadePublicacaoRequest> lerModalidades(JsonNode node, JsonParser p, DeserializationContext ctxt) {

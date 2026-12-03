@@ -11,6 +11,7 @@ import type {
   PublicProfile,
   PublicProfilePublicationRequest,
 } from '../../types/public-page'
+import { initialsFromName } from './public-page-utils'
 
 interface EditorModality {
   key: string
@@ -27,6 +28,7 @@ interface EditorState {
   slug: string
   titulo: string
   apresentacao: string
+  fotoUrl: string
   whatsappNumero: string
   whatsappMensagem: string
   mostrarValores: boolean
@@ -58,6 +60,7 @@ function profileToEditor(profile: PublicProfile): EditorState {
     slug: profile.slug ?? '',
     titulo: profile.titulo ?? '',
     apresentacao: profile.apresentacao ?? '',
+    fotoUrl: profile.fotoUrl ?? '',
     whatsappNumero: profile.whatsappNumero ?? '',
     whatsappMensagem: profile.whatsappMensagem ?? '',
     mostrarValores: profile.mostrarValores,
@@ -80,6 +83,33 @@ function emptyModality(): EditorModality {
   }
 }
 
+interface EditorAvatarProps {
+  nome: string
+  fotoUrl: string
+}
+
+function EditorAvatar({ nome, fotoUrl }: EditorAvatarProps) {
+  const [falhou, setFalhou] = useState(false)
+  const url = fotoUrl.trim()
+
+  return (
+    <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface-muted)]">
+      {url && !falhou ? (
+        <img
+          src={url}
+          alt={`Prévia da foto de perfil de ${nome}`}
+          className="h-full w-full object-cover"
+          onError={() => setFalhou(true)}
+        />
+      ) : (
+        <span aria-hidden="true" className="text-2xl font-semibold text-[var(--link)]">
+          {initialsFromName(nome)}
+        </span>
+      )}
+    </div>
+  )
+}
+
 function getErrorMessage(error: unknown) {
   const apiError = error as ApiError
   return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível concluir a operação.'
@@ -88,6 +118,15 @@ function getErrorMessage(error: unknown) {
 function toNullableString(value: string) {
   const trimmed = value.trim()
   return trimmed ? trimmed : null
+}
+
+function urlHttpValida(value: string) {
+  try {
+    const parsed = new URL(value.trim())
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname)
+  } catch {
+    return false
+  }
 }
 
 function parseOptionalNumber(value: string): number | null | 'invalid' {
@@ -118,6 +157,12 @@ function validate(state: EditorState) {
   else if (RESERVED_PUBLIC_SLUGS.has(slug)) errors.slug = `O slug "${slug}" é reservado.`
   if (state.whatsappNumero.trim() && !/^\d+$/.test(state.whatsappNumero.trim())) {
     errors.whatsappNumero = 'Use apenas dígitos no número do WhatsApp.'
+  }
+  const fotoUrl = state.fotoUrl.trim()
+  if (fotoUrl.length > 1000) {
+    errors.fotoUrl = 'A URL da foto deve ter no máximo 1000 caracteres.'
+  } else if (fotoUrl && !urlHttpValida(fotoUrl)) {
+    errors.fotoUrl = 'Informe uma URL de imagem http ou https válida.'
   }
   if (state.emailContato.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.emailContato.trim())) {
     errors.emailContato = 'Informe um e-mail válido.'
@@ -150,6 +195,7 @@ function toPublicationRequest(state: EditorState): PublicProfilePublicationReque
     slug: state.slug.trim(),
     titulo: toNullableString(state.titulo),
     apresentacao: toNullableString(state.apresentacao),
+    fotoUrl: toNullableString(state.fotoUrl),
     whatsappNumero: toNullableString(state.whatsappNumero),
     whatsappMensagem: toNullableString(state.whatsappMensagem),
     mostrarValores: state.mostrarValores,
@@ -270,6 +316,39 @@ export function PublicEditorPage() {
             <textarea className="input min-h-28" value={editor.apresentacao} onChange={(e) => updateField('apresentacao', e.target.value)} />
           </label>
 
+          {/* TODO(storage): hoje a foto é publicada por URL externa. Quando as credenciais
+              do bucket estiverem disponíveis, este é o ponto para adicionar upload/arquivo,
+              validar tipo e tamanho e gravar em fotoUrl a URL retornada pelo storage.
+              O contrato de publicação e o fallback de iniciais permanecem os mesmos. */}
+          <div className="rounded-xl border border-[var(--border)] p-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+              <EditorAvatar
+                key={editor.fotoUrl.trim() || 'iniciais'}
+                nome={professor?.nome ?? (editor.titulo || 'Professor')}
+                fotoUrl={editor.fotoUrl}
+              />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Input
+                  label="Foto de perfil (URL)"
+                  value={editor.fotoUrl}
+                  onChange={(e) => updateField('fotoUrl', e.target.value)}
+                  error={fieldErrors.fotoUrl}
+                  maxLength={1000}
+                  placeholder="https://exemplo.com/sua-foto.jpg"
+                  helpText="Cole o endereço público de uma imagem (http:// ou https://). Sem foto, a página mostra as iniciais do seu nome."
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => updateField('fotoUrl', '')}
+                  disabled={!editor.fotoUrl.trim()}
+                >
+                  Remover foto
+                </Button>
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="E-mail de contato público" type="email" value={editor.emailContato} onChange={(e) => updateField('emailContato', e.target.value)} error={fieldErrors.emailContato} maxLength={254} />
             <Input label="Telefone de contato público" value={editor.telefoneContato} onChange={(e) => updateField('telefoneContato', e.target.value)} maxLength={30} />
@@ -335,10 +414,17 @@ export function PublicEditorPage() {
       {preview ? (
         <Card title="Prévia local" description="Esta prévia não foi persistida. Rejeitar/fechar não altera a página publicada.">
           <div className="space-y-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Página pública</p>
-              <h2 className="text-2xl font-semibold">{editor.titulo || professor?.nome || 'Professor'}</h2>
-              <p className="text-sm text-[var(--muted)]">{professor?.razaoSocial} {professor?.cnpj ? `• CNPJ ${professor.cnpj}` : ''}</p>
+            <div className="flex items-center gap-4">
+              <EditorAvatar
+                key={editor.fotoUrl.trim() || 'iniciais'}
+                nome={professor?.nome ?? (editor.titulo || 'Professor')}
+                fotoUrl={editor.fotoUrl}
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Página pública</p>
+                <h2 className="text-2xl font-semibold">{editor.titulo || professor?.nome || 'Professor'}</h2>
+                <p className="text-sm text-[var(--muted)]">{professor?.razaoSocial} {professor?.cnpj ? `• CNPJ ${professor.cnpj}` : ''}</p>
+              </div>
             </div>
             {editor.apresentacao ? <p className="whitespace-pre-wrap">{editor.apresentacao}</p> : <Notice variant="info">Sem apresentação.</Notice>}
             <div className="grid gap-3 sm:grid-cols-2">

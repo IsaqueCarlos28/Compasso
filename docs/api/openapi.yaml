@@ -1527,13 +1527,14 @@ components:
       type: object
       description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente. Quando mostrarValores=false, as modalidades retornam valor e valorAtualizadoEm como null. Não expõe propriedades exclusivamente administrativas.
       additionalProperties: false
-      required: [nome, razaoSocial, cnpj, titulo, apresentacao, modalidades, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, whatsappNumero, whatsappMensagem]
+      required: [nome, razaoSocial, cnpj, titulo, apresentacao, fotoUrl, modalidades, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, whatsappNumero, whatsappMensagem]
       properties:
         nome: { type: string }
         razaoSocial: { type: string }
         cnpj: { type: string, minLength: 14, maxLength: 14 }
         titulo: { type: [string, 'null'] }
         apresentacao: { type: [string, 'null'] }
+        fotoUrl: { type: [string, 'null'], format: uri, maxLength: 1000, description: URL pública da foto de perfil. Quando ausente ou inválida no carregamento, o frontend exibe as iniciais do professor. }
         modalidades:
           type: array
           description: Somente modalidades publicadas.
@@ -1549,12 +1550,13 @@ components:
       type: object
       description: Representação administrativa do perfil público. Retorna preços persistidos e datas de atualização independentemente de mostrarValores; inclui modalidades publicadas e não publicadas. Nunca serializar as entidades diretamente.
       additionalProperties: false
-      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, modalidades]
+      required: [id, slug, titulo, apresentacao, fotoUrl, whatsappNumero, whatsappMensagem, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string, minLength: 1, maxLength: 120 }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
+        fotoUrl: { type: [string, 'null'], format: uri, maxLength: 1000 }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean, description: Controla exclusivamente a exposição de preços na consulta pública; não afeta a presença de preços persistidos nesta representação administrativa. }
@@ -1574,6 +1576,7 @@ components:
         slug: { type: string, minLength: 1, maxLength: 120, not: { enum: [perfil, indicadores] }, description: "Slug público único. Os valores 'perfil' e 'indicadores' são reservados por conflitarem com rotas fixas sob /api/v1/publico; a comparação considera o valor após remoção de espaços nas extremidades e diferencia maiúsculas e minúsculas." }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
+        fotoUrl: { type: [string, 'null'], format: uri, maxLength: 1000, description: "URL pública da foto de perfil (http ou https). O campo é opcional para compatibilidade; null ou ausente remove a foto e a página pública volta a exibir as iniciais." }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }

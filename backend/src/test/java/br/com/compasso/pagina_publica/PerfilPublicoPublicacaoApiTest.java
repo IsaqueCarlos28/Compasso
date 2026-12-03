@@ -49,6 +49,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         Map<String, Object> request = requestValido("meu-slug-publicado", List.of(modalidadeExistente, modalidadeNova));
         request.put("titulo", "Título Publicado");
         request.put("apresentacao", "Apresentação");
+        request.put("fotoUrl", "https://exemplo.test/foto-perfil.jpg");
         request.put("whatsappNumero", "11988887777");
         request.put("whatsappMensagem", "Olá");
         request.put("mostrarValores", true);
@@ -65,6 +66,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         assertThat(body.get("slug").asText()).isEqualTo("meu-slug-publicado");
         assertThat(body.get("titulo").asText()).isEqualTo("Título Publicado");
         assertThat(body.get("apresentacao").asText()).isEqualTo("Apresentação");
+        assertThat(body.get("fotoUrl").asText()).isEqualTo("https://exemplo.test/foto-perfil.jpg");
         assertThat(body.get("whatsappNumero").asText()).isEqualTo("11988887777");
         assertThat(body.get("whatsappMensagem").asText()).isEqualTo("Olá");
         assertThat(body.get("mostrarValores").asBoolean()).isTrue();
@@ -82,14 +84,20 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         assertThat(professor.get("instagram_url")).isEqualTo("https://instagram.com/prof");
 
         Map<String, Object> perfil = jdbcTemplate.queryForMap(
-                "SELECT slug, titulo, apresentacao, whatsapp_numero, whatsapp_mensagem, mostrar_valores, publicado, publicado_em "
+                "SELECT slug, titulo, apresentacao, foto_url, whatsapp_numero, whatsapp_mensagem, mostrar_valores, publicado, publicado_em "
                         + "FROM perfil_publico WHERE professor_id = ?",
                 professorId);
         assertThat(perfil.get("slug")).isEqualTo("meu-slug-publicado");
         assertThat(perfil.get("titulo")).isEqualTo("Título Publicado");
+        assertThat(perfil.get("foto_url")).isEqualTo("https://exemplo.test/foto-perfil.jpg");
         assertThat(perfil.get("mostrar_valores")).isEqualTo(true);
         assertThat(perfil.get("publicado")).isEqualTo(true);
         assertThat(perfil.get("publicado_em")).isNotNull();
+
+        JsonNode publico = json(getJson("/api/v1/publico/meu-slug-publicado", null)
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(publico.get("fotoUrl").asText()).isEqualTo("https://exemplo.test/foto-perfil.jpg");
 
         JsonNode modalidades = body.get("modalidades");
         assertThat(modalidades).hasSize(3);
@@ -121,6 +129,60 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 "SELECT COUNT(*) FROM modalidade_aula WHERE id_modalidade = ?",
                 Integer.class, idOmitida);
         assertThat(omitidaExiste).isEqualTo(1);
+    }
+
+    @Test
+    void publicacaoRejeitaFotoComUrlInvalida() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> request = requestValido("slug-foto-invalida", List.of());
+        request.put("fotoUrl", "javascript:alert(1)");
+
+        postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("fotoUrl"))
+                .andExpect(jsonPath("$.errors[0].code").value("INVALID_FORMAT"));
+    }
+
+    @Test
+    void publicacaoSemFotoMantemPerfilCompativelEPaginaPublicaRetornaFotoNula() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> request = requestValido("slug-sem-foto", List.of());
+        request.put("fotoUrl", null);
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(json(resultado).get("fotoUrl").isNull()).isTrue();
+
+        JsonNode publico = json(getJson("/api/v1/publico/slug-sem-foto", null)
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(publico.get("fotoUrl").isNull()).isTrue();
+    }
+
+    @Test
+    void publicacaoSemCampoFotoUrlMantemCompatibilidade() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        Map<String, Object> request = requestValido("slug-sem-campo-foto", List.of());
+        request.remove("fotoUrl");
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(json(resultado).get("fotoUrl").isNull()).isTrue();
+
+        JsonNode publico = json(getJson("/api/v1/publico/slug-sem-campo-foto", null)
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(publico.get("fotoUrl").isNull()).isTrue();
     }
 
     @Test
@@ -678,6 +740,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         request.put("emailContato", "contato@exemplo.com");
         request.put("telefoneContato", "11999999999");
         request.put("instagramUrl", "https://instagram.com/exemplo");
+        request.put("fotoUrl", null);
         request.put("modalidades", modalidades);
         return request;
     }
