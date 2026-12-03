@@ -96,7 +96,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 ### Fluxo definido
 
 1. Executar todas as etapas deste plano diretamente na branch **`feature/ui-restructuring`**.
-2. Não criar branches de tarefa nem abrir etapas intermediários para cada etapa.
+2. Não criar branches de tarefa nem abrir PRs intermediários para cada etapa.
 3. Seguir a sequência e respeitar as dependências técnicas registradas na seção 6.1. A numeração identifica escopos funcionais, não branches nem PRs.
 4. Ao concluir cada etapa ou incremento tecnicamente isolável, publicar os commits na mesma branch e aguardar a conclusão dos Checks automatizados aplicáveis.
 5. **Só avançar para a próxima etapa quando todos os Checks obrigatórios/aplicáveis daquele estado da branch estiverem concluídos e verdes.** Se algum Check falhar, investigar e corrigir na própria branch; publicar a correção e aguardar nova execução verde antes de continuar.
@@ -142,6 +142,8 @@ Esta seção define a ordem técnica entre as nove etapas. A numeração identif
 
 ### Dependências entre etapas
 
+A tabela registra dependências e atividades preparatórias; não autoriza execução paralela das etapas. A implementação segue a sequência obrigatória abaixo.
+
 | Etapa | Pré-requisitos | Preparações antecipadas permitidas | Observação |
 |---|---|---|---|
 | **Etapa 1 — Fundação visual** | A11 alinhada como gate de acessibilidade; HTMLs existentes como baseline visual | Preparação técnica de Etapa 9 e reconstrução dos frames no Pen.dev | Pode iniciar com base nos HTMLs e A11; a reconstrução no Pen.dev organiza e torna os frames reutilizáveis, sem reabrir a identidade visual. |
@@ -159,11 +161,11 @@ Esta seção define a ordem técnica entre as nove etapas. A numeração identif
 1. Etapa 1 → Etapa 2 → Etapa 3 para estabelecer a fundação e o shell.
 2. Corrigir e validar a V8 como gate técnico compartilhado. Essa validação é uma atividade prévia, não parte da Etapa 9 nem da Etapa 6.
 3. Etapa 9 primeiro entre as entregas de domínio, pois estabelece modalidades, contratações e a base de API consumida por Agenda, Financeiro e Alunos.
-4. Etapa 6 e Etapa 7 podem avançar em paralelo depois das dependências de shell e schema.
+4. Etapa 6 e Etapa 7 são executadas em sequência após as dependências de shell e schema.
 5. Etapa 4, Etapa 5 e Etapa 8 serão executadas sequencialmente, quando os contratos da Etapa 9 estiverem estáveis. Cada etapa continua responsável por seu fluxo vertical e seus testes.
 6. Executar integração cruzada e regressão antes do PR final para `main`.
 
-A IA local deve respeitar as dependências e a sequência recomendada, mesmo trabalhando continuamente na mesma branch. Uma etapa só é considerada concluída para fins de avanço quando seus Checks aplicáveis estiverem verdes. Não antecipar chamadas reais de API com DTOs provisórios.
+A IA local deve respeitar as dependências e a sequência obrigatória, mesmo trabalhando continuamente na mesma branch. Uma etapa só é considerada concluída para fins de avanço quando seus Checks aplicáveis estiverem verdes. Não antecipar chamadas reais de API com DTOs provisórios.
 
 ### Gate técnico da migration compartilhada
 
