@@ -377,7 +377,7 @@ p {
 }
 }
 
-/* Página pública: paleta clara fixa, independente do tema escolhido no painel. */
+/* Página pública: paleta própria, isolada do tema global do painel. */
 .public-page {
   color-scheme: light;
   --bg: #f5efe4;
@@ -400,6 +400,31 @@ p {
   --pp-footer: #382116;
   background: var(--bg);
   color: var(--text);
+}
+
+.public-page[data-theme='escuro'] {
+  color-scheme: dark;
+  --bg: #0f1319;
+  --surface: #171c24;
+  --surface-muted: #202731;
+  --text: #e7e0d5;
+  --ink: #f7f2e8;
+  --muted: #b8b0a4;
+  --link: #e6b48b;
+  --border: #343d4a;
+  --border-strong: #98a2b1;
+  --focus: #8ab4f8;
+  --success: #79d39a;
+  --success-bg: #173124;
+  --error: #ff9a90;
+  --error-bg: #3a1d1c;
+  --warning: #f0c75e;
+  --warning-bg: #352c14;
+  --info: #9ac7f5;
+  --info-bg: #18283b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.35);
+  --pp-green: #1f7a4d;
+  --pp-footer: #090c10;
 }
 
 .public-page .pp-display {
@@ -442,8 +467,77 @@ p {
   outline-color: #f6ead9;
 }
 
+.public-page .pp-theme-toggle {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(246, 234, 217, 0.34);
+  border-radius: 999px;
+  background: rgba(246, 234, 217, 0.08);
+  color: #f6ead9;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.public-page .pp-theme-toggle:hover {
+  border-color: rgba(246, 234, 217, 0.7);
+  background: rgba(246, 234, 217, 0.18);
+}
+
+.public-page .pp-theme-toggle:focus-visible {
+  outline-color: #f6ead9;
+}
+
+.public-page .pp-back-to-top {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.public-page .pp-back-to-top:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+.public-page .pp-back-to-top:focus-visible {
+  outline-color: var(--focus);
+}
+
+.public-page .pp-valor-duracao {
+  background: rgba(255, 253, 248, 0.92);
+}
+
+.public-page[data-theme='escuro'] .pp-valor-duracao {
+  background: rgba(23, 28, 36, 0.92);
+}
+
+@media (min-width: 640px) {
+  .public-page .pp-back-to-top {
+    right: 1.5rem;
+    bottom: 1.5rem;
+  }
+}
+
 .public-page .pp-footer a {
   color: #f6ead9;
+}
+
+/* Reserva espaço para o botão flutuante não cobrir o conteúdo do rodapé. */
+.public-page .pp-footer {
+  padding-bottom: 4.5rem;
 }
 
 .public-page .pp-footer a:hover {

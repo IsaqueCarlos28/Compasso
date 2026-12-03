@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Notice } from '../../components/ui'
 import type { PublicPage } from '../../types/public-page'
+import { BackToTopButton } from './BackToTopButton'
 import { PublicHeader, type PublicHeaderLink } from './PublicHeader'
+import type { PublicPageTheme } from './usePublicTheme'
 import {
   FORMATO_DESCRICAO,
   FORMATO_LABEL,
@@ -20,6 +22,8 @@ import {
 interface PublicPageContentProps {
   page: PublicPage
   onWhatsAppClick: () => void
+  theme: PublicPageTheme
+  onToggleTheme: () => void
 }
 
 interface AcaoTopico {
@@ -166,7 +170,7 @@ function ProfileAvatar({ nome, fotoUrl }: ProfileAvatarProps) {
   )
 }
 
-export function PublicPageContent({ page, onWhatsAppClick }: PublicPageContentProps) {
+export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme }: PublicPageContentProps) {
   const nome = page.nome.trim()
   const titulo = page.titulo?.trim() || nome
   const apresentacao = page.apresentacao?.trim() ?? ''
@@ -194,7 +198,7 @@ export function PublicPageContent({ page, onWhatsAppClick }: PublicPageContentPr
     : null
 
   return (
-    <div className="public-page min-h-screen">
+    <div className="public-page min-h-screen" data-theme={theme}>
       <a
         href="#conteudo-principal"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-[var(--ink)]"
@@ -202,7 +206,7 @@ export function PublicPageContent({ page, onWhatsAppClick }: PublicPageContentPr
         Pular para o conteúdo
       </a>
 
-      <PublicHeader links={linksHeader} />
+      <PublicHeader links={linksHeader} theme={theme} onToggleTheme={onToggleTheme} />
 
       <main id="conteudo-principal" tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6">
         <section id="sobre" className="pp-hero py-2 sm:py-4">
@@ -352,7 +356,7 @@ export function PublicPageContent({ page, onWhatsAppClick }: PublicPageContentPr
                       style={{ backgroundColor: CORES_VALORES[index % CORES_VALORES.length] ?? '#6b3a1f' }}
                     >
                       {modalidade.duracaoMinutos ? (
-                        <span className="absolute bottom-3 left-4 rounded-md bg-white/90 px-2 py-1 text-[11px] font-bold text-[var(--ink)]">
+                        <span className="pp-valor-duracao absolute bottom-3 left-4 rounded-md px-2 py-1 text-[11px] font-bold text-[var(--ink)]">
                           {modalidade.duracaoMinutos} min
                         </span>
                       ) : null}
@@ -461,6 +465,8 @@ export function PublicPageContent({ page, onWhatsAppClick }: PublicPageContentPr
           </div>
         </div>
       </footer>
+
+      <BackToTopButton />
     </div>
   )
 }

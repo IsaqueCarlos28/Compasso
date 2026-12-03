@@ -50,6 +50,48 @@ const PUBLIC_PROFILE = {
   ],
 }
 
+const PUBLIC_PAGE = {
+  nome: 'Maria Silva',
+  razaoSocial: 'Maria Silva Aulas ME',
+  cnpj: '12345678000195',
+  titulo: 'Aulas de Música',
+  apresentacao: 'Olá',
+  modalidades: [
+    {
+      id: '1',
+      nome: 'Violão',
+      formato: 'INDIVIDUAL',
+      descricao: null,
+      valor: 120,
+      valorAtualizadoEm: null,
+      duracaoMinutos: 60,
+      publicada: true,
+    },
+  ],
+  mostrarValores: true,
+  publicado: true,
+  emailContato: null,
+  telefoneContato: null,
+  instagramUrl: null,
+  whatsappNumero: '5511999990000',
+  whatsappMensagem: 'Oi',
+}
+
+function mockPublicPageFetch(overrides: Partial<typeof PUBLIC_PAGE> = {}) {
+  mockFetch((url, init) => {
+    const method = (init?.method ?? 'GET').toUpperCase()
+    if (url.endsWith('/publico/maria-silva') && method === 'GET') {
+      return new Response(JSON.stringify({ ...PUBLIC_PAGE, ...overrides }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    if (url.includes('/eventos') && method === 'POST') return new Response(null, { status: 204 })
+    if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+    return new Response(null, { status: 404 })
+  })
+}
+
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(<App router={router} />)
@@ -75,6 +117,8 @@ function deferred<T>() {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.localStorage.clear()
+  document.documentElement.scrollTop = 0
 })
 
 describe('Public page editor', () => {
@@ -512,5 +556,73 @@ describe('Public page by slug', () => {
     expect(screen.getByText('Maria Silva')).toBeInTheDocument()
     expect(screen.getByText(/contato não informado/i)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /whatsapp/i })).not.toBeInTheDocument()
+  })
+
+  it('alterna entre modo claro e noturno e persiste a escolha', async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem('compasso.public-page.theme', 'claro')
+    mockPublicPageFetch()
+
+    renderAt('/p/maria-silva')
+    await screen.findByRole('heading', { name: /aulas de música/i })
+
+    const pagina = document.querySelector('.public-page')
+    expect(pagina).toHaveAttribute('data-theme', 'claro')
+
+    const alternarParaEscuro = screen.getByRole('button', { name: /ativar modo noturno/i })
+    expect(alternarParaEscuro).toHaveAttribute('title', 'Ativar modo noturno')
+    await user.click(alternarParaEscuro)
+
+    expect(pagina).toHaveAttribute('data-theme', 'escuro')
+    const alternarParaClaro = screen.getByRole('button', { name: /ativar modo claro/i })
+    await waitFor(() => {
+      expect(window.localStorage.getItem('compasso.public-page.theme')).toBe('escuro')
+    })
+
+    await user.click(alternarParaClaro)
+
+    expect(pagina).toHaveAttribute('data-theme', 'claro')
+    await waitFor(() => {
+      expect(window.localStorage.getItem('compasso.public-page.theme')).toBe('claro')
+    })
+  })
+
+  it('restaura o tema noturno salvo ao carregar a página', async () => {
+    window.localStorage.setItem('compasso.public-page.theme', 'escuro')
+    mockPublicPageFetch()
+
+    renderAt('/p/maria-silva')
+    await screen.findByRole('heading', { name: /aulas de música/i })
+
+    expect(document.querySelector('.public-page')).toHaveAttribute('data-theme', 'escuro')
+    expect(screen.getByRole('button', { name: /ativar modo claro/i })).toBeInTheDocument()
+  })
+
+  it('mostra o botão de voltar ao topo após rolar e aciona o scroll suave', async () => {
+    const user = userEvent.setup()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    mockPublicPageFetch()
+
+    renderAt('/p/maria-silva')
+    await screen.findByRole('heading', { name: /aulas de música/i })
+
+    expect(screen.queryByRole('button', { name: /voltar ao início/i })).not.toBeInTheDocument()
+
+    document.documentElement.scrollTop = 400
+    fireEvent.scroll(window)
+
+    const voltarAoTopo = await screen.findByRole('button', { name: /voltar ao início/i })
+    expect(voltarAoTopo).toHaveAttribute('title', 'Voltar ao início')
+    await user.click(voltarAoTopo)
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+
+    document.documentElement.scrollTop = 0
+    fireEvent.scroll(window)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /voltar ao início/i })).not.toBeInTheDocument()
+    })
   })
 })
