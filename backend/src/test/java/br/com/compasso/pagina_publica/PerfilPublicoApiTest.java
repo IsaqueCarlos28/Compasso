@@ -1,4 +1,4 @@
-﻿package br.com.compasso.pagina_publica;
+package br.com.compasso.pagina_publica;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
