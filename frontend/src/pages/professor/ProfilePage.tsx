@@ -158,7 +158,7 @@ export function ProfilePage() {
               maxLength={200}
             />
 
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] p-4 text-sm">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 text-sm">
               <p className="font-bold">Dados de identificação</p>
               <dl className="mt-2 space-y-1 text-[var(--muted)]">
                 <div><dt className="inline font-semibold text-[var(--text)]">CNPJ: </dt><dd className="inline">{profile.cnpj}</dd></div>

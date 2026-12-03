@@ -1,5 +1,13 @@
 @import 'tailwindcss';
 
+/*
+  Camadas CSS (Etapa 1):
+  - base: resets, elementos HTML e tokens globais de acessibilidade.
+  - components: padrões reutilizáveis de UI (botões, campos, avisos etc.).
+  - utilities: utilitários Tailwind e utilitários próprios.
+  Tokens semânticos ficam em :root/:root[data-theme='escuro'].
+*/
+
 :root {
   color-scheme: light;
   --bg: #faf7f0;
@@ -12,6 +20,8 @@
   --border: #d4c7bc;
   --border-strong: #7d6b5e;
   --focus: #0b57d0;
+  --focus-outer: #0b57d0;
+  --focus-inner: #ffffff;
   --success: #1e6b3a;
   --success-bg: #e7f3ec;
   --error: #a32020;
@@ -43,6 +53,8 @@
   --border: #313949;
   --border-strong: #7f8797;
   --focus: #7fb0ff;
+  --focus-outer: #7fb0ff;
+  --focus-inner: #0b0d12;
   --success: #6fcf97;
   --success-bg: #183024;
   --error: #ff8f85;
@@ -56,78 +68,117 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  background: var(--bg);
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background: var(--bg);
-  color: var(--text);
-}
-
-button,
-input,
-textarea,
-select {
-  font: inherit;
-}
-
-a {
-  color: var(--link);
-}
-
-img,
-svg,
-video {
-  max-width: 100%;
-  height: auto;
-}
-
-h1,
-h2,
-h3,
-h4 {
-  margin: 0;
-  color: var(--ink);
-  font-family: 'Lora', Georgia, serif;
-  line-height: 1.2;
-}
-
-p {
-  margin: 0;
-}
-
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@layer base {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--bg);
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  a {
+    color: var(--link);
+  }
+
+  img,
+  svg,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 0;
+    color: var(--ink);
+    font-family: 'Lora', Georgia, serif;
+    line-height: 1.2;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus-outer);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
-.app-shell {
-  min-height: 100vh;
-  background: var(--bg);
-  color: var(--text);
-}
+  .skip-link {
+    position: fixed;
+    left: 1rem;
+    top: 0.75rem;
+    z-index: 100;
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border-strong);
+    font-weight: 700;
+    text-decoration: none;
+    transform: translateY(-200%);
+    transition: transform 150ms ease;
+  }
+
+  .skip-link:focus,
+  .skip-link:focus-visible {
+    transform: translateY(0);
+  }
+
+  .link-inline {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .link-inline:hover {
+    color: var(--ink);
+  }
+
+  .app-shell {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+  }
 
 .surface {
   background: var(--surface);

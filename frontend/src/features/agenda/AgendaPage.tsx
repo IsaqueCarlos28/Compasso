@@ -422,10 +422,6 @@ export function AgendaPage({
 
   return (
     <div className="space-y-6" ref={layoutRef} data-testid="agenda-page">
-      <a href="#agenda-calendario" className="skip-link">
-        Ir para calendário
-      </a>
-
       <AgendaToolbar
         view={view}
         selectedDate={selectedDate}
@@ -456,7 +452,7 @@ export function AgendaPage({
               <div className="flex gap-2">
                 <input
                   id="agenda-filtro-aluno-busca"
-                  className="field-input"
+                  className="input"
                   type="search"
                   value={alunoSearchInput}
                   onChange={(e) => handleAlunoSearchChange(e.target.value)}
@@ -541,7 +537,7 @@ export function AgendaPage({
               </label>
               <select
                 id="agenda-filtro-status"
-                className="field-input"
+                className="input"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as AgendaLessonStatus | '')}
                 disabled={!!lessons}
@@ -560,7 +556,7 @@ export function AgendaPage({
               </label>
               <select
                 id="agenda-ordenacao"
-                className="field-input"
+                className="input"
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
                 disabled={!!lessons}
@@ -660,7 +656,7 @@ export function AgendaPage({
               )
             })()
           ) : !isLoading ? (
-            <div id="agenda-calendario" tabIndex={-1} className="focus:outline-none">
+            <div id="agenda-calendario" tabIndex={-1}>
               {view === 'day' ? (
                 <DayView
                   selectedDate={selectedDate}

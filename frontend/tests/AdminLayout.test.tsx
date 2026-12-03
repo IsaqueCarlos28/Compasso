@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AdminLayout, type AdminNavItem } from '../src/components/layout/AdminLayout'
+import { ThemeProvider } from '../src/theme/useTheme'
 
 const NAV_ITEMS: AdminNavItem[] = [
   { id: 'visao-geral', label: 'Visão geral', to: '/app' },
@@ -37,11 +38,13 @@ function mockMatchMedia(matches: boolean) {
 
 function renderLayout(initialPath = '/app') {
   return render(
-    <MemoryRouter initialEntries={[initialPath]}>
-      <AdminLayout title="Painel" navItems={NAV_ITEMS}>
-        <p>Conteúdo principal</p>
-      </AdminLayout>
-    </MemoryRouter>,
+    <ThemeProvider initialTheme="claro">
+      <MemoryRouter initialEntries={[initialPath]}>
+        <AdminLayout title="Painel" navItems={NAV_ITEMS}>
+          <p>Conteúdo principal</p>
+        </AdminLayout>
+      </MemoryRouter>
+    </ThemeProvider>,
   )
 }
 
