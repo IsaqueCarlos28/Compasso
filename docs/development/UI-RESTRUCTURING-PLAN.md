@@ -265,6 +265,13 @@ A inspeção visual manual nas rotas principais e a avaliação de UX/acessibili
 - Política de Privacidade visível na área logada.
 - Rotas antigas continuam funcionando por redirect ou acesso compatível.
 
+### Evidências e status (03/12/2026)
+- **Status:** critérios de aceite da Etapa 2 atendidos e comprovados; etapa concluída para fins de avanço.
+- **Implementação:** `AdminLayout` reestruturado com navegação por seções (`navSections`), roving tabindex por seção, Tab/Shift+Tab entre seções e setas/Home/End dentro da seção; footer do menu com conta/configurações, Política de Privacidade e saída. `AppLayout` atualizado para shell com seções Aulas (Agenda, Modalidades), remoção de `Sair` do topo, layout focado sem menu para `/app/aceite-legal` e títulos amigáveis. Rotas antigas preservadas; `/app/agenda` mantém redirect compatível atual (inversão canônica fica para T3.2).
+- **Checks locais (frontend/):** `npm run typecheck` OK; `npm run lint` OK; `npm run test:run` OK (35 arquivos, 336 testes); `npm run build` OK.
+- **E2E Playwright (`npm run test:e2e`, run completo):** 28 passed (1.4m), incluindo suíte `admin-layout` atualizada para comportamento por seções.
+- **Limitações:** item de menu "Modalidades" aponta para `/app/aulas/modalidades`, rota a ser entregue na Etapa 9 (atualmente cai em 404 de `/app/*`); mantido para atender à estrutura de navegação T2.1 sem antecipar implementação de domínio. Avaliação UX/a11y ampla permanece para QA integrada final.
+
 ## Etapa 3 — Início, mapa canônico e áreas da conta
 
 **Objetivo:** implementar D1/D3/D7/D8 na estrutura de navegação.
