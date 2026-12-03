@@ -29,13 +29,13 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 - Somente conteúdo efetivamente publicado é visível ao visitante. Prévia não altera a versão pública e não conta no analytics.
 - Não publicar dados de alunos, responsáveis, menores, agenda, pagamentos, credenciais ou dados internos.
 - Analytics não usa cookies nem IP e não identifica origem do visitante. Registrar apenas tipo e momento do evento; indicadores mostram totais e conversão sem filtro temporal (RN35–RN36).
-- Sem upload de mídia, personalização livre de cores/fontes, rascunho/publicado avançado ou recursos fora do MVP. A foto de perfil é referenciada por URL externa (`foto_url`); não há upload nem armazenamento de arquivos.
+- A foto de perfil pode ser referenciada por URL externa (`foto_url`) ou enviada por upload opcional para um storage externo; o banco persiste apenas a URL. O upload real depende de credenciais de storage e, enquanto não configurado, responde 503. Não há armazenamento binário no banco.
 
 ## 4. Modelo e persistência
 
 A14 v3.5:
 - `PROFESSOR`: `nome`, `razao_social`, `cnpj`, `email_contato`, `telefone_contato`, `instagram_url`. Os canais gerais de contato são mantidos pelo módulo `professor`; esta SPEC não duplica esses campos.
-- `PERFIL_PUBLICO`: `slug`, `titulo`, `apresentacao`, `foto_url`, `whatsapp_numero`, `whatsapp_mensagem`, `mostrar_valores`, `publicado`, `publicado_em`. `foto_url` é opcional e armazena apenas a URL externa da foto.
+- `PERFIL_PUBLICO`: `slug`, `titulo`, `apresentacao`, `foto_url`, `whatsapp_numero`, `whatsapp_mensagem`, `mostrar_valores`, `publicado`, `publicado_em`. `foto_url` é opcional e armazena apenas a URL externa da foto, seja informada manualmente ou devolvida pelo storage.
 - `MODALIDADE_AULA`: `nome`, `formato`, `descricao`, `valor`, `valor_atualizado_em`, `duracao_minutos`, `publicada`. O campo da A14 é `publicada`, não `ativa`.
 - `EVENTO_ANALYTICS`: `tipo_evento`, `data_hora`, associado ao professor/perfil, sem IP, cookies ou identificadores.
 - Não existe entidade/tabela de rascunho no MVP. A prévia é estado temporário do frontend e não é persistida.
@@ -46,6 +46,7 @@ A14 v3.5:
 Contrato oficial em `docs/api/openapi.yaml`:
 - `GET /publico/perfil`: consulta autenticada da representação administrativa da configuração editorial (incluindo `fotoUrl`), modalidades e canais públicos de contato lidos de `PROFESSOR`. Retorna os preços persistidos e suas datas de atualização independentemente de `mostrarValores`; preços inexistentes continuam sendo representados por `null`. Inclui modalidades publicadas e não publicadas, para que o editor consiga recuperar os preços após recarregar a aplicação, sair da sessão ou acessar o sistema em outro dispositivo. O frontend também consulta `GET /professor` para obter nome, razão social e CNPJ que compõem a prévia.
 - `POST /publico/perfil/publicacao`: recebe o snapshot completo aprovado (perfil, modalidades e canais públicos de contato) e persiste/publica tudo em uma única operação transacional coordenada por `application`. A resposta retorna a representação administrativa atualizada, com os mesmos critérios de `GET /publico/perfil`, incluindo preços persistidos independentemente de `mostrarValores`.
+- `POST /publico/perfil/foto`: endpoint autenticado `multipart/form-data` que recebe o campo `arquivo`, valida até 5 MB e a assinatura real JPEG/PNG/WebP, delega a um `FotoStorage` injetável e devolve a URL http/https em `FotoPerfilUploadResponse`. Não persiste o snapshot: o frontend grava a URL em `fotoUrl` e publica pelo endpoint de publicação. O fluxo manual de `fotoUrl` continua compatível e o endpoint responde 503 enquanto o storage não estiver configurado.
 - `PATCH /professor` não altera os canais públicos de contato; evita contornar a aprovação da página. `GET /professor` pode retorná-los para consulta, mas a escrita é feita pelo caso de uso de publicação.
 - `GET /publico/{slug}`: consulta pública composta por allowlist: nome/razão social/CNPJ e canais gerais vêm de `PROFESSOR`; apresentação, foto de perfil (`fotoUrl`), slug e CTA de WhatsApp vêm de `PERFIL_PUBLICO`; modalidades publicadas vêm de `MODALIDADE_AULA`. Quando `mostrarValores=true`, os valores e datas de atualização podem ser disponibilizados conforme as demais regras da SPEC. Quando `mostrarValores=false`, a resposta pública retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades; os campos permanecem presentes. Nenhum dado exclusivamente administrativo deve ser exposto.
 - `POST /publico/{slug}/eventos`: registrar visita ou clique anônimo. Aceita apenas os tipos `VISITA` e `CLIQUE_WHATSAPP`, mapeados na persistência para `visualizacao` e `clique_whatsapp`. Endpoint público sem autenticação de usuário, mas sujeito à proteção CSRF global (cookie `XSRF-TOKEN` e cabeçalho `X-XSRF-TOKEN`).
@@ -57,7 +58,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 
 - Slug único. Os slugs `perfil` e `indicadores` são reservados por conflitar com rotas fixas sob `/api/v1/publico`; a comparação é feita após remoção de espaços nas extremidades e diferencia maiúsculas e minúsculas. A lista de slugs reservados é centralizada e extensível para novas rotas fixas.
 - Validar formato e tamanho de URLs, e-mail, telefone, mensagem e texto.
-- Limites técnicos confirmados no modelo/OpenAPI: `emailContato` até 254 caracteres; `telefoneContato` até 30; `instagramUrl` até 500; `fotoUrl` até 1000 (URI HTTP/HTTPS válida); `duracaoMinutos` inteiro entre 1 e 32767 quando informado.
+- Limites técnicos confirmados no modelo/OpenAPI: `emailContato` até 254 caracteres; `telefoneContato` até 30; `instagramUrl` até 500; `fotoUrl` até 1000 (URI HTTP/HTTPS válida); `duracaoMinutos` inteiro entre 1 e 32767 quando informado. No upload de foto, o arquivo deve ter até 5 MB e assinatura JPEG, PNG ou WebP; a URL devolvida pelo storage também deve ser HTTP/HTTPS com até 1000 caracteres.
 - No snapshot de publicação, propriedades obrigatórias do contrato devem estar presentes mesmo quando seus valores podem ser `null`, conforme `required` do OpenAPI. Exceção: `fotoUrl` é opcional para compatibilidade; valor `null` ou ausente remove a foto e a página pública volta a exibir as iniciais.
 - Valores não negativos. A desativação da exibição pública (`mostrarValores=false`) não apaga nem modifica os preços persistidos; a consulta administrativa continua retornando os valores persistidos e a consulta pública retorna `valor=null` e `valorAtualizadoEm=null` nas modalidades.
 - Rejeitar propriedades desconhecidas.

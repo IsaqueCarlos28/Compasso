@@ -1160,6 +1160,42 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /publico/perfil/foto:
+    post:
+      tags: [Página pública]
+      summary: Enviar a foto de perfil para o storage configurado
+      description: >
+        Recebe multipart/form-data com o campo `arquivo`. Valida tamanho (até 5 MB),
+        assinatura real da imagem (JPEG, PNG ou WebP) e a URL http/https devolvida
+        pelo storage. Este endpoint não persiste o snapshot: o frontend deve gravar
+        a URL retornada em `fotoUrl` e publicar pelo endpoint de publicação.
+        Enquanto o storage não estiver configurado, responde 503 com o código
+        FOTO_STORAGE_INDISPONIVEL. O campo `fotoUrl` da publicação continua aceitando
+        uma URL manual, preservando a compatibilidade com payloads antigos.
+      operationId: uploadPublicProfilePhoto
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [arquivo]
+              properties:
+                arquivo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: URL pública da imagem armazenada, pronta para ser enviada em fotoUrl.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FotoPerfilUploadResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /publico/indicadores:
     get:
       tags: [Página pública]
@@ -1587,6 +1623,16 @@ components:
           description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublicacao' }
+    FotoPerfilUploadResponse:
+      type: object
+      additionalProperties: false
+      required: [fotoUrl]
+      properties:
+        fotoUrl:
+          type: string
+          format: uri
+          maxLength: 1000
+          description: URL pública http/https devolvida pelo storage. Deve ser enviada no campo fotoUrl da publicação.
     ModalidadeAdministrativa:
       type: object
       description: Modalidade da representação administrativa. Retorna os preços persistidos e suas datas de atualização independentemente de mostrarValores; valores inexistentes são representados por null. Pode incluir modalidades não publicadas.
@@ -1680,6 +1726,20 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     UnsupportedMediaType:
       description: Tipo de mídia da requisição não suportado.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: Arquivo enviado acima do limite permitido.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: Dependência externa indisponível ou ainda não configurada.
       headers:
         X-Request-Id: { schema: { type: string, format: uuid } }
       content:

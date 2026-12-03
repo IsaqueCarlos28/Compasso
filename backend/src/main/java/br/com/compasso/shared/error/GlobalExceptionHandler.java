@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -74,6 +75,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({ MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class })
     public ResponseEntity<ProblemDetail> tratarParametroInvalido(Exception ex, HttpServletRequest request) {
         return respostaValidacao(request, List.of());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ProblemDetail> tratarUploadMuitoGrande(MaxUploadSizeExceededException ex,
+            HttpServletRequest request) {
+        ProblemDetail problema = ProblemDetailFactory.criar(request, HttpStatus.PAYLOAD_TOO_LARGE,
+                ErrorCodes.PAYLOAD_TOO_LARGE, "Arquivo muito grande",
+                "O arquivo enviado excede o limite permitido.", List.of());
+
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(problema);
     }
 
     @ExceptionHandler({ NoResourceFoundException.class, NoHandlerFoundException.class })

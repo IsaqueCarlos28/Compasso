@@ -24,6 +24,19 @@ integração real de upload de imagem com as credenciais do projeto.
   - validação de URL `http`/`https`;
   - limite de 1000 caracteres;
   - atualização da prévia local.
+- Upload preparado no editor:
+  - seletor de arquivo JPEG, PNG ou WebP;
+  - validação de tipo e tamanho (até 5 MB) no cliente;
+  - estado de envio com feedback visual;
+  - mensagem de erro amigável e botão **Tentar novamente**;
+  - bloqueio do botão **Publicar** durante o upload;
+  - preenchimento automático de `fotoUrl` com a URL devolvida pelo back-end.
+- Endpoint autenticado `POST /api/v1/publico/perfil/foto` (`multipart/form-data`, campo `arquivo`) preparado para o storage real:
+  - valida tamanho e assinatura real JPEG/PNG/WebP no back-end;
+  - delega para a interface injetável `FotoStorage`;
+  - valida que a URL devolvida é `http`/`https` com host;
+  - devolve `{ "fotoUrl": "..." }`;
+  - enquanto o storage não estiver configurado, responde `503` com `FOTO_STORAGE_INDISPONIVEL`.
 - Publicação pelo snapshot existente `POST /api/v1/publico/perfil/publicacao`.
 - Página pública consumindo `GET /api/v1/publico/{slug}`.
 
@@ -45,29 +58,45 @@ integração real de upload de imagem com as credenciais do projeto.
 - DTOs:
   - `PublicProfilePublicationRequest`;
   - `PublicProfileResponse`;
-  - `PublicPageResponse`.
+  - `PublicPageResponse`;
+  - `FotoPerfilUploadResponse` (novo, resposta do upload).
 - Deserializer do snapshot: permite `fotoUrl` opcional e continua rejeitando campos desconhecidos.
 - Serviço: `PerfilPublicoService` valida e normaliza a URL.
+- **Novo** `FotoPerfilService`: valida arquivo, assinatura e URL devolvida; chama `FotoStorage`.
+- **Nova** interface `FotoStorage` e exceção `FotoStorageException`.
+- **Novo** `FotoStorageNaoConfigurado`: implementação padrão que responde `503` até o storage real existir.
+- **Novo** endpoint `POST /api/v1/publico/perfil/foto` em `PerfilPublicoController`.
+- `application.properties`: limite de multipart em 5 MB por arquivo e 6 MB por requisição.
+- `GlobalExceptionHandler`/`ErrorCodes`: resposta `413 PAYLOAD_TOO_LARGE` para arquivos acima do limite.
 - OpenAPI: `docs/api/openapi.yaml`.
 - SPEC: `docs/specs/pagina-publica.md`.
-- Testes de contrato e publicação atualizados.
+- Testes de contrato/publicação e `FotoPerfilServiceTest` com storage mockado.
 
 ## O que falta com as credenciais
 
-O upload real não foi implementado porque depende de storage/bucket e credenciais
-externas. O campo e o contrato já estão preparados.
+O fluxo já está preparado e testado com mocks. O upload real depende apenas de
+implementar o provedor de storage e configurar as credenciais no ambiente.
 
 Pontos exatos marcados com `TODO(storage)`:
 
 - `frontend/src/pages/public-page/PublicEditorPage.tsx`
-  - bloco visual da foto: adicionar seletor de arquivo/upload e gravar em `fotoUrl`
-    a URL retornada pelo storage.
+  - função `handlePhotoUpload`: é o ponto exato da chamada real. Hoje ela chama
+    `uploadPublicProfilePhoto` e grava a URL retornada em `fotoUrl`.
+- `frontend/src/services/api/public-page.ts`
+  - `uploadPublicProfilePhoto`: envia `multipart/form-data` para
+    `POST /publico/perfil/foto`.
+- `backend/src/main/java/br/com/compasso/pagina_publica/storage/FotoStorage.java`
+  - implementar o provedor real (S3, Supabase Storage etc.).
+- `backend/src/main/java/br/com/compasso/pagina_publica/storage/FotoStorageNaoConfigurado.java`
+  - substituir/remover o bean padrão ao registrar a implementação real. Se houver
+    mais de uma implementação, marcar a real com `@Primary`.
+- `backend/src/main/java/br/com/compasso/pagina_publica/service/FotoPerfilService.java`
+  - opcional: restringir a URL final ao host/CDN permitido, além da validação
+    `http`/`https` já existente.
 - `backend/src/main/java/br/com/compasso/pagina_publica/entity/PerfilPublico.java`
   - campo `fotoUrl`: persistir somente a URL pública.
 - `backend/src/main/java/br/com/compasso/pagina_publica/dto/PublicProfilePublicationRequest.java`
   - contrato: não trafegar credenciais.
-- `backend/src/main/java/br/com/compasso/pagina_publica/service/PerfilPublicoService.java`
-  - validação: quando existir upload, validar também a origem confiável da URL.
 - `backend/src/main/resources/db/migration/V8__add_profile_photo_url.sql`
   - banco guarda URL, nunca binário ou segredo.
 
@@ -78,22 +107,19 @@ Passos sugeridos:
    - nomes sugeridos: `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ENDPOINT`,
      `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`;
    - não usar variáveis `VITE_*` para chaves secretas, pois elas entram no bundle.
-3. Implementar uma das opções:
-   - endpoint autenticado no back-end para receber a imagem, validar MIME/tamanho,
-     enviar ao bucket e devolver a URL pública; ou
-   - endpoint autenticado que devolve URL assinada de upload e o front-end envia
-     o arquivo diretamente ao storage.
-4. No editor, adicionar o seletor de arquivo no bloco marcado com `TODO(storage)` e
-   preencher `fotoUrl` com a URL retornada.
-5. Manter o campo de URL manual, se desejado, para compatibilidade.
-6. Validar no back-end que a URL final usa `http`/`https` e pertence ao host permitido.
-7. Testar:
+3. Implementar `FotoStorage.armazenar(...)` com o provedor escolhido e remover ou
+   desativar `FotoStorageNaoConfigurado`.
+4. Manter o campo de URL manual para compatibilidade e como fallback operacional.
+5. Validar no back-end que a URL final usa `http`/`https` e, se possível, pertence
+   ao host permitido.
+6. Testar:
    - foto válida aparece no avatar;
    - URL quebrada cai nas iniciais;
    - remover foto volta às iniciais;
    - perfil sem foto continua funcionando;
-   - upload acima do limite e tipo inválido são rejeitados.
-8. Revisar Termos de Uso e Política de Privacidade antes de produção:
+   - upload acima do limite e tipo inválido são rejeitados;
+   - falha do storage mostra mensagem amigável e permite tentar novamente.
+7. Revisar Termos de Uso e Política de Privacidade antes de produção:
    - a cláusula 7.5 atual afirma que não há envio de fotos;
    - imagem externa pode expor o IP do visitante ao host da imagem;
    - documentos legais são versionados, então a alteração precisa de nova versão e

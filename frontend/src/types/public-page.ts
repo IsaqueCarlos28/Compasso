@@ -63,6 +63,10 @@ export interface PublicProfilePublicationRequest {
   modalidades: ModalidadePublicacao[]
 }
 
+export interface PublicProfilePhotoUploadResponse {
+  fotoUrl: string
+}
+
 export interface PublicPage {
   nome: string
   razaoSocial: string
