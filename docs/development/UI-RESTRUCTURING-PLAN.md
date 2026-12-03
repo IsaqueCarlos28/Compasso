@@ -240,6 +240,14 @@ A consolidação visual da Agenda está registrada na seção 15, com filtros, e
 
 A inspeção visual manual nas rotas principais e a avaliação de UX/acessibilidade ficam para a QA integrada final.
 
+### Evidências e status (03/12/2026)
+- **Status:** critérios de aceite T1.1–T1.5 atendidos e comprovados; etapa concluída para fins de avanço.
+- **Checks locais (frontend/):** `npm run typecheck` OK; `npm run lint` OK; `npm run test:run` OK (35 arquivos, 338 testes); `npm run build` OK.
+- **E2E Playwright (`npm run test:e2e`, run completo):** 28 passed (1.9m). O teste `e2e/admin-layout.spec.ts` “no horizontal overflow at required breakpoints” falhou por timeout (30s) em dois runs completos anteriores sob paralelismo e passou isolado; recebeu timeout específico de 60s sem alterar a asserção de overflow, e passou no rerun completo.
+- **Validação browser/Playwright MCP (dev local 127.0.0.1:4173, sem backend):** `/login` renderizou; skip link único e funcional (Tab + Enter move foco para `#conteudo-principal`); foco visível com anel externo/interno; tokens de tema claro/escuro aplicados por `data-theme`. Console exibiu apenas erros CORS/`ERR_FAILED` para `localhost:8080/api/v1/auth/me` por ausência de backend, não atribuídos à Etapa 1.
+- **Ajuste de reavaliação:** `AuthLayout` e `PublicLayout` normalizados para usar a classe compartilhada `.skip-link`, alinhando padronização de foco/acessibilidade com T1.2/T1.4/T1.5.
+- **Limitações:** rotas autenticadas não foram navegadas interativamente no browser MCP sem backend; cobertura compensada por E2E mockados/autenticados existentes (admin-layout, alunos, financeiro, frente-a, smoke/r1). Inspeção visual manual ampla e avaliação UX/a11y completa permanecem para QA integrada final, conforme plano.
+
 ## Etapa 2 — Shell, navegação e compatibilidade de rotas
 
 **Objetivo:** adaptar o layout administrativo aos wireframes, preservando acesso às telas atuais.
