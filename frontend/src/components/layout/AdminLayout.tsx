@@ -10,12 +10,19 @@ export interface AdminNavItem {
   to: string
 }
 
+export interface AdminNavSection {
+  id: string
+  label?: string
+  items: AdminNavItem[]
+}
+
 export interface AdminLayoutProps {
   title: string
   subtitle?: string
-  navItems: AdminNavItem[]
+  navSections: AdminNavSection[]
   children: ReactNode
   headerActions?: ReactNode
+  footerContent?: ReactNode
 }
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
@@ -38,19 +45,29 @@ function isActivePath(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
+function getSectionRovingId(section: AdminNavSection, activeItemId: string | undefined, current: string | undefined) {
+  if (current && section.items.some((item) => item.id === current)) return current
+  if (activeItemId && section.items.some((item) => item.id === activeItemId)) return activeItemId
+  return section.items[0]?.id ?? ''
+}
+
 export function AdminLayout({
   title,
   subtitle,
-  navItems,
+  navSections,
   children,
   headerActions,
+  footerContent,
 }: AdminLayoutProps) {
   const { theme, toggleTheme } = useTheme()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [isDesktop, setIsDesktop] = useState(getIsDesktop)
-  const activeItemId = navItems.find((item) => isActivePath(location.pathname, item.to))?.id
-  const [rovingId, setRovingId] = useState(() => activeItemId ?? navItems[0]?.id ?? '')
+  const allItems = navSections.flatMap((section) => section.items)
+  const activeItemId = allItems.find((item) => isActivePath(location.pathname, item.to))?.id
+  const [rovingBySection, setRovingBySection] = useState<Record<string, string>>(() =>
+    Object.fromEntries(navSections.map((section) => [section.id, getSectionRovingId(section, activeItemId, undefined)])),
+  )
   const [prevActiveItemId, setPrevActiveItemId] = useState(activeItemId)
   const openButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -61,15 +78,17 @@ export function AdminLayout({
   const mobileMenuOpen = menuOpen && !isDesktop
   if (prevActiveItemId !== activeItemId) {
     setPrevActiveItemId(activeItemId)
-    if (activeItemId && navItems.some((item) => item.id === activeItemId)) {
-      setRovingId(activeItemId)
+    if (activeItemId) {
+      const sectionWithActive = navSections.find((section) => section.items.some((item) => item.id === activeItemId))
+      if (sectionWithActive) {
+        setRovingBySection((current) => ({ ...current, [sectionWithActive.id]: activeItemId }))
+      }
     }
   }
-  const resolvedRovingId = navItems.some((item) => item.id === rovingId)
-    ? rovingId
-    : activeItemId && navItems.some((item) => item.id === activeItemId)
-      ? activeItemId
-      : (navItems[0]?.id ?? '')
+
+  const resolvedRovingBySection = Object.fromEntries(
+    navSections.map((section) => [section.id, getSectionRovingId(section, activeItemId, rovingBySection[section.id])]),
+  ) as Record<string, string>
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
@@ -132,45 +151,53 @@ export function AdminLayout({
   useEffect(() => {
     if (wasOpenRef.current && !mobileMenuOpen) {
       if (isDesktop) {
-        navItemRefs.current[resolvedRovingId]?.focus()
+        const fallbackSection = navSections.find((section) => section.items.some((item) => item.id === activeItemId)) ?? navSections[0]
+        const targetId = fallbackSection ? resolvedRovingBySection[fallbackSection.id] : undefined
+        if (targetId) navItemRefs.current[targetId]?.focus()
       } else {
         openButtonRef.current?.focus()
       }
     }
     wasOpenRef.current = mobileMenuOpen
-  }, [isDesktop, mobileMenuOpen, resolvedRovingId])
+  }, [activeItemId, isDesktop, mobileMenuOpen, navSections, resolvedRovingBySection])
 
   const handleNavigate = () => {
     setMenuOpen(false)
   }
 
-  const focusNavItem = (index: number) => {
-    const item = navItems[index]
-    if (!item) return
-    setRovingId(item.id)
+  const focusNavItem = (sectionId: string, index: number) => {
+    const section = navSections.find((item) => item.id === sectionId)
+    const item = section?.items[index]
+    if (!section || !item) return
+    setRovingBySection((current) => ({ ...current, [sectionId]: item.id }))
     navItemRefs.current[item.id]?.focus()
   }
 
-  const handleNavKeyDown = (event: KeyboardEvent<HTMLAnchorElement>, index: number) => {
-    const lastIndex = navItems.length - 1
+  const handleNavKeyDown = (
+    event: KeyboardEvent<HTMLAnchorElement>,
+    sectionId: string,
+    index: number,
+    itemsLength: number,
+  ) => {
+    const lastIndex = itemsLength - 1
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowRight':
         event.preventDefault()
-        focusNavItem(index >= lastIndex ? 0 : index + 1)
+        focusNavItem(sectionId, index >= lastIndex ? 0 : index + 1)
         break
       case 'ArrowUp':
       case 'ArrowLeft':
         event.preventDefault()
-        focusNavItem(index <= 0 ? lastIndex : index - 1)
+        focusNavItem(sectionId, index <= 0 ? lastIndex : index - 1)
         break
       case 'Home':
         event.preventDefault()
-        focusNavItem(0)
+        focusNavItem(sectionId, 0)
         break
       case 'End':
         event.preventDefault()
-        focusNavItem(lastIndex)
+        focusNavItem(sectionId, lastIndex)
         break
       default:
         break
@@ -188,7 +215,7 @@ export function AdminLayout({
       <aside
         id="navegacao-administrativa"
         ref={asideRef}
-        className={`surface fixed inset-y-0 left-0 z-50 w-72 border-r border-[var(--border)] p-4 transition-transform lg:sticky lg:inset-y-auto lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 lg:transform-none lg:overflow-y-auto ${
+        className={`surface fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[var(--border)] p-4 transition-transform lg:sticky lg:inset-y-auto lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 lg:transform-none lg:overflow-y-auto ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         aria-label="Navegação administrativa"
@@ -219,32 +246,46 @@ export function AdminLayout({
           Navegue pelas áreas da conta do professor.
         </p>
 
-        <nav className="mt-6" aria-label="Seções administrativas">
-          <ul className="space-y-1">
-            {navItems.map((item, index) => {
-              const isCurrent = item.id === activeItemId
-              const isTabStop = item.id === resolvedRovingId
-              return (
-                <li key={item.id}>
-                  <NavLink
-                    ref={(node) => {
-                      navItemRefs.current[item.id] = node
-                    }}
-                    to={item.to}
-                    end={item.to === '/app'}
-                    className="nav-item"
-                    aria-current={isCurrent ? 'page' : undefined}
-                    tabIndex={isTabStop ? 0 : -1}
-                    onFocus={() => setRovingId(item.id)}
-                    onKeyDown={(event) => handleNavKeyDown(event, index)}
-                    onClick={handleNavigate}
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              )
-            })}
-          </ul>
+        <nav className="mt-6 flex min-h-0 flex-1 flex-col" aria-label="Seções administrativas">
+          <div className="space-y-4">
+            {navSections.map((section) => (
+              <div key={section.id} role="group" aria-label={section.label ?? undefined}>
+                {section.label ? (
+                  <p className="px-3 pb-1 text-xs font-bold tracking-[0.08em] text-[var(--muted)] uppercase">
+                    {section.label}
+                  </p>
+                ) : null}
+                <ul className="space-y-1">
+                  {section.items.map((item, index) => {
+                    const isCurrent = item.id === activeItemId
+                    const isTabStop = item.id === resolvedRovingBySection[section.id]
+                    return (
+                      <li key={item.id}>
+                        <NavLink
+                          ref={(node) => {
+                            navItemRefs.current[item.id] = node
+                          }}
+                          to={item.to}
+                          end={item.to === '/app'}
+                          className="nav-item"
+                          aria-current={isCurrent ? 'page' : undefined}
+                          tabIndex={isTabStop ? 0 : -1}
+                          onFocus={() =>
+                            setRovingBySection((current) => ({ ...current, [section.id]: item.id }))
+                          }
+                          onKeyDown={(event) => handleNavKeyDown(event, section.id, index, section.items.length)}
+                          onClick={handleNavigate}
+                        >
+                          {item.label}
+                        </NavLink>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {footerContent ? <div className="mt-auto pt-4">{footerContent}</div> : null}
         </nav>
       </aside>
 
@@ -279,7 +320,7 @@ export function AdminLayout({
                 Compasso
               </p>
               <h1 className="truncate text-xl sm:text-2xl">{title}</h1>
-              {subtitle ? <p className="mt-1 text-sm text-[var(--muted)]">{subtitle}</p> : null}
+              {subtitle ? <p className="mt-1 hidden text-sm text-[var(--muted)] sm:block">{subtitle}</p> : null}
             </div>
             {headerActions}
             <ThemeToggle theme={theme} onToggle={toggleTheme} />

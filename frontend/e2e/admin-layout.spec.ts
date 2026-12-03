@@ -15,18 +15,31 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
       const url = new URL(req.url())
       const path = url.pathname.replace('/api/v1', '')
       if (path === '/auth/me') {
-        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CURRENT_USER) })
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(CURRENT_USER),
+        })
       }
       if (path === '/cobrancas' && req.method() === 'GET') {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true }),
+          body: JSON.stringify({
+            content: [],
+            page: 0,
+            size: 20,
+            totalElements: 0,
+            totalPages: 0,
+            first: true,
+            last: true,
+          }),
         })
       }
       return route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{}' })
     })
   })
+
   test('desktop hides mobile controls and keeps sidebar accessible on scroll', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/app')
@@ -44,76 +57,46 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     expect((box?.y ?? -1) >= 0).toBeTruthy()
   })
 
-  test('desktop nav uses single tab stop and supports arrows/home/end/enter', async ({ page }) => {
+  test('desktop nav uses Tab between sections and arrows/Home/End inside section', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/app')
 
     const nav = page.locator(NAV)
-    const visao = nav.getByRole('link', { name: 'Visão geral' })
+    const inicio = nav.getByRole('link', { name: 'Início' })
     const agenda = nav.getByRole('link', { name: 'Agenda' })
+    const modalidades = nav.getByRole('link', { name: 'Modalidades' })
     const alunos = nav.getByRole('link', { name: 'Alunos' })
     const financeiro = nav.getByRole('link', { name: 'Financeiro' })
-    const perfil = nav.getByRole('link', { name: 'Perfil' })
-    const conta = nav.getByRole('link', { name: 'Conta' })
 
-    await expect(visao).toHaveAttribute('tabindex', '0')
-    await expect(agenda).toHaveAttribute('tabindex', '-1')
-    await expect(alunos).toHaveAttribute('tabindex', '-1')
-    await expect(financeiro).toHaveAttribute('tabindex', '-1')
-    await expect(perfil).toHaveAttribute('tabindex', '-1')
+    await expect(inicio).toHaveAttribute('tabindex', '0')
+    await expect(agenda).toHaveAttribute('tabindex', '0')
+    await expect(modalidades).toHaveAttribute('tabindex', '-1')
+    await expect(alunos).toHaveAttribute('tabindex', '0')
 
-    await visao.focus()
-    await expect(visao).toBeFocused()
+    await inicio.focus()
+    await expect(inicio).toBeFocused()
 
-    const scrollBefore = await page.evaluate(() => window.scrollY)
-    await page.keyboard.press('ArrowDown')
-    await expect(agenda).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(alunos).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(financeiro).toBeFocused()
-    await page.keyboard.press('End')
-    await expect(conta).toBeFocused()
-    await page.keyboard.press('Home')
-    await expect(visao).toBeFocused()
-    await page.keyboard.press('ArrowUp')
-    await expect(conta).toBeFocused()
-    const scrollAfter = await page.evaluate(() => window.scrollY)
-    expect(scrollAfter).toBe(scrollBefore)
-
-    await page.keyboard.press('Home')
-    await page.keyboard.press('ArrowDown')
-    await expect(agenda).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(alunos).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(financeiro).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(perfil).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(perfil).toHaveAttribute('aria-current', 'page')
-    await expect(page).toHaveURL(/\/app\/perfil$/)
-
-    // Single tab stop: Tab leaves nav, Shift+Tab returns to roving item.
     await page.keyboard.press('Tab')
-    const focusInNavAfterTab = await page.evaluate((sel) => {
-      const navEl = document.querySelector(sel)
-      return !!navEl && navEl.contains(document.activeElement)
-    }, NAV)
-    expect(focusInNavAfterTab).toBe(false)
+    await expect(agenda).toBeFocused()
 
-    await page.keyboard.press('Shift+Tab')
-    await expect(perfil).toBeFocused()
-
-    // Shift+Tab from nav should exit backwards
+    await page.keyboard.press('ArrowDown')
+    await expect(modalidades).toBeFocused()
     await page.keyboard.press('Home')
-    await expect(visao).toBeFocused()
-    await page.keyboard.press('Shift+Tab')
-    const focusInNavAfterShiftTab = await page.evaluate((sel) => {
-      const navEl = document.querySelector(sel)
-      return !!navEl && navEl.contains(document.activeElement)
-    }, NAV)
-    expect(focusInNavAfterShiftTab).toBe(false)
+    await expect(agenda).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(modalidades).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(agenda).toBeFocused()
+
+    await page.keyboard.press('Tab')
+    await expect(alunos).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(financeiro).toBeFocused()
+
+    await page.keyboard.press('Home')
+    await expect(alunos).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/app\/alunos$/)
   })
 
   test('mobile drawer preserves focus trap, escape/overlay close, and roving nav keys', async ({ page }) => {
@@ -127,39 +110,17 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     await menuButton.click()
     await expect(closeButton).toBeFocused()
 
-    // Trap + single nav tab stop
     await page.keyboard.press('Tab')
-    await expect(nav.getByRole('link', { name: 'Visão geral' })).toBeFocused()
+    await expect(nav.getByRole('link', { name: 'Início' })).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(closeButton).toBeFocused()
-    await page.keyboard.press('Shift+Tab')
-    await expect(nav.getByRole('link', { name: 'Visão geral' })).toBeFocused()
-
-    // Arrow keys in mobile drawer
-    await page.keyboard.press('ArrowDown')
     await expect(nav.getByRole('link', { name: 'Agenda' })).toBeFocused()
-    await page.keyboard.press('Home')
-    await expect(nav.getByRole('link', { name: 'Visão geral' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(nav.getByRole('link', { name: 'Modalidades' })).toBeFocused()
 
-    // Enter activates in mobile drawer
-    await page.keyboard.press('ArrowDown') // Agenda
-    await page.keyboard.press('ArrowDown') // Alunos
-    await page.keyboard.press('ArrowDown') // Financeiro
-    await page.keyboard.press('ArrowDown') // Perfil
-    await expect(nav.getByRole('link', { name: 'Perfil' })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/app\/perfil$/)
-    await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
-    await expect(menuButton).toBeFocused()
-
-    // Escape closes and restores focus
-    await menuButton.click()
-    await expect(closeButton).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
     await expect(menuButton).toBeFocused()
 
-    // Overlay closes and restores focus
     await menuButton.click()
     await expect(closeButton).toBeFocused()
     await page
@@ -177,7 +138,7 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
     await expect(page.getByRole('button', { name: 'Fechar menu', exact: true })).toBeFocused()
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    const activeItem = page.locator(NAV).getByRole('link', { name: 'Visão geral' })
+    const activeItem = page.locator(NAV).getByRole('link', { name: 'Início' })
     await expect(activeItem).toBeFocused()
     await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden()
   })

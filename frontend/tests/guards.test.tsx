@@ -76,7 +76,7 @@ describe('Route guards', () => {
   it('allows authenticated pending-acceptance user to access /app/conta', async () => {
     mockMe(200, PENDING_USER)
     renderAt('/app/conta')
-    expect(await screen.findByRole('heading', { name: /^conta$/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /configurações/i, level: 1 })).toBeInTheDocument()
   })
 
   it('allows authenticated user with accepted terms to access protected route', async () => {

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { routes } from '../src/app/router'
 import { SessionProvider } from '../src/app/providers/SessionProvider'
@@ -52,6 +52,20 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
     return Promise.resolve(handler(url, init))
   }))
 }
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockImplementation(() => ({
+      matches: true,
+      media: '(min-width: 1024px)',
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  )
+})
 
 afterEach(() => {
   cleanup()
@@ -107,10 +121,10 @@ describe('G2.0 - sessão expirada estrita', () => {
     })
 
     renderAt('/app/conta')
-    expect(await screen.findByRole('heading', { name: /^conta$/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /configurações/i, level: 1 })).toBeInTheDocument()
     await expect(apiRequest('/account/exportacao', { method: 'POST' })).rejects.toMatchObject({ status: 401 })
     expect(listener).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { name: /^conta$/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /configurações/i, level: 1 })).toBeInTheDocument()
     unsub()
   })
 

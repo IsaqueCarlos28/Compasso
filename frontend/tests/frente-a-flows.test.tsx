@@ -35,6 +35,17 @@ afterEach(() => {
 describe('Frente A flows', () => {
   it('faz logout e retorna para login', async () => {
     const user = userEvent.setup()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation(() => ({
+        matches: true,
+        media: '(min-width: 1024px)',
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
     let loggedIn = true
     mockFetch((url, init) => {
       const method = (init?.method ?? 'GET').toUpperCase()
