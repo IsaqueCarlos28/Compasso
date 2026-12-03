@@ -80,15 +80,20 @@ function emptyModality(): EditorModality {
   }
 }
 
+
 function getErrorMessage(error: unknown) {
   const apiError = error as ApiError
-  return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível concluir a operação.'
+  if (apiError?.problem?.detail) return apiError.problem.detail
+  if (apiError?.problem?.title) return apiError.problem.title
+  if (error instanceof Error && error.message) return error.message
+  return 'Não foi possível concluir a operação.'
 }
 
 function toNullableString(value: string) {
   const trimmed = value.trim()
   return trimmed ? trimmed : null
 }
+
 
 function parseOptionalNumber(value: string): number | null | 'invalid' {
   const trimmed = value.trim()
@@ -218,6 +223,7 @@ export function PublicEditorPage() {
     setEditor((current) => current ? { ...current, modalidades: current.modalidades.filter((m) => m.key !== key) } : current)
   }
 
+
   async function handlePublish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editor) return
@@ -335,7 +341,7 @@ export function PublicEditorPage() {
       {preview ? (
         <Card title="Prévia local" description="Esta prévia não foi persistida. Rejeitar/fechar não altera a página publicada.">
           <div className="space-y-4">
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Página pública</p>
               <h2 className="text-2xl font-semibold">{editor.titulo || professor?.nome || 'Professor'}</h2>
               <p className="text-sm text-[var(--muted)]">{professor?.razaoSocial} {professor?.cnpj ? `• CNPJ ${professor.cnpj}` : ''}</p>

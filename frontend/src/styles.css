@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+﻿@import 'tailwindcss';
 
 :root {
   color-scheme: light;
@@ -375,4 +375,203 @@ p {
   border: 0;
   border-top: 1px solid var(--border);
 }
+}
+
+/* PÃ¡gina pÃºblica: paleta prÃ³pria, isolada do tema global do painel. */
+.public-page {
+  color-scheme: light;
+  --bg: #f5efe4;
+  --surface: #fffdf8;
+  --surface-muted: #efe7d9;
+  --text: #4a3c33;
+  --ink: #2b1e17;
+  --muted: #6d5b4e;
+  --link: #7a3f1f;
+  --border: #e0d3c4;
+  --border-strong: #8a7565;
+  --success: #1f6b45;
+  --success-bg: #e4f1e8;
+  --warning: #7a4e00;
+  --warning-bg: #fbf0d7;
+  --info: #2f5d8a;
+  --info-bg: #e6eef8;
+  --shadow: 0 1px 2px rgba(43, 30, 23, 0.05), 0 12px 32px rgba(43, 30, 23, 0.06);
+  --pp-green: #1f7a4d;
+  --pp-footer: #382116;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.public-page[data-theme='escuro'] {
+  color-scheme: dark;
+  --bg: #0f1319;
+  --surface: #171c24;
+  --surface-muted: #202731;
+  --text: #e7e0d5;
+  --ink: #f7f2e8;
+  --muted: #b8b0a4;
+  --link: #e6b48b;
+  --border: #343d4a;
+  --border-strong: #98a2b1;
+  --focus: #8ab4f8;
+  --success: #79d39a;
+  --success-bg: #173124;
+  --error: #ff9a90;
+  --error-bg: #3a1d1c;
+  --warning: #f0c75e;
+  --warning-bg: #352c14;
+  --info: #9ac7f5;
+  --info-bg: #18283b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.35);
+  --pp-green: #1f7a4d;
+  --pp-footer: #090c10;
+}
+
+.public-page .pp-display {
+  font-family: 'Lora', Georgia, serif;
+}
+
+/* Links da pÃ¡gina pÃºblica nÃ£o devem herdar o terracota global em superfÃ­cies escuras. */
+.public-page .pp-header {
+  background: var(--pp-footer);
+  color: #f6ead9;
+}
+
+.public-page .pp-header-brand {
+  color: #f6ead9;
+}
+
+.public-page .pp-header-brand:hover {
+  color: #ffffff;
+}
+
+.public-page .pp-header-link {
+  color: rgba(246, 234, 217, 0.82);
+}
+
+.public-page .pp-header-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.public-page .pp-header :focus-visible {
+  outline-color: #f6ead9;
+}
+
+.public-page .pp-theme-toggle {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(246, 234, 217, 0.34);
+  border-radius: 999px;
+  background: rgba(246, 234, 217, 0.08);
+  color: #f6ead9;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.public-page .pp-theme-toggle:hover {
+  border-color: rgba(246, 234, 217, 0.7);
+  background: rgba(246, 234, 217, 0.18);
+}
+
+.public-page .pp-theme-toggle:focus-visible {
+  outline-color: #f6ead9;
+}
+
+.public-page .pp-back-to-top {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.public-page .pp-back-to-top:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+.public-page .pp-back-to-top:focus-visible {
+  outline-color: var(--focus);
+}
+
+/* VLibras: botÃ£o de acesso sempre visÃ­vel, empilhado acima do "Voltar ao inÃ­cio". */
+.public-page .pp-vlibras {
+  position: relative;
+  z-index: 49;
+}
+
+.public-page .pp-vlibras [vw-access-button] {
+  position: fixed !important;
+  right: 1rem !important;
+  bottom: 4.75rem !important;
+  z-index: 49 !important;
+}
+
+.public-page .pp-vlibras [vw-plugin-wrapper] {
+  z-index: 51 !important;
+}
+
+@media (min-width: 640px) {
+  .public-page .pp-back-to-top {
+    right: 1.5rem;
+    bottom: 1.5rem;
+  }
+
+  .public-page .pp-vlibras [vw-access-button] {
+    right: 1.5rem !important;
+    bottom: 5.5rem !important;
+  }
+}
+
+.public-page .pp-footer a {
+  color: #f6ead9;
+}
+
+/* Reserva espaÃ§o para os botÃµes flutuantes nÃ£o cobrirem o conteÃºdo do rodapÃ©. */
+.public-page .pp-footer {
+  padding-bottom: 9rem;
+}
+
+.public-page .pp-footer a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.public-page .pp-cta {
+  color: #ffffff;
+}
+
+.public-page .pp-cta:hover {
+  color: #ffffff;
+}
+
+.public-page .pp-canal,
+.public-page .pp-hero-secondary {
+  color: var(--ink);
+}
+
+.public-page .pp-canal:hover,
+.public-page .pp-hero-secondary:hover {
+  color: var(--link);
+}
+
+/* O alvo do link "Pular para o conteÃºdo" nÃ£o Ã© interativo e nÃ£o precisa de anel. */
+.public-page main:focus,
+.public-page main:focus-visible {
+  outline: none;
 }

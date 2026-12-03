@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -49,6 +49,48 @@ const PUBLIC_PROFILE = {
   ],
 }
 
+const PUBLIC_PAGE = {
+  nome: 'Maria Silva',
+  razaoSocial: 'Maria Silva Aulas ME',
+  cnpj: '12345678000195',
+  titulo: 'Aulas de Música',
+  apresentacao: 'Olá',
+  modalidades: [
+    {
+      id: '1',
+      nome: 'Violão',
+      formato: 'INDIVIDUAL',
+      descricao: null,
+      valor: 120,
+      valorAtualizadoEm: null,
+      duracaoMinutos: 60,
+      publicada: true,
+    },
+  ],
+  mostrarValores: true,
+  publicado: true,
+  emailContato: null,
+  telefoneContato: null,
+  instagramUrl: null,
+  whatsappNumero: '5511999990000',
+  whatsappMensagem: 'Oi',
+}
+
+function mockPublicPageFetch(overrides: Partial<typeof PUBLIC_PAGE> = {}) {
+  mockFetch((url, init) => {
+    const method = (init?.method ?? 'GET').toUpperCase()
+    if (url.endsWith('/publico/maria-silva') && method === 'GET') {
+      return new Response(JSON.stringify({ ...PUBLIC_PAGE, ...overrides }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    if (url.includes('/eventos') && method === 'POST') return new Response(null, { status: 204 })
+    if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+    return new Response(null, { status: 404 })
+  })
+}
+
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(<App router={router} />)
@@ -61,9 +103,12 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
   }))
 }
 
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.localStorage.clear()
+  document.documentElement.scrollTop = 0
 })
 
 describe('Public page editor', () => {
@@ -100,8 +145,11 @@ describe('Public page editor', () => {
     })
   })
 
-  it('blocks reserved slugs perfil and indicadores with contract semantics', async () => {
-    const user = userEvent.setup()
+
+
+
+
+  it('blocks reserved slugs perfil and indicadores with contract semantics', async () => {    const user = userEvent.setup()
     const calls: Array<{ url: string; method: string }> = []
     mockFetch((url, init) => {
       const method = (init?.method ?? 'GET').toUpperCase()
@@ -164,7 +212,9 @@ describe('Public page by slug', () => {
 
     renderAt('/p/maria-silva')
     expect(await screen.findByRole('heading', { name: /aulas de música/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /conversar no whatsapp/i })).toHaveAttribute('href', expect.stringContaining('wa.me/5511999990000'))
+    expect(screen.getByRole('link', { name: /falar no whatsapp/i })).toHaveAttribute('href', expect.stringContaining('wa.me/5511999990000'))
+    expect(screen.getByText('Aula individual · 60 min')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /falar pelo whatsapp/i })).toHaveAttribute('href', expect.stringContaining('wa.me/5511999990000'))
     await waitFor(() => {
       expect(calls.some((c) => c.includes('/publico/maria-silva/eventos') && c.startsWith('POST'))).toBe(true)
     })
@@ -212,12 +262,192 @@ describe('Public page by slug', () => {
 
     renderAt('/p/maria-silva')
     expect(await screen.findByRole('heading', { name: /aulas de música/i })).toBeInTheDocument()
-    const cta = screen.getByRole('link', { name: /conversar no whatsapp/i })
+    const cta = screen.getByRole('link', { name: /falar pelo whatsapp/i })
     expect(cta).toHaveAttribute('href', expect.stringContaining('wa.me/5511999990000'))
     await waitFor(() => {
       expect(calls.some((c) => c.includes('/publico/maria-silva/eventos') && c.startsWith('POST'))).toBe(true)
     })
     expect(screen.queryByText(/não foi possível carregar a página pública/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/página pública não está disponível/i)).not.toBeInTheDocument()
+  })
+
+  it('renders the redesigned sections and respects hidden values and missing WhatsApp', async () => {
+    mockFetch((url, init) => {
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (url.endsWith('/publico/maria-silva') && method === 'GET') {
+        return new Response(JSON.stringify({
+          nome: 'Maria Silva',
+          razaoSocial: 'Maria Silva Aulas ME',
+          cnpj: '12345678000195',
+          titulo: 'Aulas de Música',
+          apresentacao: 'Apresentação teste',
+          modalidades: [{ id: '1', nome: 'Violão', formato: 'INDIVIDUAL', descricao: 'Do zero ao avançado', valor: 120, valorAtualizadoEm: null, duracaoMinutos: 60, publicada: true }],
+          mostrarValores: false,
+          publicado: true,
+          emailContato: 'contato@exemplo.test',
+          telefoneContato: null,
+          instagramUrl: 'https://instagram.com/exemplo',
+          whatsappNumero: null,
+          whatsappMensagem: null,
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url.includes('/eventos') && method === 'POST') return new Response(null, { status: 204 })
+      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/p/maria-silva')
+
+    expect(await screen.findByRole('heading', { name: /aulas de música/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /conteúdos/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Violão' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /modalidades/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /aula individual/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /valores/i })).toBeInTheDocument()
+    expect(screen.getByText(/não são divulgados publicamente/i)).toBeInTheDocument()
+    expect(screen.getByText(/whatsapp não está disponível/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /ver canais de contato/i })).toHaveAttribute('href', '#contato')
+    expect(screen.getByText(/CNPJ 12\.345\.678\/0001-95/)).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: /navegação da página pública/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sobre' })).toHaveAttribute('href', '#sobre')
+    expect(screen.getByRole('link', { name: 'Modalidades' })).toHaveAttribute('href', '#modalidades')
+    expect(screen.getByRole('link', { name: 'Valores' })).toHaveAttribute('href', '#valores')
+    expect(screen.getByRole('link', { name: 'Contato' })).toHaveAttribute('href', '#contato')
+    expect(screen.getByRole('link', { name: /política de privacidade/i })).toHaveAttribute('href', '/politica-privacidade')
+    expect(screen.getByRole('link', { name: /instagram/i })).toHaveAttribute('href', 'https://instagram.com/exemplo')
+  })
+
+
+  it('keeps the about section safe when there is no contact channel', async () => {
+    mockFetch((url, init) => {
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (url.endsWith('/publico/maria-silva') && method === 'GET') {
+        return new Response(JSON.stringify({
+          nome: 'Maria Silva',
+          razaoSocial: 'Maria Silva Aulas ME',
+          cnpj: '12345678000195',
+          titulo: 'Aulas de Música',
+          apresentacao: 'Apresentação teste',
+          modalidades: [],
+          mostrarValores: false,
+          publicado: true,
+          emailContato: null,
+          telefoneContato: null,
+          instagramUrl: null,
+          whatsappNumero: null,
+          whatsappMensagem: null,
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url.includes('/eventos') && method === 'POST') return new Response(null, { status: 204 })
+      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/p/maria-silva')
+
+    expect(await screen.findByRole('heading', { name: /aulas de música/i })).toBeInTheDocument()
+    expect(screen.getByText('Maria Silva')).toBeInTheDocument()
+    expect(screen.getByText(/contato não informado/i)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /whatsapp/i })).not.toBeInTheDocument()
+  })
+
+  it('alterna entre modo claro e noturno e persiste a escolha', async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem('compasso.public-page.theme', 'claro')
+    mockPublicPageFetch()
+
+    renderAt('/p/maria-silva')
+    await screen.findByRole('heading', { name: /aulas de música/i })
+
+    const pagina = document.querySelector('.public-page')
+    expect(pagina).toHaveAttribute('data-theme', 'claro')
+
+    const alternarParaEscuro = screen.getByRole('button', { name: /ativar modo noturno/i })
+    expect(alternarParaEscuro).toHaveAttribute('title', 'Ativar modo noturno')
+    await user.click(alternarParaEscuro)
+
+    expect(pagina).toHaveAttribute('data-theme', 'escuro')
+    const alternarParaClaro = screen.getByRole('button', { name: /ativar modo claro/i })
+    await waitFor(() => {
+      expect(window.localStorage.getItem('compasso.public-page.theme')).toBe('escuro')
+    })
+
+    await user.click(alternarParaClaro)
+
+    expect(pagina).toHaveAttribute('data-theme', 'claro')
+    await waitFor(() => {
+      expect(window.localStorage.getItem('compasso.public-page.theme')).toBe('claro')
+    })
+  })
+
+  it('restaura o tema noturno salvo ao carregar a página', async () => {
+    window.localStorage.setItem('compasso.public-page.theme', 'escuro')
+    mockPublicPageFetch()
+
+    renderAt('/p/maria-silva')
+    await screen.findByRole('heading', { name: /aulas de música/i })
+
+    expect(document.querySelector('.public-page')).toHaveAttribute('data-theme', 'escuro')
+    expect(screen.getByRole('button', { name: /ativar modo claro/i })).toBeInTheDocument()
+  })
+
+  it('mostra o botão de voltar ao topo após rolar e aciona o scroll suave', async () => {
+    const user = userEvent.setup()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    mockPublicPageFetch()
+
+    renderAt('/p/maria-silva')
+    await screen.findByRole('heading', { name: /aulas de música/i })
+
+    expect(screen.queryByRole('button', { name: /voltar ao início/i })).not.toBeInTheDocument()
+
+    document.documentElement.scrollTop = 400
+    fireEvent.scroll(window)
+
+    const voltarAoTopo = await screen.findByRole('button', { name: /voltar ao início/i })
+    expect(voltarAoTopo).toHaveAttribute('title', 'Voltar ao início')
+    await user.click(voltarAoTopo)
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+
+    document.documentElement.scrollTop = 0
+    fireEvent.scroll(window)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /voltar ao início/i })).not.toBeInTheDocument()
+    })
+  })
+
+  it('monta a estrutura do VLibras desde o topo e não falha sem window.VLibras', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mockPublicPageFetch()
+
+    renderAt('/p/maria-silva')
+
+    // A estrutura oficial deve existir já na montagem, antes mesmo do carregamento dos dados.
+    const container = document.querySelector('.public-page [vw="true"]')
+    expect(container).toBeInTheDocument()
+    expect(container?.querySelector('[vw-access-button]')).toBeInTheDocument()
+    expect(container?.querySelector('[vw-plugin-wrapper]')).toBeInTheDocument()
+
+    expect(await screen.findByRole('heading', { name: /aulas de música/i })).toBeInTheDocument()
+    expect((window as unknown as { VLibras?: unknown }).VLibras).toBeUndefined()
+    expect(consoleError).not.toHaveBeenCalled()
+
+    consoleError.mockRestore()
+  })
+
+  it('não monta o VLibras fora da página pública', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/login')
+
+    await waitFor(() => {
+      expect(document.querySelector('[vw="true"]')).not.toBeInTheDocument()
+    })
   })
 })

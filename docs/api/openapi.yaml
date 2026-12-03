@@ -1682,3 +1682,17 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: Arquivo enviado acima do limite permitido.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: Dependência externa indisponível ou ainda não configurada.
+      headers:
+        X-Request-Id: { schema: { type: string, format: uuid } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
