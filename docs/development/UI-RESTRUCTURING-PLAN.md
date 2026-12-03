@@ -858,6 +858,19 @@ Definir antes das PRs 4/5/8 e reutilizar:
 
 **Regra:** não criar variação local se o caso for coberto por componente compartilhado, salvo necessidade documentada.
 
+### 14.7 Microcopy e revisão
+
+**Decisão**
+- Isaque e ChatGPT revisam microcopy nos PRs que alteram texto de UI.
+
+**Regras**
+- Linguagem clara, direta, voltada ao professor.
+- Sem jargão técnico (UUID, PATCH, POST, snapshot, backend valida, token).
+- Erro = o que aconteceu + o que fazer agora.
+- Confirmação sensível = consequência clara + ação de cancelar.
+- Estados vazios = explicar ausência e oferecer próximo passo.
+- Textos legais/sensíveis devem ser consistentes com contrato e fluxo já implementados.
+
 ### 14.8 Migration V8 — estado de implementação
 
 - Arquivo criado: `backend/src/main/resources/db/migration/V8__reset_discardable_data_and_model_service_contracts.sql`.
@@ -877,19 +890,6 @@ Definir antes das PRs 4/5/8 e reutilizar:
 - **Associação aos gates:** a V8 condiciona a PR9 e a PR6, que dependem do schema compartilhado. A pendência não bloqueia PR1, PR2 ou PR3.
 - A aplicação Java ainda precisa ser adaptada nas entregas verticais para mapear o novo schema; até essa integração, o backend atual não deve ser tratado como compatível com V8.
 - Não iniciar deploy nem aplicar no Supabase enquanto a validação automatizada e a integração do código não estiverem concluídas.
-
-### 14.7 Microcopy e revisão
-
-**Decisão**
-- Isaque e ChatGPT revisam microcopy nos PRs que alteram texto de UI.
-
-**Regras**
-- Linguagem clara, direta, voltada ao professor.
-- Sem jargão técnico (UUID, PATCH, POST, snapshot, backend valida, token).
-- Erro = o que aconteceu + o que fazer agora.
-- Confirmação sensível = consequência clara + ação de cancelar.
-- Estados vazios = explicar ausência e oferecer próximo passo.
-- Textos legais/sensíveis devem ser consistentes com contrato e fluxo já implementados.
 
 ## 15. Consolidação visual da Agenda no Pen.dev
 
