@@ -27,7 +27,6 @@ const PUBLIC_PROFILE = {
   slug: 'maria-silva',
   titulo: 'Aulas de Música',
   apresentacao: 'Apresentação teste',
-  fotoUrl: null,
   whatsappNumero: '5511999990000',
   whatsappMensagem: 'Olá',
   mostrarValores: true,
@@ -104,15 +103,6 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
   }))
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
 
 afterEach(() => {
   cleanup()
@@ -155,168 +145,9 @@ describe('Public page editor', () => {
     })
   })
 
-  it('edits the profile photo URL, validates it, and removes the photo', async () => {
-    const user = userEvent.setup()
-    const posts: Array<Record<string, unknown>> = []
-    mockFetch((url, init) => {
-      const method = (init?.method ?? 'GET').toUpperCase()
-      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/publico/perfil') && method === 'GET') {
-        return new Response(JSON.stringify({ ...PUBLIC_PROFILE, fotoUrl: 'https://exemplo.test/atual.jpg' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      }
-      if (url.endsWith('/professor') && method === 'GET') return new Response(JSON.stringify(PROFESSOR), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/publico/perfil/publicacao') && method === 'POST') {
-        const body = JSON.parse(String(init?.body))
-        posts.push(body)
-        return new Response(JSON.stringify({ ...PUBLIC_PROFILE, ...body }), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      }
-      return new Response(null, { status: 404 })
-    })
 
-    renderAt('/app/pagina-publica')
-    const fotoInput = await screen.findByLabelText(/foto de perfil \(url\)/i)
-    expect(fotoInput).toHaveValue('https://exemplo.test/atual.jpg')
-    expect(await screen.findByRole('img', { name: /prévia da foto de perfil de maria silva/i })).toHaveAttribute('src', 'https://exemplo.test/atual.jpg')
 
-    await user.clear(fotoInput)
-    await user.type(fotoInput, 'javascript:alert(1)')
-    await user.click(screen.getByRole('button', { name: /^publicar$/i }))
-    expect(await screen.findByText(/informe uma url de imagem http ou https válida/i)).toBeInTheDocument()
-    expect(posts).toHaveLength(0)
 
-    await user.clear(fotoInput)
-    await user.type(fotoInput, 'https://exemplo.test/nova.jpg')
-    await user.click(screen.getByRole('button', { name: /^publicar$/i }))
-    expect(await screen.findByText(/página pública publicada com sucesso/i)).toBeInTheDocument()
-    await waitFor(() => expect(posts).toHaveLength(1))
-    expect(posts[0]?.fotoUrl).toBe('https://exemplo.test/nova.jpg')
-
-    await user.click(screen.getByRole('button', { name: /remover foto/i }))
-    expect(fotoInput).toHaveValue('')
-    expect(await screen.findByText('MS')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^publicar$/i }))
-    await waitFor(() => expect(posts).toHaveLength(2))
-    expect(posts[1]?.fotoUrl).toBeNull()
-  })
-
-  it('uploads a photo with loading feedback and fills the preview', async () => {
-    const user = userEvent.setup()
-    const upload = deferred<Response>()
-    const uploadBodies: BodyInit[] = []
-    const posts: Array<Record<string, unknown>> = []
-
-    mockFetch((url, init) => {
-      const method = (init?.method ?? 'GET').toUpperCase()
-      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/publico/perfil') && method === 'GET') return new Response(JSON.stringify(PUBLIC_PROFILE), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/professor') && method === 'GET') return new Response(JSON.stringify(PROFESSOR), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/publico/perfil/foto') && method === 'POST') {
-        uploadBodies.push(init?.body as BodyInit)
-        return upload.promise
-      }
-      if (url.endsWith('/publico/perfil/publicacao') && method === 'POST') {
-        const body = JSON.parse(String(init?.body))
-        posts.push(body)
-        return new Response(JSON.stringify({ ...PUBLIC_PROFILE, ...body }), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      }
-      return new Response(null, { status: 404 })
-    })
-
-    renderAt('/app/pagina-publica')
-    const fileInput = await screen.findByLabelText(/selecionar imagem de perfil/i)
-    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'nova.png', { type: 'image/png' })
-
-    await user.upload(fileInput, file)
-    expect(await screen.findByText(/arquivo selecionado: nova\.png/i)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /enviar foto/i }))
-    expect(await screen.findByText(/enviando foto/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^publicar$/i })).toBeDisabled()
-
-    upload.resolve(new Response(JSON.stringify({ fotoUrl: 'https://cdn.exemplo.test/nova.png' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-
-    expect(await screen.findByText(/foto enviada/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/foto de perfil \(url\)/i)).toHaveValue('https://cdn.exemplo.test/nova.png')
-    expect(screen.getByRole('img', { name: /prévia da foto de perfil de maria silva/i })).toHaveAttribute('src', 'https://cdn.exemplo.test/nova.png')
-    expect(screen.queryByText(/arquivo selecionado: nova\.png/i)).not.toBeInTheDocument()
-    expect(uploadBodies).toHaveLength(1)
-    expect(uploadBodies[0]).toBeInstanceOf(FormData)
-    expect((uploadBodies[0] as FormData).get('arquivo')).toBe(file)
-
-    await user.click(screen.getByRole('button', { name: /^publicar$/i }))
-    await waitFor(() => expect(posts).toHaveLength(1))
-    expect(posts[0]?.fotoUrl).toBe('https://cdn.exemplo.test/nova.png')
-  })
-
-  it('shows an upload error, keeps the selected file, and retries', async () => {
-    const user = userEvent.setup()
-    const failedUpload = deferred<Response>()
-    let uploadAttempts = 0
-
-    mockFetch((url, init) => {
-      const method = (init?.method ?? 'GET').toUpperCase()
-      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/publico/perfil') && method === 'GET') return new Response(JSON.stringify({ ...PUBLIC_PROFILE, fotoUrl: 'https://exemplo.test/atual.jpg' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/professor') && method === 'GET') return new Response(JSON.stringify(PROFESSOR), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/publico/perfil/foto') && method === 'POST') {
-        uploadAttempts += 1
-        if (uploadAttempts === 1) return failedUpload.promise
-        return new Response(JSON.stringify({ fotoUrl: 'https://cdn.exemplo.test/retry.png' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      }
-      return new Response(null, { status: 404 })
-    })
-
-    renderAt('/app/pagina-publica')
-    const fileInput = await screen.findByLabelText(/selecionar imagem de perfil/i)
-    const file = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'tentativa.jpg', { type: 'image/jpeg' })
-
-    await user.upload(fileInput, file)
-    await user.click(screen.getByRole('button', { name: /enviar foto/i }))
-
-    failedUpload.resolve(new Response(JSON.stringify({
-      title: 'Serviço indisponível',
-      detail: 'O upload de fotos está temporariamente indisponível. Tente novamente mais tarde.',
-      status: 503,
-      code: 'FOTO_STORAGE_INDISPONIVEL',
-    }), { status: 503, headers: { 'Content-Type': 'application/problem+json' } }))
-
-    expect(await screen.findByText(/temporariamente indisponível/i)).toBeInTheDocument()
-    expect(screen.getByText(/arquivo selecionado: tentativa\.jpg/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/foto de perfil \(url\)/i)).toHaveValue('https://exemplo.test/atual.jpg')
-    expect(screen.getByRole('img', { name: /prévia da foto de perfil de maria silva/i })).toHaveAttribute('src', 'https://exemplo.test/atual.jpg')
-
-    await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
-
-    expect(await screen.findByText(/foto enviada/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/foto de perfil \(url\)/i)).toHaveValue('https://cdn.exemplo.test/retry.png')
-    expect(uploadAttempts).toBe(2)
-  })
-
-  it('rejects an unsupported file type before calling the upload endpoint', async () => {
-    const uploads: string[] = []
-
-    mockFetch((url, init) => {
-      const method = (init?.method ?? 'GET').toUpperCase()
-      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/publico/perfil') && method === 'GET') return new Response(JSON.stringify(PUBLIC_PROFILE), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/professor') && method === 'GET') return new Response(JSON.stringify(PROFESSOR), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.endsWith('/publico/perfil/foto') && method === 'POST') {
-        uploads.push(url)
-        return new Response(JSON.stringify({ fotoUrl: 'https://cdn.exemplo.test/nova.png' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      }
-      return new Response(null, { status: 404 })
-    })
-
-    renderAt('/app/pagina-publica')
-    const fileInput = await screen.findByLabelText(/selecionar imagem de perfil/i)
-    const file = new File(['conteúdo'], 'nota.txt', { type: 'text/plain' })
-
-    fireEvent.change(fileInput, { target: { files: [file] } })
-
-    expect(await screen.findByText(/escolha uma imagem jpeg, png ou webp/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /enviar foto/i })).not.toBeInTheDocument()
-    expect(uploads).toHaveLength(0)
-  })
 
   it('blocks reserved slugs perfil and indicadores with contract semantics', async () => {    const user = userEvent.setup()
     const calls: Array<{ url: string; method: string }> = []
@@ -486,44 +317,6 @@ describe('Public page by slug', () => {
     expect(screen.getByRole('link', { name: /instagram/i })).toHaveAttribute('href', 'https://instagram.com/exemplo')
   })
 
-  it('renders the profile photo and falls back to initials when the image fails', async () => {
-    mockFetch((url, init) => {
-      const method = (init?.method ?? 'GET').toUpperCase()
-      if (url.endsWith('/publico/maria-silva') && method === 'GET') {
-        return new Response(JSON.stringify({
-          nome: 'Maria Silva',
-          razaoSocial: 'Maria Silva Aulas ME',
-          cnpj: '12345678000195',
-          titulo: 'Aulas de Música',
-          apresentacao: 'Apresentação teste',
-          fotoUrl: 'https://exemplo.test/foto.jpg',
-          modalidades: [],
-          mostrarValores: false,
-          publicado: true,
-          emailContato: null,
-          telefoneContato: null,
-          instagramUrl: null,
-          whatsappNumero: null,
-          whatsappMensagem: null,
-        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      }
-      if (url.includes('/eventos') && method === 'POST') return new Response(null, { status: 204 })
-      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
-      return new Response(null, { status: 404 })
-    })
-
-    renderAt('/p/maria-silva')
-
-    const foto = await screen.findByRole('img', { name: /foto de perfil de maria silva/i })
-    expect(foto).toHaveAttribute('src', 'https://exemplo.test/foto.jpg')
-    expect(foto).toHaveClass('pp-avatar-foto')
-    expect(screen.queryByText('MS')).not.toBeInTheDocument()
-
-    fireEvent.error(foto)
-
-    expect(screen.queryByRole('img', { name: /foto de perfil de maria silva/i })).not.toBeInTheDocument()
-    expect(screen.getByText('MS')).toBeInTheDocument()
-  })
 
   it('keeps the about section safe when there is no contact channel', async () => {
     mockFetch((url, init) => {

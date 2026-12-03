@@ -38,20 +38,19 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
-        UUID idExistente = inserirModalidade(professorId, "Violão", "individual", "Desc antiga",
+        UUID idExistente = inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc antiga",
                 new BigDecimal("100.00"), Instant.parse("2026-11-10T10:00:00Z"), 60, true);
-        UUID idOmitida = inserirModalidade(professorId, "Piano", "grupo", "Será despublicada",
+        UUID idOmitida = inserirModalidade(professorId, "Piano", "grupo", "SerÃ¡ despublicada",
                 new BigDecimal("80.00"), Instant.parse("2026-11-11T10:00:00Z"), 45, true);
 
-        Map<String, Object> modalidadeExistente = modalidade(idExistente, "Violão Premium", "INDIVIDUAL",
+        Map<String, Object> modalidadeExistente = modalidade(idExistente, "ViolÃ£o Premium", "INDIVIDUAL",
                 "Nova desc", new BigDecimal("120.00"), 50, true);
         Map<String, Object> modalidadeNova = modalidade(null, "Canto", "GRUPO", null, null, 30, false);
         Map<String, Object> request = requestValido("meu-slug-publicado", List.of(modalidadeExistente, modalidadeNova));
-        request.put("titulo", "Título Publicado");
-        request.put("apresentacao", "Apresentação");
-        request.put("fotoUrl", "https://exemplo.test/foto-perfil.jpg");
+        request.put("titulo", "TÃ­tulo Publicado");
+        request.put("apresentacao", "ApresentaÃ§Ã£o");
         request.put("whatsappNumero", "11988887777");
-        request.put("whatsappMensagem", "Olá");
+        request.put("whatsappMensagem", "OlÃ¡");
         request.put("mostrarValores", true);
         request.put("emailContato", "publico@exemplo.com");
         request.put("telefoneContato", "11911112222");
@@ -64,11 +63,10 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
 
         JsonNode body = json(resultado);
         assertThat(body.get("slug").asText()).isEqualTo("meu-slug-publicado");
-        assertThat(body.get("titulo").asText()).isEqualTo("Título Publicado");
-        assertThat(body.get("apresentacao").asText()).isEqualTo("Apresentação");
-        assertThat(body.get("fotoUrl").asText()).isEqualTo("https://exemplo.test/foto-perfil.jpg");
+        assertThat(body.get("titulo").asText()).isEqualTo("TÃ­tulo Publicado");
+        assertThat(body.get("apresentacao").asText()).isEqualTo("ApresentaÃ§Ã£o");
         assertThat(body.get("whatsappNumero").asText()).isEqualTo("11988887777");
-        assertThat(body.get("whatsappMensagem").asText()).isEqualTo("Olá");
+        assertThat(body.get("whatsappMensagem").asText()).isEqualTo("OlÃ¡");
         assertThat(body.get("mostrarValores").asBoolean()).isTrue();
         assertThat(body.get("publicado").asBoolean()).isTrue();
         assertThat(body.get("publicadoEm").isNull()).isFalse();
@@ -84,12 +82,11 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         assertThat(professor.get("instagram_url")).isEqualTo("https://instagram.com/prof");
 
         Map<String, Object> perfil = jdbcTemplate.queryForMap(
-                "SELECT slug, titulo, apresentacao, foto_url, whatsapp_numero, whatsapp_mensagem, mostrar_valores, publicado, publicado_em "
+                "SELECT slug, titulo, apresentacao, whatsapp_numero, whatsapp_mensagem, mostrar_valores, publicado, publicado_em "
                         + "FROM perfil_publico WHERE professor_id = ?",
                 professorId);
         assertThat(perfil.get("slug")).isEqualTo("meu-slug-publicado");
-        assertThat(perfil.get("titulo")).isEqualTo("Título Publicado");
-        assertThat(perfil.get("foto_url")).isEqualTo("https://exemplo.test/foto-perfil.jpg");
+        assertThat(perfil.get("titulo")).isEqualTo("TÃ­tulo Publicado");
         assertThat(perfil.get("mostrar_valores")).isEqualTo(true);
         assertThat(perfil.get("publicado")).isEqualTo(true);
         assertThat(perfil.get("publicado_em")).isNotNull();
@@ -97,12 +94,11 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         JsonNode publico = json(getJson("/api/v1/publico/meu-slug-publicado", null)
                 .andExpect(status().isOk())
                 .andReturn());
-        assertThat(publico.get("fotoUrl").asText()).isEqualTo("https://exemplo.test/foto-perfil.jpg");
 
         JsonNode modalidades = body.get("modalidades");
         assertThat(modalidades).hasSize(3);
         JsonNode atualizada = encontrarModalidade(modalidades, idExistente);
-        assertThat(atualizada.get("nome").asText()).isEqualTo("Violão Premium");
+        assertThat(atualizada.get("nome").asText()).isEqualTo("ViolÃ£o Premium");
         assertThat(atualizada.get("formato").asText()).isEqualTo("INDIVIDUAL");
         assertThat(atualizada.get("descricao").asText()).isEqualTo("Nova desc");
         assertThat(atualizada.get("valor").decimalValue()).isEqualByComparingTo("120.00");
@@ -129,60 +125,6 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 "SELECT COUNT(*) FROM modalidade_aula WHERE id_modalidade = ?",
                 Integer.class, idOmitida);
         assertThat(omitidaExiste).isEqualTo(1);
-    }
-
-    @Test
-    void publicacaoRejeitaFotoComUrlInvalida() throws Exception {
-        ContaTeste conta = contaAutenticada();
-        aceitarDocumentosLegais(conta);
-
-        Map<String, Object> request = requestValido("slug-foto-invalida", List.of());
-        request.put("fotoUrl", "javascript:alert(1)");
-
-        postJson(CAMINHO, request, conta.csrf(), conta.sessao())
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
-                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.errors[0].field").value("fotoUrl"))
-                .andExpect(jsonPath("$.errors[0].code").value("INVALID_FORMAT"));
-    }
-
-    @Test
-    void publicacaoSemFotoMantemPerfilCompativelEPaginaPublicaRetornaFotoNula() throws Exception {
-        ContaTeste conta = contaAutenticada();
-        aceitarDocumentosLegais(conta);
-
-        Map<String, Object> request = requestValido("slug-sem-foto", List.of());
-        request.put("fotoUrl", null);
-
-        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
-                .andExpect(status().isOk())
-                .andReturn();
-        assertThat(json(resultado).get("fotoUrl").isNull()).isTrue();
-
-        JsonNode publico = json(getJson("/api/v1/publico/slug-sem-foto", null)
-                .andExpect(status().isOk())
-                .andReturn());
-        assertThat(publico.get("fotoUrl").isNull()).isTrue();
-    }
-
-    @Test
-    void publicacaoSemCampoFotoUrlMantemCompatibilidade() throws Exception {
-        ContaTeste conta = contaAutenticada();
-        aceitarDocumentosLegais(conta);
-
-        Map<String, Object> request = requestValido("slug-sem-campo-foto", List.of());
-        request.remove("fotoUrl");
-
-        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
-                .andExpect(status().isOk())
-                .andReturn();
-        assertThat(json(resultado).get("fotoUrl").isNull()).isTrue();
-
-        JsonNode publico = json(getJson("/api/v1/publico/slug-sem-campo-foto", null)
-                .andExpect(status().isOk())
-                .andReturn());
-        assertThat(publico.get("fotoUrl").isNull()).isTrue();
     }
 
     @Test
@@ -533,10 +475,10 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
 
         // @Email (Jakarta/Hibernate) aplica regras de formato, incluindo limite de 64 chars no local-part.
-        // Um endereço com 254 chars totais e local-part longo pode ser rejeitado por formato, não por tamanho.
-        // Usamos um e-mail válido próximo/compatível com o limite e comprovamos rejeição acima de 254.
+        // Um endereÃ§o com 254 chars totais e local-part longo pode ser rejeitado por formato, nÃ£o por tamanho.
+        // Usamos um e-mail vÃ¡lido prÃ³ximo/compatÃ­vel com o limite e comprovamos rejeiÃ§Ã£o acima de 254.
         String emailValidoNoLimite = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "."
-                + "d".repeat(57) + ".com"; // 254 chars, labels DNS válidos
+                + "d".repeat(57) + ".com"; // 254 chars, labels DNS vÃ¡lidos
         assertThat(emailValidoNoLimite).hasSize(254);
         Map<String, Object> ok = requestValido("slug-contato-ok", List.of());
         ok.put("emailContato", emailValidoNoLimite);
@@ -620,14 +562,14 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         UUID idMesmoPreco = inserirModalidade(professorId, "Mesmo preco", "individual", null,
                 new BigDecimal("30.00"), Instant.parse("2026-01-03T10:00:00Z"), 30, true);
 
-        // 1) criação com preço / sem preço
+        // 1) criaÃ§Ã£o com preÃ§o / sem preÃ§o
         Map<String, Object> novaComPreco = modalidade(null, "Nova com preco", "INDIVIDUAL", null, new BigDecimal("15.00"), 30, true);
         Map<String, Object> novaSemPreco = modalidade(null, "Nova sem preco", "INDIVIDUAL", null, null, 30, true);
-        // 3) alteração efetiva
+        // 3) alteraÃ§Ã£o efetiva
         Map<String, Object> alteraPreco = modalidade(idComPreco, "Com preco", "INDIVIDUAL", null, new BigDecimal("11.00"), 30, true);
-        // 4) mesmo preço
+        // 4) mesmo preÃ§o
         Map<String, Object> mesmoPreco = modalidade(idMesmoPreco, "Mesmo preco", "INDIVIDUAL", null, new BigDecimal("30.00"), 30, true);
-        // 6) remoção do preço
+        // 6) remoÃ§Ã£o do preÃ§o
         Map<String, Object> removePreco = modalidade(idRemoverPreco, "Remover preco", "INDIVIDUAL", null, null, 30, true);
         // manter sem preco
         Map<String, Object> mantemSemPreco = modalidade(idSemPreco, "Sem preco", "INDIVIDUAL", null, null, 30, true);
@@ -732,15 +674,14 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
     private Map<String, Object> requestValido(String slug, List<Map<String, Object>> modalidades) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("slug", slug);
-        request.put("titulo", "Título");
-        request.put("apresentacao", "Apresentação");
+        request.put("titulo", "TÃ­tulo");
+        request.put("apresentacao", "ApresentaÃ§Ã£o");
         request.put("whatsappNumero", "11999998888");
         request.put("whatsappMensagem", "Mensagem");
         request.put("mostrarValores", true);
         request.put("emailContato", "contato@exemplo.com");
         request.put("telefoneContato", "11999999999");
         request.put("instagramUrl", "https://instagram.com/exemplo");
-        request.put("fotoUrl", null);
         request.put("modalidades", modalidades);
         return request;
     }
@@ -789,7 +730,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 return modalidade;
             }
         }
-        throw new AssertionError("Modalidade não encontrada: " + id);
+        throw new AssertionError("Modalidade nÃ£o encontrada: " + id);
     }
 
     private List<JsonNode> nos(JsonNode array) {
@@ -805,13 +746,13 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
 
         Instant dataOriginal = Instant.parse("2026-01-15T10:00:00Z");
-        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
+        UUID modalidadeId = inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc",
                 new BigDecimal("150.00"), dataOriginal, 60, true);
         UUID modalidadeNovaSemValor = inserirModalidade(professorId, "Teoria", "grupo", null,
                 null, null, 45, true);
 
-        // Desativa exibição pública mantendo os preços no snapshot (D-015 / D1).
-        Map<String, Object> modalidadeOculta = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc",
+        // Desativa exibiÃ§Ã£o pÃºblica mantendo os preÃ§os no snapshot (D-015 / D1).
+        Map<String, Object> modalidadeOculta = modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc",
                 new BigDecimal("150.00"), 60, true);
         Map<String, Object> modalidadeNovaOculta = modalidade(modalidadeNovaSemValor, "Teoria", "GRUPO", null, null, 45, true);
         Map<String, Object> requestOcultar = requestValido("slug-ocultar-valores", List.of(modalidadeOculta, modalidadeNovaOculta));
@@ -838,8 +779,8 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         assertThat(modalidadeGet.get("valor").decimalValue()).isEqualByComparingTo("150.00");
         assertThat(Instant.parse(modalidadeGet.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
 
-        // Reativa exibição sem recadastrar preços.
-        Map<String, Object> modalidadeReativar = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc",
+        // Reativa exibiÃ§Ã£o sem recadastrar preÃ§os.
+        Map<String, Object> modalidadeReativar = modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc",
                 new BigDecimal("150.00"), 60, true);
         Map<String, Object> modalidadeNovaReativar = modalidade(modalidadeNovaSemValor, "Teoria", "GRUPO", null, null, 45, true);
         Map<String, Object> requestReativar = requestValido("slug-reativar-valores", List.of(modalidadeReativar, modalidadeNovaReativar));
@@ -860,25 +801,25 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
         Instant dataOriginal = Instant.parse("2026-01-15T10:00:00Z");
-        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
+        UUID modalidadeId = inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc",
                 new BigDecimal("150.00"), dataOriginal, 60, true);
 
-        // 1) Publicar com preços e mostrarValores=true.
+        // 1) Publicar com preÃ§os e mostrarValores=true.
         Map<String, Object> requestVisivel = requestValido("slug-d1-ciclo", List.of(
-                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+                modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
         requestVisivel.put("mostrarValores", true);
         postJson(CAMINHO, requestVisivel, conta.csrf(), conta.sessao()).andExpect(status().isOk());
 
-        // 2) Perfil administrativo confirma preços persistidos.
+        // 2) Perfil administrativo confirma preÃ§os persistidos.
         JsonNode adminAposVisivel = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         JsonNode modAdminVisivel = encontrarModalidade(adminAposVisivel.get("modalidades"), modalidadeId);
         assertThat(adminAposVisivel.get("mostrarValores").asBoolean()).isTrue();
         assertThat(modAdminVisivel.get("valor").decimalValue()).isEqualByComparingTo("150.00");
         assertThat(Instant.parse(modAdminVisivel.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
 
-        // 3) Desativar mostrarValores e publicar novamente, mantendo os preços no snapshot.
+        // 3) Desativar mostrarValores e publicar novamente, mantendo os preÃ§os no snapshot.
         Map<String, Object> requestOculto = requestValido("slug-d1-ciclo", List.of(
-                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+                modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
         requestOculto.put("mostrarValores", false);
         MvcResult resultadoOculto = postJson(CAMINHO, requestOculto, conta.csrf(), conta.sessao())
                 .andExpect(status().isOk()).andReturn();
@@ -888,27 +829,27 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         assertThat(modOculto.get("valor").decimalValue()).isEqualByComparingTo("150.00");
         assertThat(Instant.parse(modOculto.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
 
-        // 4) Consultar novamente perfil administrativo: preços continuam persistidos.
+        // 4) Consultar novamente perfil administrativo: preÃ§os continuam persistidos.
         JsonNode adminAposOcultar = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         JsonNode modAdminOculto = encontrarModalidade(adminAposOcultar.get("modalidades"), modalidadeId);
         assertThat(adminAposOcultar.get("mostrarValores").asBoolean()).isFalse();
         assertThat(modAdminOculto.get("valor").decimalValue()).isEqualByComparingTo("150.00");
         assertThat(Instant.parse(modAdminOculto.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
 
-        // 5) Página pública retorna valor e valorAtualizadoEm nulos enquanto flag desativada.
+        // 5) PÃ¡gina pÃºblica retorna valor e valorAtualizadoEm nulos enquanto flag desativada.
         JsonNode publicoOculto = json(getJson("/api/v1/publico/slug-d1-ciclo", null).andExpect(status().isOk()).andReturn());
         JsonNode modPublicoOculto = encontrarModalidade(publicoOculto.get("modalidades"), modalidadeId);
         assertThat(publicoOculto.get("mostrarValores").asBoolean()).isFalse();
         assertThat(modPublicoOculto.get("valor").isNull()).isTrue();
         assertThat(modPublicoOculto.get("valorAtualizadoEm").isNull()).isTrue();
 
-        // 6) Reativar mostrarValores sem recadastrar os preços.
+        // 6) Reativar mostrarValores sem recadastrar os preÃ§os.
         Map<String, Object> requestReativar = requestValido("slug-d1-ciclo", List.of(
-                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+                modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
         requestReativar.put("mostrarValores", true);
         postJson(CAMINHO, requestReativar, conta.csrf(), conta.sessao()).andExpect(status().isOk());
 
-        // 7) Página pública volta a exibir os preços anteriormente cadastrados.
+        // 7) PÃ¡gina pÃºblica volta a exibir os preÃ§os anteriormente cadastrados.
         JsonNode publicoReativado = json(getJson("/api/v1/publico/slug-d1-ciclo", null).andExpect(status().isOk()).andReturn());
         JsonNode modPublicoReativado = encontrarModalidade(publicoReativado.get("modalidades"), modalidadeId);
         assertThat(publicoReativado.get("mostrarValores").asBoolean()).isTrue();
@@ -927,11 +868,11 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
 
-        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
+        UUID modalidadeId = inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc",
                 new BigDecimal("150.00"), Instant.parse("2026-01-15T10:00:00Z"), 60, true);
 
         Map<String, Object> request = requestValido("slug-remover-preco", List.of(
-                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", null, 60, true)));
+                modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc", null, 60, true)));
         request.put("mostrarValores", true);
 
         postJson(CAMINHO, request, conta.csrf(), conta.sessao()).andExpect(status().isOk());

@@ -27,7 +27,6 @@ export interface PublicProfile {
   slug: string
   titulo: string | null
   apresentacao: string | null
-  fotoUrl: string | null
   whatsappNumero: string | null
   whatsappMensagem: string | null
   mostrarValores: boolean
@@ -53,7 +52,6 @@ export interface PublicProfilePublicationRequest {
   slug: string
   titulo: string | null
   apresentacao: string | null
-  fotoUrl: string | null
   whatsappNumero: string | null
   whatsappMensagem: string | null
   mostrarValores: boolean
@@ -63,18 +61,12 @@ export interface PublicProfilePublicationRequest {
   modalidades: ModalidadePublicacao[]
 }
 
-export interface PublicProfilePhotoUploadResponse {
-  fotoUrl: string
-}
-
 export interface PublicPage {
   nome: string
   razaoSocial: string
   cnpj: string
   titulo: string | null
   apresentacao: string | null
-  /** Opcional: usado quando o perfil público tiver uma foto disponível. */
-  fotoUrl?: string | null
   modalidades: ModalidadePublicada[]
   mostrarValores: boolean
   publicado: true

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Button, Card, Input, Notice } from '../../components/ui'
 import { getProfessorProfile } from '../../services/api/professor'
-import { getPublicProfile, publishPublicProfile, uploadPublicProfilePhoto } from '../../services/api/public-page'
+import { getPublicProfile, publishPublicProfile } from '../../services/api/public-page'
 import type { ApiError } from '../../types/api'
 import type { ProfessorProfile } from '../../types/professor'
 import type {
@@ -11,7 +11,6 @@ import type {
   PublicProfile,
   PublicProfilePublicationRequest,
 } from '../../types/public-page'
-import { initialsFromName } from './public-page-utils'
 
 interface EditorModality {
   key: string
@@ -28,7 +27,6 @@ interface EditorState {
   slug: string
   titulo: string
   apresentacao: string
-  fotoUrl: string
   whatsappNumero: string
   whatsappMensagem: string
   mostrarValores: boolean
@@ -60,7 +58,6 @@ function profileToEditor(profile: PublicProfile): EditorState {
     slug: profile.slug ?? '',
     titulo: profile.titulo ?? '',
     apresentacao: profile.apresentacao ?? '',
-    fotoUrl: profile.fotoUrl ?? '',
     whatsappNumero: profile.whatsappNumero ?? '',
     whatsappMensagem: profile.whatsappMensagem ?? '',
     mostrarValores: profile.mostrarValores,
@@ -83,32 +80,6 @@ function emptyModality(): EditorModality {
   }
 }
 
-interface EditorAvatarProps {
-  nome: string
-  fotoUrl: string
-}
-
-function EditorAvatar({ nome, fotoUrl }: EditorAvatarProps) {
-  const [falhou, setFalhou] = useState(false)
-  const url = fotoUrl.trim()
-
-  return (
-    <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface-muted)]">
-      {url && !falhou ? (
-        <img
-          src={url}
-          alt={`Prévia da foto de perfil de ${nome}`}
-          className="h-full w-full object-cover"
-          onError={() => setFalhou(true)}
-        />
-      ) : (
-        <span aria-hidden="true" className="text-2xl font-semibold text-[var(--link)]">
-          {initialsFromName(nome)}
-        </span>
-      )}
-    </div>
-  )
-}
 
 function getErrorMessage(error: unknown) {
   const apiError = error as ApiError
@@ -123,14 +94,6 @@ function toNullableString(value: string) {
   return trimmed ? trimmed : null
 }
 
-function urlHttpValida(value: string) {
-  try {
-    const parsed = new URL(value.trim())
-    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname)
-  } catch {
-    return false
-  }
-}
 
 function parseOptionalNumber(value: string): number | null | 'invalid' {
   const trimmed = value.trim()
@@ -152,21 +115,6 @@ function parseOptionalInt(value: string): number | null | 'invalid' {
 }
 
 const RESERVED_PUBLIC_SLUGS = new Set(['perfil', 'indicadores'])
-const TIPOS_FOTO_PERMITIDOS = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const TAMANHO_MAXIMO_FOTO_BYTES = 5 * 1024 * 1024
-
-function validarArquivoFoto(file: File): string | null {
-  if (!TIPOS_FOTO_PERMITIDOS.has(file.type)) {
-    return 'Escolha uma imagem JPEG, PNG ou WebP.'
-  }
-  if (file.size === 0) {
-    return 'O arquivo selecionado está vazio.'
-  }
-  if (file.size > TAMANHO_MAXIMO_FOTO_BYTES) {
-    return 'A imagem deve ter no máximo 5 MB.'
-  }
-  return null
-}
 
 function validate(state: EditorState) {
   const errors: Record<string, string> = {}
@@ -175,12 +123,6 @@ function validate(state: EditorState) {
   else if (RESERVED_PUBLIC_SLUGS.has(slug)) errors.slug = `O slug "${slug}" é reservado.`
   if (state.whatsappNumero.trim() && !/^\d+$/.test(state.whatsappNumero.trim())) {
     errors.whatsappNumero = 'Use apenas dígitos no número do WhatsApp.'
-  }
-  const fotoUrl = state.fotoUrl.trim()
-  if (fotoUrl.length > 1000) {
-    errors.fotoUrl = 'A URL da foto deve ter no máximo 1000 caracteres.'
-  } else if (fotoUrl && !urlHttpValida(fotoUrl)) {
-    errors.fotoUrl = 'Informe uma URL de imagem http ou https válida.'
   }
   if (state.emailContato.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.emailContato.trim())) {
     errors.emailContato = 'Informe um e-mail válido.'
@@ -213,7 +155,6 @@ function toPublicationRequest(state: EditorState): PublicProfilePublicationReque
     slug: state.slug.trim(),
     titulo: toNullableString(state.titulo),
     apresentacao: toNullableString(state.apresentacao),
-    fotoUrl: toNullableString(state.fotoUrl),
     whatsappNumero: toNullableString(state.whatsappNumero),
     whatsappMensagem: toNullableString(state.whatsappMensagem),
     mostrarValores: state.mostrarValores,
@@ -234,11 +175,6 @@ export function PublicEditorPage() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
-  const [uploadSuccess, setUploadSuccess] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -287,68 +223,10 @@ export function PublicEditorPage() {
     setEditor((current) => current ? { ...current, modalidades: current.modalidades.filter((m) => m.key !== key) } : current)
   }
 
-  function clearFotoFieldError() {
-    setFieldErrors((current) => {
-      if (!current.fotoUrl) return current
-      const next = { ...current }
-      delete next.fotoUrl
-      return next
-    })
-  }
-
-  function handlePhotoSelected(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null
-    // Permite selecionar o mesmo arquivo novamente depois de um erro.
-    event.target.value = ''
-    setUploadSuccess(false)
-    if (!file) return
-    const validationError = validarArquivoFoto(file)
-    if (validationError) {
-      setPendingPhoto(null)
-      setUploadError(validationError)
-      return
-    }
-    setPendingPhoto(file)
-    setUploadError(null)
-  }
-
-  async function handlePhotoUpload() {
-    if (!pendingPhoto || uploading) return
-    setUploading(true)
-    setUploadError(null)
-    setUploadSuccess(false)
-    try {
-      // TODO(storage): este é o ponto exato da integração real. Quando o bucket
-      // estiver configurado, este endpoint deverá receber o arquivo (ou devolver
-      // uma URL assinada) e retornar a URL pública gravada em fotoUrl.
-      const response = await uploadPublicProfilePhoto(pendingPhoto)
-      const url = response.fotoUrl?.trim() ?? ''
-      if (!url || !urlHttpValida(url)) {
-        throw new Error('O serviço de fotos retornou um endereço inválido. Tente novamente.')
-      }
-      updateField('fotoUrl', url)
-      clearFotoFieldError()
-      setPendingPhoto(null)
-      setUploadSuccess(true)
-    } catch (err) {
-      setUploadError(getErrorMessage(err))
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  function handleRemovePhoto() {
-    updateField('fotoUrl', '')
-    setPendingPhoto(null)
-    setUploadError(null)
-    setUploadSuccess(false)
-    clearFotoFieldError()
-    if (fileInputRef.current) fileInputRef.current.value = ''
-  }
 
   async function handlePublish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!editor || uploading) return
+    if (!editor) return
     setSaveError(null)
     setSaveSuccess(false)
     const errors = validate(editor)
@@ -397,83 +275,6 @@ export function PublicEditorPage() {
             <span className="field-label">Apresentação</span>
             <textarea className="input min-h-28" value={editor.apresentacao} onChange={(e) => updateField('apresentacao', e.target.value)} />
           </label>
-
-          {/* TODO(storage): hoje a foto é publicada por URL externa. Quando as credenciais
-              do bucket estiverem disponíveis, o upload real será conectado em handlePhotoUpload,
-              validando tipo e tamanho e gravando em fotoUrl a URL retornada pelo storage.
-              O contrato de publicação e o fallback de iniciais permanecem os mesmos. */}
-          <div className="rounded-xl border border-[var(--border)] p-4">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-              <EditorAvatar
-                key={editor.fotoUrl.trim() || 'iniciais'}
-                nome={professor?.nome ?? (editor.titulo || 'Professor')}
-                fotoUrl={editor.fotoUrl}
-              />
-              <div className="min-w-0 flex-1 space-y-2">
-                <Input
-                  label="Foto de perfil (URL)"
-                  value={editor.fotoUrl}
-                  onChange={(e) => updateField('fotoUrl', e.target.value)}
-                  error={fieldErrors.fotoUrl}
-                  maxLength={1000}
-                  placeholder="https://exemplo.com/sua-foto.jpg"
-                  helpText="Cole o endereço público de uma imagem (http:// ou https://) ou envie um arquivo JPEG, PNG ou WebP de até 5 MB. Sem foto, a página mostra as iniciais do seu nome."
-                  disabled={uploading || saving}
-                />
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  aria-label="Selecionar imagem de perfil"
-                  onChange={handlePhotoSelected}
-                  disabled={uploading || saving}
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading || saving}
-                  >
-                    Escolher imagem
-                  </Button>
-                  {pendingPhoto ? (
-                    <Button
-                      type="button"
-                      loading={uploading}
-                      onClick={() => void handlePhotoUpload()}
-                      disabled={saving}
-                    >
-                      {uploadError ? 'Tentar novamente' : 'Enviar foto'}
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={handleRemovePhoto}
-                    disabled={(!editor.fotoUrl.trim() && !pendingPhoto) || uploading || saving}
-                  >
-                    Remover foto
-                  </Button>
-                </div>
-                {pendingPhoto ? (
-                  <p className="text-xs text-[var(--muted)]">Arquivo selecionado: {pendingPhoto.name}</p>
-                ) : null}
-                {uploading ? <p className="text-sm text-[var(--muted)]" role="status">Enviando foto...</p> : null}
-                {uploadError ? (
-                  <Notice variant="error" title="Não foi possível enviar a foto" live="polite">
-                    {uploadError}
-                  </Notice>
-                ) : null}
-                {uploadSuccess ? (
-                  <Notice variant="success" live="polite">
-                    Foto enviada. Clique em Publicar para atualizar a página.
-                  </Notice>
-                ) : null}
-              </div>
-            </div>
-          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="E-mail de contato público" type="email" value={editor.emailContato} onChange={(e) => updateField('emailContato', e.target.value)} error={fieldErrors.emailContato} maxLength={254} />
@@ -532,7 +333,7 @@ export function PublicEditorPage() {
 
           <div className="flex flex-wrap gap-3">
             <Button type="button" variant="secondary" onClick={() => setPreview((v) => !v)}>{preview ? 'Ocultar prévia' : 'Pré-visualizar'}</Button>
-            <Button type="submit" loading={saving} disabled={uploading}>Publicar</Button>
+            <Button type="submit" loading={saving}>Publicar</Button>
           </div>
         </form>
       </Card>
@@ -540,17 +341,10 @@ export function PublicEditorPage() {
       {preview ? (
         <Card title="Prévia local" description="Esta prévia não foi persistida. Rejeitar/fechar não altera a página publicada.">
           <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              <EditorAvatar
-                key={editor.fotoUrl.trim() || 'iniciais'}
-                nome={professor?.nome ?? (editor.titulo || 'Professor')}
-                fotoUrl={editor.fotoUrl}
-              />
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Página pública</p>
-                <h2 className="text-2xl font-semibold">{editor.titulo || professor?.nome || 'Professor'}</h2>
-                <p className="text-sm text-[var(--muted)]">{professor?.razaoSocial} {professor?.cnpj ? `• CNPJ ${professor.cnpj}` : ''}</p>
-              </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Página pública</p>
+              <h2 className="text-2xl font-semibold">{editor.titulo || professor?.nome || 'Professor'}</h2>
+              <p className="text-sm text-[var(--muted)]">{professor?.razaoSocial} {professor?.cnpj ? `• CNPJ ${professor.cnpj}` : ''}</p>
             </div>
             {editor.apresentacao ? <p className="whitespace-pre-wrap">{editor.apresentacao}</p> : <Notice variant="info">Sem apresentação.</Notice>}
             <div className="grid gap-3 sm:grid-cols-2">

@@ -1160,42 +1160,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /publico/perfil/foto:
-    post:
-      tags: [Página pública]
-      summary: Enviar a foto de perfil para o storage configurado
-      description: >
-        Recebe multipart/form-data com o campo `arquivo`. Valida tamanho (até 5 MB),
-        assinatura real da imagem (JPEG, PNG ou WebP) e a URL http/https devolvida
-        pelo storage. Este endpoint não persiste o snapshot: o frontend deve gravar
-        a URL retornada em `fotoUrl` e publicar pelo endpoint de publicação.
-        Enquanto o storage não estiver configurado, responde 503 com o código
-        FOTO_STORAGE_INDISPONIVEL. O campo `fotoUrl` da publicação continua aceitando
-        uma URL manual, preservando a compatibilidade com payloads antigos.
-      operationId: uploadPublicProfilePhoto
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [arquivo]
-              properties:
-                arquivo:
-                  type: string
-                  format: binary
-      responses:
-        '200':
-          description: URL pública da imagem armazenada, pronta para ser enviada em fotoUrl.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/FotoPerfilUploadResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '413': { $ref: '#/components/responses/PayloadTooLarge' }
-        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /publico/indicadores:
     get:
       tags: [Página pública]
@@ -1563,14 +1527,13 @@ components:
       type: object
       description: DTO público composto por allowlist de PROFESSOR, PERFIL_PUBLICO e modalidades MODALIDADE_AULA publicadas. Nunca serializar as entidades diretamente. Quando mostrarValores=false, as modalidades retornam valor e valorAtualizadoEm como null. Não expõe propriedades exclusivamente administrativas.
       additionalProperties: false
-      required: [nome, razaoSocial, cnpj, titulo, apresentacao, fotoUrl, modalidades, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, whatsappNumero, whatsappMensagem]
+      required: [nome, razaoSocial, cnpj, titulo, apresentacao, modalidades, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, whatsappNumero, whatsappMensagem]
       properties:
         nome: { type: string }
         razaoSocial: { type: string }
         cnpj: { type: string, minLength: 14, maxLength: 14 }
         titulo: { type: [string, 'null'] }
         apresentacao: { type: [string, 'null'] }
-        fotoUrl: { type: [string, 'null'], format: uri, maxLength: 1000, description: URL pública da foto de perfil. Quando ausente ou inválida no carregamento, o frontend exibe as iniciais do professor. }
         modalidades:
           type: array
           description: Somente modalidades publicadas.
@@ -1586,13 +1549,12 @@ components:
       type: object
       description: Representação administrativa do perfil público. Retorna preços persistidos e datas de atualização independentemente de mostrarValores; inclui modalidades publicadas e não publicadas. Nunca serializar as entidades diretamente.
       additionalProperties: false
-      required: [id, slug, titulo, apresentacao, fotoUrl, whatsappNumero, whatsappMensagem, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, modalidades]
+      required: [id, slug, titulo, apresentacao, whatsappNumero, whatsappMensagem, mostrarValores, publicado, emailContato, telefoneContato, instagramUrl, modalidades]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string, minLength: 1, maxLength: 120 }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
-        fotoUrl: { type: [string, 'null'], format: uri, maxLength: 1000 }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean, description: Controla exclusivamente a exposição de preços na consulta pública; não afeta a presença de preços persistidos nesta representação administrativa. }
@@ -1612,7 +1574,6 @@ components:
         slug: { type: string, minLength: 1, maxLength: 120, not: { enum: [perfil, indicadores] }, description: "Slug público único. Os valores 'perfil' e 'indicadores' são reservados por conflitarem com rotas fixas sob /api/v1/publico; a comparação considera o valor após remoção de espaços nas extremidades e diferencia maiúsculas e minúsculas." }
         titulo: { type: [string, 'null'], maxLength: 150 }
         apresentacao: { type: [string, 'null'] }
-        fotoUrl: { type: [string, 'null'], format: uri, maxLength: 1000, description: "URL pública da foto de perfil (http ou https). O campo é opcional para compatibilidade; null ou ausente remove a foto e a página pública volta a exibir as iniciais." }
         whatsappNumero: { type: [string, 'null'], maxLength: 20, pattern: '^[0-9]+$' }
         whatsappMensagem: { type: [string, 'null'], maxLength: 500 }
         mostrarValores: { type: boolean }
@@ -1623,16 +1584,6 @@ components:
           description: Snapshot completo das modalidades gerenciadas no editor. IDs identificam registros existentes; sem ID cria modalidade. Modalidades existentes omitidas são despublicadas, não excluídas fisicamente.
           type: array
           items: { $ref: '#/components/schemas/ModalidadePublicacao' }
-    FotoPerfilUploadResponse:
-      type: object
-      additionalProperties: false
-      required: [fotoUrl]
-      properties:
-        fotoUrl:
-          type: string
-          format: uri
-          maxLength: 1000
-          description: URL pública http/https devolvida pelo storage. Deve ser enviada no campo fotoUrl da publicação.
     ModalidadeAdministrativa:
       type: object
       description: Modalidade da representação administrativa. Retorna os preços persistidos e suas datas de atualização independentemente de mostrarValores; valores inexistentes são representados por null. Pode incluir modalidades não publicadas.

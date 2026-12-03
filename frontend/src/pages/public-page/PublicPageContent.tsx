@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Notice } from '../../components/ui'
 import type { PublicPage } from '../../types/public-page'
@@ -140,33 +139,15 @@ function montarCanais(page: PublicPage): Canal[] {
   return canais
 }
 
-interface ProfileAvatarProps {
-  nome: string
-  fotoUrl?: string | null
-}
-
-function ProfileAvatar({ nome, fotoUrl }: ProfileAvatarProps) {
-  const [falhou, setFalhou] = useState(false)
-  const url = fotoUrl?.trim() || null
-  const mostrarFoto = Boolean(url) && !falhou
-
+function ProfileAvatar({ nome }: { nome: string }) {
   return (
     <div className="mx-auto flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface-muted)] md:mx-0 md:h-28 md:w-28">
-      {mostrarFoto && url ? (
-        <img
-          src={url}
-          alt={`Foto de perfil de ${nome}`}
-          className="pp-avatar-foto"
-          onError={() => setFalhou(true)}
-        />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="pp-display text-3xl font-semibold tracking-[0.06em] text-[var(--link)]"
-        >
-          {initialsFromName(nome)}
-        </span>
-      )}
+      <span
+        aria-hidden="true"
+        className="pp-display text-3xl font-semibold tracking-[0.06em] text-[var(--link)]"
+      >
+        {initialsFromName(nome)}
+      </span>
     </div>
   )
 }
@@ -212,11 +193,7 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
       <main id="conteudo-principal" tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6">
         <section id="sobre" className="pp-hero py-2 sm:py-4">
           <div className="grid items-center gap-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-8">
-            <ProfileAvatar
-              key={page.fotoUrl ?? 'iniciais'}
-              nome={nome}
-              fotoUrl={page.fotoUrl}
-            />
+            <ProfileAvatar nome={nome} />
 
             <div className="min-w-0 text-center md:text-left">
               <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-[var(--muted)]">
@@ -356,11 +333,6 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
                       className="relative h-24"
                       style={{ backgroundColor: CORES_VALORES[index % CORES_VALORES.length] ?? '#6b3a1f' }}
                     >
-                      {modalidade.duracaoMinutos ? (
-                        <span className="pp-valor-duracao absolute bottom-3 left-4 rounded-md px-2 py-1 text-[11px] font-bold text-[var(--ink)]">
-                          {modalidade.duracaoMinutos} min
-                        </span>
-                      ) : null}
                     </div>
                     <div className="p-6">
                       <h3 className="text-xl text-[var(--ink)]">{modalidade.nome}</h3>

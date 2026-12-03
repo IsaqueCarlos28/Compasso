@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+﻿@import 'tailwindcss';
 
 :root {
   color-scheme: light;
@@ -377,7 +377,7 @@ p {
 }
 }
 
-/* Página pública: paleta própria, isolada do tema global do painel. */
+/* PÃ¡gina pÃºblica: paleta prÃ³pria, isolada do tema global do painel. */
 .public-page {
   color-scheme: light;
   --bg: #f5efe4;
@@ -431,18 +431,10 @@ p {
   font-family: 'Lora', Georgia, serif;
 }
 
-/* Links da página pública não devem herdar o terracota global em superfícies escuras. */
+/* Links da pÃ¡gina pÃºblica nÃ£o devem herdar o terracota global em superfÃ­cies escuras. */
 .public-page .pp-header {
   background: var(--pp-footer);
   color: #f6ead9;
-}
-
-.public-page .pp-avatar-foto {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
 }
 
 .public-page .pp-header-brand {
@@ -516,7 +508,7 @@ p {
   outline-color: var(--focus);
 }
 
-/* VLibras: botão de acesso sempre visível, empilhado acima do "Voltar ao início". */
+/* VLibras: botÃ£o de acesso sempre visÃ­vel, empilhado acima do "Voltar ao inÃ­cio". */
 .public-page .pp-vlibras {
   position: relative;
   z-index: 49;
@@ -531,14 +523,6 @@ p {
 
 .public-page .pp-vlibras [vw-plugin-wrapper] {
   z-index: 51 !important;
-}
-
-.public-page .pp-valor-duracao {
-  background: rgba(255, 253, 248, 0.92);
-}
-
-.public-page[data-theme='escuro'] .pp-valor-duracao {
-  background: rgba(23, 28, 36, 0.92);
 }
 
 @media (min-width: 640px) {
@@ -557,7 +541,7 @@ p {
   color: #f6ead9;
 }
 
-/* Reserva espaço para os botões flutuantes não cobrirem o conteúdo do rodapé. */
+/* Reserva espaÃ§o para os botÃµes flutuantes nÃ£o cobrirem o conteÃºdo do rodapÃ©. */
 .public-page .pp-footer {
   padding-bottom: 9rem;
 }
@@ -586,7 +570,7 @@ p {
   color: var(--link);
 }
 
-/* O alvo do link "Pular para o conteúdo" não é interativo e não precisa de anel. */
+/* O alvo do link "Pular para o conteÃºdo" nÃ£o Ã© interativo e nÃ£o precisa de anel. */
 .public-page main:focus,
 .public-page main:focus-visible {
   outline: none;

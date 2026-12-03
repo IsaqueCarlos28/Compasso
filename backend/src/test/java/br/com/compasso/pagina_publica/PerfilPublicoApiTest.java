@@ -1,4 +1,4 @@
-package br.com.compasso.pagina_publica;
+﻿package br.com.compasso.pagina_publica;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -41,7 +41,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         JsonNode body = json(resultado);
         assertThat(body.properties().stream().map(Map.Entry::getKey))
                 .containsExactlyInAnyOrder(
-                        "id", "slug", "titulo", "apresentacao", "fotoUrl", "whatsappNumero", "whatsappMensagem",
+                        "id", "slug", "titulo", "apresentacao", "whatsappNumero", "whatsappMensagem",
                         "mostrarValores", "publicado", "publicadoEm", "emailContato", "telefoneContato",
                         "instagramUrl", "modalidades");
     }
@@ -57,7 +57,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
                    SET slug = ?, titulo = ?, apresentacao = ?, whatsapp_numero = ?, whatsapp_mensagem = ?,
                        mostrar_valores = ?, publicado = ?, publicado_em = ?
                  WHERE professor_id = ?
-                """, "meu-slug", "Meu Título", "Apresentação", "11999998888", "Olá",
+                """, "meu-slug", "Meu TÃ­tulo", "ApresentaÃ§Ã£o", "11999998888", "OlÃ¡",
                 false, true, java.sql.Timestamp.from(Instant.parse("2026-11-20T10:00:00Z")), professorId);
 
         MvcResult resultado = getJson("/api/v1/publico/perfil", conta.sessao())
@@ -67,10 +67,10 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         JsonNode body = json(resultado);
         assertThat(body.get("id").asText()).isNotBlank();
         assertThat(body.get("slug").asText()).isEqualTo("meu-slug");
-        assertThat(body.get("titulo").asText()).isEqualTo("Meu Título");
-        assertThat(body.get("apresentacao").asText()).isEqualTo("Apresentação");
+        assertThat(body.get("titulo").asText()).isEqualTo("Meu TÃ­tulo");
+        assertThat(body.get("apresentacao").asText()).isEqualTo("ApresentaÃ§Ã£o");
         assertThat(body.get("whatsappNumero").asText()).isEqualTo("11999998888");
-        assertThat(body.get("whatsappMensagem").asText()).isEqualTo("Olá");
+        assertThat(body.get("whatsappMensagem").asText()).isEqualTo("OlÃ¡");
         assertThat(body.get("mostrarValores").asBoolean()).isFalse();
         assertThat(body.get("publicado").asBoolean()).isTrue();
         assertThat(body.get("publicadoEm").asText()).isNotBlank();
@@ -89,7 +89,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
 
-        UUID idPublicada = inserirModalidade(professorId, "Violão", "individual", "Aulas", new BigDecimal("100.00"),
+        UUID idPublicada = inserirModalidade(professorId, "ViolÃ£o", "individual", "Aulas", new BigDecimal("100.00"),
                 Instant.parse("2026-11-10T10:00:00Z"), 60, true);
         UUID idNaoPublicada = inserirModalidade(professorId, "Canto", "grupo", null, null, null, 45, false);
 
@@ -103,7 +103,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
                 .containsExactlyInAnyOrder(idPublicada.toString(), idNaoPublicada.toString());
 
         JsonNode publicada = encontrarModalidade(modalidades, idPublicada);
-        assertThat(publicada.get("nome").asText()).isEqualTo("Violão");
+        assertThat(publicada.get("nome").asText()).isEqualTo("ViolÃ£o");
         assertThat(publicada.get("formato").asText()).isEqualTo("INDIVIDUAL");
         assertThat(publicada.get("descricao").asText()).isEqualTo("Aulas");
         assertThat(publicada.get("duracaoMinutos").asInt()).isEqualTo(60);
@@ -149,7 +149,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
 
         jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = FALSE WHERE professor_id = ?", professorId);
         Instant atualizadoEm = Instant.parse("2026-11-10T10:00:00Z");
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
+        inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
 
         JsonNode body = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         assertThat(body.get("mostrarValores").asBoolean()).isFalse();
@@ -167,7 +167,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
 
         jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = TRUE WHERE professor_id = ?", professorId);
         Instant atualizadoEm = Instant.parse("2026-11-10T10:00:00Z");
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
+        inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
 
         JsonNode modalidade = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn())
                 .get("modalidades").get(0);
@@ -207,7 +207,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("100.00"),
+        inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc", new BigDecimal("100.00"),
                 Instant.parse("2026-11-10T10:00:00Z"), 60, true);
 
         Map<String, Object> perfilAntes = jdbcTemplate.queryForMap(
@@ -321,7 +321,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
                 return modalidade;
             }
         }
-        throw new AssertionError("Modalidade não encontrada: " + id);
+        throw new AssertionError("Modalidade nÃ£o encontrada: " + id);
     }
 
     private List<JsonNode> nos(JsonNode array) {
@@ -330,3 +330,4 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         return lista;
     }
 }
+
