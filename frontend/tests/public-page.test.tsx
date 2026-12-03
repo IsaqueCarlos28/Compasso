@@ -625,4 +625,36 @@ describe('Public page by slug', () => {
       expect(screen.queryByRole('button', { name: /voltar ao início/i })).not.toBeInTheDocument()
     })
   })
+
+  it('monta a estrutura do VLibras desde o topo e não falha sem window.VLibras', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mockPublicPageFetch()
+
+    renderAt('/p/maria-silva')
+
+    // A estrutura oficial deve existir já na montagem, antes mesmo do carregamento dos dados.
+    const container = document.querySelector('.public-page [vw="true"]')
+    expect(container).toBeInTheDocument()
+    expect(container?.querySelector('[vw-access-button]')).toBeInTheDocument()
+    expect(container?.querySelector('[vw-plugin-wrapper]')).toBeInTheDocument()
+
+    expect(await screen.findByRole('heading', { name: /aulas de música/i })).toBeInTheDocument()
+    expect((window as unknown as { VLibras?: unknown }).VLibras).toBeUndefined()
+    expect(consoleError).not.toHaveBeenCalled()
+
+    consoleError.mockRestore()
+  })
+
+  it('não monta o VLibras fora da página pública', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) return new Response(null, { status: 401 })
+      return new Response(null, { status: 404 })
+    })
+
+    renderAt('/login')
+
+    await waitFor(() => {
+      expect(document.querySelector('[vw="true"]')).not.toBeInTheDocument()
+    })
+  })
 })

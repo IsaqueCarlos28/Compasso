@@ -6,6 +6,7 @@ import type { ApiError } from '../../types/api'
 import type { PublicPage } from '../../types/public-page'
 import { PublicHeader } from './PublicHeader'
 import { PublicPageContent } from './PublicPageContent'
+import { VLibrasWidget } from './VLibrasWidget'
 import { usePublicTheme, type PublicPageTheme } from './usePublicTheme'
 
 interface PublicPageStatusProps {
@@ -31,6 +32,7 @@ function PublicPageStatus({ children, theme, onToggleTheme }: PublicPageStatusPr
       >
         {children}
       </main>
+      <VLibrasWidget />
     </div>
   )
 }

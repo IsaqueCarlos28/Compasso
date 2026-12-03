@@ -4,6 +4,7 @@ import { Notice } from '../../components/ui'
 import type { PublicPage } from '../../types/public-page'
 import { BackToTopButton } from './BackToTopButton'
 import { PublicHeader, type PublicHeaderLink } from './PublicHeader'
+import { VLibrasWidget } from './VLibrasWidget'
 import type { PublicPageTheme } from './usePublicTheme'
 import {
   FORMATO_DESCRICAO,
@@ -466,6 +467,7 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
         </div>
       </footer>
 
+      <VLibrasWidget />
       <BackToTopButton />
     </div>
   )

@@ -516,6 +516,23 @@ p {
   outline-color: var(--focus);
 }
 
+/* VLibras: botão de acesso sempre visível, empilhado acima do "Voltar ao início". */
+.public-page .pp-vlibras {
+  position: relative;
+  z-index: 49;
+}
+
+.public-page .pp-vlibras [vw-access-button] {
+  position: fixed !important;
+  right: 1rem !important;
+  bottom: 4.75rem !important;
+  z-index: 49 !important;
+}
+
+.public-page .pp-vlibras [vw-plugin-wrapper] {
+  z-index: 51 !important;
+}
+
 .public-page .pp-valor-duracao {
   background: rgba(255, 253, 248, 0.92);
 }
@@ -529,15 +546,20 @@ p {
     right: 1.5rem;
     bottom: 1.5rem;
   }
+
+  .public-page .pp-vlibras [vw-access-button] {
+    right: 1.5rem !important;
+    bottom: 5.5rem !important;
+  }
 }
 
 .public-page .pp-footer a {
   color: #f6ead9;
 }
 
-/* Reserva espaço para o botão flutuante não cobrir o conteúdo do rodapé. */
+/* Reserva espaço para os botões flutuantes não cobrirem o conteúdo do rodapé. */
 .public-page .pp-footer {
-  padding-bottom: 4.5rem;
+  padding-bottom: 9rem;
 }
 
 .public-page .pp-footer a:hover {
