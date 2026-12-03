@@ -291,6 +291,15 @@ A inspeção visual manual nas rotas principais e a avaliação de UX/acessibili
 - “Meus dados” e “Configurações” são áreas distintas.
 - Nenhum fluxo antigo fica sem rota/redirecionamento.
 
+
+### Evidências e status (03/12/2026)
+- **Status:** critérios de aceite da Etapa 3 atendidos e comprovados; etapa concluída para fins de avanço.
+- **Implementação:** `/app` passou a ser o Início canônico com prévias de Agenda, Financeiro, Alunos, Página pública e Indicadores, além de bloco visual de primeiros passos/onboarding sem conclusão automática (T3.1/T3.5). `/app/agenda` tornou-se canônica e `/agenda` redireciona para `/app/agenda` (T3.2). Criada rota `/app/indicadores` reutilizando `usePublicIndicators`/`AgendaIndicators` (T3.3). Criada `/app/meus-dados` com `ProfilePage` e CTA para Página pública; `/app/perfil` redireciona para `/app/meus-dados`; `/app/conta` reorganizada como Configurações com aparência/tema (ThemeProvider global), documentos legais, exportação e encerramento (T3.4). Navegação do shell e títulos atualizados para refletir mapa canônico.
+- **Checks locais (frontend/):** `npm run typecheck` OK; `npm run lint` OK; `npm run test:run` OK (35 arquivos, 336 testes); `npm run build` OK.
+- **E2E Playwright (`npm run test:e2e`, run completo):** 28 passed (44.5s). Testes E2E impactados por mudanças de contrato/título/rota canônica foram atualizados (`smoke.spec.ts`, `frente-a.spec.ts`, `r1-corrections.spec.ts`).
+- **Validação de rotas afetadas:** navegação canônica/redirects cobertos por testes de contrato/unitários (`agenda-route.contract.test.tsx`, guards, fluxos Frente A, profile/account); E2E completo verde. Validação manual de browser completa não executada nesta sessão por limitação de ambiente interativo; evidência baseada em suíte automatizada e build.
+- **Limitações:** item de menu "Modalidades" permanece apontando para `/app/aulas/modalidades` (Etapa 9), conforme já registrado na Etapa 2.
+
 ## Etapa 4 — Agenda
 
 **Objetivo:** reestruturar a Agenda conforme F4/F5/F6 e wireframes Q3/Q8/Q9/Q10/Q22.
