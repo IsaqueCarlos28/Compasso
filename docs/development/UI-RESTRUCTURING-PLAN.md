@@ -30,7 +30,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 3. **Mudança pequena e testável**: etapas coesas, com critérios de aceite e validação.
 4. **Acessibilidade e responsividade por padrão**: teclado, foco visível, contraste, 320px, estados claros.
 5. **Linguagem do professor**: remover jargão técnico (PATCH, POST, UUID, snapshot, token, backend valida) da UI.
-6. **Rastreabilidade**: cada PR cita IDs do relatório/wireframe, decisão aplicada e impacto em contrato/testes.
+6. **Rastreabilidade**: cada etapa e seus commits registram IDs do relatório/wireframe, decisão aplicada e impacto em contrato/testes.
 
 ## 4. Decisões confirmadas
 
@@ -142,7 +142,7 @@ Esta seção define a ordem técnica entre as nove etapas. A numeração identif
 
 ### Dependências entre etapas
 
-| PR | Pré-requisitos | Pode avançar em paralelo com | Observação |
+| Etapa | Pré-requisitos | Preparações antecipadas permitidas | Observação |
 |---|---|---|---|
 | **Etapa 1 — Fundação visual** | A11 alinhada como gate de acessibilidade; HTMLs existentes como baseline visual | Preparação técnica de Etapa 9 e reconstrução dos frames no Pen.dev | Pode iniciar com base nos HTMLs e A11; a reconstrução no Pen.dev organiza e torna os frames reutilizáveis, sem reabrir a identidade visual. |
 | **Etapa 2 — Shell/navegação** | Etapa 1 integrada à branch base | Preparação do contrato/modelo da Etapa 9 | Depende dos componentes e padrões globais da Etapa 1. |
@@ -160,7 +160,7 @@ Esta seção define a ordem técnica entre as nove etapas. A numeração identif
 2. Corrigir e validar a V8 como gate técnico compartilhado. Essa validação é uma atividade prévia, não parte da Etapa 9 nem da Etapa 6.
 3. Etapa 9 primeiro entre as entregas de domínio, pois estabelece modalidades, contratações e a base de API consumida por Agenda, Financeiro e Alunos.
 4. Etapa 6 e Etapa 7 podem avançar em paralelo depois das dependências de shell e schema.
-5. Etapa 4, Etapa 5 e Etapa 8 podem ser paralelizadas quando os contratos da Etapa 9 estiverem estáveis; cada PR continua responsável por seu fluxo vertical e seus testes.
+5. Etapa 4, Etapa 5 e Etapa 8 serão executadas sequencialmente, quando os contratos da Etapa 9 estiverem estáveis. Cada etapa continua responsável por seu fluxo vertical e seus testes.
 6. Executar integração cruzada e regressão antes do PR final para `main`.
 
 A IA local deve respeitar as dependências e a sequência recomendada, mesmo trabalhando continuamente na mesma branch. Uma etapa só é considerada concluída para fins de avanço quando seus Checks aplicáveis estiverem verdes. Não antecipar chamadas reais de API com DTOs provisórios.
@@ -308,7 +308,7 @@ A inspeção visual manual nas rotas principais e a avaliação de UX/acessibili
 - **T5.4** Cancelamento com N1 e aviso de plano mensal ativo (P50).
 - **T5.5** Exportação CSV coerente com mês selecionado (PO-08).
 - **T5.6** Permitir baixa/cancelamento na ficha do aluno quando aplicável (P15), reutilizando os mesmos casos de uso e regras do Financeiro.
-- **T5.7** Entregar e validar o fluxo Financeiro completo na mesma PR: contrato, backend, UI, estados de erro/conflito e testes; não criar entrega de backend separada nem depender de contrato provisório. A validação de criação de contratação (`POST /alunos/{alunoId}/planos`), incluindo o 409 por período mensal já cobrado para o mesmo aluno e modalidade, é responsabilidade da Etapa 9; a Etapa 5 consome o contrato/efeitos financeiros e não duplica essa regra.
+- **T5.7** Entregar e validar o fluxo Financeiro completo na mesma etapa: contrato, backend, UI, estados de erro/conflito e testes; não criar entrega de backend separada nem depender de contrato provisório. A validação de criação de contratação (`POST /alunos/{alunoId}/planos`), incluindo o 409 por período mensal já cobrado para o mesmo aluno e modalidade, é responsabilidade da Etapa 9; a Etapa 5 consome o contrato/efeitos financeiros e não duplica essa regra.
 
 ### Aceite
 - Usuário não precisa digitar UUID.
@@ -650,7 +650,7 @@ Esta subseção não cria requisitos novos. Ela agrupa, para verificação, crit
 - **Testes de integração:** nenhuma publicação ao pré-visualizar, navegar, atualizar ou fechar a aba; rascunho recuperado/validado e limpo somente após sucesso; publicação transacional; consulta pública usa somente cópias; normalização de nomes com os casos `Violão`/`violão` e `Violão`/`Violao`; comportamento em 320px.
 - **Referência:** relatório de fluxos, F9; Etapa 6 (T6.1–T6.6); seção 7.1/Etapa 6; seções 8.6 e 14.1.
 
-Os fluxos F5, F6, F8, F10–F15 permanecem na matriz acima. A subseção não substitui os critérios por PR; ela apenas torna explícita a rastreabilidade dos fluxos que não tinham linha própria na matriz.
+Os fluxos F5, F6, F8, F10–F15 permanecem na matriz acima. A subseção não substitui os critérios de aceite por etapa; ela apenas torna explícita a rastreabilidade dos fluxos que não tinham linha própria na matriz.
 
 ## 10. Riscos e mitigação
 
@@ -681,7 +681,7 @@ Os fluxos F5, F6, F8, F10–F15 permanecem na matriz acima. A subseção não su
 - [x] Matriz de preservação confirmada (seção 5.1).
 - [x] Mapa de rotas canônico confirmado (seção 5.2).
 - [x] Decisões e baselines de contrato para D2 e D6 aprovadas e documentadas (seções 8.1, 8.2 e 14).
-- [x] Estratégia de branches definida: base `feature/ui-restructuring`, etapas de tarefa mergeados na base, merge final da base em `main`.
+- [x] Estratégia de execução definida: todas as etapas na branch `feature/ui-restructuring`, sem PR intermediários; um único PR final para `main` após QA.
 - [x] Donos/revisores definidos: Isaque (usuário) e ChatGPT.
 - [x] Sincronização documental de 02/12/2026 registrada para as páginas UX01, UX02, A08, RN01, A11 e o roteiro UX/UI (seção 2), sem reverificação nesta revisão.
 - [ ] Confirmação no Notion de DP-01, da normalização de nomes e das demais decisões deste plano que não tenham sido incluídas na sincronização registrada; a IA local não possui acesso à integração para verificar.
