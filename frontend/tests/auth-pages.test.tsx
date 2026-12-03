@@ -186,7 +186,7 @@ describe('Login redirect', () => {
     await user.click(screen.getByRole('button', { name: /^entrar$/i }))
 
     expect(
-      await screen.findByRole('heading', { name: /visão geral/i, level: 1 }),
+      await screen.findByRole('heading', { name: /início/i, level: 1 }),
     ).toBeInTheDocument()
   })
 
@@ -220,7 +220,7 @@ describe('Login redirect', () => {
     await user.click(screen.getByRole('button', { name: /^entrar$/i }))
 
     expect(
-      await screen.findByRole('heading', { name: /visão geral/i, level: 1 }),
+      await screen.findByRole('heading', { name: /início/i, level: 1 }),
     ).toBeInTheDocument()
   })
 })

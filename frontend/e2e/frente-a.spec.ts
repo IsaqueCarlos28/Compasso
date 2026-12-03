@@ -44,7 +44,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
     await page.getByLabel('Senha').fill('SenhaCorreta1')
     await page.getByRole('button', { name: 'Entrar' }).click()
     await expect(page).toHaveURL(/\/app$/)
-    await expect(page.getByRole('heading', { name: 'Visão geral', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible()
     await page.getByRole('button', { name: 'Sair' }).click()
     await expect(page).toHaveURL(/\/login$/)
   })
@@ -135,11 +135,11 @@ test.describe('Frente A E2E (mocks locais)', () => {
       }
       return route.fulfill({ status: 404, body: '{}' })
     })
-    await page.goto('/app/perfil')
+    await page.goto('/app/meus-dados')
     await expect(page).toHaveURL(/\/app\/aceite-legal$/)
     await page.getByLabel(/Li e aceito os Termos de Uso e a Política de Privacidade vigentes/i).check()
     await page.getByRole('button', { name: /Aceitar e continuar/i }).click()
-    await expect(page).toHaveURL(/\/app\/perfil$/)
+    await expect(page).toHaveURL(/\/app\/meus-dados$/)
   })
 
   test('sessão expirada simulada em ação protegida mostra erro e redireciona', async ({ page }) => {

@@ -61,7 +61,7 @@ describe('Route guards', () => {
     mockMe(200, AUTH_USER)
     renderAt('/login')
     expect(
-      await screen.findByRole('heading', { name: /visão geral/i, level: 1 }),
+      await screen.findByRole('heading', { name: /início/i, level: 1 }),
     ).toBeInTheDocument()
   })
 

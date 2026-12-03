@@ -6,6 +6,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AgendaPage } from '../features/agenda'
+import { IndicadoresPage } from '../pages/indicadores/IndicadoresPage'
 import { AlunoCreatePage, AlunoDetailPage, AlunosPage } from '../features/alunos'
 import { FinanceiroPage } from '../features/financeiro'
 import { AccountPage } from '../pages/account/AccountPage'
@@ -63,12 +64,14 @@ export const routes: RouteObject[] = [
             element: <RequireLegalAcceptance />,
             children: [
               { index: true, element: <AppHomePage /> },
-              { path: 'agenda', element: <Navigate to="/agenda" replace /> },
+              { path: 'agenda', element: <AgendaPage /> },
               { path: 'alunos', element: <AlunosPage /> },
               { path: 'alunos/novo', element: <AlunoCreatePage /> },
               { path: 'alunos/:alunoId', element: <AlunoDetailPage /> },
               { path: 'financeiro', element: <FinanceiroPage /> },
-              { path: 'perfil', element: <ProfilePage /> },
+              { path: 'indicadores', element: <IndicadoresPage /> },
+              { path: 'meus-dados', element: <ProfilePage /> },
+              { path: 'perfil', element: <Navigate to="/app/meus-dados" replace /> },
               { path: 'pagina-publica', element: <PublicEditorPage /> },
             ],
           },
@@ -79,13 +82,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: '/agenda',
-        element: <AppLayout />,
-        children: [
-          {
-            element: <RequireLegalAcceptance />,
-            children: [{ index: true, element: <AgendaPage /> }],
-          },
-        ],
+        element: <Navigate to="/app/agenda" replace />,
       },
     ],
   },

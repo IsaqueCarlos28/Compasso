@@ -68,7 +68,7 @@ describe('Profile and account pages', () => {
     expect(await screen.findByDisplayValue('Maria Silva')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Maria Silva Aulas ME')).toBeInTheDocument()
     expect(screen.getByText('12345678000195')).toBeInTheDocument()
-    expect(screen.getByText(/canais públicos são atualizados pela publicação/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /página pública/i })).toBeInTheDocument()
 
     await user.clear(screen.getByLabelText(/^nome$/i))
     await user.type(screen.getByLabelText(/^nome$/i), 'Maria Souza')

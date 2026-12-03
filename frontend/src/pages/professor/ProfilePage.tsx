@@ -124,7 +124,7 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4">
-      <Card title="Perfil do professor" description="Consulte e edite seus dados cadastrais.">
+      <Card title="Meus dados" description="Consulte e edite seus dados cadastrais.">
         {loading ? (
           <p className="text-sm text-[var(--muted)]" role="status">Carregando perfil...</p>
         ) : loadError ? (
@@ -167,8 +167,12 @@ export function ProfilePage() {
                 <div><dt className="inline font-semibold text-[var(--text)]">Instagram: </dt><dd className="inline">{profile.instagramUrl ?? 'Não informado'}</dd></div>
               </dl>
               <p className="mt-3 text-xs text-[var(--muted)]">
-                CNPJ e canais públicos de contato não são editados nesta tela. Os canais públicos são
-                atualizados pela publicação da página pública, conforme contrato do backend.
+                CNPJ e canais públicos de contato não são editados nesta tela. Para atualizar os canais
+                públicos, use a{' '}
+                <Link className="link-inline font-bold" to="/app/pagina-publica">
+                  Página pública
+                </Link>
+                .
               </p>
             </div>
 

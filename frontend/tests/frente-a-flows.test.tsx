@@ -63,7 +63,7 @@ describe('Frente A flows', () => {
     })
 
     renderAt('/app')
-    await screen.findByRole('heading', { name: /visão geral/i, level: 1 })
+    await screen.findByRole('heading', { name: /início/i, level: 1 })
     await user.click(screen.getByRole('button', { name: /sair/i }))
     await waitFor(() => expect(screen.getByRole('heading', { name: /entrar/i })).toBeInTheDocument())
   })

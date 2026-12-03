@@ -22,7 +22,7 @@ const NAV_SECTIONS: AdminNavSection[] = [
     id: 'aulas',
     label: 'Aulas',
     items: [
-      { id: 'agenda', label: 'Agenda', to: '/agenda' },
+      { id: 'agenda', label: 'Agenda', to: '/app/agenda' },
       { id: 'modalidades', label: 'Modalidades', to: '/app/aulas/modalidades' },
     ],
   },
@@ -32,14 +32,20 @@ const NAV_SECTIONS: AdminNavSection[] = [
       { id: 'alunos', label: 'Alunos', to: '/app/alunos' },
       { id: 'financeiro', label: 'Financeiro', to: '/app/financeiro' },
       { id: 'pagina-publica', label: 'Página pública', to: '/app/pagina-publica' },
+      { id: 'indicadores', label: 'Indicadores', to: '/app/indicadores' },
     ],
+  },
+  {
+    id: 'conta',
+    label: 'Conta',
+    items: [{ id: 'meus-dados', label: 'Meus dados', to: '/app/meus-dados' }],
   },
 ]
 
 const TITLES: Record<string, { title: string; subtitle?: string }> = {
   '/app': {
-    title: 'Visão geral',
-    subtitle: 'Acompanhe sua conta e acesse as áreas do Compasso.',
+    title: 'Início',
+    subtitle: 'Acompanhe o essencial da sua rotina e acesse as áreas do Compasso.',
   },
   '/agenda': {
     title: 'Agenda',
