@@ -5,6 +5,7 @@
 > **Base de análise:** `compasso-fluxos-corrigidos.md`, decisões D1–D8 e DP-01, contratos OpenAPI/SPECs formalizados, código atual do frontend em `frontend/src/` e HTMLs de wireframes fornecidos pelo Claude (quadros 1–25), adotados como baseline visual e funcional para reconstrução dos frames no Pen.dev.
 > **Decisões D1–D8 e DP-01:** confirmadas pelo usuário. As fontes normativas relacionadas no Notion foram sincronizadas com as decisões vigentes em 02/12/2026; os trechos anteriores permanecem como histórico, não como regra atual.
 > **Donos/Revisores:** Isaque (usuário) e ChatGPT.
+> **Consolidação visual da Agenda:** concluída no Pen.dev em 03/12/2026 (seção 15). A implementação funcional, a validação de acessibilidade no frontend e a auditoria das demais áreas permanecem pendentes.
 
 ## 1. Objetivo
 
@@ -202,6 +203,8 @@ A base visual de referência já existe: são os HTMLs de wireframes fornecidos 
 O Pen.dev será utilizado como ferramenta de reconstrução: os frames/telas serão recriados nele tomando os HTMLs como referência, para que o resultado possa ser utilizado como base de design nas etapas seguintes. O Pen.dev não substitui nem redefine arbitrariamente a linguagem visual dos HTMLs; a reconstrução deve preservar sua intenção visual e seus padrões, registrando divergências necessárias como decisões explícitas.
 
 O usuário informou que o MCP do Pen.dev está conectado. A execução dessa reconstrução/auditoria visual fica como atividade própria, sem bloquear a preparação documental já concluída. Ao concluir, registrar os artefatos/frames reconstruídos e a versão que passa a ser usada como referência de design. A A11 continua normativa para acessibilidade e tipografia; os HTMLs são a base visual, e o Pen.dev é o meio de reconstrução e organização dos frames.
+
+A consolidação visual da Agenda está registrada na seção 15, com filtros, estados, variantes de foco, contraste do calendário, exceção da tabela manual, evidências e pendências separadas. Os demais frames continuam sujeitos à reconstrução e à auditoria visual.
 
 ## 7. Plano de execução por PR
 
@@ -824,3 +827,143 @@ Definir antes das PRs 4/5/8 e reutilizar:
 - Confirmação sensível = consequência clara + ação de cancelar.
 - Estados vazios = explicar ausência e oferecer próximo passo.
 - Textos legais/sensíveis devem ser consistentes com contrato e fluxo já implementados.
+
+## 15. Consolidação visual da Agenda no Pen.dev
+
+> **Status:** consolidação visual da Agenda concluída no arquivo `Compasso.pen` em 03/12/2026.
+> **Escopo:** protótipos de referência no Pen.dev. Esta seção registra o estado visual alcançado e as pendências; não altera tarefas, ordem de PRs, contratos, decisões de produto, requisitos A11 ou o planejamento de migrations.
+> **Fora do escopo concluído:** implementação funcional no frontend, validação de acessibilidade funcional, auditoria das demais telas e auditoria global de consistência visual.
+
+### 15.1 Filtros da Agenda
+
+Os quatro boards canônicos da Agenda foram atualizados:
+
+| Tema/viewport | Board |
+|---|---|
+| Desktop claro | `C1B4W` |
+| Desktop escuro | `fX9UN` |
+| Mobile claro | `a3o0G` |
+| Mobile escuro | `rRKeb` |
+
+Nos quatro boards, os textos meramente descritivos foram substituídos por três controles visuais reais: **Aluno**, **Modalidade** e **Status**. Os controles reutilizam `Atom/Field-Select` (`TOIK7`), com 44px de altura e rótulos/valores em 16px. A composição foi conferida por renderização nos quatro boards e não foi identificado overflow nos layouts verificados.
+
+A filtragem efetiva dos dados permanece responsabilidade da implementação frontend. O Pen.dev registra apenas a composição visual; o comportamento de filtragem não foi implementado nem validado no protótipo.
+
+### 15.2 Estados da Agenda
+
+Os boards de estados alternativos são:
+
+- Claro: `bYOXn`
+- Escuro: `r5EQDj`
+
+Estados representados: **Carregando**, **Erro**, **Vazio** e **Conteúdo carregado**.
+
+Os boards reutilizam os componentes:
+
+- `Molecule/PageState` (`KVUVT`)
+- `Atom/Tag` (`amVGm`)
+- `Atom/Button` (`PxSWG`)
+- `Molecule/Evento-Agenda` (`teYfX`)
+
+O Board 8 continua representando o estado normal da Agenda. Os novos boards representam estados alternativos da mesma tela, não novas páginas funcionais. A integração funcional dos estados permanece pendente no frontend.
+
+### 15.3 Variantes de foco
+
+A consolidação visual em `Focus/Variants` (`UJ47i`) inclui:
+
+- Button Danger Solid Focus (`RRgBR`)
+- Tab Inactive Focus (`R2jGDZ`)
+- SearchField Focus (`Fp7jv`)
+- Evento-Agenda Focus (`DeFzF`)
+- Table Row Action Focus (`TgJE8`)
+- Sidebar NavItem Focus em contexto (`rs3wv`, `PhcMX`)
+
+Todas as variantes demonstram:
+
+- Anel interno de 2px usando `$color/focus-inner`.
+- Anel externo de 3px usando `$color/focus-outer`.
+- Raios coerentes com os componentes.
+- Representações verificadas nos temas claro e escuro.
+
+Ressalvas registradas:
+
+- A ação de linha ainda não está integrada ao `Organism/Table-Base`, que não possui coluna de ações.
+- O foco da Sidebar foi demonstrado em contexto, mas sua integração funcional depende do frontend.
+- A representação visual de foco não comprova navegação real por teclado.
+
+### 15.4 Contraste do calendário
+
+As linhas de dias, as linhas de horários e a borda externa do calendário foram classificadas como elementos estruturais e passaram a utilizar `$color/grid`:
+
+- Tema claro: `#94867b`
+- Tema escuro: `#606a78`
+
+Contrastes verificados:
+
+| Tema | Contra superfície | Contra fundo |
+|---|---:|---:|
+| Claro | 3,53:1 | 3,30:1 |
+| Escuro | 3,25:1 | 3,54:1 |
+
+O token `$color/border` foi preservado para divisórias decorativas de tabela/lista. Os valores medidos ficam acima de 3:1, mas não comprovam conformidade geral de contraste de toda a aplicação: a classificação depende da função dos elementos gráficos e do critério normativo aplicável.
+
+### 15.5 Tabela manual da Agenda
+
+Na página Componentes, a nota `HRGqC` documenta a limitação atual do MCP Pencil relacionada ao layout horizontal. As tabelas manuais clara/escura (`w4DnN` / `Bh51Q`) foram preservadas para evitar regressão, pois sua geometria foi validada visualmente.
+
+A substituição pela `Organism/Table-Base` permanece pendência futura, condicionada ao suporte técnico confiável para o layout horizontal. A tabela não foi substituída nesta rodada.
+
+### 15.6 Evidências e escopo da validação
+
+Resultados da última verificação:
+
+- Renders conferidos: `C1B4W`, `fX9UN`, `a3o0G`, `rRKeb`, `bYOXn`, `r5EQDj`, `UJ47i` e `HRGqC`.
+- Zero referências sem alvo nos escopos alterados.
+- Zero overrides inválidos nos escopos alterados.
+- Zero textos abaixo de 16px nos escopos alterados.
+- Zero fontes fora de `$font/title` e `$font/body` nos escopos alterados.
+- Zero ocorrências do texto antigo “Filtros compartilhados”.
+- Alvos de filtros, botões, tabs, navegação e ação de linha com pelo menos 44px nos escopos verificados.
+- Persistência das alterações no arquivo `Compasso.pen` reconfirmada.
+
+As ocorrências de `partially clipped` retornadas pelo MCP nos cartões de estado e boards mobile foram classificadas como falsos positivos relacionados ao offset de `ctx.bounds`, após conferência dos renders. Essa classificação vale apenas para os elementos inspecionados e não deve ser generalizada.
+
+Esta rodada não constitui auditoria pixel-perfect, auditoria completa de todos os boards nem validação funcional do frontend.
+
+### 15.7 Pendências separadas
+
+#### Integração frontend
+
+- Implementar o comportamento efetivo dos filtros Aluno, Modalidade e Status.
+- Integrar os estados de carregamento, erro, vazio e conteúdo.
+- Implementar os estados de foco e integrá-los aos componentes reais.
+- Garantir navegação por teclado conforme o padrão já aprovado.
+- Integrar a ação de linha quando o componente de tabela tiver coluna de ações.
+- Validar acessibilidade funcional.
+
+#### Validação de acessibilidade
+
+Permanecem pendentes no frontend, sem aprovação pelo Pen.dev:
+
+- Navegação real por teclado.
+- Ordem e visibilidade do foco.
+- Zoom de 200% e 400%.
+- Reflow em viewport de 320px.
+- Leitores de tela.
+- Axe e revisão manual.
+
+#### Limitações técnicas do Pen.dev/MCP
+
+- Limitação de layout horizontal que levou à tabela manual.
+- Substituição futura da tabela manual quando houver suporte confiável.
+- Integração visual da Sidebar e da ação de linha nos componentes definitivos.
+
+#### Auditoria visual restante
+
+A consolidação da Agenda não significa que toda a reestruturação visual esteja concluída. Permanecem explicitamente fora do escopo já auditado:
+
+- Demais boards ainda não revisados integralmente.
+- Página Pública.
+- Auditoria global de componentes e consistência visual.
+
+A sequência e as dependências aprovadas no planejamento permanecem inalteradas; esta seção não define nova ordem de execução.
