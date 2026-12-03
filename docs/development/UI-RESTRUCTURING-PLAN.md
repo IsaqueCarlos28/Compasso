@@ -97,7 +97,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 1. Executar todas as etapas deste plano diretamente na branch **`feature/ui-restructuring`**.
 2. Não criar branches de tarefa nem abrir etapas intermediários para cada etapa.
-3. Seguir a sequência e respeitar as dependências técnicas registradas na seção 6.1. A numeração das etapas identifica escopos de trabalho, não branches nem etapas.
+3. Seguir a sequência e respeitar as dependências técnicas registradas na seção 6.1. A numeração identifica escopos funcionais, não branches nem PRs.
 4. Ao concluir cada etapa ou incremento tecnicamente isolável, publicar os commits na mesma branch e aguardar a conclusão dos Checks automatizados aplicáveis.
 5. **Só avançar para a próxima etapa quando todos os Checks obrigatórios/aplicáveis daquele estado da branch estiverem concluídos e verdes.** Se algum Check falhar, investigar e corrigir na própria branch; publicar a correção e aguardar nova execução verde antes de continuar.
 6. Não iniciar revisão funcional/visual de QA nem solicitar aprovação de etapa a etapa. A revisão de QA, a validação integrada e a revisão crítica do conjunto ficam concentradas no final, depois de todas as etapas e dos Checks finais.
@@ -123,10 +123,10 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 
 ### Gates entre etapas
 
-- **Gate obrigatório:** Checks remotos do GitHub aplicáveis ao commit publicado devem terminar com sucesso antes de avançar. Check pendente não equivale a aprovado; Check ausente ou não executado deve ser identificado, não presumido como verde.
+- **Gate obrigatório:** Checks remotos do GitHub aplicáveis aos commits publicados devem terminar com sucesso antes de avançar. Publicar commits na mesma branch ao concluir cada etapa ou incremento isolável para disparar os Checks; aguardar todos os Checks exigidos, inclusive os que estiverem pendentes. Check pendente não equivale a aprovado; Check ausente ou não executado deve ser identificado, não presumido como verde.
 - **Validação local:** executar os testes e comandos pertinentes ao escopo alterado; não usar a aprovação local como substituto dos Checks remotos.
-- **Falhas:** corrigir na mesma branch, registrar a causa e aguardar os Checks do novo commit. Não ignorar, neutralizar ou contornar um Check para manter o cronograma.
-- **QA final:** após a última etapa e os Checks verdes, realizar revisão integrada de código/contratos, regressão dos fluxos F1–F15, acessibilidade, responsividade, preservação das funcionalidades e riscos. Corrigir achados antes de abrir o PR final.
+- **Falhas:** corrigir na mesma branch, registrar a causa e aguardar os Checks do novo commit. Se a falha não puder ser resolvida sem alterar decisão/escopo ou ultrapassar autorização, interromper o avanço e solicitar orientação. Não ignorar, neutralizar ou contornar um Check para manter o cronograma.
+- **QA final:** somente após a última etapa e os Checks verdes, realizar revisão integrada de código/contratos, regressão dos fluxos F1–F15, acessibilidade, responsividade, preservação das funcionalidades e riscos. Corrigir achados antes de abrir o PR único.
 - **PR final:** único PR da branch `feature/ui-restructuring` para `main`, com resumo das etapas, SHA revisado, evidências de Checks, testes e QA, limitações e pendências explicitadas.
 
 ### Entregas verticais e contratos
@@ -151,10 +151,10 @@ Esta seção define a ordem técnica entre as nove etapas. A numeração identif
 | **Etapa 4 — Agenda** | Etapa 2/Etapa 3; modelo de contratação e contrato de aula/plano entregues pela Etapa 9; V8 validada | Etapa 6 e Etapa 7 | Não iniciar integração de aula baseada em plano antes da Etapa 9. |
 | **Etapa 5 — Financeiro** | Etapa 2/Etapa 3; plano/contratação e semântica de cobrança entregues pela Etapa 9; V8 validada | Etapa 4, Etapa 6, Etapa 7 e Etapa 8, respeitados os contratos | Consome a regra de período já cobrado definida e implementada pela Etapa 9; não duplica a validação de criação de contratação. |
 | **Etapa 6 — Página pública** | Etapa 2/Etapa 3; tabelas de cópias públicas da V8 validadas | Etapa 4, Etapa 5, Etapa 7 e Etapa 8 | V8 é dona do schema compartilhado. Etapa 6 implementa o comportamento de editor, cópias e publicação; não cria migration concorrente para as mesmas tabelas. Não depende do catálogo interno da Etapa 9 em runtime. |
-| **Etapa 7 — Conta/legal** | Etapa 2/Etapa 3 | Etapa 4, Etapa 5, Etapa 6, Etapa 8 e Etapa 9 | Pode avançar em paralelo após o shell e as rotas-base. |
+| **Etapa 7 — Conta/legal** | Etapa 2/Etapa 3 | Pode ser preparada após o shell e as rotas-base, mas será executada na sequência definida | Não possui dependência funcional das etapas de domínio. |
 | **Etapa 8 — Alunos** | Etapa 2/Etapa 3; modelo de múltiplas contratações e `planosResumo` entregues pela Etapa 9; V8 validada | Etapa 4/Etapa 5/Etapa 6/Etapa 7, com contratos estabilizados | A Etapa 9 é dona do modelo de contratação; a Etapa 8 consome e apresenta os resumos do aluno. |
 
-### Sequência recomendada de execução
+### Sequência obrigatória de execução
 
 1. Etapa 1 → Etapa 2 → Etapa 3 para estabelecer a fundação e o shell.
 2. Corrigir e validar a V8 como gate técnico compartilhado. Essa validação é uma atividade prévia, não parte da Etapa 9 nem da Etapa 6.
@@ -171,7 +171,7 @@ A V8 cria tanto a base do novo modelo de modalidade/plano/aula quanto as tabelas
 - A V8 é a única dona da criação/alteração inicial desse schema compartilhado.
 - Etapa 6 não deve duplicar as migrations das tabelas de cópias públicas; deve implementar seu comportamento sobre o schema já entregue.
 - Etapa 9 não deve recriar as tabelas públicas que não pertencem ao catálogo interno.
-- Nenhuma PR dependente deve presumir que a V8 está pronta apenas porque o arquivo SQL existe.
+- Nenhuma etapa dependente deve presumir que a V8 está pronta apenas porque o arquivo SQL existe.
 - **Status atual:** a V8 ainda não foi validada. O arquivo contém um defeito de sintaxe de dollar-quoting (abertura `AS $` e fechamento `$;`, aproximadamente nas linhas 169 e 206), que precisa ser corrigido antes dos gates. Permanecem pendentes: execução em PostgreSQL 17.11/Testcontainers, rollback em caso de falha, integridade das FKs compostas, funcionamento de constraints e triggers, recriação/consistência dos seeds legais, preservação de roles/grants/`flyway_schema_history` e confirmação de que o reset atinge somente as tabelas explicitamente autorizadas. Detalhamento na seção 14.8. Não executar a migration no Supabase nesta etapa.
 
 ### Regra financeira pendente de especificação técnica — bloqueia Etapa 9
@@ -210,7 +210,7 @@ O usuário informou que o MCP do Pen.dev está conectado. A execução dessa rec
 
 A consolidação visual da Agenda está registrada na seção 15, com filtros, estados, variantes de foco, contraste do calendário, exceção da tabela manual, evidências e pendências separadas. Os demais frames continuam sujeitos à reconstrução e à auditoria visual.
 
-## 7. Plano de execução por PR
+## 7. Plano de execução por etapas
 
 ## Etapa 1 — Fundação visual e acessibilidade
 
@@ -231,11 +231,12 @@ A consolidação visual da Agenda está registrada na seção 15, com filtros, e
 - O tema é controlado por um único ThemeProvider global; alterar o tema em qualquer ponto de controle atualiza todas as rotas/componentes sem dessincronização e persiste a preferência.
 - Tokens semânticos e utilitários/classes compartilhados têm convenção documentada; CSS global não sobrescreve utilitários/componentes por acidente.
 
-### Validação
+### Checks técnicos da etapa
 - `npm run typecheck`
 - `npm run lint`
 - `npm run test:run`
-- Smoke visual manual nas rotas principais.
+
+A inspeção visual manual nas rotas principais e a avaliação de UX/acessibilidade ficam para a QA integrada final.
 
 ## Etapa 2 — Shell, navegação e compatibilidade de rotas
 
@@ -388,7 +389,7 @@ A consolidação visual da Agenda está registrada na seção 15, com filtros, e
 ### Tarefas
 - **T9.1** Criar área `/app/aulas/modalidades` (Q18), acessível permanentemente pelo submenu Modalidades da seção Aulas e pelo fluxo de criação de aula. Manter `/app/modalidades` como redirect legado.
 - **T9.2** Implementar o catálogo interno como serviço sem formato de aula, com valor, duração e frequência padrão. Implementar contratação aluno–modalidade com valor, duração e frequência próprias, editáveis antes da confirmação. A Etapa 9 é responsável pelo endpoint `POST /alunos/{alunoId}/planos` e por suas validações de negócio, incluindo 409 por modalidade já ativa e 409 quando `inicioEm` cair em período mensal já cobrado para o mesmo aluno e modalidade, com testes de integração correspondentes; a Etapa 5 consome esse contrato/efeitos financeiros sem duplicar a regra. A Etapa 9 não mantém FK entre catálogo e publicação; a cópia pública e seus tipos são responsabilidade da Etapa 6. Implementar e validar endpoints, DTOs, validações, persistência/migrações, UI, isolamento e testes backend/frontend conforme os contratos OpenAPI formalizados e as SPECs a serem alinhadas nas respectivas entregas verticais.
-- **T9.3** Implementar onboarding funcional do Início na mesma PR: modalidade, aluno (encaminhar ao fluxo de cadastro já existente, sem duplicar formulário) e primeira aula; progresso derivado do estado real, com links para continuar cada etapa. O passo de aluno não deve depender das mudanças específicas da Etapa 8.
+- **T9.3** Implementar onboarding funcional do Início nesta mesma etapa: modalidade, aluno (encaminhar ao fluxo de cadastro já existente, sem duplicar formulário) e primeira aula; progresso derivado do estado real, com links para continuar cada etapa. O passo de aluno não deve depender das mudanças específicas da Etapa 8.
 - **T9.4** Garantir que criar/editar/desativar modalidade não altere a Página pública; a publicação continua explícita no fluxo da Etapa 6, que gerencia cópias independentes.
 
 ### Aceite
@@ -400,7 +401,7 @@ A consolidação visual da Agenda está registrada na seção 15, com filtros, e
 
 ## 7.1 Critérios de aceite verificáveis por tarefa
 
-Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só pode ser marcada como concluída quando todos os critérios aplicáveis forem demonstrados por testes automatizados, inspeção de código ou validação manual registrada. "Funciona visualmente" sem evidência de comportamento não é suficiente.
+Os critérios abaixo complementam os aceites resumidos de cada etapa. Cada tarefa só pode ser marcada como concluída quando todos os critérios aplicáveis forem demonstrados por testes automatizados, inspeção de código ou validação manual registrada. "Funciona visualmente" sem evidência de comportamento não é suficiente.
 
 ### Etapa 1 — Fundação visual e acessibilidade
 - **T1.1 — Camadas CSS:** resets e estilos de elementos ficam na camada base ou estratégia compatível documentada; utilitários Tailwind conseguem sobrescrever estilos de base; links, parágrafos e títulos não alteram inadvertidamente botões/utilitários. Verificar páginas representativas em claro/escuro.
@@ -584,7 +585,7 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 |---|---|---|
 | **Unitário/componente** | Componentes base, formatação, estados de UI, regras visuais locais | Vitest + Testing Library. |
 | **Integração frontend** | Router, guards, redirects D8, layout focado, fluxos de formulário | Usar providers reais/mocks conforme padrão existente. |
-| **Contrato/API** | D2 na Etapa 9, D6 nas etapas 5/8 e conflito de horário na Etapa 4 | Cada PR atualiza OpenAPI/SPEC, backend, frontend e testes como fluxo vertical completo. |
+| **Contrato/API** | D2 na Etapa 9, D6 nas etapas 5/8 e conflito de horário na Etapa 4 | Cada etapa atualiza OpenAPI/SPEC, backend, frontend e testes como fluxo vertical completo. |
 | **E2E** | F1–F15 e navegação principal, cobrindo os fluxos críticos descritos na matriz abaixo | Playwright; executar após build/ambiente pronto. |
 | **Acessibilidade** | Teclado, foco, labels, anúncios de erro/estado, contraste, 320px, zoom 200%/400%, reflow, reduced motion e alvos de toque | axe-core automatizado + avaliação manual com teclado/leitor de tela e zoom; automação não substitui revisão manual. |
 
@@ -697,9 +698,9 @@ Os fluxos F5, F6, F8, F10–F15 permanecem na matriz acima. A subseção não su
 
 ## 12. Próximo passo recomendado
 
-1. Criar a branch `feat/ui-r01-foundation` a partir de `feature/ui-restructuring`.
-2. Iniciar a **Etapa 1 — Fundação visual e acessibilidade**.
-3. Publicar os commits da Etapa 1 na própria `feature/ui-restructuring` e aguardar os Checks verdes antes de avançar.
+1. Atualizar a branch com `git fetch origin` e conferir o estado local.
+2. Iniciar a **Etapa 1 — Fundação visual e acessibilidade** diretamente em `feature/ui-restructuring`.
+3. Concluir os checks técnicos da etapa, publicar os commits e aguardar os Checks remotos aplicáveis ficarem verdes antes de avançar.
 
 ## 13. Revisão de fechamento (01/12/2026; atualizada em 02/12/2026 e 03/12/2026)
 
@@ -710,7 +711,7 @@ Os fluxos F5, F6, F8, F10–F15 permanecem na matriz acima. A subseção não su
 - D3 split confirmado (Meus dados / Configurações).
 - D7 confirmado com reaproveitamento de `GET /publico/indicadores`.
 - Matriz de preservação e mapa de rotas confirmados.
-- Estratégia de branches/etapas definida.
+- Estratégia de execução sequencial em branch única definida.
 - Donos/revisores definidos: **Isaque (usuário) e ChatGPT**.
 - Sincronização documental de 02/12/2026 registrada para as páginas UX01, UX02, A08, RN01, A11 e o roteiro UX/UI (seção 2); esta revisão não reverificou o Notion.
 - Telas/elementos fora do wireframe mantidos como estão.
@@ -828,14 +829,14 @@ Os fluxos F5, F6, F8, F10–F15 permanecem na matriz acima. A subseção não su
 
 ### 14.4 Gate do PR final da branch para `main`
 
-A branch `feature/ui-restructuring` só poderá ter um único PR final para `main` quando:
+A branch `feature/ui-restructuring` só poderá ter um único PR para `main`, ao final de todas as etapas, quando:
 
 - **Escopo:** etapas 1–9 concluídas; qualquer corte/adiamento deve ser explícito, justificado e registrado no plano.
 - **Qualidade automatizada:** `npm run typecheck`, `npm run lint`, `npm run test:run` e `npm run build` passando na base.
 - **E2E:** F1–F15 conforme a matriz da seção 9, incluindo logout e encerramento com conta descartável de teste; nunca executar encerramento de conta em dados de produção.
 - **Acessibilidade/responsividade:** smoke manual em 320px, desktop, claro/escuro, zoom 200% e 400%; reflow sem rolagem horizontal desnecessária; teclado/foco visível; labels e erros anunciados; foco gerenciado em modais; reduced motion; alvos de toque adequados; axe-core sem violações críticas. Automação não substitui avaliação manual.
 - **Regressão:** telas/fluxos preservados fora do wireframe validados por smoke.
-- **Revisão:** aprovação de Isaque e ChatGPT.
+- **Revisão:** QA integrado e aprovação final de Isaque e ChatGPT. Não há revisão/aprovação de QA por etapa.
 - **Risco:** sem bug crítico ou perda de dado/ação conhecida.
 
 ### 14.5 Tema
