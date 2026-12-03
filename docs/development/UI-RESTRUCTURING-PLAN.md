@@ -829,11 +829,11 @@ Os fluxos F5, F6, F8, F10–F15 permanecem na matriz acima. A subseção não su
 - Erro no resumo não bloqueia o restante da tela; exibir estado local de erro/retry.
 - Não exibir valor monetário total em atraso sem contrato/agregado próprio aprovado.
 
-### 14.4 Gate do PR final da branch para `main`
+### 14.4 Gate de QA final e PR único para `main`
 
 A branch `feature/ui-restructuring` só poderá ter um único PR para `main`, ao final de todas as etapas, quando:
 
-- **Escopo:** etapas 1–9 concluídas; qualquer corte/adiamento deve ser explícito, justificado e registrado no plano.
+- **Escopo:** etapas 1–9 concluídas na mesma branch `feature/ui-restructuring`; qualquer corte/adiamento deve ser explícito, justificado e registrado no plano.
 - **Qualidade automatizada:** `npm run typecheck`, `npm run lint`, `npm run test:run` e `npm run build` passando na base.
 - **E2E:** F1–F15 conforme a matriz da seção 9, incluindo logout e encerramento com conta descartável de teste; nunca executar encerramento de conta em dados de produção.
 - **Acessibilidade/responsividade:** smoke manual em 320px, desktop, claro/escuro, zoom 200% e 400%; reflow sem rolagem horizontal desnecessária; teclado/foco visível; labels e erros anunciados; foco gerenciado em modais; reduced motion; alvos de toque adequados; axe-core sem violações críticas. Automação não substitui avaliação manual.
