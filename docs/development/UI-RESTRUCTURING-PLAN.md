@@ -1,9 +1,9 @@
 # Plano de reestruturação da interface — Frontend Compasso
 
-> **Status:** planejamento funcional documental aprovado; contratos OpenAPI e SPECs impactados foram formalizados nesta etapa documental. A implementação permanece pendente. Nenhum código de interface foi alterado por este documento.
-> **Data:** 02/12/2026
-> **Base de análise:** `compasso-fluxos-corrigidos.md`, decisões D1–D8 e DP-01, contratos OpenAPI/SPECs formalizados, código atual do frontend em `frontend/src/` e HTMLs de wireframes fornecidos pelo Claude (quadros 1–25), adotados como baseline visual e funcional para reconstrução dos frames no Pen.dev.
-> **Decisões D1–D8 e DP-01:** confirmadas pelo usuário. As fontes normativas relacionadas no Notion foram sincronizadas com as decisões vigentes em 02/12/2026; os trechos anteriores permanecem como histórico, não como regra atual.
+> **Status:** planejamento UI/UX documental aprovado. Os contratos-alvo de D2, D6 e da regra de sobreposição estão formalizados em `docs/api/openapi.yaml`; o alinhamento das SPECs impactadas, a implementação de backend/frontend e a validação da migration V8 permanecem pendentes. Nenhum código de interface foi alterado por este documento.
+> **Data:** 02/12/2026 (revisão documental de consistência em 03/12/2026)
+> **Base de análise:** `compasso-fluxos-corrigidos.md`, decisões D1–D8 e DP-01, contrato OpenAPI formalizado, código atual do frontend em `frontend/src/` e HTMLs de wireframes fornecidos pelo Claude (quadros 1–25), adotados como baseline visual e funcional para reconstrução dos frames no Pen.dev.
+> **Decisões D1–D8 e DP-01:** confirmadas pelo usuário. O registro documental indica sincronização das páginas UX01, UX02, A08, RN01, A11 e do roteiro UX/UI em 02/12/2026. Esta revisão não reverificou o Notion: a confirmação de que DP-01 e a normalização de nomes estão refletidas lá permanece pendente; os trechos anteriores permanecem como histórico, não como regra atual.
 > **Donos/Revisores:** Isaque (usuário) e ChatGPT.
 > **Consolidação visual da Agenda:** concluída no Pen.dev em 03/12/2026 (seção 15). A implementação funcional, a validação de acessibilidade no frontend e a auditoria das demais áreas permanecem pendentes.
 
@@ -21,7 +21,7 @@ Reestruturar a interface do frontend do Compasso para alinhar as telas existente
 | Pen.dev | Ferramenta de reconstrução e organização dos frames | MCP informado pelo usuário como conectado. Reconstruir os frames a partir dos HTMLs existentes, preservando sua linguagem visual; não redefinir o baseline. |
 | Código frontend atual | Estado real implementado | Fonte de verdade para impacto, preservação e testes. |
 | `docs/api/openapi.yaml` | Contrato HTTP vigente | Mudanças de API devem ser refletidas aqui antes/junto da implementação. |
-| Notion / SDAs / SPECs | Fontes normativas do projeto | Páginas UX01, UX02, A08, RN01, A11 e roteiro UX/UI sincronizadas em 02/12/2026. Consultar o estado vigente e preservar as notas históricas. |
+| Notion / SDAs / SPECs | Fontes normativas do projeto | O registro desta revisão indica sincronização das páginas UX01, UX02, A08, RN01, A11 e do roteiro UX/UI em 02/12/2026. A sincronização não foi reverificada nesta revisão e não comprova que DP-01, a normalização de nomes ou outras decisões deste plano já estejam refletidas. Consultar o estado vigente e preservar as notas históricas. |
 
 ## 3. Princípios
 
@@ -168,21 +168,21 @@ A V8 cria tanto a base do novo modelo de modalidade/plano/aula quanto as tabelas
 - PR6 não deve duplicar as migrations das tabelas de cópias públicas; deve implementar seu comportamento sobre o schema já entregue.
 - PR9 não deve recriar as tabelas públicas que não pertencem ao catálogo interno.
 - Nenhuma PR dependente deve presumir que a V8 está pronta apenas porque o arquivo SQL existe.
-- **Status atual:** validação PostgreSQL 17.11/Testcontainers, rollback, constraints/FKs compostas, triggers, seeds e preservação de roles/grants/`flyway_schema_history` continuam pendentes. Não executar a migration no Supabase nesta etapa.
+- **Status atual:** a V8 ainda não foi validada. O arquivo contém um defeito de sintaxe de dollar-quoting (abertura `AS $` e fechamento `$;`, aproximadamente nas linhas 169 e 206), que precisa ser corrigido antes dos gates. Permanecem pendentes: execução em PostgreSQL 17.11/Testcontainers, rollback em caso de falha, integridade das FKs compostas, funcionamento de constraints e triggers, recriação/consistência dos seeds legais, preservação de roles/grants/`flyway_schema_history` e confirmação de que o reset atinge somente as tabelas explicitamente autorizadas. Detalhamento na seção 14.8. Não executar a migration no Supabase nesta etapa.
 
 ### Regra financeira pendente de especificação técnica — bloqueia PR9
 
 A decisão de produto está fechada: `POST /alunos/{alunoId}/planos` deve retornar 409 quando o início da nova contratação cair em período mensal já cobrado para o mesmo aluno e modalidade. A PR5 apenas consome esse contrato e seus efeitos.
 
-Antes de implementar a regra, PR9 deve registrar e testar:
-- Como o período mensal é calculado a partir das datas e condições reais do plano, sem assumir que todo ciclo corresponde ao mês-calendário.
-- Limites inclusivos/exclusivos e comparação de intervalos, incluindo ciclos iniciados nos dias 29, 30 e 31, meses curtos e anos bissextos.
-- Sobreposição parcial: início da nova contratação dentro de período já cobrado, início antes do período e término depois dele, e períodos adjacentes sem sobreposição.
-- Quais estados de cobrança contam como “já cobrado”, conforme o contrato financeiro vigente; não ampliar a regra silenciosamente para cobranças canceladas.
-- Concorrência: duas requisições simultâneas para o mesmo aluno/modalidade não podem passar pela validação e criar contratações conflitantes. A implementação deve usar serialização/lock transacional ou mecanismo equivalente no banco, com teste concorrente real em PostgreSQL.
-- O 409 deve ser determinístico e documentado no OpenAPI, com mensagem compreensível para a UI.
+Antes de implementar a regra, PR9 deve registrar e testar as seguintes definições técnicas, que permanecem pendentes:
+- **Limites do período mensal:** definição precisa de início e fim, inclusivos/exclusivos, a partir das datas e condições reais do plano, sem assumir que todo ciclo corresponde ao mês-calendário.
+- **Meses curtos e anos bissextos:** tratamento de ciclos iniciados nos dias 29, 30 e 31 e dos efeitos de fevereiro em anos comuns e bissextos.
+- **Sobreposição parcial:** início da nova contratação dentro de período já cobrado, início antes do período e término depois dele, e períodos adjacentes sem sobreposição.
+- **Estados de cobrança:** quais estados contam como “já cobrado”, conforme o contrato financeiro vigente; não ampliar a regra silenciosamente para cobranças canceladas.
+- **Concorrência:** duas requisições simultâneas para o mesmo aluno/modalidade não podem passar pela validação e criar contratações conflitantes. A implementação deve usar serialização/lock transacional ou mecanismo equivalente no banco, com teste concorrente real em PostgreSQL.
+- **Contrato do erro:** o 409 deve ser determinístico e documentado no OpenAPI, com mensagem compreensível para a UI.
 
-A escolha do algoritmo e do mecanismo de concorrência é uma decisão técnica da implementação; não alterar a regra de produto nem introduzir prorrata, crédito ou estorno.
+Nenhuma dessas definições foi escolhida nesta revisão. A escolha do algoritmo e do mecanismo de concorrência é uma decisão técnica da implementação; não alterar a regra de produto nem introduzir prorrata, crédito ou estorno.
 
 ### Gate de acessibilidade — A11
 
@@ -383,7 +383,7 @@ A consolidação visual da Agenda está registrada na seção 15, com filtros, e
 
 ### Tarefas
 - **T9.1** Criar área `/app/aulas/modalidades` (Q18), acessível permanentemente pelo submenu Modalidades da seção Aulas e pelo fluxo de criação de aula. Manter `/app/modalidades` como redirect legado.
-- **T9.2** Implementar o catálogo interno como serviço sem formato de aula, com valor, duração e frequência padrão. Implementar contratação aluno–modalidade com valor, duração e frequência próprias, editáveis antes da confirmação. A PR 9 é responsável pelo endpoint `POST /alunos/{alunoId}/planos` e por suas validações de negócio, incluindo 409 por modalidade já ativa e 409 quando `inicioEm` cair em período mensal já cobrado para o mesmo aluno e modalidade, com testes de integração correspondentes; a PR 5 consome esse contrato/efeitos financeiros sem duplicar a regra. A PR 9 não mantém FK entre catálogo e publicação; a cópia pública e seus tipos são responsabilidade da PR 6. Implementar e validar endpoints, DTOs, validações, persistência/migrações, UI, isolamento e testes backend/frontend conforme os contratos OpenAPI e as SPECs formalizados nesta etapa documental.
+- **T9.2** Implementar o catálogo interno como serviço sem formato de aula, com valor, duração e frequência padrão. Implementar contratação aluno–modalidade com valor, duração e frequência próprias, editáveis antes da confirmação. A PR 9 é responsável pelo endpoint `POST /alunos/{alunoId}/planos` e por suas validações de negócio, incluindo 409 por modalidade já ativa e 409 quando `inicioEm` cair em período mensal já cobrado para o mesmo aluno e modalidade, com testes de integração correspondentes; a PR 5 consome esse contrato/efeitos financeiros sem duplicar a regra. A PR 9 não mantém FK entre catálogo e publicação; a cópia pública e seus tipos são responsabilidade da PR 6. Implementar e validar endpoints, DTOs, validações, persistência/migrações, UI, isolamento e testes backend/frontend conforme os contratos OpenAPI formalizados e as SPECs a serem alinhadas nas respectivas entregas verticais.
 - **T9.3** Implementar onboarding funcional do Início na mesma PR: modalidade, aluno (encaminhar ao fluxo de cadastro já existente, sem duplicar formulário) e primeira aula; progresso derivado do estado real, com links para continuar cada etapa. O passo de aluno não deve depender das mudanças específicas da PR 8.
 - **T9.4** Garantir que criar/editar/desativar modalidade não altere a Página pública; a publicação continua explícita no fluxo da PR 6, que gerencia cópias independentes.
 
@@ -464,7 +464,7 @@ Os critérios abaixo complementam os aceites resumidos por PR. Cada tarefa só p
 
 ### PR 9 — Modalidades e onboarding
 - **T9.1 — Navegação/modalidades:** seção Aulas contém Agenda e Modalidades; rota canônica abre e redirect legado não cria loop; acesso também existe no fluxo de criação de aula.
-- **T9.2 — Gestão vertical:** modalidade é um serviço sem formato; valor, duração e frequência são padrões editáveis; cada contratação registra valor, duração e frequência acordados; a Agenda envia apenas `planoId` e o backend deriva `modalidadeId`/`modalidadeNome`, com coerência garantida no banco; o vínculo da aula com a contratação é imutável após a criação; o Financeiro usa o plano da aula e retorna `modalidadeNome`; a lista de alunos usa `planosResumo`; `ativa` controla somente o catálogo; cópias públicas e tipos são independentes e pertencem à PR 6; encerramento com aula futura é bloqueado com 409. A PR 9 implementa `POST /alunos/{alunoId}/planos` e suas validações, incluindo 409 por modalidade já ativa e 409 por `inicioEm` em período mensal já cobrado para o mesmo aluno e modalidade, com testes de integração; a PR 5 consome o contrato/efeitos financeiros sem duplicar a regra. Contrato, migration, backend, UI e testes estão alinhados.
+- **T9.2 — Gestão vertical:** modalidade é um serviço sem formato; valor, duração e frequência são padrões editáveis; cada contratação registra valor, duração e frequência acordados; a Agenda envia apenas `planoId` e o backend deriva `modalidadeId`/`modalidadeNome`, com coerência garantida no banco; o vínculo da aula com a contratação é imutável após a criação; o Financeiro usa o plano da aula e retorna `modalidadeNome`; a lista de alunos usa `planosResumo`; `ativa` controla somente o catálogo; cópias públicas e tipos são independentes e pertencem à PR 6; encerramento com aula futura é bloqueado com 409. A PR 9 implementa `POST /alunos/{alunoId}/planos` e suas validações, incluindo 409 por modalidade já ativa e 409 por `inicioEm` em período mensal já cobrado para o mesmo aluno e modalidade, com testes de integração; a PR 5 consome o contrato/efeitos financeiros sem duplicar a regra. Contrato, migration, backend, UI e testes devem ser entregues alinhados.
 - **T9.3 — Onboarding:** progresso deriva de dados persistidos reais; modalidade e aluno precisam existir antes de habilitar primeira aula; etapa de aluno reutiliza cadastro existente; cada CTA leva ao fluxo correto; estados de erro/sem dados não marcam etapa concluída.
 - **T9.4 — Publicação:** criar/editar/desativar modalidade não altera cópias já publicadas; somente editar as cópias no editor da Página pública e confirmar a publicação altera o conteúdo público; desativar a modalidade interna não remove a cópia; falha preserva estado público anterior e rascunho.
 
@@ -597,7 +597,55 @@ A baseline completa e os critérios de aceite estão na seção 14.1.
 | **F13 — Sair** | Sair invalida a sessão, retorna ao login e impede acesso às rotas protegidas sem autenticação; não deixar dados sensíveis na tela após logout. |
 | **F14/F15 — Onboarding e modalidades** | Progresso deriva dos dados reais; etapa 3 só habilita após modalidade e aluno; criar modalidade não publica; `ativa` controla somente o catálogo interno; cópias públicas são independentes e só mudam por ação explícita de publicação; desativar preserva aulas e histórico. |
 
-Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz complementa a cobertura existente e explicita os casos que antes não estavam descritos.
+Os critérios dos fluxos F1–F4, F7 e F9 estão consolidados na subseção 9.1, com referência às seções de origem. A matriz acima cobre F5, F6, F8 e F10–F15; todos os fluxos F1–F15 continuam obrigatórios.
+
+### 9.1 Rastreabilidade de F1–F4, F7 e F9
+
+Esta subseção não cria requisitos novos. Ela agrupa, para verificação, critérios já registrados no relatório de fluxos e nas seções de PR/definições técnicas citadas, separando comportamento de produto, validação de interface e teste de integração. Quando um fluxo não possui seção própria neste plano, a referência indica a fonte documental utilizada.
+
+**F1 — Cadastro, e-mail e primeiro acesso**
+
+- **Critérios de produto:** resposta neutra para e-mail já cadastrado; reenvio com espera de 45 s e limite de 5/h; login bloqueado com mensagem neutra e tempo restante; e-mail não confirmado oferece reenvio; “Não aceito: encerrar conta” encaminha ao F12; após o aceite, o destino é `/app`.
+- **Validações de interface:** links legíveis para Termos e Política em todas as telas de acesso; botão “Ir para login” visível; aceite legal sem menu; cadastro organizado em grupos.
+- **Testes de integração:** link confirmado, expirado e já usado; resposta neutra e limite de reenvio; destino pós-aceite; encaminhamento da recusa ao encerramento.
+- **Referência:** relatório de fluxos, F1 (Caminho/Estados/Código/Aceite); seção 5.1 (preservação de cadastro, verificação e login); PR 7/T7.1 para o layout de aceite. Não há PR dedicada a autenticação neste plano.
+
+**F2 — Recuperar senha**
+
+- **Critérios de produto:** nenhuma mensagem diferencia e-mail cadastrado de não cadastrado.
+- **Validações de interface:** link expirado e link já usado têm ação própria; textos sem “token”; botões de ação visíveis e legíveis.
+- **Testes de integração:** mesma resposta para e-mail cadastrado e não cadastrado; recuperação por link válido, expirado e já usado; retorno ao login após redefinição.
+- **Referência:** relatório de fluxos, F2 (Caminho/Estados/Código/Aceite); seção 5.1. Não há PR dedicada a autenticação neste plano.
+
+**F3 — Aluno: cadastro e manutenção**
+
+- **Critérios de produto:** menor de 18 sem responsável é bloqueado; contratação é opcional no cadastro; um aluno pode ter várias contratações, com uma ativa por modalidade; repetir modalidade ativa retorna 409; nova contratação com início em período mensal já cobrado retorna 409; depois da primeira cobrança, as condições da contratação ficam protegidas e a troca exige encerrar e criar outra; contratação encerrada permanece como histórico e não reativa; aluno sem contratação retorna lista vazia; a confirmação do cadastro leva à nova aula com o aluno escolhido; aluno anonimizado é somente leitura.
+- **Validações de interface:** lista vazia com convite; busca sem resultado com “Limpar”; inativação com resumo de impacto; responsável logo abaixo da data de nascimento; formulário com largura legível; zona de risco; baixa/cancelamento na ficha; edição da contratação somente sem cobranças; lista com uma linha por contratação usando `planosResumo`.
+- **Testes de integração:** rejeição de menor sem responsável no backend; validação de contratação opcional sem registro implícito; 409 para modalidade ativa repetida e para período mensal já cobrado; agregação de `planosResumo` sem N+1; rejeição de mutações de aluno anonimizado; preservação do histórico.
+- **Referência:** relatório de fluxos, F3; PR 8 (T8.1–T8.8); seção 7.1/PR 8; seções 14.1 e 14.2.
+
+**F4 — Criar e repetir aulas**
+
+- **Critérios de produto:** as 25 aulas de uma semana aparecem; criar 8 repetições mostra “8 aulas” antes de salvar; uma única ocorrência em conflito impede a criação da série inteira; horários adjacentes são permitidos; se o horário for ocupado entre a prévia e a confirmação, o backend retorna 409 e nada é criado; Esc com dados pede confirmação; a contratação define modalidade e duração e não pode ser trocada por edição/remarcação.
+- **Validações de interface:** aviso e link para modalidades quando não há modalidade; aviso e link para criar contratação quando o aluno não tem contratação ativa; aluno inativo não aparece; prévia lista conflitos; formulário não fica cortado; layout mobile e desktop utilizável a partir de 320px.
+- **Testes de integração:** semana Seg–Dom em `America/Sao_Paulo`; carregamento de páginas do calendário dentro de limite explícito; criação envia apenas `planoId` e o backend deriva modalidade; série é atômica; teste concorrente de sobreposição com 409; edição/remarcação preserva o vínculo.
+- **Referência:** relatório de fluxos, F4; PR 4 (T4.1–T4.8); seção 7.1/PR 4; seção 10 (regra de não sobreposição).
+
+**F7 — Plano, cobrança e recebimento**
+
+- **Critérios de produto:** quatro estados — paga, pendente, em atraso e cancelada; sem estorno e sem pagamento parcial; encerramento com aula futura não cancelada é bloqueado com 409; encerrar não cancela nem transfere aulas/cobranças; cancelar cobrança do período atual de plano mensal ativo mostra aviso; cobrança paga não oferece cancelamento; aluno anonimizado mantém o nome da modalidade na cobrança.
+- **Validações de interface:** modal de baixa mostra aluno, modalidade, período, valor e data; abas Em aberto/Pagas/Canceladas; `alunoNome` e `modalidadeNome` sem UUID na UX; baixa e cancelamento também na ficha; erros e conflitos preservam o estado e permitem nova tentativa.
+- **Testes de integração:** 409 no encerramento com aula futura; efeitos financeiros de baixa/cancelamento; estados e filtros; nome canônico do aluno anonimizado e `modalidadeNome` derivado; teste de contrato confirma que a PR 5 consome a regra de período mensal da PR 9 sem duplicá-la.
+- **Referência:** relatório de fluxos, F7; PR 5 (T5.1–T5.7); seção 7.1/PR 5; seção 8.2; seções 14.1 e 14.2.
+
+**F9 — Editar e publicar a página pública**
+
+- **Critérios de produto:** pré-visualizar nunca publica; sair sem publicar não altera a página no ar; a cópia publicada é independente do catálogo e não muda ao alterar/desativar a modalidade de origem; incluir serviço com nome normalizado já existente pede confirmação e, se confirmado, cria outra cópia; remover uma cópia não desativa a modalidade interna; valores ficam ocultos por padrão; rascunho é separado por usuário, limpo após publicação/descarte/logout/encerramento e preservado em falha de publicação; sem armazenamento disponível, há aviso e fallback em memória.
+- **Validações de interface:** editor em três seções na ordem aprovada; prévia em rota própria; Publicar/Descartar na prévia; “Endereço da página” no lugar de “Slug”; erro leva o foco ao primeiro campo; CTA WhatsApp e rodapé legal acessíveis em 320px.
+- **Testes de integração:** nenhuma publicação ao pré-visualizar, navegar, atualizar ou fechar a aba; rascunho recuperado/validado e limpo somente após sucesso; publicação transacional; consulta pública usa somente cópias; normalização de nomes com os casos `Violão`/`violão` e `Violão`/`Violao`; comportamento em 320px.
+- **Referência:** relatório de fluxos, F9; PR 6 (T6.1–T6.6); seção 7.1/PR 6; seções 8.6 e 14.1.
+
+Os fluxos F5, F6, F8, F10–F15 permanecem na matriz acima. A subseção não substitui os critérios por PR; ela apenas torna explícita a rastreabilidade dos fluxos que não tinham linha própria na matriz.
 
 ## 10. Riscos e mitigação
 
@@ -630,10 +678,11 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 - [x] Decisões e baselines de contrato para D2 e D6 aprovadas e documentadas (seções 8.1, 8.2 e 14).
 - [x] Estratégia de branches definida: base `feature/ui-restructuring`, PRs de tarefa mergeados na base, merge final da base em `main`.
 - [x] Donos/revisores definidos: Isaque (usuário) e ChatGPT.
-- [ ] Sincronização com o Notion pendente: a IA local não possui acesso à integração; o registro não foi atualizado nesta revisão.
+- [x] Sincronização documental de 02/12/2026 registrada para as páginas UX01, UX02, A08, RN01, A11 e o roteiro UX/UI (seção 2), sem reverificação nesta revisão.
+- [ ] Confirmação no Notion de DP-01, da normalização de nomes e das demais decisões deste plano que não tenham sido incluídas na sincronização registrada; a IA local não possui acesso à integração para verificar.
 - [x] Telas/elementos fora do wireframe serão mantidos como estão.
 - [x] Baseline D2 aprovada: reutilizar MODALIDADE_AULA e implementar contrato/backend/frontend integralmente na PR 9.
-- [x] Baseline técnica D6 definida e formalizada no OpenAPI e nas SPECs para implementação vertical nas PRs 5 e 8 (seção 14.2).
+- [x] Baseline técnica D6 definida e formalizada no OpenAPI para implementação vertical nas PRs 5 e 8 (seção 14.2); o alinhamento da SPEC correspondente permanece pendente.
 - [x] D4 definido: usar `/cobrancas/resumo` sem extensão no MVP, distinguindo recebido mensal de atrasos globais atuais (seção 14.3).
 - [x] Gate de merge da base para `main` definido (seção 14.4).
 - [x] Estratégia de tema definida: `ThemeProvider` global na PR 1; controle em Configurações na PR 7 (seção 14.5).
@@ -648,25 +697,28 @@ Os critérios dos fluxos F1–F4, F7, F9 e F12 continuam obrigatórios; a matriz
 2. Iniciar a **PR 1 — Fundação visual e acessibilidade**.
 3. Abrir o PR da PR 1 com destino para `feature/ui-restructuring`, não para `main`.
 
-## 13. Revisão de fechamento (01/12/2026)
+## 13. Revisão de fechamento (01/12/2026; atualizada em 02/12/2026 e 03/12/2026)
 
 ### Fechado
 - D1–D8 confirmados e detalhados.
+- Planejamento UI/UX: este documento é a referência documental atualizada; a aprovação documental não implica implementação, alinhamento das SPECs ou validação da V8.
 - D4 esclarecido como incluído; baseline MVP usa `/cobrancas/resumo` sem extensão e diferencia recebido mensal de atraso global/atual.
 - D3 split confirmado (Meus dados / Configurações).
 - D7 confirmado com reaproveitamento de `GET /publico/indicadores`.
 - Matriz de preservação e mapa de rotas confirmados.
 - Estratégia de branches/PRs definida.
 - Donos/revisores definidos: **Isaque (usuário) e ChatGPT**.
-- Sincronização com o Notion pendente: a IA local não possui acesso à integração; o registro não foi atualizado nesta revisão.
+- Sincronização documental de 02/12/2026 registrada para as páginas UX01, UX02, A08, RN01, A11 e o roteiro UX/UI (seção 2); esta revisão não reverificou o Notion.
 - Telas/elementos fora do wireframe mantidos como estão.
 - Decisões complementares aprovadas por Isaque nesta revisão: D2 reutiliza MODALIDADE_AULA como serviço, sem formato de aula; valor, duração e frequência da modalidade são padrões; cada contratação registra valor, duração e frequência acordados; Agenda referencia plano e modalidade com integridade no banco; Página pública guarda cópias independentes com FK somente para o perfil, e Particular/Grupo são tipos associados à cópia. D4 distingue recebido mensal de atrasos globais atuais; onboarding completo fica na PR 9; backend/OpenAPI/SPEC são entregues dentro de cada PR funcional; prévia compartilha e persiste rascunho no `localStorage`; Modalidades fica na seção Aulas; sobreposição é bloqueada; critérios de acessibilidade e cobertura foram ampliados.
 - DP-01 aprovada em 02/12/2026: encerramento bloqueado com 409 enquanto houver aulas futuras não canceladas; nova contratação bloqueada com 409 quando o `inicioEm` cair em período mensal já cobrado para o mesmo aluno e modalidade; troca não atômica no MVP, com falha de criação informada e nova tentativa permitida na UI.
 - Normalização de nomes na Página pública aprovada em 02/12/2026: trim, colapso de espaços consecutivos, Unicode NFC, comparação sem diferenciar maiúsculas/minúsculas com `Locale.ROOT`, acentos significativos, sem transliteração e sem NFKC; a detecção continua sendo apenas aviso/confirmação no editor.
 
 ### Pendente de execução (não bloqueia PR 1)
-- OpenAPI: contratos-alvo de D2, D6 e sobreposição formalizados na branch. Permanecem o alinhamento das SPECs e a implementação/testes de backend nas respectivas entregas verticais (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; sobreposição na PR 4).
-- Implementação das regras aprovadas de contratação (02/12/2026): bloqueio de encerramento com aulas futuras, bloqueio de nova contratação em período mensal já cobrado e não atomicidade da troca estão documentados e dependem das PRs 4, 5 e 9.
+- **Notion:** confirmar o registro de DP-01, da normalização de nomes e das demais decisões deste plano que não tenham sido incluídas na sincronização de 02/12/2026. A existência da sincronização anterior não comprova que todas as decisões já estejam refletidas. A IA local não possui acesso à integração para verificar.
+- **OpenAPI e SPECs:** os contratos-alvo de D2, D6 e da sobreposição estão formalizados em `docs/api/openapi.yaml`. O alinhamento das SPECs impactadas não está comprovado por esta revisão e permanece pendente, assim como a implementação/testes de backend nas respectivas entregas verticais (D2 na PR 9; cobrança D6 na PR 5; aluno D6 na PR 8; sobreposição na PR 4). A formalização do OpenAPI não implica atualização das SPECs.
+- **Migration V8:** o arquivo contém defeito de sintaxe de dollar-quoting e as validações de execução, rollback, integridade, seeds e preservação de privilégios/histórico continuam pendentes. A V8 não está validada e condiciona a PR9 e a PR6, sem bloquear PR1, PR2 ou PR3 (seções 6.1 e 14.8).
+- **Regra de contratação em período mensal já cobrado:** a decisão de produto está fechada; limites do período, meses curtos/anos bissextos, sobreposição parcial, estados de cobrança e concorrência permanecem definições técnicas pendentes para a PR9 (seção 6.1). A troca encerrar + criar não é atômica no MVP, e a UI deve informar falha e permitir nova tentativa.
 - Iniciar PR 1.
 
 ## 14. Definições técnicas registradas (ChatGPT, sujeitas a revisão de Isaque)
@@ -806,15 +858,6 @@ Definir antes das PRs 4/5/8 e reutilizar:
 
 **Regra:** não criar variação local se o caso for coberto por componente compartilhado, salvo necessidade documentada.
 
-### 14.8 Migration V8 — estado de implementação
-
-- Arquivo criado: `backend/src/main/resources/db/migration/V8__reset_discardable_data_and_model_service_contracts.sql`.
-- Escopo do SQL: truncate explícito das 13 tabelas de aplicação sem `CASCADE`; preservação de `flyway_schema_history`, roles/grants e objetos estruturais; evolução do catálogo, planos e aulas; integridade composta aula–plano–modalidade; unicidade ativa por aluno/modalidade; cópias públicas independentes e tipos normalizados; recriação das duas versões legais da V3.
-- A migration não foi executada no Supabase nem em outro banco compartilhado.
-- **Não declarar V8 validada:** ainda precisa ser executada em PostgreSQL 17.11/Testcontainers, com testes de rollback, preservação de roles/grants e histórico Flyway, integridade de FK/índices/triggers, seeds legais e verificação de privilégios.
-- A aplicação Java ainda precisa ser adaptada nas entregas verticais para mapear o novo schema; até essa integração, o backend atual não deve ser tratado como compatível com V8.
-- Não iniciar deploy nem aplicar no Supabase enquanto a validação automatizada e a integração do código não estiverem concluídas.
-
 ### 14.7 Microcopy e revisão
 
 **Decisão**
@@ -827,6 +870,26 @@ Definir antes das PRs 4/5/8 e reutilizar:
 - Confirmação sensível = consequência clara + ação de cancelar.
 - Estados vazios = explicar ausência e oferecer próximo passo.
 - Textos legais/sensíveis devem ser consistentes com contrato e fluxo já implementados.
+
+### 14.8 Migration V8 — estado de implementação
+
+- Arquivo criado: `backend/src/main/resources/db/migration/V8__reset_discardable_data_and_model_service_contracts.sql`.
+- Escopo do SQL: truncate explícito das 13 tabelas de aplicação sem `CASCADE`; preservação de `flyway_schema_history`, roles/grants e objetos estruturais; evolução do catálogo, planos e aulas; integridade composta aula–plano–modalidade; unicidade ativa por aluno/modalidade; cópias públicas independentes e tipos normalizados; recriação das duas versões legais da V3.
+- A migration não foi executada no Supabase nem em outro banco compartilhado.
+- **Defeito de sintaxe conhecido:** aproximadamente na linha 169, a declaração da função usa `AS $`; aproximadamente na linha 206, o fechamento usa `$;`. Essa delimitação não forma uma string dollar-quoted válida no PostgreSQL. O arquivo precisa ser corrigido antes de qualquer execução ou gate que dependa da V8. Esta revisão não corrigiu o SQL.
+- **Validações necessárias antes de considerar a V8 aprovada:**
+  - execução em PostgreSQL 17.11;
+  - testes com Testcontainers;
+  - rollback em caso de falha;
+  - integridade das FKs compostas;
+  - funcionamento de constraints e triggers;
+  - recriação e consistência dos seeds legais;
+  - preservação de roles, grants e histórico do Flyway;
+  - confirmação de que o reset afeta somente as tabelas explicitamente autorizadas.
+- **Não declarar V8 validada:** todos os itens acima continuam pendentes, assim como a verificação de privilégios.
+- **Associação aos gates:** a V8 condiciona a PR9 e a PR6, que dependem do schema compartilhado. A pendência não bloqueia PR1, PR2 ou PR3.
+- A aplicação Java ainda precisa ser adaptada nas entregas verticais para mapear o novo schema; até essa integração, o backend atual não deve ser tratado como compatível com V8.
+- Não iniciar deploy nem aplicar no Supabase enquanto a validação automatizada e a integração do código não estiverem concluídas.
 
 ## 15. Consolidação visual da Agenda no Pen.dev
 
