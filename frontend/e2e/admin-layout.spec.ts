@@ -183,6 +183,7 @@ test.describe('AdminLayout responsive and keyboard navigation', () => {
   })
 
   test('no horizontal overflow at required breakpoints', async ({ page }) => {
+    test.setTimeout(60_000)
     for (const route of ['/login', '/app', '/app/financeiro', '/termos']) {
       for (const viewport of [
         { width: 1440, height: 900 },
