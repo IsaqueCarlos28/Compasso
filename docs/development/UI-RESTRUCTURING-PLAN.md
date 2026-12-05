@@ -323,6 +323,15 @@ A inspeção visual manual nas rotas principais e a avaliação de UX/acessibili
 - A criação envia apenas `planoId`; a modalidade e a duração são derivadas da contratação e não podem ser trocadas por edição/remarcação.
 - Agenda mobile e desktop utilizáveis a partir de 320px.
 
+
+### Evid?ncias e status (05/12/2026)
+- **Status:** crit?rios de aceite da Etapa 4 atendidos no escopo implementado e validados por checks automatizados; etapa conclu?da para fins de avan?o.
+- **Implementa??o:** Agenda reestruturada com experi?ncia combinada calend?rio + lista paginada (T4.1): calend?rio consome o per?odo vis?vel carregando p?ginas com limite expl?cito (`CALENDAR_MAX_PAGES=10`, size 100) e avisa truncamento; lista usa `GET /aulas` com pagina??o independente (default 20) e ordena??o. Semana permanece Seg?Dom (T4.2). Painel de cria??o/detalhes virou modal em mobile e painel lateral no desktop (T4.3). Escape com dados sujos pede confirma??o em cria??o/edi??o/remarca??o (T4.4). Estados/erros revisados e lista vazia clara (T4.5). Fluxo completo de a??es preservado (criar, repetir, remarcar, reposi??o, cancelar, dada/falta) com ajustes de backend para conflito (T4.6/T4.8). `AgendaPage` quebrada com extra??o de `AgendaLessonList` e `useAgendaCalendarLessons` (T4.7). Backend passou a impedir sobreposi??o do mesmo professor em cria??o/pr?via/edi??o/remarca??o/s?rie, com lock pessimista do professor e retorno 409 leg?vel (T4.8).
+- **Checks locais (frontend/):** `npm run typecheck` OK; `npm run lint` OK; `npm run test:run` OK (35 arquivos, 336 testes); `npm run build` OK.
+- **E2E Playwright (`npm run test:e2e`, run completo):** 28 passed (1.7m).
+- **Backend:** `./mvnw.cmd -q -DskipTests compile` OK. Testes backend/Testcontainers n?o executados nesta sess?o (Docker n?o validado); teste de sobreposi??o existente atualizado (`AgendaApiTest`) para o novo contrato 409.
+- **Limita??es:** valida??o manual Playwright/browser interativa nas rotas afetadas n?o executada nesta sess?o; evid?ncia baseada em E2E automatizado, testes unit?rios e build. Execu??o de testes de integra??o backend (Testcontainers) pendente em ambiente com Docker.
+
 ## Etapa 5 — Financeiro
 
 **Objetivo:** tornar cobrança/baixa/cancelamento claros, com D6.

@@ -16,6 +16,8 @@ import type { AulaCancelamentoPreviewApi, ModalidadeResumoApi } from '../types/a
 import { toLocalDateTimeRFC3339 } from '../utils/period'
 import {
   formatLessonTimeRange,
+  getLessonDate,
+  getLessonTime,
   LESSON_STATUS_LABELS,
   LESSON_STATUS_VARIANTS,
 } from '../utils/lessons'
@@ -210,16 +212,33 @@ export function LessonDetailsPanel({
     closeRef.current?.focus()
   }, [lessonId])
 
+  const isDirty =
+    !!lesson &&
+    ((editOpen &&
+      (editModalidadeId !== (lesson.modalidadeId ?? '') ||
+        editObservacoes !== (lesson.observacoes ?? ''))) ||
+      (rescheduleOpen &&
+        (rescheduleDate !== getLessonDate(lesson) ||
+          rescheduleInicio !== getLessonTime(lesson.inicioEm) ||
+          rescheduleFim !== getLessonTime(lesson.fimEm))))
+
+  function requestClose() {
+    if (isDirty && !window.confirm('Existem dados não salvos. Deseja descartar as alterações?')) {
+      return
+    }
+    onClose()
+  }
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        requestClose()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  })
 
   useEffect(() => {
     if (lesson?.status !== 'AGENDADA') {
@@ -470,7 +489,7 @@ export function LessonDetailsPanel({
           </h3>
           <p className="text-sm text-[var(--muted)]">Informações e ações da aula selecionada.</p>
         </div>
-        <Button ref={closeRef} variant="secondary" onClick={onClose}>
+        <Button ref={closeRef} variant="secondary" onClick={requestClose}>
           Fechar detalhes
         </Button>
       </div>

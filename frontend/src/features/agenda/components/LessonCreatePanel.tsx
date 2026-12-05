@@ -207,6 +207,24 @@ export function LessonCreatePanel({
     repetirAte,
   })
   const previewIsValid = !!preview && isSamePayload(previewPayload, currentPayload)
+  const isDirty =
+    !result &&
+    (alunoId !== (initialAluno?.id ?? '') ||
+      modalidadeId !== (initialModalidadeId ?? '') ||
+      data !== initialDate ||
+      inicio !== '09:00' ||
+      fim !== '10:00' ||
+      observacoes.trim() !== '' ||
+      repetirSemanalmente ||
+      repetirAte !== initialDate ||
+      !!preview)
+
+  function requestClose() {
+    if (isDirty && !window.confirm('Existem dados não salvos. Deseja descartar as alterações?')) {
+      return
+    }
+    onClose()
+  }
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -216,12 +234,12 @@ export function LessonCreatePanel({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        requestClose()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  })
 
   const loadAlunos = async (page: number, nome: string, append: boolean) => {
     const requestId = ++alunosRequestRef.current
@@ -383,7 +401,7 @@ export function LessonCreatePanel({
           </h3>
           <p className="text-sm text-[var(--muted)]">{description}</p>
         </div>
-        <Button ref={closeRef} variant="secondary" onClick={onClose}>
+        <Button ref={closeRef} variant="secondary" onClick={requestClose}>
           Fechar
         </Button>
       </div>
@@ -403,7 +421,7 @@ export function LessonCreatePanel({
             </p>
           </Notice>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={onClose}>Voltar para agenda</Button>
+            <Button onClick={requestClose}>Voltar para agenda</Button>
           </div>
         </div>
       ) : (

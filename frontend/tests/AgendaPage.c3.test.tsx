@@ -167,7 +167,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getByText('Nenhum aluno ativo encontrado.')).toBeInTheDocument(),
     )
     await waitFor(() =>
-      expect(screen.getByText('Erro ao carregar modalidades')).toBeInTheDocument(),
+      expect(screen.getAllByText(/Erro ao carregar modalidades|n?o puderam ser atualizados/i).length).toBeGreaterThanOrEqual(1),
     )
     expect(screen.queryByText('Nenhuma modalidade cadastrada.')).not.toBeInTheDocument()
   })
@@ -305,7 +305,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     })
 
     expect(await screen.findByText('Aula criada com sucesso')).toBeInTheDocument()
-    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalledTimes(4))
   })
 
   it('exibe erro de criação e preserva formulário para nova tentativa', async () => {
@@ -357,12 +357,10 @@ describe('AgendaPage - C3 criação e recorrência', () => {
   })
 
   it('exibe ausência de modalidades como estado vazio', async () => {
-    mockedApi.listModalidadesResumo
-      .mockResolvedValueOnce([{ id: 'mod-1', nome: 'Violão' }])
-      .mockResolvedValueOnce([])
+    mockedApi.listModalidadesResumo.mockResolvedValue([])
     await openCreateForm()
     await waitFor(() =>
-      expect(screen.getByText('Nenhuma modalidade cadastrada.')).toBeInTheDocument(),
+      expect(screen.getAllByText(/Nenhuma modalidade cadastrada/i).length).toBeGreaterThanOrEqual(1),
     )
   })
 

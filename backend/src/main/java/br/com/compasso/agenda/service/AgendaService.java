@@ -113,6 +113,7 @@ public class AgendaService {
         validarModalidade(professor.getId(), requisicao.modalidadeId());
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
+        validarSemSobreposicao(professor.getId(), null, ocorrencias);
         List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
         List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
                 professor.getId(), aluno.getId(), datas);
@@ -134,7 +135,7 @@ public class AgendaService {
      */
     @Transactional
     public AulaCreationResult criar(UUID usuarioId, AulaCreateRequest requisicao) {
-        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, requisicao.alunoId());
@@ -144,6 +145,8 @@ public class AgendaService {
         validarModalidade(professor.getId(), requisicao.modalidadeId());
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
+        bloquearProfessor(professor.getId());
+        validarSemSobreposicao(professor.getId(), null, ocorrencias);
         List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
 
         geracaoCobrancaService.bloquearPlanoAtivoDoAluno(professor.getId(), aluno.getId());
@@ -218,6 +221,10 @@ public class AgendaService {
                 ? exigirData(patch.getFimEm(), "fimEm")
                 : aula.getFimEm().atZone(ZONA_CALENDARIO).toOffsetDateTime();
         validarPeriodo(inicioFinal, fimFinal);
+        if (alteraHorario) {
+            bloquearProfessor(professor.getId());
+            validarSemSobreposicao(professor.getId(), aulaId, inicioFinal.toInstant(), fimFinal.toInstant());
+        }
 
         String observacoesFinal = patch.possui("observacoes")
                 ? opcional(patch.getObservacoes())
@@ -242,13 +249,15 @@ public class AgendaService {
 
     @Transactional
     public Aula remarcar(UUID usuarioId, UUID aulaId, RemarcacaoRequest requisicao) {
-        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         // Consulta apenas o aluno: não carregue Aula antes dos locks, pois outra
         // transação pode alterar/cancelar a linha enquanto esta aguarda o plano.
         UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
         validarPeriodo(requisicao.inicioEm(), requisicao.fimEm());
+        bloquearProfessor(professor.getId());
+        validarSemSobreposicao(professor.getId(), aulaId, requisicao.inicioEm().toInstant(), requisicao.fimEm().toInstant());
         alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
         geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
 
@@ -392,6 +401,34 @@ public class AgendaService {
         }
         if (!aulas.isEmpty()) {
             aulaRepository.saveAll(aulas);
+        }
+    }
+
+    private void bloquearProfessor(UUID professorId) {
+        entityManager.find(Professor.class, professorId, LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    private void validarSemSobreposicao(UUID professorId, UUID excluirAulaId, Instant inicio, Instant fim) {
+        boolean sobrepoe = aulaRepository.existeSobreposicao(professorId, excluirAulaId, inicio, fim);
+        if (sobrepoe) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                    "O hor\u00e1rio informado sobrep\u00f5e outra aula n\u00e3o cancelada do professor.");
+        }
+    }
+
+    private void validarSemSobreposicao(UUID professorId, UUID excluirAulaId, List<Ocorrencia> ocorrencias) {
+        for (int i = 0; i < ocorrencias.size(); i++) {
+            Ocorrencia atual = ocorrencias.get(i);
+            Instant inicio = atual.inicio().toInstant();
+            Instant fim = atual.fim().toInstant();
+            validarSemSobreposicao(professorId, excluirAulaId, inicio, fim);
+            for (int j = i + 1; j < ocorrencias.size(); j++) {
+                Ocorrencia outra = ocorrencias.get(j);
+                if (inicio.isBefore(outra.fim().toInstant()) && fim.isAfter(outra.inicio().toInstant())) {
+                    throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                            "A s\u00e9rie informada cont\u00e9m ocorr\u00eancias com hor\u00e1rios sobrepostos.");
+                }
+            }
         }
     }
 

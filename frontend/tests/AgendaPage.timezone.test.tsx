@@ -27,7 +27,7 @@ describe('AgendaPage - filtragem pelo dia e horário local', () => {
     )
 
     expect(screen.getByRole('button', { name: /Aluno Fuso.*Abrir detalhes/i })).toBeInTheDocument()
-    expect(screen.getByText('22:00 - 23:00')).toBeInTheDocument()
+    expect(screen.getAllByText('22:00 - 23:00').length).toBeGreaterThanOrEqual(1)
 
     unmount()
     render(
@@ -59,6 +59,6 @@ describe('AgendaPage - filtragem pelo dia e horário local', () => {
 
     expect(screen.getByRole('table', { name: 'Agenda semanal' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Aluno Fuso.*Abrir detalhes/i })).toBeInTheDocument()
-    expect(screen.getByText('22:00 - 23:00')).toBeInTheDocument()
+    expect(screen.getAllByText('22:00 - 23:00').length).toBeGreaterThanOrEqual(1)
   })
 })

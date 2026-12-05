@@ -72,4 +72,31 @@ public interface AulaRepository extends JpaRepository<Aula, UUID>, JpaSpecificat
             @Param("alunoId") UUID alunoId);
 
     long countByProfessorIdAndAlunoId(UUID professorId, UUID alunoId);
+
+    @Query("""
+            select (count(a) > 0) from Aula a
+            where a.professorId = :professorId
+              and a.status <> br.com.compasso.agenda.entity.StatusAula.CANCELADA
+              and (:excluirAulaId is null or a.id <> :excluirAulaId)
+              and a.inicioEm < :fim
+              and a.fimEm > :inicio
+            """)
+    boolean existeSobreposicao(@Param("professorId") UUID professorId,
+            @Param("excluirAulaId") UUID excluirAulaId,
+            @Param("inicio") Instant inicio,
+            @Param("fim") Instant fim);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a.id from Aula a
+            where a.professorId = :professorId
+              and a.status <> br.com.compasso.agenda.entity.StatusAula.CANCELADA
+              and (:excluirAulaId is null or a.id <> :excluirAulaId)
+              and a.inicioEm < :fim
+              and a.fimEm > :inicio
+            """)
+    List<UUID> findIdsSobrepostosForUpdate(@Param("professorId") UUID professorId,
+            @Param("excluirAulaId") UUID excluirAulaId,
+            @Param("inicio") Instant inicio,
+            @Param("fim") Instant fim);
 }

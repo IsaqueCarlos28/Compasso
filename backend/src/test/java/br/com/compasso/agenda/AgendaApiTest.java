@@ -127,7 +127,7 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
     }
 
     @Test
-    void aulasSimultaneasSaoPermitidas() throws Exception {
+    void sobreposicaoEntreAulasDoMesmoProfessorRetorna409() throws Exception {
         ContaTeste conta = contaComAceite();
         JsonNode alunoA = criarAluno(conta, "Ana Souza");
         JsonNode alunoB = criarAluno(conta, "Beto Lima");
@@ -140,9 +140,10 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00");
 
         criarAula(conta, aulaA);
-        criarAula(conta, aulaB);
+        postJson("/api/v1/aulas", aulaB, conta.csrf(), conta.sessao())
+                .andExpect(status().isConflict());
 
-        assertThat(contarAulas(professorId)).isEqualTo(2);
+        assertThat(contarAulas(professorId)).isEqualTo(1);
     }
 
     @Test

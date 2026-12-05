@@ -116,25 +116,28 @@ describe('Agenda G2.4 - filtros, paginação, ordenação e erros', () => {
     expect(await screen.findByText('Nenhum aluno encontrado para a busca informada.')).toBeInTheDocument()
   })
 
-  it('remove filtro de aluno e reinicia página', async () => {
+    it('remove filtro de aluno e reinicia página', async () => {
     const user = userEvent.setup()
     mockedApi.listAlunos.mockImplementation(async (params) => {
       if (params?.ativo === true) return page([{ id: 'aluno-1', nome: 'Aluno Um', ativo: true }])
       return page([])
     })
-    mockedApi.listAulas
-      .mockResolvedValueOnce(page([AULA_1], { page: 0, totalPages: 2, totalElements: 21, last: false }))
-      .mockResolvedValue(page([AULA_1]))
+    mockedApi.listAulas.mockImplementation(async (params: { size?: number; page?: number; sort?: string; alunoId?: string; status?: string }) => {
+      if (params?.size === 100) return page([AULA_1], { page: 0, totalPages: 1, totalElements: 1, first: true, last: true })
+      if (params?.page === 1) return page([{ ...AULA_1, id: 'aula-2' }], { page: 1, totalPages: 2, totalElements: 21, first: false, last: true })
+      if (params?.alunoId) return page([AULA_1], { page: 0, totalPages: 1, totalElements: 1, first: true, last: true })
+      return page([AULA_1], { page: 0, totalPages: 2, totalElements: 21, last: false })
+    })
     renderAgenda()
     await waitFor(() => expect(screen.getByText(/Página 1 de 2/)).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'Próxima' }))
-    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })))
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalledWith(expect.objectContaining({ page: 1, size: 20 })))
     await user.type(screen.getByLabelText('Filtrar por aluno'), 'Aluno')
     await user.click(screen.getByRole('button', { name: 'Buscar' }))
     await user.click(await screen.findByRole('button', { name: /Aluno Um\s*Ativo/i }))
-    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ alunoId: 'aluno-1', page: 0 })))
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalledWith(expect.objectContaining({ alunoId: 'aluno-1', page: 0, size: 20 })))
     await user.click(screen.getByRole('button', { name: 'Remover filtro' }))
-    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ alunoId: undefined, page: 0 })))
+    await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalledWith(expect.objectContaining({ alunoId: undefined, page: 0, size: 20 })))
   })
 
   it('filtra por status AGENDADA/DADA/FALTA e remove filtro', async () => {
@@ -168,7 +171,7 @@ describe('Agenda G2.4 - filtros, paginação, ordenação e erros', () => {
   it('exibe paginação vazia corretamente', async () => {
     mockedApi.listAulas.mockResolvedValue(page([], { page: 0, totalPages: 0, totalElements: 0, first: true, last: true }))
     renderAgenda()
-    await waitFor(() => expect(screen.getByText(/0 aulas encontradas/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/0 aulas/)).toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Primeira' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Última' })).toBeDisabled()
   })
@@ -223,8 +226,10 @@ describe('Agenda G2.4 follow-up - lookups e filtro alunos', () => {
     const aulaDesconhecida = { ...AULA_1, alunoId: 'aluno-x' }
     mockedApi.listAulas.mockResolvedValue(page([aulaDesconhecida]))
     mockedApi.listAlunosResumo.mockResolvedValue([]) // aluno-x ausente do cache
-    // Carga inicial: ausência contratual (404->null) não é falha; detalhe: falha real deve propagar.
+        // Carga inicial: ausência contratual (404->null) não é falha; detalhe: falha real deve propagar.
+    // Com T4.1 há duas consultas (calendário + lista), então a carga inicial pode resolver lookup 2x.
     mockedApi.getAlunoNome
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null)
       .mockRejectedValueOnce(Object.assign(new Error('srv'), { status: 500 }))
     mockedApi.getAula.mockResolvedValue(aulaDesconhecida)
