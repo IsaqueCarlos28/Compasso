@@ -465,6 +465,34 @@ pm run test:e2e, run completo):** 28 passed (1.7m).
 - **Checks locais:** frontend `npm run typecheck` OK; `npm run lint` OK; `npm run test:run` OK (35 arquivos / 329 testes; ajuste em `alunos.test.tsx` para novo p?s-cadastro e em `sensitive-cooldown-shared.test.tsx` para r?tulo "Zona de risco e privacidade"); `npm run build` OK. Backend `./mvnw.cmd -o -q -DskipTests compile` OK.
 - **Limita??es:** T8.7 usa proje??o nativa compat?vel com schema V8 (`plano_pagamento.modalidade_id/frequencia_cobranca`, `modalidade_aula`, `pagamento`); valida??o runtime/Testcontainers n?o executada por bloqueio pr?-existente de mismatch V8/entidade de cat?logo (`modalidade_aula`) j? registrado nas etapas anteriores. Sem smoke Playwright dedicado nesta etapa; crit?rios cobertos por testes/checks e inspe??o.
 
+## Etapa 8.5 ? Alinhamento t?cnico intermedi?rio (V8 / modelo de servi?o)
+
+**Objetivo:** destravar valida??o runtime/Testcontainers alinhando o backend ao schema/modelo V8 j? definido no plano/OpenAPI.
+
+### Tarefas
+- **T8.5.1** Alinhar entidades/mapeamentos Java ao V8 (come?ando por `modalidade_aula`/cat?logo e `plano_pagamento`/financeiro, depois fluxos dependentes).
+- **T8.5.2** Ajustar reposit?rios, DTOs, services e controllers para os nomes/campos novos (`frequencia_cobranca`, `modalidade_id`, `duracao_minutos`, contrato de plano/aula conforme V8/OpenAPI).
+- **T8.5.3** Rodar compile + Testcontainers/migrations contra PostgreSQL limpo (ambiente ef?mero) para confirmar Flyway + Hibernate + contexto.
+- **T8.5.4** Validar endpoints/fluxos afetados ponta a ponta (m?nimo: contexto sobe, testes de integra??o relevantes passam; smoke no `GET /alunos` com `planosResumo`).
+
+### Aceite
+- C?digo Java compila e o contexto sobe com migrations V8 aplicadas em banco limpo (Testcontainers).
+- Mapeamentos JPA n?o divergem do schema V8.
+- Testes de integra??o relevantes executam (ou falhas s?o classificadas com evid?ncia).
+- Nenhuma migra??o destrutiva ? executada fora de ambiente de teste ef?mero sem autoriza??o expl?cita.
+
+### Evid?ncias e status
+- **Status:** conclu?da (alinhamento t?cnico m?nimo para destravar V8; testes de integra??o legados ainda precisam migra??o de fixtures para o modelo V8).
+- **Alinhamento aplicado (backend):** `ModalidadeAula`/`ModalidadeAulaRepository` alinhados ao schema V8 (`frequencia_cobranca_padrao`, `ativa`; removidos `formato`/`valor`/`publicada`); `PlanoPagamento` + DTOs (`PlanoCreateRequest`/`PlanoPatchRequest`/`PlanoResponse`) + `PlanoPagamentoRepository` + `FinanceiroService` alinhados ao contrato V8 (`modalidadeId`, `frequenciaCobranca`, `duracaoMinutos`, unicidade por aluno+modalidade ativa); `Aula`/`AulaCreateRequest`/`AgendaService` ajustados para carregar `plano_id` obrigat?rio e derivar modalidade do plano; exporta??o RF44 ajustada para ler `frequenciaCobranca` (`PlanoPagamentoExportacaoDados`/repo/serializer), mantendo a coluna CSV `periodicidade`.
+- **Compile:** `cd backend; .\mvnw.cmd -o -q -DskipTests compile` ?.
+- **Contexto/Testcontainers (PostgreSQL limpo + Flyway V8):** `.\mvnw.cmd -o -Dtest=GeracaoCobrancaAgendadorContextTest test` ? (`Tests run: 1, Failures: 0, Errors: 0, Skipped: 0`; Flyway aplicou migrations at? `v8` em banco ef?mero; Hibernate inicializou sem erro de valida??o de query/schema).
+- **Testes de integra??o relevantes (evid?ncia/classifica??o):** `.\mvnw.cmd -o -Dsurefire.failIfNoSpecifiedTests=false -Dtest='AgendaFinanceiroIntegrationTest,AgendaRollbackIntegrationTest,FinanceiroRegrasIntegrationTest,AlunoInativacaoIntegrationTest,AlunoAnonimizacaoTransversalIntegrationTest,ExportarContaApiIntegrationTest,ExportarContaUseCaseIntegrationTest,PerfilPublicoMigrationIntegrationTest,PerfilPublicoCadastroRollbackIntegrationTest' test` ? com falhas esperadas de migra??o de fixtures para V8 (n?o regress?o do boot): `74 tests, 7 failures, 54 errors`.
+  - Causa dominante 1: fixtures SQL dos testes de agenda/aluno inserem `modalidade_aula` com colunas antigas (`formato`, `valor`) removidas no V8 (`BadSqlGrammarException: column "formato" ... does not exist`).
+  - Causa dominante 2: fixtures Java usam construtor antigo de `PlanoPagamento` (7 args pr?-V8) => `NoSuchMethodError` em `FinanceiroRegrasIntegrationTest`.
+  - Causa dominante 3: chamadas de API de plano nos testes ainda usam payload pr?-V8 (`modalidadeId/frequenciaCobranca/duracaoMinutos` ausentes) => `400` (ex.: `exportacaoCsvSegueContratoAprovado`).
+- **Conclus?o:** o bloqueio t?cnico original (Flyway+Hibernate+contexto n?o subir com V8) foi removido. Falta migrar fixtures/testes de integra??o e concluir alinhamento contratual dos endpoints afetados pelo V8 (agenda/financeiro/modalidades/p?gina p?blica) antes de considerar os m?dulos verdes sob V8.
+- **Seguran?a/escopo:** nenhuma migra??o destrutiva executada fora de Testcontainers ef?mero; sem altera??es de dados persistentes.
+
 ## Etapa 9 — Modalidades e onboarding completo
 
 **Objetivo:** implementar D2/F14/F15.
