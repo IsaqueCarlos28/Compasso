@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getCurrentUser, logout as logoutRequest } from '../../services/api/auth'
+import { clearAllPublicPageDrafts } from '../../pages/public-page/publicPageDraft'
 import type { ApiError } from '../../types/api'
 import type { CurrentUser } from '../../types/auth'
 import { onSessionExpired } from '../../services/api/client'
@@ -48,6 +49,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const clearSession = useCallback(() => {
+    clearAllPublicPageDrafts()
     setUser(null)
     setError(null)
     setStatus('anonymous')
@@ -75,6 +77,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onSessionExpired(() => {
+      clearAllPublicPageDrafts()
       setUser(null)
       setError(null)
       setStatus('anonymous')

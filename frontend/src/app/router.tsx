@@ -22,6 +22,7 @@ import { TermsPage } from '../pages/legal/TermsPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ProfilePage } from '../pages/professor/ProfilePage'
 import { PublicEditorPage } from '../pages/public-page/PublicEditorPage'
+import { PublicPreviewPage } from '../pages/public-page/PublicPreviewPage'
 import { PublicPageBySlug } from '../pages/public-page/PublicPageBySlug'
 
 export const routes: RouteObject[] = [
@@ -73,6 +74,7 @@ export const routes: RouteObject[] = [
               { path: 'meus-dados', element: <ProfilePage /> },
               { path: 'perfil', element: <Navigate to="/app/meus-dados" replace /> },
               { path: 'pagina-publica', element: <PublicEditorPage /> },
+              { path: 'pagina-publica/previa', element: <PublicPreviewPage /> },
             ],
           },
           { path: 'aceite-legal', element: <LegalAcceptancePage /> },

@@ -64,6 +64,7 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 describe('Public page editor', () => {
@@ -87,11 +88,16 @@ describe('Public page editor', () => {
     expect(await screen.findByDisplayValue('maria-silva')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /pré-visualizar/i }))
-    expect(await screen.findByRole('heading', { name: /prévia local/i })).toBeInTheDocument()
-    expect(screen.getByText(/esta prévia não foi persistida/i)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /prévia da página pública/i })).toBeInTheDocument()
+    expect(screen.getByText(/não publica nada automaticamente/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /voltar a editar/i }))
+    expect(await screen.findByDisplayValue('maria-silva')).toBeInTheDocument()
 
     await user.clear(screen.getByLabelText(/título/i))
     await user.type(screen.getByLabelText(/título/i), 'Novo título')
+    await user.click(screen.getByRole('button', { name: /pré-visualizar/i }))
+    expect(await screen.findByRole('heading', { name: /prévia da página pública/i })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^publicar$/i }))
 
     expect(await screen.findByText(/página pública publicada com sucesso/i)).toBeInTheDocument()
@@ -119,18 +125,19 @@ describe('Public page editor', () => {
     for (const reserved of ['perfil', ' indicadores ']) {
       await user.clear(slugInput)
       await user.type(slugInput, reserved)
-      await user.click(screen.getByRole('button', { name: /^publicar$/i }))
+      await user.click(screen.getByRole('button', { name: /pré-visualizar/i }))
       const expected = reserved.trim()
       expect(await screen.findByText(`O slug "${expected}" é reservado.`)).toBeInTheDocument()
     }
 
     await user.clear(slugInput)
     await user.type(slugInput, 'Perfil')
+    await user.click(screen.getByRole('button', { name: /pré-visualizar/i }))
+    expect(await screen.findByRole('heading', { name: /prévia da página pública/i })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^publicar$/i }))
     await waitFor(() => {
       expect(calls.some((c) => c.url.endsWith('/publico/perfil/publicacao') && c.method === 'POST')).toBe(true)
     })
-    expect(screen.queryByText(/é reservado\./i)).not.toBeInTheDocument()
   })
 })
 
