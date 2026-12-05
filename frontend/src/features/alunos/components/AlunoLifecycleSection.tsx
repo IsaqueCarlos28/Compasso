@@ -260,7 +260,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   return (
-    <Card title="Ciclo de vida e privacidade" description="Ações sensíveis do aluno. Operações só são concluídas após resposta válida da API.">
+    <Card title="Zona de risco e privacidade" description="Ações sensíveis do aluno. Operações só são concluídas após resposta válida da API.">
       <div className="space-y-4">
         {notice ? <Notice variant="success" live="polite">{notice}</Notice> : null}
         {bloqueado && mensagem ? (

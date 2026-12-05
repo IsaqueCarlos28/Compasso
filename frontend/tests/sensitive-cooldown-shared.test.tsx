@@ -151,7 +151,7 @@ function accountExportButton() {
 }
 
 function alunoExportButton() {
-  return within(cardByHeading(/ciclo de vida e privacidade/i)).getByRole('button', { name: /exportar dados/i })
+  return within(cardByHeading(/zona de risco e privacidade/i)).getByRole('button', { name: /exportar dados/i })
 }
 
 async function expectMensagemCooldown(segundos: number) {

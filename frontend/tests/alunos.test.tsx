@@ -130,7 +130,9 @@ describe('B1 Alunos', () => {
         }),
       )
     })
-    expect(await screen.findByText('Aluno cadastrado com sucesso.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /aluno cadastrado/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /agendar aula/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /ir para a ficha/i })).toBeInTheDocument()
   })
 
   it('consulta ficha por ID sem fallback e mostra 404', async () => {

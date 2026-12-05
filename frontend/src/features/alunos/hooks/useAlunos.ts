@@ -1,9 +1,9 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react'
 import { listAlunos } from '../services/alunosApi'
-import type { AlunoApi, ListAlunosParams, PageResponse } from '../types'
+import type { AlunoListItemApi, ListAlunosParams, PageResponse } from '../types'
 
 interface UseAlunosResult {
-  data: PageResponse<AlunoApi> | null
+  data: PageResponse<AlunoListItemApi> | null
   isLoading: boolean
   isRefreshing: boolean
   error: unknown
@@ -11,7 +11,7 @@ interface UseAlunosResult {
 }
 
 export function useAlunos(params: ListAlunosParams): UseAlunosResult {
-  const [data, setData] = useState<PageResponse<AlunoApi> | null>(null)
+  const [data, setData] = useState<PageResponse<AlunoListItemApi> | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [error, setError] = useState<unknown>(null)

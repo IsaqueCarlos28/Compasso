@@ -19,6 +19,26 @@ export interface AlunoApi {
   ativo: boolean
 }
 
+export interface PlanoResumoApi {
+  planoId: string
+  modalidadeId: string
+  modalidadeNome: string
+  frequenciaCobranca: 'MENSAL' | 'POR_AULA' | string
+  valor: number
+  status: 'ATIVO' | 'ENCERRADO' | string
+  encerradoEm: string | null
+}
+
+export interface PendenciasResumoApi {
+  qtdEmAtraso: number
+  qtdPendentes: number
+}
+
+export interface AlunoListItemApi extends AlunoApi {
+  planosResumo: PlanoResumoApi[]
+  pendenciasResumo: PendenciasResumoApi
+}
+
 export interface AlunoCreateApi {
   nome: string
   telefone: string

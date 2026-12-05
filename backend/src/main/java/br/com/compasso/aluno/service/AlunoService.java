@@ -19,10 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.compasso.aluno.dto.AlunoCreateRequest;
 import br.com.compasso.aluno.dto.AlunoCsv;
 import br.com.compasso.aluno.dto.AlunoExportacaoDados;
+import br.com.compasso.aluno.dto.AlunoListItemResponse;
 import br.com.compasso.aluno.dto.AlunoPatchRequest;
+import br.com.compasso.aluno.dto.PendenciasResumoResponse;
+import br.com.compasso.aluno.dto.PlanoResumoResponse;
 import br.com.compasso.aluno.dto.ResponsavelLegalPatchRequest;
 import br.com.compasso.aluno.dto.ResponsavelLegalRequest;
 import br.com.compasso.aluno.entity.Aluno;
+import br.com.compasso.aluno.repository.AlunoListagemResumoRepository;
 import br.com.compasso.aluno.repository.AlunoRepository;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
@@ -57,16 +61,18 @@ public class AlunoService {
     private static final String MARCADORES_FORMULA = "=+-@";
 
     private final AlunoRepository alunoRepository;
+    private final AlunoListagemResumoRepository alunoListagemResumoRepository;
     private final ProfessorService professorService;
     private final AutenticacaoService autenticacaoService;
     private final UsuarioService usuarioService;
     private final Clock clock;
     private final EntityManager entityManager;
 
-    public AlunoService(AlunoRepository alunoRepository, ProfessorService professorService,
-            AutenticacaoService autenticacaoService, UsuarioService usuarioService, Clock clock,
-            EntityManager entityManager) {
+    public AlunoService(AlunoRepository alunoRepository, AlunoListagemResumoRepository alunoListagemResumoRepository,
+            ProfessorService professorService, AutenticacaoService autenticacaoService, UsuarioService usuarioService,
+            Clock clock, EntityManager entityManager) {
         this.alunoRepository = alunoRepository;
+        this.alunoListagemResumoRepository = alunoListagemResumoRepository;
         this.professorService = professorService;
         this.autenticacaoService = autenticacaoService;
         this.usuarioService = usuarioService;
@@ -113,6 +119,23 @@ public class AlunoService {
         }
         return alunoRepository.findByProfessorIdAndNomeContainingIgnoreCaseAndAtivo(professor.getId(), filtroNome,
                 somenteAtivos, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AlunoListItemResponse> listarComResumo(UUID usuarioId, String nome, Boolean ativo, Pageable pageable) {
+        Page<Aluno> pagina = listar(usuarioId, nome, ativo, pageable);
+        List<UUID> alunoIds = pagina.getContent().stream().map(Aluno::getId).toList();
+        if (alunoIds.isEmpty()) {
+            return pagina.map(aluno -> AlunoListItemResponse.de(aluno, List.of(), PendenciasResumoResponse.zero()));
+        }
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        UUID professorId = professor.getId();
+        java.util.Map<UUID, List<PlanoResumoResponse>> planos = alunoListagemResumoRepository.buscarPlanosResumo(professorId, alunoIds);
+        java.util.Map<UUID, PendenciasResumoResponse> pendencias = alunoListagemResumoRepository.buscarPendenciasResumo(professorId, alunoIds, LocalDate.now(clock));
+        return pagina.map(aluno -> AlunoListItemResponse.de(
+                aluno,
+                planos.getOrDefault(aluno.getId(), List.of()),
+                pendencias.getOrDefault(aluno.getId(), PendenciasResumoResponse.zero())));
     }
 
     /** Exportação RF44: todos os alunos do professor, qualquer estado, ordem determinística. */

@@ -2,6 +2,7 @@
 import type {
   AlunoApi,
   AlunoCreateApi,
+  AlunoListItemApi,
   AlunoPatchApi,
   AnonimizacaoPreviaApi,
   AulaHistoricoApi,
@@ -25,14 +26,14 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
   return query ? `?${query}` : ''
 }
 
-export async function listAlunos(params: ListAlunosParams = {}): Promise<PageResponse<AlunoApi>> {
+export async function listAlunos(params: ListAlunosParams = {}): Promise<PageResponse<AlunoListItemApi>> {
   const query = buildQuery({
     page: params.page,
     size: params.size,
     nome: params.nome,
     ativo: params.ativo,
   })
-  return apiRequest<PageResponse<AlunoApi>>(`/alunos${query}`)
+  return apiRequest<PageResponse<AlunoListItemApi>>(`/alunos${query}`)
 }
 
 export async function createAluno(payload: AlunoCreateApi): Promise<AlunoApi> {
