@@ -1,6 +1,7 @@
 package br.com.compasso.pagina_publica.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.constraints.DecimalMin;
@@ -12,28 +13,29 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
-/** Item do snapshot de modalidades na publicação do perfil público. */
+/** Item do snapshot de modalidades na publica??o do perfil p?blico (c?pia independente). */
 @JsonDeserialize(using = ModalidadePublicacaoRequestDeserializer.class)
 public record ModalidadePublicacaoRequest(
         UUID id,
 
-        @NotBlank(message = "O nome da modalidade é obrigatório.")
-        @Size(max = 100, message = "O nome da modalidade deve ter no máximo 100 caracteres.")
+        @NotBlank(message = "O nome da modalidade ? obrigat?rio.")
+        @Size(max = 100, message = "O nome da modalidade deve ter no m?ximo 100 caracteres.")
         String nome,
 
-        @NotNull(message = "O formato da modalidade é obrigatório.")
-        String formato,
-
+        @Size(max = 500, message = "A descri??o deve ter no m?ximo 500 caracteres.")
         String descricao,
 
-        @DecimalMin(value = "0", inclusive = true, message = "O valor da modalidade não pode ser negativo.")
-        @Digits(integer = 8, fraction = 2, message = "O valor da modalidade deve ter no máximo 8 dígitos inteiros e 2 casas decimais.")
-        BigDecimal valor,
+        @DecimalMin(value = "0", inclusive = true, message = "O valor da modalidade n?o pode ser negativo.")
+        @Digits(integer = 8, fraction = 2, message = "O valor da modalidade deve ter no m?ximo 8 d?gitos inteiros e 2 casas decimais.")
+        BigDecimal valorReferencia,
 
-        @Min(value = 1, message = "A duração da modalidade deve ser maior que zero.")
-        @Max(value = 32767, message = "A duração da modalidade deve ser no máximo 32767 minutos.")
+        @NotNull(message = "Os formatos p?blicos s?o obrigat?rios.")
+        List<String> formatosPublicos,
+
+        @Min(value = 1, message = "A dura??o da modalidade deve ser maior que zero.")
+        @Max(value = 32767, message = "A dura??o da modalidade deve ser no m?ximo 32767 minutos.")
         Integer duracaoMinutos,
 
-        @NotNull(message = "O estado de publicação da modalidade é obrigatório.")
+        @NotNull(message = "O estado de publica??o da modalidade ? obrigat?rio.")
         Boolean publicada) {
 }

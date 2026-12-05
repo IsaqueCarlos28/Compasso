@@ -16,11 +16,9 @@ function buildWhatsAppUrl(numero: string | null, mensagem: string | null) {
   const query = text ? `?text=${encodeURIComponent(text)}` : ''
   return `https://wa.me/${digits}${query}`
 }
-
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
 }
-
 function normalizeMoney(value: string): number | null | 'invalid' {
   const trimmed = value.trim()
   if (!trimmed) return null
@@ -30,7 +28,6 @@ function normalizeMoney(value: string): number | null | 'invalid' {
   if (!Number.isFinite(parsed) || parsed < 0) return 'invalid'
   return parsed
 }
-
 function normalizeDuration(value: string): number | null | 'invalid' {
   const trimmed = value.trim()
   if (!trimmed) return null
@@ -54,9 +51,9 @@ function toPayload(draft: PublicPageDraftData): PublicProfilePublicationRequest 
     modalidades: draft.editor.modalidades.map((m) => ({
       id: m.id,
       nome: m.nome.trim(),
-      formato: m.formato,
       descricao: m.descricao.trim() || null,
-      valor: normalizeMoney(m.valor) === 'invalid' ? null : (normalizeMoney(m.valor) as number | null),
+      valorReferencia: normalizeMoney(m.valorReferencia) === 'invalid' ? null : (normalizeMoney(m.valorReferencia) as number | null),
+      formatosPublicos: m.formatosPublicos,
       duracaoMinutos: normalizeDuration(m.duracaoMinutos) === 'invalid' ? null : (normalizeDuration(m.duracaoMinutos) as number | null),
       publicada: m.publicada,
     })),
@@ -84,12 +81,7 @@ export function PublicPreviewPage() {
   useEffect(() => {
     let active = true
     async function load() {
-      try {
-        const p = await getProfessorProfile()
-        if (active) setProfessor(p)
-      } catch {
-        // preview can still render draft without professor details
-      }
+      try { const p = await getProfessorProfile(); if (active) setProfessor(p) } catch { /* ok */ }
     }
     void load()
     return () => { active = false }
@@ -99,7 +91,7 @@ export function PublicPreviewPage() {
     if (!draft) return []
     return draft.editor.modalidades
       .filter((m) => m.publicada)
-      .map((m) => ({ ...m, valorParsed: normalizeMoney(m.valor), duracaoParsed: normalizeDuration(m.duracaoMinutos) }))
+      .map((m) => ({ ...m, valorParsed: normalizeMoney(m.valorReferencia), duracaoParsed: normalizeDuration(m.duracaoMinutos) }))
   }, [draft])
 
   async function handlePublish() {
@@ -121,9 +113,7 @@ export function PublicPreviewPage() {
         for (const f of fields) { if (f.field && f.message) mapped[f.field] = f.message }
         setFieldErrors(mapped)
       }
-    } finally {
-      setPublishing(false)
-    }
+    } finally { setPublishing(false) }
   }
 
   function handleDiscard() {
@@ -133,14 +123,9 @@ export function PublicPreviewPage() {
     clearPublicPageDraft(ownerId)
     navigate('/app/pagina-publica', { replace: true, state: { discarded: true } })
   }
-
-  function handleBackToEdit() {
-    if (draft) savePublicPageDraft(draft)
-    navigate('/app/pagina-publica')
-  }
+  function handleBackToEdit() { if (draft) savePublicPageDraft(draft); navigate('/app/pagina-publica') }
 
   if (!ownerId) return <Card title="Prévia"><p className="text-sm text-[var(--muted)]">Carregando sessão...</p></Card>
-
   if (!draft) {
     return (
       <div className="space-y-4">
@@ -149,9 +134,7 @@ export function PublicPreviewPage() {
           <Notice variant="info" title="Sem rascunho para pré-visualizar">
             Abra o editor da página pública, faça alterações e clique em "Pré-visualizar" para gerar um rascunho local.
           </Notice>
-          <div className="mt-4">
-            <Link className="link-inline font-bold" to="/app/pagina-publica">Ir para o editor da página pública</Link>
-          </div>
+          <div className="mt-4"><Link className="link-inline font-bold" to="/app/pagina-publica">Ir para o editor da página pública</Link></div>
         </Card>
       </div>
     )
@@ -162,17 +145,8 @@ export function PublicPreviewPage() {
 
   return (
     <div className="space-y-4">
-      <Card
-        title="Prévia da página pública"
-        description="Esta prévia usa o rascunho local. Ela não publica nada automaticamente. Publicar só ocorre ao confirmar."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" onClick={handleBackToEdit}>Voltar a editar</Button>
-            <Button type="button" variant="ghost" onClick={handleDiscard} disabled={publishing}>Descartar rascunho</Button>
-            <Button type="button" onClick={() => void handlePublish()} loading={publishing}>Publicar</Button>
-          </div>
-        }
-      >
+      <Card title="Prévia da página pública" description="Esta prévia usa o rascunho local. Ela não publica nada automaticamente. Publicar só ocorre ao confirmar."
+        actions={<div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" onClick={handleBackToEdit}>Voltar a editar</Button><Button type="button" variant="ghost" onClick={handleDiscard} disabled={publishing}>Descartar rascunho</Button><Button type="button" onClick={() => void handlePublish()} loading={publishing}>Publicar</Button></div>}>
         {storageNotice ? <Notice variant="warning" className="mb-3">{storageNotice}</Notice> : null}
         {error ? <Notice variant="error" title="Não foi possível publicar" className="mb-3">{error}{Object.keys(fieldErrors).length > 0 ? <ul className="mt-2 list-disc pl-5">{Object.entries(fieldErrors).map(([k,v]) => <li key={k}>{k}: {v}</li>)}</ul> : null}</Notice> : null}
         <Notice variant="info">Rascunho salvo localmente ({new Date(draft.savedAt).toLocaleString('pt-BR')}). Atualizar/fechar a aba não publica.</Notice>
@@ -184,16 +158,9 @@ export function PublicPreviewPage() {
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Página pública</p>
               <h1 className="text-3xl font-semibold">{editor.titulo || professor?.nome || 'Professor'}</h1>
-              {(professor?.nome || professor?.razaoSocial) ? (
-                <p className="text-sm text-[var(--muted)]">
-                  {[professor?.nome, professor?.razaoSocial].filter(Boolean).join(' · ')}
-                  {professor?.cnpj ? ` · CNPJ ${professor.cnpj}` : ''}
-                </p>
-              ) : null}
+              {(professor?.nome || professor?.razaoSocial) ? <p className="text-sm text-[var(--muted)]">{[professor?.nome, professor?.razaoSocial].filter(Boolean).join(' · ')}{professor?.cnpj ? ` · CNPJ ${professor.cnpj}` : ''}</p> : null}
             </div>
-
             {editor.apresentacao.trim() ? <p className="whitespace-pre-wrap text-[var(--text)]">{editor.apresentacao}</p> : null}
-
             {(editor.emailContato.trim() || editor.telefoneContato.trim() || editor.instagramUrl.trim()) ? (
               <div className="rounded-xl border border-[var(--border)] p-4">
                 <h2 className="text-base font-semibold mb-2">Contatos</h2>
@@ -204,7 +171,6 @@ export function PublicPreviewPage() {
                 </div>
               </div>
             ) : null}
-
             <div className="space-y-3">
               <h2 className="text-xl font-semibold">Serviços</h2>
               {previewModalidades.length === 0 ? <Notice variant="info">Nenhum serviço publicado nesta prévia.</Notice> : (
@@ -212,44 +178,26 @@ export function PublicPreviewPage() {
                   {previewModalidades.map((mod) => (
                     <div key={mod.key} className="rounded-xl border border-[var(--border)] p-4">
                       <p className="font-semibold text-[var(--text)]">{mod.nome || 'Serviço sem nome'}</p>
-                      <p className="text-sm text-[var(--muted)]">
-                        {mod.formato === 'INDIVIDUAL' ? 'Particular / Individual' : mod.formato === 'GRUPO' ? 'Grupo' : 'Personalizado'}
-                        {mod.duracaoParsed !== 'invalid' && mod.duracaoParsed ? ` · ${mod.duracaoParsed} min` : ''}
-                      </p>
+                      <p className="text-sm text-[var(--muted)]">{[mod.formatosPublicos.map((f) => f === 'PARTICULAR' ? 'Particular' : 'Grupo').join(' / '), mod.duracaoParsed !== 'invalid' && mod.duracaoParsed ? `${mod.duracaoParsed} min` : null].filter(Boolean).join(' · ')}</p>
                       {mod.descricao.trim() ? <p className="mt-2 text-sm whitespace-pre-wrap text-[var(--muted)]">{mod.descricao}</p> : null}
-                      <p className="mt-2 text-sm font-medium text-[var(--text)]">
-                        {!editor.mostrarValores ? 'Consulte o valor' : mod.valorParsed === 'invalid' ? 'Valor inválido' : mod.valorParsed === null ? 'Consulte o valor' : formatCurrency(mod.valorParsed)}
-                      </p>
+                      <p className="mt-2 text-sm font-medium text-[var(--text)]">{!editor.mostrarValores ? 'Consulte o valor' : mod.valorParsed === 'invalid' ? 'Valor inválido' : mod.valorParsed === null ? 'Consulte o valor' : formatCurrency(mod.valorParsed)}</p>
                     </div>
                   ))}
                 </div>
               )}
             </div>
-
             {whatsappUrl ? (
               <div className="pt-2">
-                <a
-                  className="inline-flex items-center justify-center rounded-[var(--radius-md)] bg-[var(--brand)] px-5 py-3 text-sm font-bold text-white no-underline hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Conversar no WhatsApp (abre em nova aba)"
-                >
-                  Conversar no WhatsApp
-                </a>
+                <a className="inline-flex items-center justify-center rounded-[var(--radius-md)] bg-[var(--brand)] px-5 py-3 text-sm font-bold text-white no-underline hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Conversar no WhatsApp (abre em nova aba)">Conversar no WhatsApp</a>
                 <p className="mt-2 text-xs text-[var(--muted)]">Abre o WhatsApp em nova aba.</p>
               </div>
             ) : null}
           </div>
         </Card>
-
         <footer className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs text-[var(--muted)] space-y-2">
           <p>Esta página é informativa e não garante disponibilidade de horários. O agendamento é confirmado pelo professor.</p>
           <p>Esta página registra medições anônimas de visita e de cliques no WhatsApp para ajudar o professor a entender o alcance da página. Nenhum dado pessoal do visitante é exibido publicamente.</p>
-          <p className="flex flex-wrap gap-3">
-            <Link className="link-inline font-bold" to="/politica-privacidade" target="_blank" rel="noreferrer">Política de Privacidade</Link>
-            <Link className="link-inline font-bold" to="/termos" target="_blank" rel="noreferrer">Termos de Uso</Link>
-          </p>
+          <p className="flex flex-wrap gap-3"><Link className="link-inline font-bold" to="/politica-privacidade" target="_blank" rel="noreferrer">Política de Privacidade</Link><Link className="link-inline font-bold" to="/termos" target="_blank" rel="noreferrer">Termos de Uso</Link></p>
         </footer>
       </div>
     </div>

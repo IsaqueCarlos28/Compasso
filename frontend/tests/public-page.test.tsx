@@ -39,10 +39,9 @@ const PUBLIC_PROFILE = {
     {
       id: '019b9f2d-0000-7000-8000-000000000077',
       nome: 'Violão',
-      formato: 'INDIVIDUAL',
+      formatosPublicos: ['PARTICULAR'],
       descricao: 'Aulas individuais',
-      valor: 120,
-      valorAtualizadoEm: '2026-11-20T10:00:00Z',
+      valorReferencia: 120,
       duracaoMinutos: 60,
       publicada: true,
     },

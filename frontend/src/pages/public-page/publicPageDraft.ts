@@ -1,13 +1,13 @@
-export const PUBLIC_PAGE_DRAFT_VERSION = 1
-export const PUBLIC_PAGE_DRAFT_PREFIX = 'compasso.public-page-draft.v1:'
+export const PUBLIC_PAGE_DRAFT_VERSION = 2
+export const PUBLIC_PAGE_DRAFT_PREFIX = 'compasso.public-page-draft.v2:'
 
 export interface PublicPageDraftModality {
   key: string
   id?: string
   nome: string
-  formato: 'INDIVIDUAL' | 'GRUPO' | 'PERSONALIZADO'
   descricao: string
-  valor: string
+  valorReferencia: string
+  formatosPublicos: Array<'PARTICULAR' | 'GRUPO'>
   duracaoMinutos: string
   publicada: boolean
 }
@@ -54,10 +54,10 @@ function isValidDraft(value: unknown): value is PublicPageDraftData {
   for (const m of editor.modalidades) {
     if (!m || typeof m !== 'object') return false
     const mm = m as Record<string, unknown>
-    if (!isString(mm.key) || !isString(mm.nome) || !isString(mm.descricao) || !isString(mm.valor) || !isString(mm.duracaoMinutos)) return false
+    if (!isString(mm.key) || !isString(mm.nome) || !isString(mm.descricao) || !isString(mm.valorReferencia) || !isString(mm.duracaoMinutos)) return false
     if (mm.id !== undefined && !isString(mm.id)) return false
     if (!isBool(mm.publicada)) return false
-    if (!['INDIVIDUAL','GRUPO','PERSONALIZADO'].includes(String(mm.formato))) return false
+    if (!Array.isArray(mm.formatosPublicos) || !mm.formatosPublicos.every((f) => f === 'PARTICULAR' || f === 'GRUPO')) return false
   }
   return true
 }
@@ -67,20 +67,22 @@ export function loadPublicPageDraft(ownerId: string): { draft: PublicPageDraftDa
   const mem = memoryDrafts.get(ownerId)
   try {
     const raw = localStorage.getItem(keyFor(ownerId))
-    if (!raw) return { draft: mem ?? null, usedMemory: !!mem && !raw, error: null }
+    if (!raw) {
+      // clean legacy v1 key if present
+      try { localStorage.removeItem(`compasso.public-page-draft.v1:${ownerId}`) } catch { /* ignore */ }
+      return { draft: mem ?? null, usedMemory: !!mem && !raw, error: null }
+    }
     const parsed = JSON.parse(raw) as unknown
     if (!isValidDraft(parsed) || parsed.ownerId !== ownerId) {
       localStorage.removeItem(keyFor(ownerId))
-      return { draft: null, usedMemory: false, error: 'O rascunho salvo estava inválido e foi descartado.' }
+      return { draft: null, usedMemory: false, error: 'O rascunho salvo estava inv?lido e foi descartado.' }
     }
     memoryDrafts.set(ownerId, parsed)
     return { draft: parsed, usedMemory: false, error: null }
   } catch {
-    if (mem) return { draft: mem, usedMemory: true, error: 'Não foi possível acessar o armazenamento local. Usando rascunho temporário desta sessão.' }
-    try {
-      localStorage.removeItem(keyFor(ownerId))
-    } catch { /* ignore */ }
-    return { draft: null, usedMemory: false, error: 'Não foi possível acessar o armazenamento local.' }
+    if (mem) return { draft: mem, usedMemory: true, error: 'N?o foi poss?vel acessar o armazenamento local. Usando rascunho tempor?rio desta sess?o.' }
+    try { localStorage.removeItem(keyFor(ownerId)) } catch { /* ignore */ }
+    return { draft: null, usedMemory: false, error: 'N?o foi poss?vel acessar o armazenamento local.' }
   }
 }
 
@@ -90,13 +92,16 @@ export function savePublicPageDraft(draft: PublicPageDraftData): { ok: boolean; 
     localStorage.setItem(keyFor(draft.ownerId), JSON.stringify(draft))
     return { ok: true, usedMemory: false, error: null }
   } catch {
-    return { ok: true, usedMemory: true, error: 'Não foi possível salvar no armazenamento local (indisponível ou sem espaço). O rascunho ficará disponível apenas nesta sessão.' }
+    return { ok: true, usedMemory: true, error: 'N?o foi poss?vel salvar no armazenamento local (indispon?vel ou sem espa?o). O rascunho ficar? dispon?vel apenas nesta sess?o.' }
   }
 }
 
 export function clearPublicPageDraft(ownerId: string): void {
   memoryDrafts.delete(ownerId)
-  try { localStorage.removeItem(keyFor(ownerId)) } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(keyFor(ownerId))
+    localStorage.removeItem(`compasso.public-page-draft.v1:${ownerId}`)
+  } catch { /* ignore */ }
 }
 
 export function clearAllPublicPageDrafts(): void {
@@ -105,7 +110,7 @@ export function clearAllPublicPageDrafts(): void {
     const toRemove: string[] = []
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
-      if (k && k.startsWith(PUBLIC_PAGE_DRAFT_PREFIX)) toRemove.push(k)
+      if (k && (k.startsWith(PUBLIC_PAGE_DRAFT_PREFIX) || k.startsWith('compasso.public-page-draft.'))) toRemove.push(k)
     }
     toRemove.forEach((k) => localStorage.removeItem(k))
   } catch { /* ignore */ }

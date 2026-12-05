@@ -5,7 +5,7 @@ import { getProfessorProfile } from '../../services/api/professor'
 import { getPublicProfile } from '../../services/api/public-page'
 import type { ApiError } from '../../types/api'
 import type { ProfessorProfile } from '../../types/professor'
-import type { ModalidadeAdministrativa, ModalidadeFormato, PublicProfile } from '../../types/public-page'
+import type { FormatoDivulgacao, ModalidadeAdministrativa, PublicProfile } from '../../types/public-page'
 import { useSession } from '../../app/providers/sessionContext'
 import { clearPublicPageDraft, loadPublicPageDraft, savePublicPageDraft, type PublicPageDraftData, type PublicPageDraftModality } from './publicPageDraft'
 
@@ -33,9 +33,9 @@ function toEditorModality(mod: ModalidadeAdministrativa): EditorModality {
     key: mod.id || createKey(),
     id: mod.id,
     nome: mod.nome,
-    formato: mod.formato,
     descricao: mod.descricao ?? '',
-    valor: mod.valor == null ? '' : String(mod.valor),
+    valorReferencia: mod.valorReferencia == null ? '' : String(mod.valorReferencia),
+    formatosPublicos: (mod.formatosPublicos ?? []) as FormatoDivulgacao[],
     duracaoMinutos: mod.duracaoMinutos == null ? '' : String(mod.duracaoMinutos),
     publicada: mod.publicada,
   }
@@ -57,15 +57,11 @@ function fromProfile(profile: PublicProfile): EditorState {
 }
 
 function emptyModality(): EditorModality {
-  return { key: createKey(), nome: '', formato: 'INDIVIDUAL', descricao: '', valor: '', duracaoMinutos: '', publicada: true }
+  return { key: createKey(), nome: '', descricao: '', valorReferencia: '', formatosPublicos: ['PARTICULAR'], duracaoMinutos: '', publicada: true }
 }
 
 function normalizeName(name: string): string {
-  return name
-    .normalize('NFC')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLowerCase()
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
 function hasDuplicateName(modalidades: EditorModality[], candidate: string, ignoreKey?: string): boolean {
@@ -103,7 +99,8 @@ function validate(editor: EditorState): Record<string, string> {
   if (editor.emailContato && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editor.emailContato.trim())) errors.emailContato = 'Informe um e-mail válido.'
   editor.modalidades.forEach((mod, index) => {
     if (!mod.nome.trim()) errors[`mod-${index}-nome`] = 'Nome obrigatório.'
-    const valor = normalizeMoney(mod.valor)
+    if (!mod.formatosPublicos || mod.formatosPublicos.length === 0) errors[`mod-${index}-formatos`] = 'Selecione ao menos um tipo (Particular e/ou Grupo).'
+    const valor = normalizeMoney(mod.valorReferencia)
     if (valor === 'invalid') errors[`mod-${index}-valor`] = 'Valor inválido. Use número >= 0 com até 2 casas.'
     const dur = normalizeDuration(mod.duracaoMinutos)
     if (dur === 'invalid') errors[`mod-${index}-duracao`] = 'Duração inválida (1 a 32767).'
@@ -112,7 +109,7 @@ function validate(editor: EditorState): Record<string, string> {
 }
 
 function toDraft(ownerId: string, editor: EditorState): PublicPageDraftData {
-  return { version: 1, ownerId, savedAt: new Date().toISOString(), editor }
+  return { version: 2, ownerId, savedAt: new Date().toISOString(), editor }
 }
 
 export function PublicEditorPage() {
@@ -162,9 +159,7 @@ export function PublicEditorPage() {
     const state = location.state as { published?: boolean; discarded?: boolean } | null
     if (state?.published) {
       setLocalNotice('Página pública publicada com sucesso. O rascunho local foi limpo.')
-      if (ownerId) {
-        void getPublicProfile().then((p) => setEditor(fromProfile(p))).catch(() => {})
-      }
+      if (ownerId) void getPublicProfile().then((p) => setEditor(fromProfile(p))).catch(() => {})
       navigate(location.pathname, { replace: true, state: {} })
     } else if (state?.discarded) {
       setLocalNotice('Rascunho descartado. A versão pública atual foi mantida.')
@@ -189,12 +184,7 @@ export function PublicEditorPage() {
     for (const m of editor.modalidades) {
       const n = normalizeName(m.nome)
       if (!n) continue
-      if (seen.has(n)) {
-        dupKeys.add(seen.get(n)!)
-        dupKeys.add(m.key)
-      } else {
-        seen.set(n, m.key)
-      }
+      if (seen.has(n)) { dupKeys.add(seen.get(n)!); dupKeys.add(m.key) } else { seen.set(n, m.key) }
     }
     return dupKeys
   }, [editor])
@@ -206,20 +196,15 @@ export function PublicEditorPage() {
   function updateField<K extends keyof EditorState>(field: K, value: EditorState[K]) {
     setEditor((current) => (current ? { ...current, [field]: value } : current))
   }
-
   function updateModality(key: string, patch: Partial<EditorModality>) {
     setEditor((current) => current ? { ...current, modalidades: current.modalidades.map((m) => m.key === key ? { ...m, ...patch } : m) } : current)
   }
-
   function removeModality(key: string) {
     setEditor((current) => current ? { ...current, modalidades: current.modalidades.filter((m) => m.key !== key) } : current)
   }
-
   function addModality() {
-    const next = emptyModality()
-    setEditor((current) => current ? { ...current, modalidades: [...current.modalidades, next] } : current)
+    setEditor((current) => current ? { ...current, modalidades: [...current.modalidades, emptyModality()] } : current)
   }
-
   function addModalityCopy() {
     const name = window.prompt('Nome do serviço para incluir na página pública (cópia independente):')
     if (name == null) return
@@ -232,7 +217,20 @@ export function PublicEditorPage() {
     const next = { ...emptyModality(), nome: trimmed }
     setEditor((current) => current ? { ...current, modalidades: [...current.modalidades, next] } : current)
   }
-
+  function toggleFormato(key: string, formato: FormatoDivulgacao, checked: boolean) {
+    setEditor((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        modalidades: current.modalidades.map((m) => {
+          if (m.key !== key) return m
+          const set = new Set(m.formatosPublicos)
+          if (checked) set.add(formato); else set.delete(formato)
+          return { ...m, formatosPublicos: Array.from(set) as FormatoDivulgacao[] }
+        }),
+      }
+    })
+  }
   function handlePreview(event: FormEvent) {
     event.preventDefault()
     setLocalNotice(null)
@@ -248,7 +246,6 @@ export function PublicEditorPage() {
     if (result.error) setStorageNotice(result.error)
     navigate('/app/pagina-publica/previa')
   }
-
   function handleDiscardLocal() {
     if (!ownerId) return
     const ok = window.confirm('Descartar rascunho local? A versão pública atual será mantida.')
@@ -262,10 +259,7 @@ export function PublicEditorPage() {
 
   return (
     <div className="space-y-4">
-      <Card
-        title="Página pública"
-        description="Edite o conteúdo, salve como rascunho local e pré-visualize antes de publicar. A publicação só acontece quando você confirmar na prévia."
-      >
+      <Card title="Página pública" description="Edite o conteúdo, salve como rascunho local e pré-visualize antes de publicar. A publicação só acontece quando você confirmar na prévia.">
         {storageNotice ? <Notice variant="warning" className="mb-3">{storageNotice}</Notice> : null}
         {localNotice ? <Notice variant={localNotice.includes('sucesso') ? 'success' : 'info'} className="mb-3">{localNotice}</Notice> : null}
         {loadError ? <Notice variant="error" title="Erro ao carregar">{loadError}</Notice> : null}
@@ -339,22 +333,22 @@ export function PublicEditorPage() {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Input label="Nome do serviço" value={mod.nome} onChange={(e) => updateModality(mod.key, { nome: e.target.value })} error={fieldErrors[`mod-${index}-nome`]} maxLength={100} required />
-                  <label className="block">
-                    <span className="field-label">Formato de divulgação</span>
-                    <select className="input" value={mod.formato} onChange={(e) => updateModality(mod.key, { formato: e.target.value as ModalidadeFormato })}>
-                      <option value="INDIVIDUAL">Particular / Individual</option>
-                      <option value="GRUPO">Grupo</option>
-                      <option value="PERSONALIZADO">Personalizado</option>
-                    </select>
-                    <span className="text-xs text-[var(--muted)]">Rótulo de divulgação. Não habilita agendamento em grupo na Agenda.</span>
-                  </label>
+                  <div>
+                    <span className="field-label">Tipos de divulgação</span>
+                    <div className="mt-2 flex flex-wrap gap-4 text-sm">
+                      <label className="inline-flex items-center gap-2"><input type="checkbox" checked={mod.formatosPublicos.includes('PARTICULAR')} onChange={(e) => toggleFormato(mod.key, 'PARTICULAR', e.target.checked)} /> Particular</label>
+                      <label className="inline-flex items-center gap-2"><input type="checkbox" checked={mod.formatosPublicos.includes('GRUPO')} onChange={(e) => toggleFormato(mod.key, 'GRUPO', e.target.checked)} /> Grupo</label>
+                    </div>
+                    <p className="text-xs text-[var(--muted)] mt-1">Rótulos de divulgação. Não habilitam agendamento em grupo na Agenda.</p>
+                    {fieldErrors[`mod-${index}-formatos`] ? <p className="field-error">{fieldErrors[`mod-${index}-formatos`]}</p> : null}
+                  </div>
                 </div>
                 <label className="block">
                   <span className="field-label">Descrição</span>
                   <textarea className="input min-h-20" value={mod.descricao} onChange={(e) => updateModality(mod.key, { descricao: e.target.value })} maxLength={500} />
                 </label>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <Input label="Valor de referência (R$)" value={mod.valor} onChange={(e) => updateModality(mod.key, { valor: e.target.value })} error={fieldErrors[`mod-${index}-valor`]} inputMode="decimal" />
+                  <Input label="Valor de referência (R$)" value={mod.valorReferencia} onChange={(e) => updateModality(mod.key, { valorReferencia: e.target.value })} error={fieldErrors[`mod-${index}-valor`]} inputMode="decimal" />
                   <Input label="Duração (min)" value={mod.duracaoMinutos} onChange={(e) => updateModality(mod.key, { duracaoMinutos: e.target.value })} error={fieldErrors[`mod-${index}-duracao`]} inputMode="numeric" />
                   <label className="flex items-center gap-2 text-sm pt-7">
                     <input type="checkbox" checked={mod.publicada} onChange={(e) => updateModality(mod.key, { publicada: e.target.checked })} />
