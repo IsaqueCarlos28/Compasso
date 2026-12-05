@@ -16,7 +16,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Plano de pagamento de um aluno, administrado pelo professor titular. */
+/** Contrata??o aluno-modalidade (plano de pagamento), modelo V8. */
 @Entity
 @Table(name = "plano_pagamento")
 public class PlanoPagamento {
@@ -31,9 +31,16 @@ public class PlanoPagamento {
     @Column(name = "aluno_id", nullable = false)
     private UUID alunoId;
 
+    @Column(name = "modalidade_id", nullable = false)
+    private UUID modalidadeId;
+
+    @Column(name = "duracao_minutos", nullable = false)
+    @JdbcTypeCode(SqlTypes.SMALLINT)
+    private Integer duracaoMinutos;
+
     @Convert(converter = PeriodicidadePlanoConverter.class)
-    @Column(name = "periodicidade", nullable = false, length = 20)
-    private PeriodicidadePlano periodicidade;
+    @Column(name = "frequencia_cobranca", nullable = false, length = 20)
+    private PeriodicidadePlano frequenciaCobranca;
 
     @Column(name = "valor", nullable = false, precision = 10, scale = 2)
     private BigDecimal valor;
@@ -63,14 +70,18 @@ public class PlanoPagamento {
 
     public PlanoPagamento(UUID professorId,
             UUID alunoId,
-            PeriodicidadePlano periodicidade,
+            UUID modalidadeId,
+            Integer duracaoMinutos,
+            PeriodicidadePlano frequenciaCobranca,
             BigDecimal valor,
             LocalDate inicioEm,
             Integer diaVencimento,
             Integer prazoVencimentoDias) {
         this.professorId = professorId;
         this.alunoId = alunoId;
-        this.periodicidade = periodicidade;
+        this.modalidadeId = modalidadeId;
+        this.duracaoMinutos = duracaoMinutos;
+        this.frequenciaCobranca = frequenciaCobranca;
         this.valor = valor;
         this.inicioEm = inicioEm;
         this.diaVencimento = diaVencimento;
@@ -85,16 +96,18 @@ public class PlanoPagamento {
         this.encerradoEm = encerradoEm;
     }
 
-    public void alterarConfiguracao(PeriodicidadePlano periodicidade,
+    public void alterarConfiguracao(PeriodicidadePlano frequenciaCobranca,
             BigDecimal valor,
             LocalDate inicioEm,
             Integer diaVencimento,
-            Integer prazoVencimentoDias) {
-        this.periodicidade = periodicidade;
+            Integer prazoVencimentoDias,
+            Integer duracaoMinutos) {
+        this.frequenciaCobranca = frequenciaCobranca;
         this.valor = valor;
         this.inicioEm = inicioEm;
         this.diaVencimento = diaVencimento;
         this.prazoVencimentoDias = prazoVencimentoDias;
+        this.duracaoMinutos = duracaoMinutos;
     }
 
     @PrePersist
@@ -114,47 +127,19 @@ public class PlanoPagamento {
         atualizadoEm = Instant.now();
     }
 
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getProfessorId() {
-        return professorId;
-    }
-
-    public UUID getAlunoId() {
-        return alunoId;
-    }
-
-    public PeriodicidadePlano getPeriodicidade() {
-        return periodicidade;
-    }
-
-    public BigDecimal getValor() {
-        return valor;
-    }
-
-    public Integer getDiaVencimento() {
-        return diaVencimento;
-    }
-
-    public Integer getPrazoVencimentoDias() {
-        return prazoVencimentoDias;
-    }
-
-    public LocalDate getInicioEm() {
-        return inicioEm;
-    }
-
-    public LocalDate getEncerradoEm() {
-        return encerradoEm;
-    }
-
-    public Instant getCriadoEm() {
-        return criadoEm;
-    }
-
-    public Instant getAtualizadoEm() {
-        return atualizadoEm;
-    }
+    public UUID getId() { return id; }
+    public UUID getProfessorId() { return professorId; }
+    public UUID getAlunoId() { return alunoId; }
+    public UUID getModalidadeId() { return modalidadeId; }
+    public Integer getDuracaoMinutos() { return duracaoMinutos; }
+    public PeriodicidadePlano getFrequenciaCobranca() { return frequenciaCobranca; }
+    /** Compatibilidade tempor?ria para c?digo legado. */
+    public PeriodicidadePlano getPeriodicidade() { return frequenciaCobranca; }
+    public BigDecimal getValor() { return valor; }
+    public Integer getDiaVencimento() { return diaVencimento; }
+    public Integer getPrazoVencimentoDias() { return prazoVencimentoDias; }
+    public LocalDate getInicioEm() { return inicioEm; }
+    public LocalDate getEncerradoEm() { return encerradoEm; }
+    public Instant getCriadoEm() { return criadoEm; }
+    public Instant getAtualizadoEm() { return atualizadoEm; }
 }

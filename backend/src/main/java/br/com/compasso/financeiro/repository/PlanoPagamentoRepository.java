@@ -28,18 +28,22 @@ public interface PlanoPagamentoRepository extends JpaRepository<PlanoPagamento, 
     @Query("select p from PlanoPagamento p where p.alunoId = :alunoId and p.professorId = :professorId and p.encerradoEm is null")
     Optional<PlanoPagamento> findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(@Param("alunoId") UUID alunoId, @Param("professorId") UUID professorId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PlanoPagamento p where p.alunoId = :alunoId and p.professorId = :professorId and p.modalidadeId = :modalidadeId and p.encerradoEm is null")
+    Optional<PlanoPagamento> findByAlunoIdAndProfessorIdAndModalidadeIdAndEncerradoEmIsNullForUpdate(@Param("alunoId") UUID alunoId, @Param("professorId") UUID professorId, @Param("modalidadeId") UUID modalidadeId);
+
     List<PlanoPagamento> findByAlunoIdAndProfessorId(UUID alunoId, UUID professorId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PlanoPagamento p where p.alunoId = :alunoId and p.professorId = :professorId order by p.id asc")
     List<PlanoPagamento> findByAlunoIdAndProfessorIdForUpdate(@Param("alunoId") UUID alunoId, @Param("professorId") UUID professorId);
 
-    List<PlanoPagamento> findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano periodicidade);
+    List<PlanoPagamento> findByFrequenciaCobrancaAndEncerradoEmIsNull(PeriodicidadePlano frequenciaCobranca);
 
     /** Exportação RF44: todos os planos do professor, ativos e encerrados, ordem determinística. */
     @Query("""
             select new br.com.compasso.financeiro.dto.PlanoPagamentoExportacaoDados(
-                p.id, p.professorId, p.alunoId, p.periodicidade, p.valor,
+                p.id, p.professorId, p.alunoId, p.frequenciaCobranca, p.valor,
                 p.diaVencimento, p.prazoVencimentoDias, p.inicioEm, p.encerradoEm,
                 p.criadoEm, p.atualizadoEm)
             from PlanoPagamento p

@@ -13,9 +13,8 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 /**
- * Aula individual da agenda. O vínculo com aluno e modalidade é protegido no
- * banco por chaves estrangeiras compostas que incluem o professor; a aplicação
- * sempre resolve o professor pela sessão autenticada.
+ * Aula individual da agenda. No modelo V8, toda aula pertence a uma contrata??o (plano)
+ * e mant?m coer?ncia com aluno/professor/modalidade via FK composta.
  */
 @Entity
 @Table(name = "aula")
@@ -31,8 +30,11 @@ public class Aula {
     @Column(name = "aluno_id", nullable = false)
     private UUID alunoId;
 
-    @Column(name = "modalidade_id")
+    @Column(name = "modalidade_id", nullable = false)
     private UUID modalidadeId;
+
+    @Column(name = "plano_id", nullable = false)
+    private UUID planoId;
 
     @Column(name = "inicio_em", nullable = false)
     private Instant inicioEm;
@@ -59,6 +61,7 @@ public class Aula {
     public Aula(UUID professorId,
             UUID alunoId,
             UUID modalidadeId,
+            UUID planoId,
             Instant inicioEm,
             Instant fimEm,
             String observacoes) {
@@ -66,27 +69,32 @@ public class Aula {
         this.professorId = professorId;
         this.alunoId = alunoId;
         this.modalidadeId = modalidadeId;
+        this.planoId = planoId;
         this.inicioEm = inicioEm;
         this.fimEm = fimEm;
         this.status = StatusAula.AGENDADA;
         this.observacoes = observacoes;
     }
 
-    /** Altera os dados editáveis da aula. O status é tratado por operações próprias. */
-    public void atualizarDados(UUID modalidadeId, Instant inicioEm, Instant fimEm, String observacoes) {
-        this.modalidadeId = modalidadeId;
+    /** Altera dados edit?veis. O v?nculo de contrata??o/modalidade ? imut?vel ap?s cria??o. */
+    public void atualizarDados(Instant inicioEm, Instant fimEm, String observacoes) {
         this.inicioEm = inicioEm;
         this.fimEm = fimEm;
         this.observacoes = observacoes;
     }
 
-    /** Remarcação move a mesma aula, preservando o identificador. */
+    /** Compatibilidade tempor?ria: ignora modalidadeId (imut?vel no V8). */
+    public void atualizarDados(UUID modalidadeId, Instant inicioEm, Instant fimEm, String observacoes) {
+        atualizarDados(inicioEm, fimEm, observacoes);
+    }
+
+    /** Remarca??o move a mesma aula, preservando o identificador. */
     public void remarcar(Instant inicioEm, Instant fimEm) {
         this.inicioEm = inicioEm;
         this.fimEm = fimEm;
     }
 
-    /** Registra dada/falta. O cancelamento possui operação própria. */
+    /** Registra dada/falta. O cancelamento possui opera??o pr?pria. */
     public void registrarStatus(StatusAula status) {
         this.status = status;
     }
@@ -96,7 +104,7 @@ public class Aula {
         this.status = StatusAula.CANCELADA;
     }
 
-    /** Remove observações textuais durante a anonimização do aluno (RF40). */
+    /** Remove observa??es textuais durante a anonimiza??o do aluno (RF40). */
     public void limparObservacoes() {
         this.observacoes = null;
     }
@@ -122,43 +130,15 @@ public class Aula {
         atualizadoEm = Instant.now();
     }
 
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getProfessorId() {
-        return professorId;
-    }
-
-    public UUID getAlunoId() {
-        return alunoId;
-    }
-
-    public UUID getModalidadeId() {
-        return modalidadeId;
-    }
-
-    public Instant getInicioEm() {
-        return inicioEm;
-    }
-
-    public Instant getFimEm() {
-        return fimEm;
-    }
-
-    public StatusAula getStatus() {
-        return status;
-    }
-
-    public String getObservacoes() {
-        return observacoes;
-    }
-
-    public Instant getCriadoEm() {
-        return criadoEm;
-    }
-
-    public Instant getAtualizadoEm() {
-        return atualizadoEm;
-    }
+    public UUID getId() { return id; }
+    public UUID getProfessorId() { return professorId; }
+    public UUID getAlunoId() { return alunoId; }
+    public UUID getModalidadeId() { return modalidadeId; }
+    public UUID getPlanoId() { return planoId; }
+    public Instant getInicioEm() { return inicioEm; }
+    public Instant getFimEm() { return fimEm; }
+    public StatusAula getStatus() { return status; }
+    public String getObservacoes() { return observacoes; }
+    public Instant getCriadoEm() { return criadoEm; }
+    public Instant getAtualizadoEm() { return atualizadoEm; }
 }

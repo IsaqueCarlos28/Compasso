@@ -2,26 +2,38 @@ package br.com.compasso.financeiro.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 import br.com.compasso.financeiro.entity.PeriodicidadePlano;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
-/** Criação de plano de pagamento conforme o schema {@code PlanoCreate}. */
+/** Cria??o de contrata??o (plano) conforme contrato V8. */
 public record PlanoCreateRequest(
-        @NotNull(message = "A periodicidade é obrigatória.")
-        PeriodicidadePlano periodicidade,
+        @NotNull(message = "A modalidade ? obrigat?ria.")
+        UUID modalidadeId,
 
-        @NotNull(message = "O valor é obrigatório.")
-        @DecimalMin(value = "0", message = "O valor não pode ser negativo.")
-        @jakarta.validation.constraints.Digits(integer = 8, fraction = 2, message = "O valor deve ter no máximo 8 dígitos inteiros e 2 decimais.")
+        @NotNull(message = "A frequ?ncia de cobran?a ? obrigat?ria.")
+        PeriodicidadePlano frequenciaCobranca,
+
+        @NotNull(message = "O valor ? obrigat?rio.")
+        @DecimalMin(value = "0", message = "O valor n?o pode ser negativo.")
+        @Digits(integer = 8, fraction = 2, message = "O valor deve ter no m?ximo 8 d?gitos inteiros e 2 decimais.")
         BigDecimal valor,
 
-        @NotNull(message = "O início do plano é obrigatório.")
+        @NotNull(message = "A dura??o ? obrigat?ria.")
+        @Min(value = 1, message = "A dura??o deve ser maior que zero.")
+        @Max(value = 32767, message = "A dura??o deve ser no m?ximo 32767 minutos.")
+        Integer duracaoMinutos,
+
+        @NotNull(message = "O in?cio do plano ? obrigat?rio.")
         LocalDate inicioEm,
 
         Integer diaVencimento,
 
-        @jakarta.validation.constraints.Min(value = 0, message = "O prazo de vencimento deve ser maior ou igual a zero.")
+        @Min(value = 0, message = "O prazo de vencimento deve ser maior ou igual a zero.")
         Integer prazoVencimentoDias) {
 }

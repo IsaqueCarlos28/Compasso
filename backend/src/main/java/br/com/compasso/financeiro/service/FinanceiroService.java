@@ -44,6 +44,7 @@ import br.com.compasso.financeiro.entity.PeriodicidadePlano;
 import br.com.compasso.financeiro.entity.PlanoPagamento;
 import br.com.compasso.financeiro.repository.CobrancaRepository;
 import br.com.compasso.financeiro.repository.PlanoPagamentoRepository;
+import br.com.compasso.pagina_publica.repository.ModalidadeAulaRepository;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
@@ -70,6 +71,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
     private final AlunoService alunoService;
     private final PlanoPagamentoRepository planoRepository;
     private final CobrancaRepository cobrancaRepository;
+    private final ModalidadeAulaRepository modalidadeAulaRepository;
     private final AutenticacaoService autenticacaoService;
     private final UsuarioService usuarioService;
     private final Clock clock;
@@ -80,6 +82,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
             AlunoService alunoService,
             PlanoPagamentoRepository planoRepository,
             CobrancaRepository cobrancaRepository,
+            ModalidadeAulaRepository modalidadeAulaRepository,
             AutenticacaoService autenticacaoService,
             UsuarioService usuarioService,
             Clock clock,
@@ -89,6 +92,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
         this.alunoService = alunoService;
         this.planoRepository = planoRepository;
         this.cobrancaRepository = cobrancaRepository;
+        this.modalidadeAulaRepository = modalidadeAulaRepository;
         this.autenticacaoService = autenticacaoService;
         this.usuarioService = usuarioService;
         this.clock = clock;
@@ -100,40 +104,50 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public PlanoResponse criar(UUID usuarioId, UUID alunoId, PlanoCreateRequest requisicao) {
-        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobran?a.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, alunoId);
         if (!aluno.isAtivo()) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novos planos.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo n?o pode receber novos planos.");
+        }
+        if (requisicao.modalidadeId() == null) {
+            throw Exceptions.requisicaoInvalida("A modalidade ? obrigat?ria.",
+                    List.of(new ValidationError("modalidadeId", "REQUIRED", "A modalidade deve ser informada.")));
+        }
+        if (!modalidadeAulaRepository.existsByIdAndProfessorId(requisicao.modalidadeId(), professor.getId())) {
+            throw Exceptions.naoEncontrado("Modalidade n?o encontrada.");
+        }
+        if (planoRepository.findByAlunoIdAndProfessorIdAndModalidadeIdAndEncerradoEmIsNullForUpdate(alunoId, professor.getId(), requisicao.modalidadeId()).isPresent()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno j? possui uma contrata??o ativa para esta modalidade.");
         }
 
-        if (planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professor.getId()).isPresent()) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT,
-                    "O aluno já possui um plano ativo. Para nova contratação, encerre o plano anterior.");
-        }
-
-        validarConfiguracao(requisicao.periodicidade(), requisicao.valor(), requisicao.inicioEm(), requisicao.diaVencimento(),
+        validarConfiguracao(requisicao.frequenciaCobranca(), requisicao.valor(), requisicao.inicioEm(), requisicao.diaVencimento(),
                 requisicao.prazoVencimentoDias());
+        if (requisicao.duracaoMinutos() == null || requisicao.duracaoMinutos() < 1) {
+            throw Exceptions.requisicaoInvalida("A dura??o ? obrigat?ria.",
+                    List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A dura??o deve ser maior que zero.")));
+        }
 
         PlanoPagamento plano = new PlanoPagamento(
                 professor.getId(),
                 aluno.getId(),
-                requisicao.periodicidade(),
+                requisicao.modalidadeId(),
+                requisicao.duracaoMinutos(),
+                requisicao.frequenciaCobranca(),
                 requisicao.valor(),
                 requisicao.inicioEm(),
                 requisicao.diaVencimento(),
                 requisicao.prazoVencimentoDias());
 
         try {
-            // flush imediato para capturar violação de unicidade dentro do try e não continuar após erro de constraint
+            // flush imediato para capturar viola??o de unicidade dentro do try e n?o continuar ap?s erro de constraint
             return PlanoResponse.de(planoRepository.saveAndFlush(plano));
         } catch (DataIntegrityViolationException e) {
             if (violacaoPlanoAtivoDuplicado(e)) {
-                throw Exceptions.conflito(ErrorCodes.CONFLICT,
-                        "O aluno já possui um plano ativo. Para nova contratação, encerre o plano anterior.");
+                throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno j? possui uma contrata??o ativa para esta modalidade.");
             }
-            throw e; // outras violações de integridade não são convertidas em conflito de plano ativo
+            throw e; // outras viola??es de integridade n?o s?o convertidas em conflito de plano ativo
         }
     }
 
@@ -191,18 +205,19 @@ public class FinanceiroService implements GeracaoCobrancaService {
                     "As configurações de um plano com cobranças não podem ser alteradas. Encerre-o e crie outro plano.");
         }
 
-        boolean camposAlteraveis = patch.possui("periodicidade") || patch.possui("valor")
-                || patch.possui("inicioEm") || patch.possui("diaVencimento") || patch.possui("prazoVencimentoDias");
+        boolean camposAlteraveis = patch.possui("frequenciaCobranca") || patch.possui("valor")
+                || patch.possui("inicioEm") || patch.possui("diaVencimento") || patch.possui("prazoVencimentoDias")
+                || patch.possui("duracaoMinutos");
         if (camposAlteraveis) {
             // Compute final state without modifying entity first
             PeriodicidadePlano periodicidadeFinal = plano.getPeriodicidade();
-            if (patch.possui("periodicidade")) {
-                if (patch.getPeriodicidade() == null) {
+            if (patch.possui("frequenciaCobranca")) {
+                if (patch.getFrequenciaCobranca() == null) {
                     throw Exceptions.requisicaoInvalida("A periodicidade não pode ser nula.",
-                            List.of(new ValidationError("periodicidade", "INVALID_VALUE",
-                                    "A periodicidade deve ser informada.")));
+                            List.of(new ValidationError("frequenciaCobranca", "INVALID_VALUE",
+                                    "A frequ?ncia de cobran?a deve ser informada.")));
                 }
-                periodicidadeFinal = PeriodicidadePlano.valueOf(patch.getPeriodicidade());
+                periodicidadeFinal = PeriodicidadePlano.valueOf(patch.getFrequenciaCobranca());
             }
             BigDecimal valorFinal = plano.getValor();
             if (patch.possui("valor")) {
@@ -232,9 +247,17 @@ public class FinanceiroService implements GeracaoCobrancaService {
                 // Present with null clears the value
                 prazoFinal = patch.getPrazoVencimentoDias();
             }
+            Integer duracaoFinal = plano.getDuracaoMinutos();
+            if (patch.possui("duracaoMinutos")) {
+                if (patch.getDuracaoMinutos() == null || patch.getDuracaoMinutos() < 1) {
+                    throw Exceptions.requisicaoInvalida("A dura??o ? obrigat?ria.",
+                            List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A dura??o deve ser maior que zero.")));
+                }
+                duracaoFinal = patch.getDuracaoMinutos();
+            }
             // Validate final state before applying
             validarConfiguracao(periodicidadeFinal, valorFinal, inicioFinal, diaVencimentoFinal, prazoFinal);
-            plano.alterarConfiguracao(periodicidadeFinal, valorFinal, inicioFinal, diaVencimentoFinal, prazoFinal);
+            plano.alterarConfiguracao(periodicidadeFinal, valorFinal, inicioFinal, diaVencimentoFinal, prazoFinal, duracaoFinal);
         }
 
         return PlanoResponse.de(planoRepository.save(plano));
@@ -452,7 +475,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
     @Override
     public void gerarCobrancasMensais() {
         LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
-        List<PlanoPagamento> planosAtivos = planoRepository.findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
+        List<PlanoPagamento> planosAtivos = planoRepository.findByFrequenciaCobrancaAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
 
         List<String> falhas = new ArrayList<>();
         for (PlanoPagamento planoResumo : planosAtivos) {

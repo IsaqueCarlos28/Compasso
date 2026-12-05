@@ -161,6 +161,7 @@ public class AgendaService {
                     professor.getId(),
                     aluno.getId(),
                     requisicao.modalidadeId(),
+                    requisicao.planoId(),
                     ocorrencia.inicio().toInstant(),
                     ocorrencia.fim().toInstant(),
                     opcional(requisicao.observacoes())));
