@@ -452,6 +452,19 @@ pm run test:e2e, run completo):** 28 passed (1.7m).
 - `planosResumo` corresponde a uma entrada por contratação (ativas e encerradas), é vazio sem contratação, não gera N+1 e não expõe dados pessoais de aluno anonimizado; `modalidadeNome` permanece.
 - Ações sensíveis usam confirmação adequada.
 
+### Evid?ncias e status (05/12/2026)
+- **Status:** crit?rios de aceite da Etapa 8 atendidos no escopo implement?vel local (frontend + backend compil?vel), com limita??es de runtime/Testcontainers registradas.
+- **T8.1 (cadastro sem contrata??o obrigat?ria / sem registro impl?cito):** fluxo de cadastro mant?m cria??o apenas do aluno (sem contrato/plano impl?cito). UI deixa expl?cito que o cadastro pode ser salvo sem contrata??o e que a contrata??o pode ser feita depois na ficha (`AlunoCreatePage`/`AlunoForm`).
+- **T8.2 (respons?vel legal junto ? data de nascimento):** `AlunoForm` reorganizado com data de nascimento e respons?vel legal no mesmo bloco; menor de 18 anos continua exigindo nome/contato do respons?vel (valida??o frontend). Backend mant?m valida??o equivalente (`AlunoService`/`AlunoCreateRequest`), sem confiar s? no formul?rio.
+- **T8.3 (largura leg?vel/agrupamento):** tela de cadastro com largura leg?vel (`max-w-3xl`) e se??es agrupadas (dados do aluno / contato e observa??es).
+- **T8.4 (p?s-cadastro):** ap?s salvar, tela mostra confirma??o com CTAs "Agendar aula" e "Ir para a ficha" (al?m de voltar para lista), sem criar contrata??o.
+- **T8.5 (ficha com resumo/abas/zona de risco/confirma??es):** ficha ganhou bloco de resumo (nascimento/respons?vel/status) + abas existentes (dados/hist?rico/cobran?as/planos). "Ciclo de vida e privacidade" renomeado para "Zona de risco e privacidade". Confirma??es sens?veis preservadas (inativa??o com pr?via/confirma??o; anonimiza??o com senha + confirma??o expl?cita + pr?via; encerramento de plano com confirma??o).
+- **T8.6 (busca/estados):** busca/filtro por situa??o e estados vazio/sem resultado/erro permanecem funcionais na listagem.
+- **T8.7 (`planosResumo`/`pendenciasResumo` ponta a ponta):** OpenAPI j? estava no alvo. Backend alinhado para `GET /alunos`: novos DTOs (`AlunoListItemResponse`, `PlanoResumoResponse`, `PendenciasResumoResponse`) e agrega??o em lote (2 consultas por p?gina: planos + pend?ncias) via `AlunoListagemResumoRepository`, sem N+1; `AlunoController`/`AlunoService` retornam `PageResponse<AlunoListItemResponse>`. Frontend alinhado (`AlunoListItemApi`/tipos/hook/service) e tabela exibe resumos de contrata??es/pend?ncias.
+- **T8.8 (aluno anonimizado somente leitura):** frontend mostra aviso "Registro hist?rico (somente leitura)", oculta edi??o e bloqueia muta??es de planos (aluno ativo n?o-anonimizado). Backend j? rejeita muta??es de aluno anonimizado (patch/inativar/reativar); cria??o de plano j? bloqueada para aluno inativo. Consultas hist?ricas permanecem.
+- **Checks locais:** frontend `npm run typecheck` OK; `npm run lint` OK; `npm run test:run` OK (35 arquivos / 329 testes; ajuste em `alunos.test.tsx` para novo p?s-cadastro e em `sensitive-cooldown-shared.test.tsx` para r?tulo "Zona de risco e privacidade"); `npm run build` OK. Backend `./mvnw.cmd -o -q -DskipTests compile` OK.
+- **Limita??es:** T8.7 usa proje??o nativa compat?vel com schema V8 (`plano_pagamento.modalidade_id/frequencia_cobranca`, `modalidade_aula`, `pagamento`); valida??o runtime/Testcontainers n?o executada por bloqueio pr?-existente de mismatch V8/entidade de cat?logo (`modalidade_aula`) j? registrado nas etapas anteriores. Sem smoke Playwright dedicado nesta etapa; crit?rios cobertos por testes/checks e inspe??o.
+
 ## Etapa 9 — Modalidades e onboarding completo
 
 **Objetivo:** implementar D2/F14/F15.
