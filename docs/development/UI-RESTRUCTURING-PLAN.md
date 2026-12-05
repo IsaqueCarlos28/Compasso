@@ -420,6 +420,16 @@ pm run test:e2e, run completo):** 28 passed (1.7m).
 - O controle de aparência altera o tema global em todas as rotas; recarregar mantém a preferência.
 - Meus dados e Configurações têm responsabilidades claras.
 
+### Evid?ncias e status (05/12/2026)
+- **Status:** crit?rios de aceite da Etapa 7 atendidos.
+- **T7.1 (aceite legal sem menu):** `AppLayout` trata `/app/aceite-legal` como layout focado (`isFocusedLayout`) sem sidebar/menu administrativo; `LegalAcceptancePage` permanece no fluxo dedicado. Validado por inspe??o de c?digo e testes existentes de aceite legal.
+- **T7.2 (apar?ncia/documentos/zona de risco):** `AccountPage` mant?m controle de apar?ncia via `useTheme()`/`ThemeProvider` global (`ThemeToggle`), se??o de documentos legais e zona de risco (exporta??o + encerramento). Prefer?ncia de tema permanece no mecanismo global existente (localStorage/provider).
+- **T7.3 (confirma??o final de encerramento):** ap?s `POST /account/encerramento` 204, a UI exibe confirma??o final ("Conta encerrada" + orienta??o) e s? limpa sess?o/navega ao clique expl?cito em "Ir para a tela inicial" (`clearSession()` + navega??o para `/login`). N?o h? logout autom?tico. Coberto por testes atualizados (`profile-account.test.tsx`, `legal-acceptance.test.tsx`).
+- **T7.4 (separa??o Meus dados / Configura??es):** `ProfilePage` = "Meus dados" (`/app/meus-dados`, com redirecionamento legado `/app/perfil`); `AccountPage` = "Configura??es" (`/app/conta`, apar?ncia/documentos/exporta??o/encerramento). Navega??o/layout refletem a separa??o.
+- **T7.5 (preservar exporta??o/encerramento):** contratos/payloads/efeitos preservados; testes de exporta??o e encerramento (incl. 403/409/429/5xx/inconclusivo/cooldown compartilhado) passaram.
+- **Checks locais:** frontend `npm run typecheck` OK; `npm run lint` OK; `npm run test:run` OK (35 arquivos / 329 testes); `npm run build` OK.
+- **Limita??es:** sem smoke Playwright dedicado contra servidor rodando nesta etapa; crit?rios de fluxo cobertos por testes de integra??o de UI (Vitest + Testing Library) e inspe??o de c?digo. Sem mudan?as de backend/contrato.
+
 ## Etapa 8 — Alunos
 
 **Objetivo:** alinhar cadastro/ficha aos wireframes Q4/Q5/Q12/Q13 sem perder capacidades.
