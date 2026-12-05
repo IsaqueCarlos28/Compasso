@@ -18,7 +18,7 @@ export function useCobrancas(params: ListCobrancasParams): UseCobrancasResult {
   const [reloadKey, setReloadKey] = useState(0)
   const hasDataRef = useRef(false)
 
-  const { mes, status, alunoId, page, size, sort } = params
+  const { mes, status, alunoId, alunoNome, page, size, sort } = params
 
   useEffect(() => {
     let active = true
@@ -31,7 +31,7 @@ export function useCobrancas(params: ListCobrancasParams): UseCobrancasResult {
 
     async function load() {
       try {
-        const response = await listCobrancas({ mes, status, alunoId, page, size, sort })
+        const response = await listCobrancas({ mes, status, alunoId, alunoNome, page, size, sort })
         if (!active) return
         setData(response)
         hasDataRef.current = true
@@ -50,7 +50,7 @@ export function useCobrancas(params: ListCobrancasParams): UseCobrancasResult {
     return () => {
       active = false
     }
-  }, [alunoId, mes, page, reloadKey, size, sort, status])
+  }, [alunoId, alunoNome, mes, page, reloadKey, size, sort, status])
 
   const refetch = useCallback(() => setReloadKey((v) => v + 1), [])
   return { data, isLoading, isRefreshing, error, refetch }

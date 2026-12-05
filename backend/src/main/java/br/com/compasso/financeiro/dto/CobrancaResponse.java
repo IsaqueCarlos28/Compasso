@@ -6,14 +6,16 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
 
-/** Representação de cobrança conforme o schema {@code Cobranca} do contrato. */
+/** Representa??o de cobran?a conforme o schema {@code Cobranca} do contrato. */
 public class CobrancaResponse {
 
     private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");
 
     private final UUID id;
     private final UUID alunoId;
+    private final String alunoNome;
     private final UUID planoId;
+    private final String modalidadeNome;
     private final UUID aulaId;
     private final BigDecimal valor;
     private final LocalDate periodoInicio;
@@ -24,12 +26,14 @@ public class CobrancaResponse {
     private final LocalDate recebidoEm;
     private final String formaPagamento;
 
-    public CobrancaResponse(UUID id, UUID alunoId, UUID planoId, UUID aulaId,
+    public CobrancaResponse(UUID id, UUID alunoId, String alunoNome, UUID planoId, String modalidadeNome, UUID aulaId,
             BigDecimal valor, LocalDate periodoInicio, LocalDate periodoFim,
             LocalDate vencimentoEm, String status, String situacao, LocalDate recebidoEm, String formaPagamento) {
         this.id = id;
         this.alunoId = alunoId;
+        this.alunoNome = alunoNome;
         this.planoId = planoId;
+        this.modalidadeNome = modalidadeNome;
         this.aulaId = aulaId;
         this.valor = valor;
         this.periodoInicio = periodoInicio;
@@ -41,12 +45,15 @@ public class CobrancaResponse {
         this.formaPagamento = formaPagamento;
     }
 
-    public static CobrancaResponse de(br.com.compasso.financeiro.entity.Cobranca cobranca, Clock clock) {
+    public static CobrancaResponse de(br.com.compasso.financeiro.entity.Cobranca cobranca, Clock clock,
+            String alunoNome, String modalidadeNome) {
         String situacao = calcularSituacao(cobranca, clock);
         return new CobrancaResponse(
                 cobranca.getId(),
                 cobranca.getAlunoId(),
+                alunoNome,
                 cobranca.getPlanoId(),
+                modalidadeNome,
                 cobranca.getAulaId(),
                 cobranca.getValor(),
                 cobranca.getPeriodoInicio(),
@@ -58,8 +65,12 @@ public class CobrancaResponse {
                 cobranca.getFormaPagamento());
     }
 
+    public static CobrancaResponse de(br.com.compasso.financeiro.entity.Cobranca cobranca, Clock clock) {
+        return de(cobranca, clock, "", "");
+    }
+
     public static CobrancaResponse de(br.com.compasso.financeiro.entity.Cobranca cobranca) {
-        return de(cobranca, Clock.systemDefaultZone());
+        return de(cobranca, Clock.systemDefaultZone(), "", "");
     }
 
     private static String calcularSituacao(br.com.compasso.financeiro.entity.Cobranca cobranca, Clock clock) {
@@ -75,7 +86,9 @@ public class CobrancaResponse {
 
     public UUID getId() { return id; }
     public UUID getAlunoId() { return alunoId; }
+    public String getAlunoNome() { return alunoNome; }
     public UUID getPlanoId() { return planoId; }
+    public String getModalidadeNome() { return modalidadeNome; }
     public UUID getAulaId() { return aulaId; }
     public BigDecimal getValor() { return valor; }
     public LocalDate getPeriodoInicio() { return periodoInicio; }

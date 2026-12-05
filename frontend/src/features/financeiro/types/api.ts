@@ -6,6 +6,7 @@ export interface ListCobrancasParams {
   mes?: string
   status?: StatusCobranca
   alunoId?: string
+  alunoNome?: string
   page?: number
   size?: number
   sort?: string

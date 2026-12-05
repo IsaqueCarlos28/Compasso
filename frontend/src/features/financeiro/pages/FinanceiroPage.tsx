@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, Input, Notice, Table, TableBody, TableHead, TableRow, Td, Th } from '../../../components/ui'
 import { triggerDownload } from '../../../utils/download'
@@ -10,33 +10,22 @@ import { getApiErrorMessage, getApiFieldErrors } from '../utils/errors'
 import { formatCurrency, formatDate } from '../utils/format'
 import { getValidRetryAfterSeconds, isSensitiveReauthLockout } from '../../../services/api/errors'
 import { useSensitiveCooldown } from '../../../app/providers/sensitiveCooldownContext'
+import { CobrancaBaixaModal } from '../components/CobrancaBaixaModal'
+import { CobrancaCancelModal } from '../components/CobrancaCancelModal'
 
-const STATUS_OPTIONS: Array<{ value: '' | StatusCobranca; label: string }> = [
-  { value: '', label: 'Todos os status' },
-  { value: 'PENDENTE', label: 'Pendente' },
-  { value: 'PAGO', label: 'Pago' },
-  { value: 'CANCELADO', label: 'Cancelado' },
+type TabStatus = 'PENDENTE' | 'PAGO' | 'CANCELADO'
+
+const TABS: Array<{ value: TabStatus; label: string; description: string }> = [
+  { value: 'PENDENTE', label: 'Em aberto', description: 'Cobranças pendentes (inclui em atraso).' },
+  { value: 'PAGO', label: 'Pagas', description: 'Cobranças com baixa registrada.' },
+  { value: 'CANCELADO', label: 'Canceladas', description: 'Cobranças canceladas (estado final).' },
 ]
-
-const statusLabel: Record<StatusCobranca, string> = {
-  PENDENTE: 'Pendente',
-  PAGO: 'Pago',
-  CANCELADO: 'Cancelado',
-}
 
 const situacaoLabel: Record<string, string> = {
   PENDENTE: 'Pendente',
   EM_ATRASO: 'Em atraso',
   PAGO: 'Pago',
   CANCELADO: 'Cancelado',
-}
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function statusVariant(status: StatusCobranca): 'warning' | 'success' | 'neutral' {
-  if (status === 'PAGO') return 'success'
-  if (status === 'PENDENTE') return 'warning'
-  return 'neutral'
 }
 
 function situacaoVariant(situacao: string | undefined, status: StatusCobranca): 'warning' | 'success' | 'neutral' | 'error' {
@@ -54,14 +43,18 @@ function currentMonth(): string {
   return `${y}-${m}`
 }
 
+function periodLabel(c: CobrancaApi): string {
+  if (!c.periodoInicio && !c.periodoFim) return '—'
+  return `${formatDate(c.periodoInicio)} a ${formatDate(c.periodoFim)}`
+}
+
 export function FinanceiroPage() {
   const { bloqueado, mensagem, ativarCooldownSensivel } = useSensitiveCooldown()
   const [page, setPage] = useState(0)
+  const [tab, setTab] = useState<TabStatus>('PENDENTE')
   const [mesFiltro, setMesFiltro] = useState('')
-  const [statusFiltro, setStatusFiltro] = useState<'' | StatusCobranca>('')
-  const [alunoIdFiltro, setAlunoIdFiltro] = useState('')
-  const [alunoIdFiltroError, setAlunoIdFiltroError] = useState<string | null>(null)
-  const [appliedFilters, setAppliedFilters] = useState<{ mes?: string; status?: StatusCobranca; alunoId?: string }>({})
+  const [nomeFiltro, setNomeFiltro] = useState('')
+  const [appliedFilters, setAppliedFilters] = useState<{ mes?: string; alunoNome?: string; status: TabStatus }>({ status: 'PENDENTE' })
   const [resumoMes, setResumoMes] = useState(currentMonth())
 
   const params = useMemo(
@@ -95,21 +88,12 @@ export function FinanceiroPage() {
   const [exportFieldErrors, setExportFieldErrors] = useState<Record<string, string>>({})
   const [exportSubmitting, setExportSubmitting] = useState(false)
 
-  const baixaRef = useRef<HTMLFormElement | null>(null)
-  const cancelRef = useRef<HTMLDivElement | null>(null)
-  const exportRef = useRef<HTMLFormElement | null>(null)
-
+  // Keep export month coherent with the visible/selected month filter (PO-08).
   useEffect(() => {
-    if (baixaTarget) baixaRef.current?.focus()
-  }, [baixaTarget])
-
-  useEffect(() => {
-    if (cancelTarget) cancelRef.current?.focus()
-  }, [cancelTarget])
-
-  useEffect(() => {
-    if (showExport) exportRef.current?.focus()
-  }, [showExport])
+    if (mesFiltro) {
+      setExportMes(mesFiltro)
+    }
+  }, [mesFiltro])
 
   function resetMessages() {
     setNotice(null)
@@ -118,35 +102,33 @@ export function FinanceiroPage() {
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const alunoIdTrimmed = alunoIdFiltro.trim()
-    if (alunoIdTrimmed && !UUID_REGEX.test(alunoIdTrimmed)) {
-      setAlunoIdFiltroError('Informe um ID de aluno válido no formato UUID.')
-      return
-    }
-    setAlunoIdFiltroError(null)
     setPage(0)
+    const nome = nomeFiltro.trim()
     setAppliedFilters({
       mes: mesFiltro || undefined,
-      status: statusFiltro || undefined,
-      alunoId: alunoIdTrimmed || undefined,
+      alunoNome: nome || undefined,
+      status: tab,
     })
   }
 
   function clearFilters() {
     setMesFiltro('')
-    setStatusFiltro('')
-    setAlunoIdFiltro('')
-    setAlunoIdFiltroError(null)
+    setNomeFiltro('')
     setPage(0)
-    setAppliedFilters({})
+    setAppliedFilters({ status: tab })
+  }
+
+  function switchTab(next: TabStatus) {
+    setTab(next)
+    setPage(0)
+    const nome = nomeFiltro.trim()
+    setAppliedFilters({ mes: mesFiltro || undefined, alunoNome: nome || undefined, status: next })
   }
 
   function openBaixa(cobranca: CobrancaApi) {
     resetMessages()
     setCancelTarget(null)
     setShowExport(false)
-    setExportSenha('')
-    setExportFieldErrors({})
     setBaixaTarget(cobranca)
     setBaixaRecebidoEm(cobranca.recebidoEm ?? '')
     setBaixaFormaPagamento(cobranca.formaPagamento ?? '')
@@ -154,6 +136,7 @@ export function FinanceiroPage() {
   }
 
   function closeBaixa() {
+    if (baixaSubmitting) return
     setBaixaTarget(null)
     setBaixaRecebidoEm('')
     setBaixaFormaPagamento('')
@@ -179,7 +162,9 @@ export function FinanceiroPage() {
         formaPagamento: baixaFormaPagamento.trim() ? baixaFormaPagamento.trim() : null,
       })
       setNotice('Baixa registrada com sucesso.')
-      closeBaixa()
+      setBaixaTarget(null)
+      setBaixaRecebidoEm('')
+      setBaixaFormaPagamento('')
       refetch()
       refetchResumo()
     } catch (err) {
@@ -194,12 +179,7 @@ export function FinanceiroPage() {
   function openCancel(cobranca: CobrancaApi) {
     resetMessages()
     setBaixaTarget(null)
-    setBaixaRecebidoEm('')
-    setBaixaFormaPagamento('')
-    setBaixaFieldErrors({})
     setShowExport(false)
-    setExportSenha('')
-    setExportFieldErrors({})
     setCancelTarget(cobranca)
   }
 
@@ -343,10 +323,8 @@ export function FinanceiroPage() {
                 const next = !v
                 if (next) {
                   setBaixaTarget(null)
-                  setBaixaRecebidoEm('')
-                  setBaixaFormaPagamento('')
-                  setBaixaFieldErrors({})
                   setCancelTarget(null)
+                  setExportMes(mesFiltro || currentMonth())
                 }
                 setExportFieldErrors({})
                 return next
@@ -357,44 +335,48 @@ export function FinanceiroPage() {
           </Button>
         }
       >
-        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto_auto] sm:items-end" onSubmit={applyFilters}>
-          <Input
-            label="Mês"
-            type="month"
-            value={mesFiltro}
-            onChange={(e) => setMesFiltro(e.target.value)}
-          />
-          <div>
-            <label className="field-label" htmlFor="cobranca-status-filtro">Status</label>
-            <select
-              id="cobranca-status-filtro"
-              className="input"
-              value={statusFiltro}
-              onChange={(e) => setStatusFiltro(e.target.value as '' | StatusCobranca)}
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value || 'all'} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Situação das cobranças">
+            {TABS.map((t) => {
+              const active = tab === t.value
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${active ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--ink)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-muted)]'}`}
+                  onClick={() => switchTab(t.value)}
+                >
+                  {t.label}
+                </button>
+              )
+            })}
           </div>
-          <Input
-            label="ID do aluno (opcional)"
-            value={alunoIdFiltro}
-            onChange={(e) => {
-              setAlunoIdFiltro(e.target.value)
-              if (alunoIdFiltroError) setAlunoIdFiltroError(null)
-            }}
-            placeholder="UUID do aluno"
-            error={alunoIdFiltroError ?? undefined}
-          />
-          <Button type="submit" variant="secondary">Filtrar</Button>
-          <Button type="button" variant="ghost" onClick={clearFilters}>Limpar</Button>
-        </form>
+          <p className="text-sm text-[var(--muted)]">{TABS.find((t) => t.value === tab)?.description}</p>
+
+          <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] sm:items-end" onSubmit={applyFilters}>
+            <Input
+              label="Mês"
+              type="month"
+              value={mesFiltro}
+              onChange={(e) => setMesFiltro(e.target.value)}
+            />
+            <Input
+              label="Buscar por nome do aluno"
+              value={nomeFiltro}
+              onChange={(e) => setNomeFiltro(e.target.value)}
+              placeholder="Ex.: Ana Silva"
+            />
+            <Button type="submit" variant="secondary">Filtrar</Button>
+            <Button type="button" variant="ghost" onClick={clearFilters}>Limpar</Button>
+          </form>
+        </div>
       </Card>
 
       {showExport ? (
         <Card title="Exportar cobranças pagas (N3)" description="Confirme sua senha para baixar o CSV do mês selecionado. O arquivo pode conter dados pessoais.">
-          <form ref={exportRef} tabIndex={-1} className="space-y-3 max-w-md focus:outline-none" onSubmit={handleExport} noValidate>
+          <form className="space-y-3 max-w-md" onSubmit={handleExport} noValidate>
             <Input
               label="Mês de referência"
               type="month"
@@ -428,50 +410,6 @@ export function FinanceiroPage() {
       ) : null}
       {!bloqueado && actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
 
-      {baixaTarget ? (
-        <Card title="Registrar baixa" description={`Cobrança ${baixaTarget.id} — ${formatCurrency(baixaTarget.valor)} — vencimento ${formatDate(baixaTarget.vencimentoEm)}.`}>
-          <form ref={baixaRef} tabIndex={-1} className="space-y-3 max-w-xl focus:outline-none" onSubmit={handleBaixa} noValidate>
-            <p className="text-sm text-[var(--muted)]">
-              A baixa é identificada pelo ID da cobrança. Confirme os dados antes de registrar.
-            </p>
-            <Input
-              label="Data de recebimento"
-              type="date"
-              value={baixaRecebidoEm}
-              onChange={(e) => setBaixaRecebidoEm(e.target.value)}
-              error={baixaFieldErrors.recebidoEm}
-              required
-            />
-            <Input
-              label="Forma de pagamento (opcional)"
-              value={baixaFormaPagamento}
-              onChange={(e) => setBaixaFormaPagamento(e.target.value)}
-              maxLength={30}
-              error={baixaFieldErrors.formaPagamento}
-              helpText="Máximo 30 caracteres."
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" loading={baixaSubmitting} disabled={baixaSubmitting}>Confirmar baixa</Button>
-              <Button type="button" variant="secondary" onClick={closeBaixa} disabled={baixaSubmitting}>Cancelar</Button>
-            </div>
-          </form>
-        </Card>
-      ) : null}
-
-      {cancelTarget ? (
-        <Card title="Cancelar cobrança" description={`Cobrança ${cancelTarget.id} — ${formatCurrency(cancelTarget.valor)}.`}>
-          <div ref={cancelRef} tabIndex={-1} className="space-y-3 focus:outline-none" role="alertdialog" aria-label="Confirmar cancelamento de cobrança">
-            <p className="text-sm text-[var(--muted)]">
-              O cancelamento é definitivo e só é permitido quando a cobrança está pendente e as regras de negócio permitem. A cobrança é identificada pelo ID.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="danger" onClick={() => void handleCancel()} loading={cancelSubmitting} disabled={cancelSubmitting}>Confirmar cancelamento</Button>
-              <Button variant="secondary" onClick={() => setCancelTarget(null)} disabled={cancelSubmitting}>Voltar</Button>
-            </div>
-          </div>
-        </Card>
-      ) : null}
-
       <Card title="Cobranças" description={data ? `${data.totalElements} cobrança(s) encontrada(s).` : 'Consulta de cobranças por contrato.'}>
         {isLoading && !data ? <p className="text-sm text-[var(--muted)]" role="status">Carregando cobranças...</p> : null}
         {error ? (
@@ -481,7 +419,7 @@ export function FinanceiroPage() {
           </Notice>
         ) : null}
         {!error && data && data.content.length === 0 ? (
-          <Notice variant="info" title="Nenhuma cobrança encontrada">Ajuste os filtros ou verifique se há cobranças no período.</Notice>
+          <Notice variant="info" title="Nenhuma cobrança encontrada">Ajuste os filtros ou verifique se há cobranças nesta visão.</Notice>
         ) : null}
         {!error && data && data.content.length > 0 ? (
           <>
@@ -489,10 +427,11 @@ export function FinanceiroPage() {
             <Table caption="Cobranças financeiras">
               <TableHead>
                 <TableRow>
-                  <Th>Vencimento</Th>
                   <Th>Aluno</Th>
+                  <Th>Modalidade</Th>
                   <Th>Valor</Th>
-                  <Th>Status</Th>
+                  <Th>Vencimento</Th>
+                  <Th>Período</Th>
                   <Th>Situação</Th>
                   <Th>Recebido em</Th>
                   <Th>Forma pgto.</Th>
@@ -504,15 +443,15 @@ export function FinanceiroPage() {
                   const isPendente = cobranca.status === 'PENDENTE'
                   return (
                     <TableRow key={cobranca.id}>
-                      <Td>{formatDate(cobranca.vencimentoEm)}</Td>
                       <Td>
                         <Link className="font-bold text-[var(--link)] underline" to={`/app/alunos/${cobranca.alunoId}`}>
-                          Ver aluno
+                          {cobranca.alunoNome || 'Ver aluno'}
                         </Link>
-                        <div className="text-xs text-[var(--muted)] break-all">{cobranca.id}</div>
                       </Td>
+                      <Td>{cobranca.modalidadeNome || '—'}</Td>
                       <Td>{formatCurrency(cobranca.valor)}</Td>
-                      <Td><Badge variant={statusVariant(cobranca.status)}>{statusLabel[cobranca.status]}</Badge></Td>
+                      <Td>{formatDate(cobranca.vencimentoEm)}</Td>
+                      <Td>{periodLabel(cobranca)}</Td>
                       <Td>
                         <Badge variant={situacaoVariant(cobranca.situacao, cobranca.status)}>
                           {situacaoLabel[cobranca.situacao ?? cobranca.status] ?? (cobranca.situacao ?? cobranca.status)}
@@ -524,8 +463,8 @@ export function FinanceiroPage() {
                         <div className="flex flex-wrap gap-2">
                           {isPendente ? (
                             <>
-                              <Button variant="secondary" onClick={() => openBaixa(cobranca)} disabled={baixaSubmitting || cancelSubmitting} aria-label={`Baixar cobrança ${cobranca.id}`}>Baixar</Button>
-                              <Button variant="danger" onClick={() => openCancel(cobranca)} disabled={baixaSubmitting || cancelSubmitting} aria-label={`Cancelar cobrança ${cobranca.id}`}>Cancelar</Button>
+                              <Button variant="secondary" onClick={() => openBaixa(cobranca)} disabled={baixaSubmitting || cancelSubmitting} aria-label={`Baixar cobrança de ${cobranca.alunoNome || 'aluno'}`}>Baixar</Button>
+                              <Button variant="danger" onClick={() => openCancel(cobranca)} disabled={baixaSubmitting || cancelSubmitting} aria-label={`Cancelar cobrança de ${cobranca.alunoNome || 'aluno'}`}>Cancelar</Button>
                             </>
                           ) : (
                             <span className="text-sm text-[var(--muted)]">—</span>
@@ -547,6 +486,29 @@ export function FinanceiroPage() {
           </>
         ) : null}
       </Card>
+
+      {baixaTarget ? (
+        <CobrancaBaixaModal
+          cobranca={baixaTarget}
+          recebidoEm={baixaRecebidoEm}
+          formaPagamento={baixaFormaPagamento}
+          fieldErrors={baixaFieldErrors}
+          submitting={baixaSubmitting}
+          onRecebidoEmChange={setBaixaRecebidoEm}
+          onFormaPagamentoChange={setBaixaFormaPagamento}
+          onSubmit={(e) => void handleBaixa(e)}
+          onClose={closeBaixa}
+        />
+      ) : null}
+
+      {cancelTarget ? (
+        <CobrancaCancelModal
+          cobranca={cancelTarget}
+          submitting={cancelSubmitting}
+          onConfirm={() => void handleCancel()}
+          onClose={() => { if (!cancelSubmitting) setCancelTarget(null) }}
+        />
+      ) : null}
     </div>
   )
 }

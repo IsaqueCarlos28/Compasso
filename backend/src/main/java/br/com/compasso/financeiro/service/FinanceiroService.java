@@ -263,18 +263,20 @@ public class FinanceiroService implements GeracaoCobrancaService {
             String mes,
             String status,
             UUID alunoId,
+            String alunoNome,
             Pageable pageable) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
 
         LocalDate[] periodo = mes == null ? null : mesDo(mes);
         CobrancaStatus situacao = status == null ? null : statusDo(status);
+        String alunoNomeFiltro = (alunoNome == null || alunoNome.isBlank()) ? null : alunoNome.trim();
 
-        Specification<Cobranca> filtro = filtroDeListagem(professor.getId(), situacao, alunoId,
+        Specification<Cobranca> filtro = filtroDeListagem(professor.getId(), situacao, alunoId, alunoNomeFiltro,
                 periodo == null ? null : periodo[0], periodo == null ? null : periodo[1]);
 
         Page<Cobranca> pagina = cobrancaRepository.findAll(filtro, pageable);
 
-        return PageResponse.de(pagina, c -> CobrancaResponse.de(c, clock));
+        return PageResponse.de(pagina, c -> toResponse(usuarioId, c));
     }
 
     @Transactional(readOnly = true)
@@ -312,14 +314,26 @@ public class FinanceiroService implements GeracaoCobrancaService {
                 quantidade, valorTotal == null ? BigDecimal.ZERO : valorTotal);
     }
 
+    private CobrancaResponse toResponse(UUID usuarioId, Cobranca cobranca) {
+        String alunoNome;
+        try {
+            alunoNome = alunoService.obter(usuarioId, cobranca.getAlunoId()).getNome();
+        } catch (Exception e) {
+            alunoNome = "Aluno";
+        }
+        String modalidadeNome = cobrancaRepository.findModalidadeNomeByCobrancaId(cobranca.getId()).orElse("Modalidade");
+        return CobrancaResponse.de(cobranca, clock, alunoNome, modalidadeNome);
+    }
+
     /**
-     * Monta a consulta dinâmica de cobranças do professor. Somente os filtros
-     * informados entram na cláusula, evitando predicados opcionais em parâmetros
-     * de SQL não tipados.
+     * Monta a consulta din?mica de cobran?as do professor. Somente os filtros
+     * informados entram na cl?usula, evitando predicados opcionais em par?metros
+     * de SQL n?o tipados.
      */
     private Specification<Cobranca> filtroDeListagem(UUID professorId,
             CobrancaStatus status,
             UUID alunoId,
+            String alunoNome,
             LocalDate inicioEm,
             LocalDate fimEm) {
         return (raiz, consulta, criterio) -> {
@@ -330,6 +344,15 @@ public class FinanceiroService implements GeracaoCobrancaService {
             }
             if (alunoId != null) {
                 predicados.add(criterio.equal(raiz.get("alunoId"), alunoId));
+            }
+            if (alunoNome != null) {
+                jakarta.persistence.criteria.Subquery<UUID> sub = consulta.subquery(UUID.class);
+                jakarta.persistence.criteria.Root<br.com.compasso.aluno.entity.Aluno> aluno = sub.from(br.com.compasso.aluno.entity.Aluno.class);
+                sub.select(aluno.get("id"))
+                        .where(
+                                criterio.equal(aluno.get("professorId"), professorId),
+                                criterio.like(criterio.lower(aluno.get("nome")), "%" + alunoNome.toLowerCase() + "%"));
+                predicados.add(raiz.get("alunoId").in(sub));
             }
             if (inicioEm != null && fimEm != null) {
                 predicados.add(criterio.between(raiz.get("vencimentoEm"), inicioEm, fimEm));
@@ -344,7 +367,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
 
-        return CobrancaResponse.de(cobranca, clock);
+        return toResponse(usuarioId, cobranca);
     }
 
     @Transactional
@@ -385,7 +408,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
                             "A data de recebimento não pode ser posterior à data atual.")));
         }
         cobranca.baixar(requisicao.recebidoEm(), requisicao.formaPagamento());
-        return CobrancaResponse.de(cobrancaRepository.save(cobranca), clock);
+        return toResponse(usuarioId, cobrancaRepository.save(cobranca));
     }
 
     @Transactional

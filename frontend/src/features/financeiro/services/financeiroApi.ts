@@ -23,6 +23,7 @@ export async function listCobrancas(params: ListCobrancasParams = {}): Promise<P
     mes: params.mes,
     status: params.status,
     alunoId: params.alunoId,
+    alunoNome: params.alunoNome,
     page: params.page,
     size: params.size,
     sort: params.sort,

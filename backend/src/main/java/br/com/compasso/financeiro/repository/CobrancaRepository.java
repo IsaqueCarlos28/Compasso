@@ -129,6 +129,14 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
     List<br.com.compasso.financeiro.dto.CobrancaExportacaoDados> listarDadosExportacaoPorProfessorId(
             @Param("professorId") UUID professorId);
 
+    @Query(value = """
+            select m.nome
+            from pagamento c
+            join modalidade_aula m on m.id_modalidade = c.modalidade_id
+            where c.id_pagamento = :cobrancaId
+            """, nativeQuery = true)
+    Optional<String> findModalidadeNomeByCobrancaId(@Param("cobrancaId") UUID cobrancaId);
+
     /**
      * Insere cobrança mensal de forma atômica e idempotente. Conflito de unicidade
      * (plano/período mensal) não aborta a transação.
