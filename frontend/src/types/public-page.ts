@@ -18,6 +18,8 @@ export interface ModalidadePublicada {
   formatosPublicos: FormatoDivulgacao[]
   duracaoMinutos: number | null
   publicada: true
+  /** Compatibilidade defensiva: presente apenas em payloads legados. */
+  valorAtualizadoEm?: string | null
 }
 
 export interface PublicProfile {

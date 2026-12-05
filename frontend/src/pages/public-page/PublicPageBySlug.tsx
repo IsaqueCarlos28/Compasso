@@ -87,6 +87,9 @@ export function PublicPageBySlug() {
                     {mod.descricao?.trim() ? <p className="mt-2 text-sm whitespace-pre-wrap text-[var(--muted)]">{mod.descricao}</p> : null}
                     <div className="mt-3">
                       <p className="text-sm font-medium text-[var(--text)]">{!page.mostrarValores ? 'Consulte o valor' : mod.valorReferencia == null ? 'Consulte o valor' : formatCurrency(mod.valorReferencia)}</p>
+                      {page.mostrarValores && mod.valorReferencia != null && mod.valorAtualizadoEm ? (
+                        <p className="mt-1 text-xs text-[var(--muted)]">Valor atualizado em {new Date(mod.valorAtualizadoEm).toLocaleDateString('pt-BR')}</p>
+                      ) : null}
                     </div>
                   </article>
                 ))}
