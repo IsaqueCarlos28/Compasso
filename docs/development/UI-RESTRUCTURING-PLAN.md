@@ -359,6 +359,15 @@ pm run test:e2e, run completo):** 28 passed (1.7m).
 - Exportação respeita o mês visível.
 - Encerramento com aula futura é bloqueado com 409; encerrar não cancela nem transfere aulas/cobranças. A validação de `POST /alunos/{alunoId}/planos` para período mensal já cobrado é implementada na Etapa 9; a Etapa 5 consome o contrato e os efeitos financeiros sem duplicar a regra.
 
+
+
+### Evid?ncias e status (05/12/2026)
+- **Status:** crit?rios de aceite da Etapa 5 implementados no escopo da etapa (UI + contrato frontend + suporte backend para nome/filtro) e validados por checks automatizados + Playwright mockado.
+- **Implementa??o:** abas Em aberto/Pagas/Canceladas (T5.1); filtro por nome do aluno ponta a ponta (OpenAPI j? previa, frontend + backend/controller/service/repo/spec/query atualizados) sem UUID na UX (T5.2); modal de baixa com contexto completo (aluno, modalidade, valor, vencimento, per?odo, data, forma) (T5.3); modal de cancelamento com contexto completo + aviso de plano mensal ativo (T5.4); exporta??o CSV coerente com m?s vis?vel/selecionado (T5.5); baixa/cancelamento tamb?m na ficha do aluno reutilizando os mesmos endpoints/regras (T5.6). Backend: `CobrancaResponse` passou a incluir `alunoNome` e `modalidadeNome` (derivado por consulta) e `GET /cobrancas` aceita `alunoNome`.
+- **Checks locais:** frontend `npm run typecheck` OK; `npm run lint` OK; `npm run test:run` OK (35 arquivos / 329 testes, incluindo `financeiro-b4.test.tsx` atualizado para o novo UX); `npm run build` OK. Backend `.\mvnw.cmd -o -q -DskipTests compile` OK.
+- **Valida??o Playwright (Chromium headless, API mockada, 05/12/2026):** `/app/financeiro` confirmou abas Em aberto/Pagas/Canceladas, filtro por nome do aluno, aus?ncia de campo UUID; modal de baixa exibiu aluno/modalidade/per?odo/valor; modal de cancelamento exibiu aviso de plano mensal ativo; exporta??o pr?-preencheu m?s coerente com m?s selecionado (2026-05). Screenshots locais em `C:\Users\jcmusic\AppData\Local\Temp\opencode\etapa5-validation\` (n?o versionados).
+- **Limita??es:** Testcontainers backend seguem bloqueados pelo mismatch pr?-existente V8/entidade (`modalidade_aula.formato`), n?o relacionado ? Etapa 5. Valida??o Playwright foi com API mockada (sem backend real). N?o foi executada valida??o manual extra al?m do E2E/Playwright automatizados j? citados.
+
 ## Etapa 6 — Página pública
 
 **Objetivo:** fechar F9/F10 com prévia própria e página pública completa.
