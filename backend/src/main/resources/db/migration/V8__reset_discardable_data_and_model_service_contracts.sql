@@ -166,7 +166,7 @@ CREATE TABLE perfil_publico_modalidade_formato (
 CREATE OR REPLACE FUNCTION verificar_perfil_publico_modalidade_com_formato()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $
+AS $$
 DECLARE
     v_ids UUID[];
     v_id UUID;
@@ -203,7 +203,7 @@ BEGIN
 
     RETURN NULL;
 END;
-$;
+$$;
 
 CREATE CONSTRAINT TRIGGER trg_perfil_publico_modalidade_requer_formato
     AFTER INSERT OR UPDATE ON perfil_publico_modalidade
