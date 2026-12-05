@@ -296,16 +296,8 @@ describe('Profile and account pages', () => {
     expect(await screen.findByText(/resultado não confirmado/i)).toBeInTheDocument()
   })
 
-  it('encerra conta com 204, limpa sessão e redireciona', async () => {
+    it('encerra conta com 204, mostra confirma??o final e s? limpa sess?o ao confirmar sa?da', async () => {
     const user = userEvent.setup()
-    mockFetch((url, init) => {
-      if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.includes('/account/encerramento') && init?.method === 'POST') {
-        return new Response(null, { status: 204 })
-      }
-      return new Response(null, { status: 404 })
-    })
-
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString()
       if (url.endsWith('/auth/me')) return Promise.resolve(new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } }))
@@ -334,17 +326,23 @@ describe('Profile and account pages', () => {
     // No additional logout call
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/auth/logout'))).toBe(false)
 
-    // Redirect to / (root redirects to /login) after successful closure.
-    // The redirect to login proves clearSession() was called (RequireAuth redirects
-    // to /login when session status becomes 'anonymous' after clearSession).
+    // P46/F12: confirma??o final vis?vel; sess?o N?O ? limpa/navega??o N?O ocorre automaticamente.
+    expect(await screen.findByText(/sua conta foi encerrada/i)).toBeInTheDocument()
+    expect(screen.getByText(/dados pessoais foram anonimizados/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /ir para a tela inicial/i })).toBeInTheDocument()
+    // Ainda na tela de conta (sess?o ainda n?o limpa)
+    expect(screen.getByRole('heading', { name: /encerramento de conta/i })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /entrar/i, level: 1 })).not.toBeInTheDocument()
+
+    // S? ao confirmar sa?da: limpa sess?o e redireciona
+    await user.click(screen.getByRole('button', { name: /ir para a tela inicial/i }))
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: /encerramento de conta/i })).not.toBeInTheDocument()
     })
-    // Verify login page is shown (proves session was cleared and redirect happened)
     expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
   })
 
-  it('trata HTTP 5xx como resultado inconclusivo sem limpar sessão', async () => {
+it('trata HTTP 5xx como resultado inconclusivo sem limpar sessão', async () => {
     const user = userEvent.setup()
     mockFetch((url, init) => {
       if (url.endsWith('/auth/me')) return new Response(JSON.stringify(AUTH_USER), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -700,14 +698,19 @@ describe('Profile and account pages', () => {
         expect(screen.getByRole('button', { name: /encerrar conta/i })).not.toBeDisabled()
       })
 
-      // Jornada válida apenas após a liberação: encerramento com 204 e payload correto.
+      // Jornada v?lida apenas ap?s a libera??o: encerramento com 204 e payload correto.
       await user.click(screen.getByRole('button', { name: /encerrar conta/i }))
       await waitFor(() => {
         const encerramentoCalls = fetchMock.mock.calls.filter(([u, i]) => String(u).includes('/account/encerramento') && (i as RequestInit)?.method === 'POST')
         expect(encerramentoCalls).toHaveLength(1)
         expect(JSON.parse(String((encerramentoCalls[0]![1] as RequestInit).body))).toEqual({ senha: 'SenhaCorreta1', confirmar: true })
       })
-      expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
+      // Confirma??o final antes de limpar sess?o (P46/F12)
+      expect(await screen.findByText(/sua conta foi encerrada/i)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /ir para a tela inicial/i }))
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
+      })
     } finally {
       vi.unstubAllGlobals()
       vi.useRealTimers()

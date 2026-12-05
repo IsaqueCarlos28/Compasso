@@ -115,8 +115,7 @@ export function AccountPage() {
     try {
       await closeAccount(encerrarSenha, true)
       setEncerramentoSucesso(true)
-      clearSession()
-      navigate('/', { replace: true })
+      // A sess?o s? ? limpa/navega??o s? ocorre ap?s confirma??o final expl?cita (P46/F12).
     } catch (err) {
       const apiError = err as ApiError
       const status = apiError?.status
@@ -198,7 +197,15 @@ export function AccountPage() {
           </Notice>
 
           {encerramentoSucesso ? (
-            <Notice variant="success">Conta encerrada. Redirecionando...</Notice>
+            <Notice variant="success" title="Conta encerrada">
+              <p>Sua conta foi encerrada e seus dados pessoais foram anonimizados conforme solicitado.</p>
+              <p className="mt-2">Quando estiver pronto, clique abaixo para sair e voltar ? tela inicial.</p>
+              <div className="mt-4">
+                <Button type="button" onClick={() => { clearSession(); navigate('/login', { replace: true }) }}>
+                  Ir para a tela inicial
+                </Button>
+              </div>
+            </Notice>
           ) : null}
 
           {encerramentoInconclusivo ? (

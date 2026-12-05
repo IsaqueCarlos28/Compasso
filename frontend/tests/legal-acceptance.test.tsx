@@ -167,6 +167,10 @@ describe('G2.1 legal acceptance', () => {
     // No additional logout call
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/auth/logout'))).toBe(false)
 
+    // P46/F12: confirma??o final antes de limpar sess?o/navegar
+    expect(await screen.findByText(/sua conta foi encerrada/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /ir para a tela inicial/i }))
+
     // Should exit authenticated area (redirect to /login)
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: /encerramento de conta/i })).not.toBeInTheDocument()
