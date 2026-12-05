@@ -43,6 +43,8 @@ class ExportarContaApiIntegrationTest extends AbstractApiIntegrationTest {
     private ProfessorRepository professorRepository;
     @Autowired
     private UsuarioRepository usuarioRepository;
+    @Autowired
+    private br.com.compasso.pagina_publica.repository.ModalidadeAulaRepository modalidadeAulaRepository;
 
     @Test
     void semSessao_retorna401() throws Exception {
@@ -71,8 +73,10 @@ class ExportarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         UUID professorId = professorRepository.findByIdUsuario(usuarioId).orElseThrow().getId();
         Aluno aluno = alunoRepository.save(new Aluno(professorId, "Aluno Export", "11999990000",
                 LocalDate.of(2000, 1, 1), "aluno@exemplo.test", "obs", null, null, null));
+        br.com.compasso.pagina_publica.entity.ModalidadeAula modalidade = modalidadeAulaRepository.save(
+                new br.com.compasso.pagina_publica.entity.ModalidadeAula(professorId, "Modalidade", null, 60, null, true));
         PlanoPagamento plano = planoPagamentoRepository.save(new PlanoPagamento(professorId, aluno.getId(),
-                PeriodicidadePlano.MENSAL, new BigDecimal("150.00"), LocalDate.of(2026, 1, 1), 10, null));
+                modalidade.getId(), 60, PeriodicidadePlano.MENSAL, new BigDecimal("150.00"), LocalDate.of(2026, 1, 1), 10, null));
         Cobranca cobranca = cobrancaRepository.save(new Cobranca(professorId, aluno.getId(), plano.getId(), null,
                 new BigDecimal("150.00"), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 1),
                 LocalDate.of(2026, 1, 31), CobrancaStatus.PENDENTE));

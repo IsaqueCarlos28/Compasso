@@ -569,7 +569,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
         var planoA = planoRepository.findById(a.planoId).orElseThrow();
         var planoB = planoRepository.findById(b.planoId).orElseThrow();
         org.mockito.Mockito.doReturn(java.util.List.of(planoA, planoB))
-                .when(planoRepository).findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
+                .when(planoRepository).findByFrequenciaCobrancaAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
 
         CountDownLatch aCommitou = new CountDownLatch(1);
         CountDownLatch bNoPonto = new CountDownLatch(1);
@@ -667,7 +667,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
         var planoA = planoRepository.findById(a.planoId).orElseThrow();
         var planoB = planoRepository.findById(b.planoId).orElseThrow();
         org.mockito.Mockito.doReturn(java.util.List.of(planoA, planoB))
-                .when(planoRepository).findByPeriodicidadeAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
+                .when(planoRepository).findByFrequenciaCobrancaAndEncerradoEmIsNull(PeriodicidadePlano.MENSAL);
 
         CountDownLatch aCommitou = new CountDownLatch(1);
         CountDownLatch bNoPonto = new CountDownLatch(1);

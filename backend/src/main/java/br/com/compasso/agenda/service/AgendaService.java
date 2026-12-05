@@ -110,7 +110,19 @@ public class AgendaService {
     public AulaCreationPreviewResponse previa(UUID usuarioId, AulaCreateRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obter(usuarioId, requisicao.alunoId());
-        validarModalidade(professor.getId(), requisicao.modalidadeId());
+        if (requisicao.planoId() == null) {
+            throw Exceptions.requisicaoInvalida("A contrata??o (planoId) ? obrigat?ria.",
+                    List.of(new ValidationError("planoId", "REQUIRED", "A contrata??o (planoId) deve ser informada.")));
+        }
+        br.com.compasso.financeiro.entity.PlanoPagamento plano = entityManager.find(
+                br.com.compasso.financeiro.entity.PlanoPagamento.class, requisicao.planoId());
+        if (plano == null || !plano.getProfessorId().equals(professor.getId()) || !plano.getAlunoId().equals(aluno.getId())) {
+            throw Exceptions.naoEncontrado("Plano n?o encontrado.");
+        }
+        if (plano.getEncerradoEm() != null) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contrata??o informada est? encerrada.");
+        }
+        validarModalidade(professor.getId(), plano.getModalidadeId());
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
         validarSemSobreposicao(professor.getId(), null, ocorrencias);
@@ -135,14 +147,27 @@ public class AgendaService {
      */
     @Transactional
     public AulaCreationResult criar(UUID usuarioId, AulaCreateRequest requisicao) {
-        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
+        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobran?a.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, requisicao.alunoId());
         if (!aluno.isAtivo()) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novas aulas.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo n?o pode receber novas aulas.");
         }
-        validarModalidade(professor.getId(), requisicao.modalidadeId());
+        if (requisicao.planoId() == null) {
+            throw Exceptions.requisicaoInvalida("A contrata??o (planoId) ? obrigat?ria.",
+                    List.of(new ValidationError("planoId", "REQUIRED", "A contrata??o (planoId) deve ser informada.")));
+        }
+        br.com.compasso.financeiro.entity.PlanoPagamento plano = entityManager.find(
+                br.com.compasso.financeiro.entity.PlanoPagamento.class, requisicao.planoId());
+        if (plano == null || !plano.getProfessorId().equals(professor.getId()) || !plano.getAlunoId().equals(aluno.getId())) {
+            throw Exceptions.naoEncontrado("Plano n?o encontrado.");
+        }
+        if (plano.getEncerradoEm() != null) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contrata??o informada est? encerrada.");
+        }
+        UUID modalidadeId = plano.getModalidadeId();
+        validarModalidade(professor.getId(), modalidadeId);
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
         bloquearProfessor(professor.getId());
@@ -151,7 +176,7 @@ public class AgendaService {
 
         geracaoCobrancaService.bloquearPlanoAtivoDoAluno(professor.getId(), aluno.getId());
 
-        // Recalcula as cobranças previstas com o plano bloqueado.
+        // Recalcula as cobran?as previstas com o plano bloqueado.
         List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
                 professor.getId(), aluno.getId(), datas);
 
@@ -160,8 +185,8 @@ public class AgendaService {
             aulas.add(new Aula(
                     professor.getId(),
                     aluno.getId(),
-                    requisicao.modalidadeId(),
-                    requisicao.planoId(),
+                    modalidadeId,
+                    plano.getId(),
                     ocorrencia.inicio().toInstant(),
                     ocorrencia.fim().toInstant(),
                     opcional(requisicao.observacoes())));
@@ -179,7 +204,6 @@ public class AgendaService {
         return new AulaCreationResult(respostas, respostas.size(), previsoes.size());
     }
 
-    @Transactional(readOnly = true)
     public Aula obter(UUID usuarioId, UUID aulaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         return buscarDoProfessor(professor.getId(), aulaId);
@@ -516,7 +540,7 @@ public class AgendaService {
 
     private void validarModalidade(UUID professorId, UUID modalidadeId) {
         if (modalidadeId == null || !modalidadeAulaService.pertenceAoProfessor(modalidadeId, professorId)) {
-            throw Exceptions.naoEncontrado("Modalidade não encontrada.");
+            throw Exceptions.naoEncontrado("Modalidade não encontrada. modalidadeId=" + modalidadeId + " professorId=" + professorId);
         }
     }
 

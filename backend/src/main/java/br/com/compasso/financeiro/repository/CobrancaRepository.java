@@ -132,7 +132,8 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
     @Query(value = """
             select m.nome
             from pagamento c
-            join modalidade_aula m on m.id_modalidade = c.modalidade_id
+            join plano_pagamento p on p.id_plano = c.plano_id
+            join modalidade_aula m on m.id_modalidade = p.modalidade_id
             where c.id_pagamento = :cobrancaId
             """, nativeQuery = true)
     Optional<String> findModalidadeNomeByCobrancaId(@Param("cobrancaId") UUID cobrancaId);

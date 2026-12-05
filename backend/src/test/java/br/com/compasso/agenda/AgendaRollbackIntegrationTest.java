@@ -49,14 +49,14 @@ class AgendaRollbackIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
         doCallRealMethod()
                 .doThrow(new RuntimeException("falha simulada na geração financeira"))
                 .when(geracaoCobrancaService)
                 .gerarCobrancaPorAula(any(), any(), any(), any());
 
-        postJson(CAMINHO_AULAS, aulaRequest(alunoId, modalidadeId,
+        postJson(CAMINHO_AULAS, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00",
                 LocalDate.of(2026, 2, 24)), conta.csrf(), conta.sessao())
                 .andExpect(status().is5xxServerError());
@@ -76,9 +76,9 @@ class AgendaRollbackIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         UUID aulaId = UUID.fromString(criacao.get("aulas").get(0).get("id").asText());
         CobrancaAula cobrancaAntes = cobrancaDaAula(aulaId).orElseThrow();
@@ -114,9 +114,9 @@ class AgendaRollbackIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         UUID aulaId = UUID.fromString(criacao.get("aulas").get(0).get("id").asText());
         CobrancaAula cobrancaAntes = cobrancaDaAula(aulaId).orElseThrow();
@@ -148,9 +148,9 @@ class AgendaRollbackIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         UUID aulaId = UUID.fromString(criacao.get("aulas").get(0).get("id").asText());
         CobrancaAula cobrancaAntes = cobrancaDaAula(aulaId).orElseThrow();
