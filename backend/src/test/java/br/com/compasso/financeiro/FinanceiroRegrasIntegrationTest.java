@@ -313,9 +313,9 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         UUID aula1 = inserirAula(dados.professorId, dados.alunoId, dados.modalidadeId, dados.planoId, LocalDate.of(2026, 2, 10));
         UUID aula2 = inserirAula(dados.professorId, dados.alunoId, dados.modalidadeId, dados.planoId, LocalDate.of(2026, 2, 10));
 
-        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aula1, LocalDate.of(2026, 2, 10));
-        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aula2, LocalDate.of(2026, 2, 10));
-        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aula1, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, dados.planoId, aula1, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, dados.planoId, aula2, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, dados.planoId, aula1, LocalDate.of(2026, 2, 10));
 
         List<Cobranca> cobrancas = cobrancaRepository.findByProfessorId(dados.professorId);
         assertThat(cobrancas).hasSize(2);
@@ -331,7 +331,7 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         LocalDate data = LocalDate.of(2026, 2, 10);
 
         executarConcorrente(2, () -> {
-            geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aula, data);
+            geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, dados.planoId, aula, data);
             return null;
         });
 
@@ -407,20 +407,20 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
     void geracaoPorAulaRespeitaRegrasDePlanoEVencimento() throws Exception {
         ContaTesteDados porAula = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
         UUID aulaPrazo0 = inserirAula(porAula.professorId, porAula.alunoId, porAula.modalidadeId, porAula.planoId, LocalDate.of(2026, 2, 10));
-        geracaoCobrancaService.gerarCobrancaPorAula(porAula.professorId, porAula.alunoId, aulaPrazo0, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(porAula.professorId, porAula.alunoId, porAula.planoId, aulaPrazo0, LocalDate.of(2026, 2, 10));
         assertThat(cobrancaRepository.findByProfessorId(porAula.professorId)).singleElement()
                 .satisfies(c -> assertThat(c.getVencimentoEm()).isEqualTo(LocalDate.of(2026, 2, 10)));
 
         ContaTesteDados prazoPositivo = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 3, new BigDecimal("80.00"));
         UUID aulaPrazo3 = inserirAula(prazoPositivo.professorId, prazoPositivo.alunoId, prazoPositivo.modalidadeId, prazoPositivo.planoId, LocalDate.of(2026, 2, 10));
-        geracaoCobrancaService.gerarCobrancaPorAula(prazoPositivo.professorId, prazoPositivo.alunoId, aulaPrazo3, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(prazoPositivo.professorId, prazoPositivo.alunoId, prazoPositivo.planoId, aulaPrazo3, LocalDate.of(2026, 2, 10));
         assertThat(cobrancaRepository.findByProfessorId(prazoPositivo.professorId)).singleElement()
                 .satisfies(c -> assertThat(c.getVencimentoEm()).isEqualTo(LocalDate.of(2026, 2, 13)));
 
         // plano mensal não gera
         ContaTesteDados mensal = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 1), 10, new BigDecimal("100.00"));
         UUID aulaMensal = inserirAula(mensal.professorId, mensal.alunoId, mensal.modalidadeId, mensal.planoId, LocalDate.of(2026, 2, 10));
-        geracaoCobrancaService.gerarCobrancaPorAula(mensal.professorId, mensal.alunoId, aulaMensal, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(mensal.professorId, mensal.alunoId, mensal.planoId, aulaMensal, LocalDate.of(2026, 2, 10));
         assertThat(cobrancaRepository.findByProfessorId(mensal.professorId)).isEmpty();
 
         // plano encerrado não gera
@@ -429,7 +429,7 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         plano.encerrar(LocalDate.of(2026, 1, 20));
         planoRepository.saveAndFlush(plano);
         UUID aulaEnc = inserirAula(encerrado.professorId, encerrado.alunoId, encerrado.modalidadeId, encerrado.planoId, LocalDate.of(2026, 2, 10));
-        geracaoCobrancaService.gerarCobrancaPorAula(encerrado.professorId, encerrado.alunoId, aulaEnc, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(encerrado.professorId, encerrado.alunoId, encerrado.planoId, aulaEnc, LocalDate.of(2026, 2, 10));
         assertThat(cobrancaRepository.findByProfessorId(encerrado.professorId)).isEmpty();
     }
 
@@ -441,7 +441,7 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         // Aula pertence a outro professor/aluno: bloqueio/revalidação na aplicação impede geração inconsistente.
         UUID aulaOutroProfessor = inserirAula(outro.professorId, outro.alunoId, outro.modalidadeId, outro.planoId, LocalDate.of(2026, 2, 10));
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                geracaoCobrancaService.gerarCobrancaPorAula(dono.professorId, dono.alunoId, aulaOutroProfessor, LocalDate.of(2026, 2, 10)))
+                geracaoCobrancaService.gerarCobrancaPorAula(dono.professorId, dono.alunoId, dono.planoId, aulaOutroProfessor, LocalDate.of(2026, 2, 10)))
                 .isInstanceOfSatisfying(br.com.compasso.shared.error.ApiException.class, ex -> {
                     assertThat(ex.status().value()).isEqualTo(404);
                     assertThat(ex.code()).isEqualTo(br.com.compasso.shared.error.ErrorCodes.NOT_FOUND);
@@ -458,12 +458,13 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         UUID modalidadeId = inserirModalidade(professorId, "Modalidade");
         Map<String, Object> planoAlunoA = new LinkedHashMap<>(planoPorAula(modalidadeId));
         planoAlunoA.put("prazoVencimentoDias", 0);
-        criarPlano(conta, alunoA, planoAlunoA);
+        JsonNode planoAlunoACriado = criarPlano(conta, alunoA, planoAlunoA);
+        UUID planoAlunoAId = UUID.fromString(planoAlunoACriado.get("id").asText());
         UUID modalidadeB = inserirModalidade(professorId, "Modalidade B");
         PlanoPagamento planoB = planoRepository.save(new PlanoPagamento(professorId, alunoBId, modalidadeB, 60, PeriodicidadePlano.POR_AULA, new BigDecimal("80.00"), LocalDate.of(2026, 1, 1), null, 0));
         UUID aulaDoAlunoB = inserirAula(professorId, alunoBId, modalidadeB, planoB.getId(), LocalDate.of(2026, 3, 10));
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                geracaoCobrancaService.gerarCobrancaPorAula(professorId, alunoAId, aulaDoAlunoB, LocalDate.of(2026, 3, 10)))
+                geracaoCobrancaService.gerarCobrancaPorAula(professorId, alunoAId, planoAlunoAId, aulaDoAlunoB, LocalDate.of(2026, 3, 10)))
                 .isInstanceOfSatisfying(br.com.compasso.shared.error.ApiException.class, ex -> {
                     assertThat(ex.status().value()).isEqualTo(404);
                     assertThat(ex.code()).isEqualTo(br.com.compasso.shared.error.ErrorCodes.NOT_FOUND);
@@ -508,9 +509,9 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         ContaTesteDados dados = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
         UUID aulaId = inserirAula(dados.professorId, dados.alunoId, dados.modalidadeId, dados.planoId, LocalDate.of(2026, 2, 10));
 
-        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aulaId, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, dados.planoId, aulaId, LocalDate.of(2026, 2, 10));
         // Repetição após já existir.
-        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aulaId, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, dados.planoId, aulaId, LocalDate.of(2026, 2, 10));
         assertThat(cobrancaRepository.findByProfessorId(dados.professorId)).hasSize(1);
 
         // Conflito de unicidade esperado tratado atomicamente (ON CONFLICT DO NOTHING) sem invalidar transação.
@@ -667,7 +668,7 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
     void concorrenciaFinanceiroEAlteracaoOuCancelamentoDeAulaMantemConsistencia() throws Exception {
         ContaTesteDados dados = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
         UUID aulaId = inserirAula(dados.professorId, dados.alunoId, dados.modalidadeId, dados.planoId, LocalDate.of(2026, 2, 10));
-        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, aulaId, LocalDate.of(2026, 2, 10));
+        geracaoCobrancaService.gerarCobrancaPorAula(dados.professorId, dados.alunoId, dados.planoId, aulaId, LocalDate.of(2026, 2, 10));
         assertThat(cobrancaRepository.findByProfessorId(dados.professorId)).hasSize(1);
 
         // Concorrência: baixa financeira vs atualização/cancelamento de aula (operações reais no banco/PostgreSQL).

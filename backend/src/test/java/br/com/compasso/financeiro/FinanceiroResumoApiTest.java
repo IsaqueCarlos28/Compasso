@@ -117,10 +117,11 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
     @Test
     void resumoMensalAplicaRegrasDeRecebimentoDistribuicaoECanceladas() throws Exception {
         ContaTeste conta = contaComAceite();
-        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
         UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        UUID planoId = criarPlano(conta, alunoId);
+        UUID planoId = criarPlano(conta, alunoId, modalidadeId);
 
         // Recebida no mes selecionado (conta no totalRecebido); vencimento em outro mes nao entra na distribuicao de 2026-11.
         // Ciclo 2026-10-10: periodo 2026-10-10..2026-11-09, venc 2026-10-10.
@@ -199,10 +200,11 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
     void indicadorAtrasoIncluiCobrancasDeOutrosMesesESegueDataAtual() throws Exception {
         mutableClock.fixar(LocalDate.of(2026, 11, 15));
         ContaTeste conta = contaComAceite();
-        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
         UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        UUID planoId = criarPlano(conta, alunoId);
+        UUID planoId = criarPlano(conta, alunoId, modalidadeId);
 
         // Atrasada no mes selecionado (ciclo 2026-11-10, venc 2026-11-10).
         inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
@@ -242,7 +244,8 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
         JsonNode alunoA = criarAluno(contaA, alunoAdulto("Ana Souza"));
         UUID professorA = professorIdDaConta(contaA);
         UUID alunoAId = UUID.fromString(alunoA.get("id").asText());
-        UUID planoA = criarPlano(contaA, alunoAId);
+        UUID modalidadeA = criarModalidade(professorA, "Modalidade A");
+        UUID planoA = criarPlano(contaA, alunoAId, modalidadeA);
         inserirCobranca(professorA, alunoAId, planoA, new BigDecimal("150.00"),
                 LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 10), LocalDate.of(2026, 12, 9),
                 CobrancaStatus.PAGO, LocalDate.of(2026, 11, 11), "PIX");
@@ -251,7 +254,8 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
         JsonNode alunoB = criarAluno(contaB, alunoAdulto("Bruno Lima"));
         UUID professorB = professorIdDaConta(contaB);
         UUID alunoBId = UUID.fromString(alunoB.get("id").asText());
-        UUID planoB = criarPlano(contaB, alunoBId);
+        UUID modalidadeB = criarModalidade(professorB, "Modalidade B");
+        UUID planoB = criarPlano(contaB, alunoBId, modalidadeB);
         inserirCobranca(professorB, alunoBId, planoB, new BigDecimal("150.00"),
                 LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 10), LocalDate.of(2026, 12, 9),
                 CobrancaStatus.PENDENTE, null, null);
@@ -276,10 +280,11 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
     @Test
     void mesComVencimentosSemPagamentosRetornaTotalRecebidoZero() throws Exception {
         ContaTeste conta = contaComAceite();
-        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
         UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        UUID planoId = criarPlano(conta, alunoId);
+        UUID planoId = criarPlano(conta, alunoId, modalidadeId);
 
         inserirCobranca(professorId, alunoId, planoId, new BigDecimal("150.00"),
                 LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 10), LocalDate.of(2026, 12, 9),
@@ -318,21 +323,26 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
                 .andExpect(jsonPath("$.quantidadeCobrancasEmAtraso").value(0));
     }
 
-    private UUID criarPlano(ContaTeste conta, UUID alunoId) throws Exception {
-        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", alunoId.toString()), planoMensal(), conta.csrf(), conta.sessao())
+    private UUID criarPlano(ContaTeste conta, UUID alunoId, UUID modalidadeId) throws Exception {
+        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", alunoId.toString()), planoMensal(modalidadeId), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
                 .andReturn();
         return UUID.fromString(json(criado).get("id").asText());
     }
 
     private UUID inserirPlanoEncerrado(UUID professorId, UUID alunoId, BigDecimal valor, LocalDate inicioEm, int diaVencimento) {
+        UUID modalidadeId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO modalidade_aula (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, 'Modalidade Encerrada', NULL, 60, NULL, TRUE)
+                """, modalidadeId, professorId);
         return jdbcTemplate.queryForObject("""
                 INSERT INTO plano_pagamento
-                    (id_plano, professor_id, aluno_id, periodicidade, valor, inicio_em, dia_vencimento, encerrado_em)
-                VALUES (?, ?, ?, 'mensal', ?, ?, ?, ?)
+                    (id_plano, professor_id, aluno_id, modalidade_id, duracao_minutos, frequencia_cobranca, valor, inicio_em, dia_vencimento, encerrado_em)
+                VALUES (?, ?, ?, ?, 60, 'mensal', ?, ?, ?, ?)
                 RETURNING id_plano
                 """, UUID.class,
-                UUID.randomUUID(), professorId, alunoId, valor, inicioEm, diaVencimento, inicioEm);
+                UUID.randomUUID(), professorId, alunoId, modalidadeId, valor, inicioEm, diaVencimento, inicioEm);
     }
 
     private UUID inserirCobranca(UUID professorId,
@@ -357,10 +367,22 @@ class FinanceiroResumoApiTest extends AbstractApiIntegrationTest {
                 periodoInicio, periodoFim, status.valorBanco(), dataPagamento, formaPagamento);
     }
 
-    private Map<String, Object> planoMensal() {
+    private UUID criarModalidade(UUID professorId, String nome) {
+        UUID modalidadeId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO modalidade_aula
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, NULL, 60, NULL, TRUE)
+                """, modalidadeId, professorId, nome);
+        return modalidadeId;
+    }
+
+    private Map<String, Object> planoMensal(UUID modalidadeId) {
         Map<String, Object> plano = new java.util.LinkedHashMap<>();
-        plano.put("periodicidade", "MENSAL");
+        plano.put("modalidadeId", modalidadeId.toString());
+        plano.put("frequenciaCobranca", "MENSAL");
         plano.put("valor", new BigDecimal("150.00"));
+        plano.put("duracaoMinutos", 60);
         plano.put("inicioEm", "2026-01-10");
         plano.put("diaVencimento", 10);
         plano.put("prazoVencimentoDias", null);

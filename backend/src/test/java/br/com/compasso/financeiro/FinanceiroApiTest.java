@@ -49,12 +49,14 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void operacoesExigemAceiteDosDocumentosLegais() throws Exception {
         ContaTeste conta = contaAutenticada();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
 
         getJson("/api/v1/planos/" + UUID.randomUUID(), conta.sessao())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("LEGAL_ACCEPTANCE_REQUIRED"));
 
-        postJson("/api/v1/alunos/" + UUID.randomUUID() + "/planos", planoMensal(), conta.csrf(), conta.sessao())
+        postJson("/api/v1/alunos/" + UUID.randomUUID() + "/planos", planoMensal(modalidadeId), conta.csrf(), conta.sessao())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("LEGAL_ACCEPTANCE_REQUIRED"));
     }
@@ -62,12 +64,14 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void planoMensalRetorna201ComCamposDoContrato() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
 
         MvcResult resultado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()),
-                planoMensal(), conta.csrf(), conta.sessao())
+                planoMensal(modalidadeId), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.periodicidade").value("MENSAL"))
+                .andExpect(jsonPath("$.frequenciaCobranca").value("MENSAL"))
                 .andExpect(jsonPath("$.valor").value(closeTo(150.0, 0.001)))
                 .andExpect(jsonPath("$.inicioEm").value("2026-01-10"))
                 .andExpect(jsonPath("$.diaVencimento").value(10))
@@ -83,12 +87,15 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void alunoComPlanoAtivoNaoPodeTerSegundoPlano() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
 
-        postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(), conta.csrf(), conta.sessao())
+        postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(modalidadeId), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated());
 
-        postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(), conta.csrf(), conta.sessao())
+        postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(modalidadeId), conta.csrf(), conta.sessao())
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONFLICT"));
     }
@@ -96,11 +103,13 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void planoPorAulaAceitaPrazoDeVencimento() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
 
-        postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoPorAula(), conta.csrf(), conta.sessao())
+        postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoPorAula(modalidadeId), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.periodicidade").value("POR_AULA"))
+                .andExpect(jsonPath("$.frequenciaCobranca").value("POR_AULA"))
                 .andExpect(jsonPath("$.valor").value(closeTo(80.0, 0.001)))
                 .andExpect(jsonPath("$.diaVencimento").value(nullValue()))
                 .andExpect(jsonPath("$.prazoVencimentoDias").value(7))
@@ -110,9 +119,12 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void configuracaoIncoerenteRetorna400ENaoPersistePlano() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
 
-        Map<String, Object> plano = planoMensal();
+        Map<String, Object> plano = planoMensal(modalidadeId);
         plano.put("prazoVencimentoDias", 5);
 
         postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), plano, conta.csrf(), conta.sessao())
@@ -132,8 +144,10 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void planoDeAlunoInexistenteRetorna404NaCriacao() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
 
-        postJson("/api/v1/alunos/" + UUID.randomUUID() + "/planos", planoMensal(), conta.csrf(), conta.sessao())
+        postJson("/api/v1/alunos/" + UUID.randomUUID() + "/planos", planoMensal(modalidadeId), conta.csrf(), conta.sessao())
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
@@ -141,9 +155,12 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void patchDePlanoSemCobrancasAplicaCamposEBuscaValidacao() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
 
-        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(),
+        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(modalidadeId),
                 conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -157,7 +174,7 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
                 .andExpect(jsonPath("$.diaVencimento").value(15))
                 .andExpect(jsonPath("$.status").value("ATIVO"));
 
-        patchJson(caminho, Map.of("periodicidade", "MENSAL", "prazoVencimentoDias", 5), conta)
+        patchJson(caminho, Map.of("frequenciaCobranca", "MENSAL", "prazoVencimentoDias", 5), conta)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
@@ -165,15 +182,17 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void patchDePlanoComCobrancaRetorna409() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
 
-        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(),
+        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(modalidadeId),
                 conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode plano = json(criado);
 
-        UUID professorId = professorIdDaConta(conta);
+
         jdbcTemplate.update("""
                 INSERT INTO pagamento (id_pagamento, professor_id, aluno_id, plano_id, valor, vencimento_em, periodo_inicio, periodo_fim, status)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendente')
@@ -195,9 +214,11 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void encerramentoRetorna204EPlanoPassaAEscerrado() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
 
-        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(),
+        MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), planoMensal(modalidadeId),
                 conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -224,8 +245,11 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void encerramentoDePlanoComInicioPassadoRetorna204() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
-        Map<String, Object> plano = planoMensal();
+        Map<String, Object> plano = planoMensal(modalidadeId);
         plano.put("inicioEm", LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusDays(10).toString());
 
         MvcResult criado = postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), plano,
@@ -246,9 +270,11 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void encerramentoDePlanoComInicioNaDataAtualRetorna204() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
         LocalDate hoje = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
-        Map<String, Object> plano = planoMensal();
+        Map<String, Object> plano = planoMensal(modalidadeId);
         plano.put("inicioEm", hoje.toString());
         plano.put("diaVencimento", Math.min(hoje.getDayOfMonth(), 28));
 
@@ -270,9 +296,12 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void encerramentoDePlanoComInicioFuturoRetorna204EPreservaIntegridadeTemporal() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
         LocalDate inicioFuturo = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(10);
-        Map<String, Object> plano = planoMensal();
+        Map<String, Object> plano = planoMensal(modalidadeId);
         plano.put("inicioEm", inicioFuturo.toString());
         plano.put("diaVencimento", Math.min(inicioFuturo.getDayOfMonth(), 28));
 
@@ -297,7 +326,7 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(integridade).isTrue();
 
         // RN20: encerramento imediato libera o slot de plano ativo, mesmo para plano com início futuro.
-        Map<String, Object> novoPlano = planoMensal();
+        Map<String, Object> novoPlano = planoMensal(modalidadeId);
         novoPlano.put("inicioEm", inicioFuturo.plusDays(30).toString());
         novoPlano.put("diaVencimento", Math.min(inicioFuturo.plusDays(30).getDayOfMonth(), 28));
         postJson(CAMINHO_PLANOS.replace("{alunoId}", aluno.get("id").asText()), novoPlano, conta.csrf(), conta.sessao())
@@ -312,28 +341,30 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void planoDeOutroProfessorRetorna404() throws Exception {
         ContaTeste dono = contaComAceite();
+        UUID professorId = professorIdDaConta(dono);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         ContaTeste outro = contaComAceite();
 
         JsonNode aluno = criarAluno(dono, alunoAdulto("Aluno do dono"));
         String caminho = "/api/v1/alunos/" + aluno.get("id").asText() + "/planos";
 
-        postJson(caminho, planoMensal(), dono.csrf(), dono.sessao())
+        postJson(caminho, planoMensal(modalidadeId), dono.csrf(), dono.sessao())
                 .andExpect(status().isCreated());
 
         getJson("/api/v1/planos/" + UUID.randomUUID(), outro.sessao())
                 .andExpect(status().isNotFound());
 
-        postJson(caminho, planoMensal(), outro.csrf(), outro.sessao())
+        postJson(caminho, planoMensal(modalidadeId), outro.csrf(), outro.sessao())
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void listarCobrancasRetornaCobrancasComFiltros() throws Exception {
         ContaTeste conta = contaComAceite();
-        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
-        JsonNode plano = criarPlano(conta, aluno, planoMensal());
-
         UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal(modalidadeId));
         UUID cobrancaId = inserirCobranca(professorId, UUID.fromString(aluno.get("id").asText()),
                 UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
                 LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
@@ -367,10 +398,11 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void listarCobrancasSuportaOrdenacaoPermitidaERejeitaCampoInvalido() throws Exception {
         ContaTeste conta = contaComAceite();
-        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
-        JsonNode plano = criarPlano(conta, aluno, planoMensal());
-
         UUID professorId = professorIdDaConta(conta);
+
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal(modalidadeId));
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID planoId = UUID.fromString(plano.get("id").asText());
 
@@ -433,10 +465,10 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void listarCobrancasUsaOrdenacaoPadraoIdAscEDesempateEstavel() throws Exception {
         ContaTeste conta = contaComAceite();
-        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
-        JsonNode plano = criarPlano(conta, aluno, planoMensal());
-
         UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
+        JsonNode plano = criarPlano(conta, aluno, planoMensal(modalidadeId));
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID planoId = UUID.fromString(plano.get("id").asText());
 
@@ -473,10 +505,12 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void cobrancaDeOutroProfessorRetorna404() throws Exception {
         ContaTeste dono = contaComAceite();
+        UUID professorId = professorIdDaConta(dono);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         ContaTeste outro = contaComAceite();
 
         JsonNode aluno = criarAluno(dono, alunoAdulto("Aluno do dono"));
-        JsonNode plano = criarPlano(dono, aluno, planoMensal());
+        JsonNode plano = criarPlano(dono, aluno, planoMensal(modalidadeId));
 
         UUID cobrancaId = inserirCobranca(professorIdDaConta(dono), UUID.fromString(aluno.get("id").asText()),
                 UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
@@ -497,8 +531,11 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void baixaRegistraRecebimentoIntegral() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
-        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+        JsonNode plano = criarPlano(conta, aluno, planoMensal(modalidadeId));
 
         UUID cobrancaId = inserirCobranca(professorIdDaConta(conta), UUID.fromString(aluno.get("id").asText()),
                 UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
@@ -520,8 +557,10 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void baixaDeCobrancaJaBaixadaRetorna409() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
-        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+        JsonNode plano = criarPlano(conta, aluno, planoMensal(modalidadeId));
 
         UUID cobrancaId = inserirCobranca(professorIdDaConta(conta), UUID.fromString(aluno.get("id").asText()),
                 UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
@@ -537,8 +576,11 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void cancelamentoRetorna204EAtualizaSituacao() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
-        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+        JsonNode plano = criarPlano(conta, aluno, planoMensal(modalidadeId));
 
         UUID cobrancaId = inserirCobranca(professorIdDaConta(conta), UUID.fromString(aluno.get("id").asText()),
                 UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
@@ -560,8 +602,10 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
     @Test
     void cancelamentoDeCobrancaPagaRetorna409() throws Exception {
         ContaTeste conta = contaComAceite();
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
         JsonNode aluno = criarAluno(conta, alunoAdulto("Ana Souza"));
-        JsonNode plano = criarPlano(conta, aluno, planoMensal());
+        JsonNode plano = criarPlano(conta, aluno, planoMensal(modalidadeId));
 
         UUID cobrancaId = inserirCobranca(professorIdDaConta(conta), UUID.fromString(aluno.get("id").asText()),
                 UUID.fromString(plano.get("id").asText()), new BigDecimal("150.00"),
@@ -603,20 +647,34 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
                 periodoInicio, periodoFim, status.valorBanco(), dataPagamento, formaPagamento);
     }
 
-    private Map<String, Object> planoMensal() {
+    private UUID criarModalidade(UUID professorId, String nome) {
+        UUID modalidadeId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO modalidade_aula
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, NULL, 60, NULL, TRUE)
+                """, modalidadeId, professorId, nome);
+        return modalidadeId;
+    }
+
+    private Map<String, Object> planoMensal(UUID modalidadeId) {
         Map<String, Object> plano = new java.util.LinkedHashMap<>();
-        plano.put("periodicidade", "MENSAL");
+        plano.put("modalidadeId", modalidadeId.toString());
+        plano.put("frequenciaCobranca", "MENSAL");
         plano.put("valor", new BigDecimal("150.00"));
+        plano.put("duracaoMinutos", 60);
         plano.put("inicioEm", "2026-01-10");
         plano.put("diaVencimento", 10);
         plano.put("prazoVencimentoDias", null);
         return plano;
     }
 
-    private Map<String, Object> planoPorAula() {
+    private Map<String, Object> planoPorAula(UUID modalidadeId) {
         Map<String, Object> plano = new java.util.LinkedHashMap<>();
-        plano.put("periodicidade", "POR_AULA");
+        plano.put("modalidadeId", modalidadeId.toString());
+        plano.put("frequenciaCobranca", "POR_AULA");
         plano.put("valor", new BigDecimal("80.00"));
+        plano.put("duracaoMinutos", 60);
         plano.put("inicioEm", "2026-01-12");
         plano.put("diaVencimento", null);
         plano.put("prazoVencimentoDias", 7);

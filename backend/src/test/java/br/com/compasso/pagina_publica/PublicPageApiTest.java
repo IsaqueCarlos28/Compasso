@@ -343,12 +343,27 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO modalidade_aula
-                    (id_modalidade, professor_id, nome, formato, descricao, valor, valor_atualizado_em,
-                     duracao_minutos, publicada, criado_em, atualizado_em)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                """, id, professorId, nome, formato, descricao, valor,
-                valorAtualizadoEm == null ? null : Timestamp.from(valorAtualizadoEm),
-                duracaoMinutos, publicada);
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, ?, ?, NULL, TRUE)
+                """, id, professorId, nome, descricao, duracaoMinutos);
+
+        if (publicada) {
+            UUID perfilId = jdbcTemplate.queryForObject(
+                    "SELECT id_perfil FROM perfil_publico WHERE professor_id = ?", UUID.class, professorId);
+            UUID modalidadePublicaId = UUID.randomUUID();
+            jdbcTemplate.update("""
+                    INSERT INTO perfil_publico_modalidade
+                        (id_modalidade_publica, perfil_id, nome, descricao, valor_referencia, duracao_minutos, ordem)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, modalidadePublicaId, perfilId, nome, descricao, valor, duracaoMinutos, 0);
+            jdbcTemplate.update("""
+                    INSERT INTO perfil_publico_modalidade_formato (id_modalidade_publica, formato)
+                    VALUES (?, ?)
+                    """, modalidadePublicaId, formato);
+            // valorAtualizadoEm n?o existe mais no V8; ignorado.
+            return modalidadePublicaId;
+        }
+        // n?o publicada: apenas cat?logo interno
         return id;
     }
 

@@ -100,10 +100,11 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isNoContent());
 
         // plano, aula futura agendada e cobrança pendente vinculada à aula (RF15) + cobrança paga preservada
-        UUID planoId = criarPlanoPorAula(conta, alunoAtivo);
-        UUID aulaFuturaId = criarAulaFuturaAgendada(professorId, alunoAtivo);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        UUID planoId = criarPlanoPorAula(conta, alunoAtivo, modalidadeId);
+        UUID aulaFuturaId = criarAulaFuturaAgendada(professorId, alunoAtivo, modalidadeId, planoId);
         UUID cobrancaPendenteId = criarCobrancaPendente(professorId, alunoAtivo, planoId, aulaFuturaId);
-        UUID aulaPassadaId = criarAulaPassada(professorId, alunoAtivo);
+        UUID aulaPassadaId = criarAulaPassada(professorId, alunoAtivo, modalidadeId, planoId);
         UUID cobrancaPagaId = criarCobrancaPaga(professorId, alunoAtivo, planoId, aulaPassadaId);
 
         // perfil público e analytics
@@ -214,8 +215,9 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
                 UUID.class, usuarioId);
 
         UUID alunoInativo = criarAluno(conta, "Aluno Inativo", true);
-        UUID planoId = criarPlanoPorAula(conta, alunoInativo);
-        UUID aulaFuturaId = criarAulaFuturaAgendada(professorId, alunoInativo);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        UUID planoId = criarPlanoPorAula(conta, alunoInativo, modalidadeId);
+        UUID aulaFuturaId = criarAulaFuturaAgendada(professorId, alunoInativo, modalidadeId, planoId);
         criarCobrancaPendente(professorId, alunoInativo, planoId, aulaFuturaId);
 
         postJson("/api/v1/alunos/" + alunoInativo + "/inativacao", Map.of(), conta.csrf(), conta.sessao())
@@ -278,7 +280,8 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         UUID professorB = jdbcTemplate.queryForObject("SELECT id_professor FROM professor WHERE id_usuario = ?",
                 UUID.class, usuarioB);
         UUID alunoB = criarAluno(contaB, "Aluno B", true);
-        UUID planoB = criarPlanoMensal(contaB, alunoB);
+        UUID modalidadeB = criarModalidade(professorB, "Modalidade B");
+        UUID planoB = criarPlanoMensal(contaB, alunoB, modalidadeB);
         UUID cobrancaB = criarCobrancaPendente(professorB, alunoB, planoB, null);
         jdbcTemplate.update("""
                 INSERT INTO perfil_publico (id_perfil, professor_id, slug, titulo, apresentacao, whatsapp_numero,
@@ -432,13 +435,16 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
                 UUID.class, usuarioId);
 
         UUID alunoIniciado = criarAluno(conta, "Aluno Iniciado", true);
-        UUID planoIniciado = criarPlanoMensal(conta, alunoIniciado);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        UUID planoIniciado = criarPlanoMensal(conta, alunoIniciado, modalidadeId);
 
         UUID alunoFuturo = criarAluno(conta, "Aluno Futuro", true);
         java.time.LocalDate inicioFuturo = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(15);
         String respostaPlanoFuturo = postJson("/api/v1/alunos/" + alunoFuturo + "/planos", Map.of(
-                "periodicidade", "MENSAL",
+                "modalidadeId", modalidadeId.toString(),
+                "frequenciaCobranca", "MENSAL",
                 "valor", "120.00",
+                "duracaoMinutos", 60,
                 "diaVencimento", Math.min(inicioFuturo.getDayOfMonth(), 28),
                 "inicioEm", inicioFuturo.toString()), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
@@ -485,10 +491,22 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         return UUID.fromString(json.get("id").asText());
     }
 
-    private UUID criarPlanoMensal(ContaTeste conta, UUID alunoId) throws Exception {
+    private UUID criarModalidade(UUID professorId, String nome) {
+        UUID modalidadeId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO modalidade_aula
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, NULL, 60, NULL, TRUE)
+                """, modalidadeId, professorId, nome);
+        return modalidadeId;
+    }
+
+    private UUID criarPlanoMensal(ContaTeste conta, UUID alunoId, UUID modalidadeId) throws Exception {
         String resposta = postJson("/api/v1/alunos/" + alunoId + "/planos", Map.of(
-                "periodicidade", "MENSAL",
+                "modalidadeId", modalidadeId.toString(),
+                "frequenciaCobranca", "MENSAL",
                 "valor", "100.00",
+                "duracaoMinutos", 60,
                 "diaVencimento", 10,
                 "inicioEm", "2026-01-01"), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
@@ -496,10 +514,12 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         return UUID.fromString(objectMapper.readTree(resposta).get("id").asText());
     }
 
-    private UUID criarPlanoPorAula(ContaTeste conta, UUID alunoId) throws Exception {
+    private UUID criarPlanoPorAula(ContaTeste conta, UUID alunoId, UUID modalidadeId) throws Exception {
         String resposta = postJson("/api/v1/alunos/" + alunoId + "/planos", Map.of(
-                "periodicidade", "POR_AULA",
+                "modalidadeId", modalidadeId.toString(),
+                "frequenciaCobranca", "POR_AULA",
                 "valor", "80.00",
+                "duracaoMinutos", 60,
                 "prazoVencimentoDias", 7,
                 "inicioEm", "2026-01-01"), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
@@ -507,14 +527,14 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         return UUID.fromString(objectMapper.readTree(resposta).get("id").asText());
     }
 
-    private UUID criarAulaFuturaAgendada(UUID professorId, UUID alunoId) {
+    private UUID criarAulaFuturaAgendada(UUID professorId, UUID alunoId, UUID modalidadeId, UUID planoId) {
         UUID aulaId = UUID.randomUUID();
         jdbcTemplate.update("""
-                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, inicio_em, fim_em, status,
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, fim_em, status,
                     observacoes, criado_em, atualizado_em)
-                VALUES (?, ?, ?, NULL, now() + interval '7 days', now() + interval '7 days' + interval '1 hour',
+                VALUES (?, ?, ?, ?, ?, now() + interval '7 days', now() + interval '7 days' + interval '1 hour',
                     'agendada', 'observacao pessoal', now(), now())
-                """, aulaId, professorId, alunoId);
+                """, aulaId, professorId, alunoId, modalidadeId, planoId);
         return aulaId;
     }
 
@@ -545,14 +565,14 @@ class EncerrarContaApiIntegrationTest extends AbstractApiIntegrationTest {
         return cobrancaId;
     }
 
-    private UUID criarAulaPassada(UUID professorId, UUID alunoId) {
+    private UUID criarAulaPassada(UUID professorId, UUID alunoId, UUID modalidadeId, UUID planoId) {
         UUID aulaId = UUID.randomUUID();
         jdbcTemplate.update("""
-                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, inicio_em, fim_em, status,
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, fim_em, status,
                     observacoes, criado_em, atualizado_em)
-                VALUES (?, ?, ?, NULL, now() - interval '30 days', now() - interval '30 days' + interval '1 hour',
+                VALUES (?, ?, ?, ?, ?, now() - interval '30 days', now() - interval '30 days' + interval '1 hour',
                     'dada', 'obs passada', now(), now())
-                """, aulaId, professorId, alunoId);
+                """, aulaId, professorId, alunoId, modalidadeId, planoId);
         return aulaId;
     }
 

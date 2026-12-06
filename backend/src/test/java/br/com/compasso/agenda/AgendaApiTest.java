@@ -437,7 +437,11 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
         patchMerge(CAMINHO_AULAS + "/" + aulaId + "/status", Map.of("status", "AGENDADA"), conta)
                 .andExpect(status().isConflict());
 
-        assertThat(cobrancaDaAula(UUID.fromString(aulaId))).isEmpty();
+        assertThat(cobrancaDaAula(UUID.fromString(aulaId)))
+                .as("cobrança POR_AULA deve ser cancelada ao cancelar a aula")
+                .get()
+                .extracting(CobrancaAula::status)
+                .isEqualTo("cancelado");
     }
 
     @Test
@@ -446,32 +450,24 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
         JsonNode aluno = criarAluno(conta, "Ana Souza");
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        UUID modalidadeOriginal = criarModalidade(professorId, "Pilates");
-        UUID modalidadeNova = criarModalidade(professorId, "Funcional");
-        UUID planoOriginalId = criarPlanoPorAula(conta, alunoId, modalidadeOriginal, "2026-01-01", 3, new BigDecimal("80.00"));
-        UUID planoNovoId = criarPlanoPorAula(conta, alunoId, modalidadeNova, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID modalidadeId = criarModalidade(professorId, "Pilates");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoOriginalId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
 
         patchMerge(CAMINHO_AULAS + "/" + aulaId, Map.of("observacoes", "  Sala 2  "), conta)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.observacoes").value("Sala 2"))
-                .andExpect(jsonPath("$.modalidadeId").value(modalidadeOriginal.toString()));
-
-        Map<String, Object> trocaModalidade = new LinkedHashMap<>();
-        trocaModalidade.put("modalidadeId", modalidadeNova.toString());
-        patchMerge(CAMINHO_AULAS + "/" + aulaId, trocaModalidade, conta)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.modalidadeId").value(modalidadeNova.toString()))
-                .andExpect(jsonPath("$.observacoes").value("Sala 2"));
+                .andExpect(jsonPath("$.modalidadeId").value(modalidadeId.toString()));
 
         Map<String, Object> limpaObservacoes = new LinkedHashMap<>();
         limpaObservacoes.put("observacoes", null);
         patchMerge(CAMINHO_AULAS + "/" + aulaId, limpaObservacoes, conta)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.observacoes").value(org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.observacoes").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.modalidadeId").value(modalidadeId.toString()));
     }
 
     @Test

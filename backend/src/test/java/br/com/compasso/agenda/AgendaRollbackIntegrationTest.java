@@ -35,7 +35,7 @@ class AgendaRollbackIntegrationTest extends AbstractAgendaIntegrationTest {
     @AfterEach
     void restaurarComportamentoFinanceiro() {
         doCallRealMethod().when(geracaoCobrancaService)
-                .gerarCobrancaPorAula(any(), any(), any(), any());
+                .gerarCobrancaPorAula(any(), any(), any(), any(), any());
         doCallRealMethod().when(geracaoCobrancaService)
                 .ajustarCobrancaPendentePorAula(any(), any(), any(), any());
         doCallRealMethod().when(geracaoCobrancaService)
@@ -54,7 +54,7 @@ class AgendaRollbackIntegrationTest extends AbstractAgendaIntegrationTest {
         doCallRealMethod()
                 .doThrow(new RuntimeException("falha simulada na geração financeira"))
                 .when(geracaoCobrancaService)
-                .gerarCobrancaPorAula(any(), any(), any(), any());
+                .gerarCobrancaPorAula(any(), any(), any(), any(), any());
 
         postJson(CAMINHO_AULAS, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00",
