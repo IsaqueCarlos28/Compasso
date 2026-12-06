@@ -43,6 +43,7 @@ import br.com.compasso.financeiro.entity.CobrancaStatus;
 import br.com.compasso.financeiro.entity.PeriodicidadePlano;
 import br.com.compasso.financeiro.entity.PlanoPagamento;
 import br.com.compasso.financeiro.repository.CobrancaRepository;
+import br.com.compasso.agenda.repository.AulaRepository;
 import br.com.compasso.financeiro.repository.PlanoPagamentoRepository;
 import br.com.compasso.pagina_publica.repository.ModalidadeAulaRepository;
 import br.com.compasso.professor.entity.Professor;
@@ -72,6 +73,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
     private final PlanoPagamentoRepository planoRepository;
     private final CobrancaRepository cobrancaRepository;
     private final ModalidadeAulaRepository modalidadeAulaRepository;
+    private final AulaRepository aulaRepository;
     private final AutenticacaoService autenticacaoService;
     private final UsuarioService usuarioService;
     private final Clock clock;
@@ -83,6 +85,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
             PlanoPagamentoRepository planoRepository,
             CobrancaRepository cobrancaRepository,
             ModalidadeAulaRepository modalidadeAulaRepository,
+            AulaRepository aulaRepository,
             AutenticacaoService autenticacaoService,
             UsuarioService usuarioService,
             Clock clock,
@@ -93,6 +96,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
         this.planoRepository = planoRepository;
         this.cobrancaRepository = cobrancaRepository;
         this.modalidadeAulaRepository = modalidadeAulaRepository;
+        this.aulaRepository = aulaRepository;
         this.autenticacaoService = autenticacaoService;
         this.usuarioService = usuarioService;
         this.clock = clock;
@@ -128,6 +132,12 @@ public class FinanceiroService implements GeracaoCobrancaService {
             throw Exceptions.requisicaoInvalida("A dura??o ? obrigat?ria.",
                     List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A dura??o deve ser maior que zero.")));
         }
+        // V8/T9.2: bloqueia inicioEm em per?odo mensal j? cobrado para mesmo aluno+modalidade (evita duplicidade financeira entre planos).
+        if (requisicao.inicioEm() != null
+                && cobrancaRepository.existsMensalCobradaNoPeriodo(professor.getId(), alunoId, requisicao.modalidadeId(), requisicao.inicioEm())) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                    "O in?cio informado cai em per?odo mensal j? cobrado para este aluno e modalidade. Encerre/ajuste o per?odo antes de criar nova contrata??o.");
+        }
 
         PlanoPagamento plano = new PlanoPagamento(
                 professor.getId(),
@@ -155,12 +165,12 @@ public class FinanceiroService implements GeracaoCobrancaService {
         Throwable atual = e;
         while (atual != null) {
             if (atual instanceof org.hibernate.exception.ConstraintViolationException cve) {
-                if ("23505".equals(cve.getSQLState()) && "uq_plano_ativo_por_aluno".equals(cve.getConstraintName())) {
+                if ("23505".equals(cve.getSQLState()) && "uq_plano_ativo_por_aluno_modalidade".equals(cve.getConstraintName())) {
                     return true;
                 }
             }
             String msg = atual.getMessage();
-            if (msg != null && msg.contains("uq_plano_ativo_por_aluno")) {
+            if (msg != null && msg.contains("uq_plano_ativo_por_aluno_modalidade")) {
                 return true;
             }
             atual = atual.getCause();
@@ -265,14 +275,20 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public void encerrar(UUID usuarioId, UUID planoId) {
-        // Ordem de bloqueios: conta → plano.
+        // Ordem de bloqueios: conta -> plano.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Plano n?o encontrado."));
 
         if (plano.getEncerradoEm() != null) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O plano já está encerrado.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O plano j? est? encerrado.");
+        }
+
+        java.time.Instant agora = clock.instant();
+        if (aulaRepository.existsFuturaNaoCanceladaByPlanoId(professor.getId(), planoId, agora)) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                    "N?o ? poss?vel encerrar a contrata??o enquanto houver aulas futuras n?o canceladas. Cancele ou remarque essas aulas antes de tentar novamente.");
         }
 
         LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));

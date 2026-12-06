@@ -141,9 +141,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
                                        periodo_inicio, periodo_fim, data_pagamento, status, forma_pagamento, descricao, criado_em, atualizado_em)
                 VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 'pendente', NULL, 'Mensalidade', now(), now())
                 """, cobrancaMensalId, professorId, alunoId, planoMensalId, new BigDecimal("300.00"),
-                LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31));
+                LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
         jdbcTemplate.update("UPDATE plano_pagamento SET encerrado_em = ? WHERE id_plano = ?",
-                LocalDate.of(2026, 3, 5), planoMensalId);
+                LocalDate.of(2026, 2, 15), planoMensalId);
 
         // Plano por aula ativo para gerar cobranças vinculadas a aulas.
         UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-06", 0, new BigDecimal("50.00"));

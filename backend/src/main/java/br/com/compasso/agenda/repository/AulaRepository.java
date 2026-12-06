@@ -99,4 +99,14 @@ public interface AulaRepository extends JpaRepository<Aula, UUID>, JpaSpecificat
             @Param("excluirAulaId") UUID excluirAulaId,
             @Param("inicio") Instant inicio,
             @Param("fim") Instant fim);
+
+    @Query("""
+            select (count(a) > 0) from Aula a
+            where a.planoId = :planoId
+              and a.professorId = :professorId
+              and a.status <> br.com.compasso.agenda.entity.StatusAula.CANCELADA
+              and a.inicioEm > :agora
+            """)
+    boolean existsFuturaNaoCanceladaByPlanoId(@Param("professorId") UUID professorId,
+            @Param("planoId") UUID planoId, @Param("agora") java.time.Instant agora);
 }
