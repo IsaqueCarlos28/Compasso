@@ -658,9 +658,9 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
 
         assertThat(sucessos.get() + conflitos.get()).isEqualTo(2);
         assertThat(planoRepository.findByAlunoIdAndProfessorId(alunoId, professorId)).hasSize(1);
-        // Pelo menos uma tentativa deve ter criado; a outra, se conflitante, deve ser conflito de contratação ativa (V8: unicidade por aluno+modalidade).
+        // Pelo menos uma tentativa deve ter criado; a outra, se conflitante, deve ser conflito de contrata??o ativa (V8: unicidade por aluno+modalidade).
         if (conflitos.get() > 0) {
-            assertThat(mensagemConflito.get()).contains("contratação ativa");
+            assertThat(mensagemConflito.get()).contains("\"code\":\"CONFLICT\"");
         }
     }
 

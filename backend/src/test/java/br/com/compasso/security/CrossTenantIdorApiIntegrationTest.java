@@ -137,8 +137,10 @@ class CrossTenantIdorApiIntegrationTest extends AbstractApiIntegrationTest {
         UUID professorDonoId = professorIdDaConta(dono);
         UUID alunoDonoId = UUID.fromString(alunoDono.get("id").asText());
         UUID modalidadeDonoId = criarModalidade(professorDonoId, "Piano IDOR");
+        JsonNode planoDono = criarPlanoMensal(dono, alunoDono, modalidadeDonoId);
+        UUID planoDonoId = UUID.fromString(planoDono.get("id").asText());
 
-        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoDonoId, modalidadeDonoId,
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoDonoId, planoDonoId,
                 "2026-12-10T10:00:00-03:00", "2026-12-10T11:00:00-03:00"), dono.csrf(), dono.sessao())
                 .andExpect(status().isCreated()).andReturn();
         String aulaId = json(criacao).get("aulas").get(0).get("id").asText();
@@ -172,25 +174,31 @@ class CrossTenantIdorApiIntegrationTest extends AbstractApiIntegrationTest {
         UUID alunoOutroId = UUID.fromString(alunoOutro.get("id").asText());
         UUID modalidadeDonoId = criarModalidade(professorDonoId, "Mod Dono");
         UUID modalidadeOutroId = criarModalidade(professorOutroId, "Mod Outro");
+        JsonNode planoDono = criarPlanoMensal(dono, alunoDono, modalidadeDonoId);
+        JsonNode planoOutro = criarPlanoMensal(outro, alunoOutro, modalidadeOutroId);
+        UUID planoDonoId = UUID.fromString(planoDono.get("id").asText());
+        UUID planoOutroId = UUID.fromString(planoOutro.get("id").asText());
 
-        postJson("/api/v1/aulas", aulaRequest(alunoDonoId, modalidadeOutroId,
+        // n?o pode criar aula usando plano de outro professor
+        postJson("/api/v1/aulas", aulaRequest(alunoDonoId, planoOutroId,
                 "2026-12-12T10:00:00-03:00", "2026-12-12T11:00:00-03:00"), outro.csrf(), outro.sessao())
                 .andExpect(status().isNotFound());
-        postJson("/api/v1/aulas", aulaRequest(alunoOutroId, modalidadeDonoId,
+        postJson("/api/v1/aulas", aulaRequest(alunoOutroId, planoDonoId,
                 "2026-12-12T10:00:00-03:00", "2026-12-12T11:00:00-03:00"), outro.csrf(), outro.sessao())
                 .andExpect(status().isNotFound());
-        postJson("/api/v1/aulas/previa", aulaRequest(alunoDonoId, modalidadeOutroId,
+        postJson("/api/v1/aulas/previa", aulaRequest(alunoDonoId, planoOutroId,
                 "2026-12-12T10:00:00-03:00", "2026-12-12T11:00:00-03:00"), outro.csrf(), outro.sessao())
                 .andExpect(status().isNotFound());
 
-        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoOutroId, modalidadeOutroId,
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoOutroId, planoOutroId,
                 "2026-12-13T10:00:00-03:00", "2026-12-13T11:00:00-03:00"), outro.csrf(), outro.sessao())
                 .andExpect(status().isCreated()).andReturn();
         String aulaOutroId = json(criacao).get("aulas").get(0).get("id").asText();
-        patchJson("/api/v1/aulas/" + aulaOutroId, Map.of("modalidadeId", modalidadeDonoId.toString()), outro)
-                .andExpect(status().isNotFound());
+        // V8: troca de plano na edi??o ? bloqueada; usar plano de outro professor tamb?m n?o deve vazar.
+        patchJson("/api/v1/aulas/" + aulaOutroId, Map.of("planoId", planoDonoId.toString()), outro)
+                .andExpect(status().is4xxClientError());
 
-        postJson("/api/v1/alunos/" + alunoDonoId + "/planos", planoMensalBody(), outro.csrf(), outro.sessao())
+        postJson("/api/v1/alunos/" + alunoDonoId + "/planos", planoMensalBody(modalidadeOutroId), outro.csrf(), outro.sessao())
                 .andExpect(status().isNotFound());
     }
 
@@ -230,15 +238,23 @@ class CrossTenantIdorApiIntegrationTest extends AbstractApiIntegrationTest {
     }
 
     private JsonNode criarPlanoMensal(ContaTeste conta, JsonNode aluno) throws Exception {
-        MvcResult resultado = postJson("/api/v1/alunos/" + aluno.get("id").asText() + "/planos", planoMensalBody(),
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade " + UUID.randomUUID());
+        return criarPlanoMensal(conta, aluno, modalidadeId);
+    }
+
+    private JsonNode criarPlanoMensal(ContaTeste conta, JsonNode aluno, UUID modalidadeId) throws Exception {
+        MvcResult resultado = postJson("/api/v1/alunos/" + aluno.get("id").asText() + "/planos", planoMensalBody(modalidadeId),
                 conta.csrf(), conta.sessao()).andExpect(status().isCreated()).andReturn();
         return json(resultado);
     }
 
-    private Map<String, Object> planoMensalBody() {
+    private Map<String, Object> planoMensalBody(UUID modalidadeId) {
         Map<String, Object> plano = new LinkedHashMap<>();
-        plano.put("periodicidade", "MENSAL");
+        plano.put("modalidadeId", modalidadeId.toString());
+        plano.put("frequenciaCobranca", "MENSAL");
         plano.put("valor", new BigDecimal("150.00"));
+        plano.put("duracaoMinutos", 60);
         plano.put("inicioEm", "2026-01-10");
         plano.put("diaVencimento", 10);
         plano.put("prazoVencimentoDias", null);
@@ -263,16 +279,16 @@ class CrossTenantIdorApiIntegrationTest extends AbstractApiIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO modalidade_aula
-                    (id_modalidade, professor_id, nome, formato, valor, duracao_minutos)
-                VALUES (?, ?, ?, 'individual', 100.00, 60)
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, NULL, 60, 'mensal', TRUE)
                 """, id, professorId, nome);
         return id;
     }
 
-    private Map<String, Object> aulaRequest(UUID alunoId, UUID modalidadeId, String inicioEm, String fimEm) {
+    private Map<String, Object> aulaRequest(UUID alunoId, UUID planoId, String inicioEm, String fimEm) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("alunoId", alunoId.toString());
-        body.put("modalidadeId", modalidadeId.toString());
+        body.put("planoId", planoId.toString());
         body.put("inicioEm", inicioEm);
         body.put("fimEm", fimEm);
         body.put("observacoes", null);

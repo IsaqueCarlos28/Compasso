@@ -86,7 +86,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     void encerramentoPrimeiro_bloqueiaCriacaoAula() throws Exception {
         Cenario c = prepararCenarioAgenda();
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
-                () -> postJson("/api/v1/aulas", corpoCriarAula(c.alunoId, c.modalidadeId, "Observacao nova"), c.conta.csrf(), c.conta.sessao()).andReturn(),
+                () -> postJson("/api/v1/aulas", corpoCriarAula(c.alunoId, c.planoId, "Observacao nova"), c.conta.csrf(), c.conta.sessao()).andReturn(),
                 resultado -> {
                     assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
                     assertThat(objectMapper.readTree(resultado.getResponse().getContentAsString()).get("code").asText())
@@ -103,7 +103,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     @DisplayName("B2 - agenda.editar: encerramento primeiro bloqueia edição e não reintroduz PII")
     void encerramentoPrimeiro_bloqueiaEdicaoAula() throws Exception {
         Cenario c = prepararCenarioAgenda();
-        UUID aulaId = criarAulaFutura(c.professorId, c.alunoId, c.modalidadeId, "Observacao original");
+        UUID aulaId = criarAulaFutura(c.professorId, c.alunoId, c.modalidadeId, c.planoId, "Observacao original");
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> patchMerge("/api/v1/aulas/" + aulaId, Map.of("observacoes", "PII NAO DEVE VOLTAR"), c.conta),
@@ -121,7 +121,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     @DisplayName("B3 - agenda.remarcar: encerramento primeiro bloqueia remarcação")
     void encerramentoPrimeiro_bloqueiaRemarcacaoAula() throws Exception {
         Cenario c = prepararCenarioAgenda();
-        UUID aulaId = criarAulaFutura(c.professorId, c.alunoId, c.modalidadeId, "Obs");
+        UUID aulaId = criarAulaFutura(c.professorId, c.alunoId, c.modalidadeId, c.planoId, "Obs");
         String inicioOriginal = jdbcTemplate.queryForObject("SELECT inicio_em::text FROM aula WHERE id_aula = ?", String.class, aulaId);
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
@@ -142,7 +142,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     @DisplayName("B4 - agenda.cancelar: encerramento primeiro bloqueia cancelamento")
     void encerramentoPrimeiro_bloqueiaCancelamentoAula() throws Exception {
         Cenario c = prepararCenarioAgenda();
-        UUID aulaId = criarAulaFutura(c.professorId, c.alunoId, c.modalidadeId, "Obs");
+        UUID aulaId = criarAulaFutura(c.professorId, c.alunoId, c.modalidadeId, c.planoId, "Obs");
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> postJson("/api/v1/aulas/" + aulaId + "/cancelamento", Map.of(), c.conta.csrf(), c.conta.sessao()).andReturn(),
@@ -165,7 +165,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     @DisplayName("B5 - agenda.registrarStatus: encerramento primeiro bloqueia alteração de status")
     void encerramentoPrimeiro_bloqueiaRegistroStatus() throws Exception {
         Cenario c = prepararCenarioAgenda();
-        UUID aulaId = criarAulaPassada(c.professorId, c.alunoId, c.modalidadeId, "Obs");
+        UUID aulaId = criarAulaPassada(c.professorId, c.alunoId, c.modalidadeId, c.planoId, "Obs");
         String statusOriginal = jdbcTemplate.queryForObject("SELECT status FROM aula WHERE id_aula = ?", String.class, aulaId);
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
@@ -185,10 +185,12 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     void encerramentoPrimeiro_bloqueiaCriacaoPlano() throws Exception {
         Cenario c = prepararCenarioFinanceiroSemPlano();
         Map<String, Object> corpo = Map.of(
-                "periodicidade", "MENSAL",
+                "modalidadeId", c.modalidadeId.toString(),
+                "frequenciaCobranca", "MENSAL",
                 "valor", "100.00",
+                "inicioEm", "2026-01-01",
                 "diaVencimento", 10,
-                "inicioEm", "2026-01-01");
+                "duracaoMinutos", 60);
 
         executarEncerramentoPrimeiroBloqueiaEscrita(c,
                 () -> postJson("/api/v1/alunos/" + c.alunoId + "/planos", corpo, c.conta.csrf(), c.conta.sessao()).andReturn(),
@@ -291,7 +293,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     @DisplayName("A1 - agenda.editar primeiro: encerramento aguarda e anonimiza sem reintroduzir PII")
     void editarPrimeiro_encerramentoEsperaEAnonimiza() throws Exception {
         Cenario c = prepararCenarioAgenda();
-        UUID aulaId = criarAulaFutura(c.professorId, c.alunoId, c.modalidadeId, "Original");
+        UUID aulaId = criarAulaFutura(c.professorId, c.alunoId, c.modalidadeId, c.planoId, "Original");
 
         executarOperacaoPrimeiroEncerramentoAguarda(c,
                 () -> patchMerge("/api/v1/aulas/" + aulaId, Map.of("observacoes", "PII DURANTE EDICAO"), c.conta),
@@ -312,7 +314,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
         AtomicReference<String> aulaCriadaId = new AtomicReference<>();
         executarOperacaoPrimeiroEncerramentoAguarda(c,
                 () -> {
-                    MvcResult r = postJson("/api/v1/aulas", corpoCriarAula(c.alunoId, c.modalidadeId, "PII CRIACAO"), c.conta.csrf(), c.conta.sessao()).andReturn();
+                    MvcResult r = postJson("/api/v1/aulas", corpoCriarAula(c.alunoId, c.planoId, "PII CRIACAO"), c.conta.csrf(), c.conta.sessao()).andReturn();
                     if (r.getResponse().getStatus() == 201) {
                         aulaCriadaId.set(objectMapper.readTree(r.getResponse().getContentAsString()).get("aulas").get(0).get("id").asText());
                     }
@@ -333,7 +335,8 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     void criarPlanoPrimeiro_encerramentoEsperaEConclui() throws Exception {
         Cenario c = prepararCenarioFinanceiroSemPlano();
         Map<String, Object> corpo = Map.of(
-                "periodicidade", "MENSAL", "valor", "100.00", "diaVencimento", 10, "inicioEm", "2026-01-01");
+                "modalidadeId", c.modalidadeId.toString(),
+                "frequenciaCobranca", "MENSAL", "valor", "100.00", "inicioEm", "2026-01-01", "diaVencimento", 10, "duracaoMinutos", 60);
 
         executarOperacaoPrimeiroEncerramentoAguarda(c,
                 () -> postJson("/api/v1/alunos/" + c.alunoId + "/planos", corpo, c.conta.csrf(), c.conta.sessao()).andReturn(),
@@ -367,7 +370,7 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     void encerramentoANaoBloqueiaAgendaB() throws Exception {
         Cenario a = prepararCenarioAgenda();
         Cenario b = prepararCenarioAgenda();
-        UUID aulaB = criarAulaPassada(b.professorId, b.alunoId, b.modalidadeId, "Obs B");
+        UUID aulaB = criarAulaPassada(b.professorId, b.alunoId, b.modalidadeId, b.planoId, "Obs B");
 
         executarEncerramentoANaoBloqueiaOperacaoB(a,
                 () -> patchMerge("/api/v1/aulas/" + aulaB + "/status", Map.of("status", "DADA"), b.conta),
@@ -383,7 +386,8 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
         Cenario a = prepararCenarioFinanceiroComPlanoMensal();
         Cenario b = prepararCenarioFinanceiroSemPlano();
         Map<String, Object> corpo = Map.of(
-                "periodicidade", "MENSAL", "valor", "150.00", "diaVencimento", 15, "inicioEm", "2026-01-01");
+                "modalidadeId", b.modalidadeId.toString(),
+                "frequenciaCobranca", "MENSAL", "valor", "150.00", "inicioEm", "2026-01-01", "diaVencimento", 15, "duracaoMinutos", 60);
 
         executarEncerramentoANaoBloqueiaOperacaoB(a,
                 () -> postJson("/api/v1/alunos/" + b.alunoId + "/planos", corpo, b.conta.csrf(), b.conta.sessao()).andReturn(),
@@ -975,8 +979,9 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
         UUID usuarioId = usuarioIdPorEmail(conta.email());
         UUID professorId = professorIdPorUsuario(usuarioId);
         UUID alunoId = criarAluno(conta, "Aluno Agenda");
-        UUID modalidadeId = criarModalidade(professorId, "Violão " + UUID.randomUUID());
-        return new Cenario(conta, usuarioId, professorId, alunoId, modalidadeId, null, null);
+        UUID modalidadeId = criarModalidade(professorId, "Violao " + UUID.randomUUID());
+        UUID planoId = criarPlanoMensal(conta, alunoId, modalidadeId);
+        return new Cenario(conta, usuarioId, professorId, alunoId, modalidadeId, planoId, null);
     }
 
     private Cenario prepararCenarioFinanceiroSemPlano() throws Exception {
@@ -985,19 +990,20 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
         UUID usuarioId = usuarioIdPorEmail(conta.email());
         UUID professorId = professorIdPorUsuario(usuarioId);
         UUID alunoId = criarAluno(conta, "Aluno Fin");
-        return new Cenario(conta, usuarioId, professorId, alunoId, null, null, null);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade " + UUID.randomUUID());
+        return new Cenario(conta, usuarioId, professorId, alunoId, modalidadeId, null, null);
     }
 
     private Cenario prepararCenarioFinanceiroComPlanoMensal() throws Exception {
         Cenario base = prepararCenarioFinanceiroSemPlano();
-        UUID planoId = criarPlanoMensal(base.conta, base.alunoId);
-        return new Cenario(base.conta, base.usuarioId, base.professorId, base.alunoId, null, planoId, null);
+        UUID planoId = criarPlanoMensal(base.conta, base.alunoId, base.modalidadeId);
+        return new Cenario(base.conta, base.usuarioId, base.professorId, base.alunoId, base.modalidadeId, planoId, null);
     }
 
     private Cenario prepararCenarioFinanceiroComCobrancaPendente() throws Exception {
         Cenario base = prepararCenarioFinanceiroComPlanoMensal();
         UUID cobrancaId = criarCobrancaPendente(base.professorId, base.alunoId, base.planoId);
-        return new Cenario(base.conta, base.usuarioId, base.professorId, base.alunoId, null, base.planoId, cobrancaId);
+        return new Cenario(base.conta, base.usuarioId, base.professorId, base.alunoId, base.modalidadeId, base.planoId, cobrancaId);
     }
 
     private UUID criarAluno(ContaTeste conta, String nome) throws Exception {
@@ -1015,46 +1021,48 @@ class EncerrarContaConcorrenciaAgendaFinanceiroIntegrationTest extends AbstractA
     private UUID criarModalidade(UUID professorId, String nome) {
         UUID modalidadeId = UUID.randomUUID();
         jdbcTemplate.update("""
-                INSERT INTO modalidade_aula (id_modalidade, professor_id, nome, formato, valor, duracao_minutos)
-                VALUES (?, ?, ?, 'individual', 100.00, 60)
+                INSERT INTO modalidade_aula (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, NULL, 60, 'mensal', TRUE)
                 """, modalidadeId, professorId, nome);
         return modalidadeId;
     }
 
-    private Map<String, Object> corpoCriarAula(UUID alunoId, UUID modalidadeId, String observacoes) {
+    private Map<String, Object> corpoCriarAula(UUID alunoId, UUID planoId, String observacoes) {
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("alunoId", alunoId.toString());
-        corpo.put("modalidadeId", modalidadeId.toString());
+        corpo.put("planoId", planoId.toString());
         corpo.put("inicioEm", "2027-06-01T10:00:00-03:00");
         corpo.put("fimEm", "2027-06-01T11:00:00-03:00");
         corpo.put("observacoes", observacoes);
         return corpo;
     }
 
-    private UUID criarAulaFutura(UUID professorId, UUID alunoId, UUID modalidadeId, String observacoes) {
+    private UUID criarAulaFutura(UUID professorId, UUID alunoId, UUID modalidadeId, UUID planoId, String observacoes) {
         UUID aulaId = UUID.randomUUID();
         jdbcTemplate.update("""
-                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, inicio_em, fim_em, status, observacoes, criado_em, atualizado_em)
-                VALUES (?, ?, ?, ?, now() + interval '30 days', now() + interval '30 days' + interval '1 hour', 'agendada', ?, now(), now())
-                """, aulaId, professorId, alunoId, modalidadeId, observacoes);
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, fim_em, status, observacoes, criado_em, atualizado_em)
+                VALUES (?, ?, ?, ?, ?, now() + interval '30 days', now() + interval '30 days' + interval '1 hour', 'agendada', ?, now(), now())
+                """, aulaId, professorId, alunoId, modalidadeId, planoId, observacoes);
         return aulaId;
     }
 
-    private UUID criarAulaPassada(UUID professorId, UUID alunoId, UUID modalidadeId, String observacoes) {
+    private UUID criarAulaPassada(UUID professorId, UUID alunoId, UUID modalidadeId, UUID planoId, String observacoes) {
         UUID aulaId = UUID.randomUUID();
         jdbcTemplate.update("""
-                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, inicio_em, fim_em, status, observacoes, criado_em, atualizado_em)
-                VALUES (?, ?, ?, ?, now() - interval '30 days', now() - interval '30 days' + interval '1 hour', 'agendada', ?, now(), now())
-                """, aulaId, professorId, alunoId, modalidadeId, observacoes);
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, fim_em, status, observacoes, criado_em, atualizado_em)
+                VALUES (?, ?, ?, ?, ?, now() - interval '30 days', now() - interval '30 days' + interval '1 hour', 'agendada', ?, now(), now())
+                """, aulaId, professorId, alunoId, modalidadeId, planoId, observacoes);
         return aulaId;
     }
 
-    private UUID criarPlanoMensal(ContaTeste conta, UUID alunoId) throws Exception {
+    private UUID criarPlanoMensal(ContaTeste conta, UUID alunoId, UUID modalidadeId) throws Exception {
         String resposta = postJson("/api/v1/alunos/" + alunoId + "/planos", Map.of(
-                "periodicidade", "MENSAL",
+                "modalidadeId", modalidadeId.toString(),
+                "frequenciaCobranca", "MENSAL",
                 "valor", "100.00",
+                "inicioEm", "2026-01-01",
                 "diaVencimento", 10,
-                "inicioEm", "2026-01-01"), conta.csrf(), conta.sessao())
+                "duracaoMinutos", 60), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return UUID.fromString(objectMapper.readTree(resposta).get("id").asText());

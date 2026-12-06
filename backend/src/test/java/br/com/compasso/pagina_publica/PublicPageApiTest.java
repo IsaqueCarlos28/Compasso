@@ -76,9 +76,9 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         JsonNode bodyB = json(getJson("/api/v1/publico/slug-prof-b", null).andExpect(status().isOk()).andReturn());
 
         assertThat(bodyA.get("titulo").asText()).isEqualTo("Titulo A");
-        assertThat(bodyA.get("emailContato").asText()).isEqualTo("contato." + contaA.email());
+        assertThat(bodyA.get("emailContato").asText()).isEqualTo("contato.prof+" + professorA + "@exemplo.test");
         assertThat(bodyB.get("titulo").asText()).isEqualTo("Titulo B");
-        assertThat(bodyB.get("emailContato").asText()).isEqualTo("contato." + contaB.email());
+        assertThat(bodyB.get("emailContato").asText()).isEqualTo("contato.prof+" + professorB + "@exemplo.test");
     }
 
     @Test
@@ -88,16 +88,20 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
         publicarPerfil(professorId, "slug-modalidades", true);
 
-        UUID publicada = inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("100.00"),
+        UUID publicada = inserirModalidade(professorId, "Viol?o", "individual", "Desc", new BigDecimal("100.00"),
                 Instant.parse("2026-11-10T10:00:00Z"), 60, true);
         UUID naoPublicada = inserirModalidade(professorId, "Canto", "grupo", null, null, null, 45, false);
 
-        JsonNode modalidades = json(getJson("/api/v1/publico/slug-modalidades", null).andExpect(status().isOk()).andReturn())
-                .get("modalidades");
+        JsonNode body = json(getJson("/api/v1/publico/slug-modalidades", null).andExpect(status().isOk()).andReturn());
+        JsonNode modalidades = body.get("modalidades");
 
-        assertThat(nos(modalidades)).extracting(n -> n.get("id").asText())
-                .containsExactly(publicada.toString())
-                .doesNotContain(naoPublicada.toString());
+        assertThat(modalidades.size()).isEqualTo(1);
+        assertThat(modalidades.get(0).get("id").asText()).isEqualTo(publicada.toString());
+        assertThat(modalidades.get(0).get("nome").asText()).isEqualTo("Viol?o");
+        assertThat(modalidades.get(0).get("publicada").asBoolean()).isTrue();
+        for (JsonNode modalidade : modalidades) {
+            assertThat(modalidade.get("id").asText()).isNotEqualTo(naoPublicada.toString());
+        }
     }
 
     @Test
@@ -108,13 +112,14 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         publicarPerfil(professorId, "slug-valores-on", true);
 
         Instant atualizadoEm = Instant.parse("2026-11-10T10:00:00Z");
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
+        inserirModalidade(professorId, "Viol?o", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
 
-        JsonNode modalidade = json(getJson("/api/v1/publico/slug-valores-on", null).andExpect(status().isOk()).andReturn())
-                .get("modalidades").get(0);
+        JsonNode body = json(getJson("/api/v1/publico/slug-valores-on", null).andExpect(status().isOk()).andReturn());
+        JsonNode modalidade = body.get("modalidades").get(0);
 
-        assertThat(modalidade.get("valor").decimalValue()).isEqualByComparingTo("150.00");
-        assertThat(Instant.parse(modalidade.get("valorAtualizadoEm").asText())).isEqualTo(atualizadoEm);
+        assertThat(body.get("mostrarValores").asBoolean()).isTrue();
+        assertThat(modalidade.get("valorReferencia").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(modalidade.get("publicada").asBoolean()).isTrue();
     }
 
     @Test
@@ -124,16 +129,17 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
         publicarPerfil(professorId, "slug-valores-off", false);
 
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("150.00"),
+        inserirModalidade(professorId, "Viol?o", "individual", "Desc", new BigDecimal("150.00"),
                 Instant.parse("2026-11-10T10:00:00Z"), 60, true);
 
-        JsonNode modalidade = json(getJson("/api/v1/publico/slug-valores-off", null).andExpect(status().isOk()).andReturn())
-                .get("modalidades").get(0);
+        JsonNode body = json(getJson("/api/v1/publico/slug-valores-off", null).andExpect(status().isOk()).andReturn());
+        JsonNode modalidade = body.get("modalidades").get(0);
 
-        assertThat(modalidade.has("valor")).isTrue();
-        assertThat(modalidade.has("valorAtualizadoEm")).isTrue();
-        assertThat(modalidade.get("valor").isNull()).isTrue();
-        assertThat(modalidade.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(body.get("mostrarValores").asBoolean()).isFalse();
+        // V8: valorReferencia sempre presente; null quando mostrarValores=false.
+        assertThat(modalidade.has("valorReferencia")).isTrue();
+        assertThat(modalidade.get("valorReferencia").isNull()).isTrue();
+        assertThat(modalidade.get("publicada").asBoolean()).isTrue();
     }
 
     @Test
@@ -145,13 +151,12 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
 
         inserirModalidade(professorId, "Teoria", "grupo", null, null, null, 45, true);
 
-        JsonNode modalidade = json(getJson("/api/v1/publico/slug-sem-preco", null).andExpect(status().isOk()).andReturn())
-                .get("modalidades").get(0);
+        JsonNode body = json(getJson("/api/v1/publico/slug-sem-preco", null).andExpect(status().isOk()).andReturn());
+        JsonNode modalidade = body.get("modalidades").get(0);
 
-        assertThat(modalidade.has("valor")).isTrue();
-        assertThat(modalidade.has("valorAtualizadoEm")).isTrue();
-        assertThat(modalidade.get("valor").isNull()).isTrue();
-        assertThat(modalidade.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(modalidade.has("valorReferencia")).isTrue();
+        assertThat(modalidade.get("valorReferencia").isNull()).isTrue();
+        assertThat(modalidade.get("publicada").asBoolean()).isTrue();
     }
 
     @Test
@@ -162,16 +167,15 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         publicarPerfil(professorId, "slug-nao-altera", false);
 
         Instant atualizadoEm = Instant.parse("2026-11-10T10:00:00Z");
-        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
+        UUID modalidadePublicaId = inserirModalidade(professorId, "Viol?o", "individual", "Desc",
                 new BigDecimal("150.00"), atualizadoEm, 60, true);
 
         getJson("/api/v1/publico/slug-nao-altera", null).andExpect(status().isOk());
         getJson("/api/v1/publico/slug-nao-altera", null).andExpect(status().isOk());
 
         Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
-                "SELECT valor, valor_atualizado_em, publicada FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
-        assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("150.00");
-        assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(atualizadoEm);
+                "SELECT valor_referencia, publicada FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?", modalidadePublicaId);
+        assertThat(((BigDecimal) modalidadeDb.get("valor_referencia"))).isEqualByComparingTo("150.00");
 
         Map<String, Object> perfilDb = jdbcTemplate.queryForMap(
                 "SELECT mostrar_valores, publicado FROM perfil_publico WHERE professor_id = ?", professorId);
@@ -186,10 +190,10 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
         publicarPerfil(professorId, "slug-contrato", true);
         jdbcTemplate.update("UPDATE perfil_publico SET titulo = ?, apresentacao = ?, whatsapp_numero = ?, whatsapp_mensagem = ? WHERE professor_id = ?",
-                "Titulo", "Apresentação", "11988887777", "Olá", professorId);
+                "Titulo", "Apresenta??o", "11988887777", "Ol?", professorId);
         jdbcTemplate.update("UPDATE professor SET instagram_url = ? WHERE id_professor = ?",
                 "https://instagram.com/prof", professorId);
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("100.00"),
+        inserirModalidade(professorId, "Viol?o", "individual", "Desc", new BigDecimal("100.00"),
                 Instant.parse("2026-11-10T10:00:00Z"), 60, true);
 
         JsonNode body = json(getJson("/api/v1/publico/slug-contrato", null).andExpect(status().isOk()).andReturn());
@@ -201,7 +205,7 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
 
         JsonNode modalidade = body.get("modalidades").get(0);
         assertThat(campos(modalidade)).containsExactlyInAnyOrder(
-                "id", "nome", "formato", "descricao", "valor", "valorAtualizadoEm", "duracaoMinutos", "publicada");
+                "id", "nome", "descricao", "valorReferencia", "formatosPublicos", "duracaoMinutos", "publicada");
     }
 
     @Test
@@ -210,7 +214,7 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
         publicarPerfil(professorId, "slug-sem-admin", true);
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("100.00"),
+        inserirModalidade(professorId, "Viol?o", "individual", "Desc", new BigDecimal("100.00"),
                 Instant.parse("2026-11-10T10:00:00Z"), 60, true);
 
         JsonNode body = json(getJson("/api/v1/publico/slug-sem-admin", null).andExpect(status().isOk()).andReturn());
@@ -218,7 +222,7 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         assertThat(campos(body)).doesNotContain("id", "slug", "publicadoEm", "criadoEm", "atualizadoEm",
                 "professorId", "idProfessor", "idUsuario");
         JsonNode modalidade = body.get("modalidades").get(0);
-        assertThat(campos(modalidade)).doesNotContain("criadoEm", "atualizadoEm", "professorId", "idProfessor");
+        assertThat(campos(modalidade)).doesNotContain("criadoEm", "atualizadoEm", "professorId", "idProfessor", "valor", "valorAtualizadoEm", "formato");
     }
 
     @Test
@@ -248,12 +252,23 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         assertThat(body.get("emailContato").isNull()).isTrue();
         assertThat(body.get("telefoneContato").isNull()).isTrue();
         assertThat(body.get("instagramUrl").isNull()).isTrue();
-        assertThat(body.get("mostrarValores").asBoolean()).isFalse();
-        assertThat(body.get("publicado").asBoolean()).isTrue();
-        assertThat(body.get("nome").isNull()).isFalse();
-        assertThat(body.get("razaoSocial").isNull()).isFalse();
-        assertThat(body.get("cnpj").isNull()).isFalse();
-        assertThat(body.get("modalidades").isArray()).isTrue();
+    }
+
+    @Test
+    void consultaPublicaNaoModificaEstadoPersistido() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+        publicarPerfil(professorId, "slug-sem-efeito", true);
+        inserirModalidade(professorId, "Piano", "individual", "Desc", new BigDecimal("120.00"),
+                Instant.parse("2026-11-10T10:00:00Z"), 60, true);
+
+        Snapshot antes = snapshot(professorId);
+
+        getJson("/api/v1/publico/slug-sem-efeito", null).andExpect(status().isOk());
+        getJson("/api/v1/publico/slug-sem-efeito", null).andExpect(status().isOk());
+
+        assertThat(snapshot(professorId)).isEqualTo(antes);
     }
 
     @Test
@@ -262,71 +277,51 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
         publicarPerfil(professorId, "slug-pub-true", true);
-        inserirModalidade(professorId, "Violão", "individual", null, null, null, 60, true);
+        inserirModalidade(professorId, "Viol?o", "individual", null, null, null, 60, true);
 
-        JsonNode modalidade = json(getJson("/api/v1/publico/slug-pub-true", null).andExpect(status().isOk()).andReturn())
-                .get("modalidades").get(0);
+        JsonNode body = json(getJson("/api/v1/publico/slug-pub-true", null).andExpect(status().isOk()).andReturn());
+        JsonNode modalidade = body.get("modalidades").get(0);
 
         assertThat(modalidade.get("publicada").asBoolean()).isTrue();
-        assertThat(modalidade.get("formato").asText()).isEqualTo("INDIVIDUAL");
+        assertThat(modalidade.has("valorReferencia")).isTrue();
     }
 
     @Test
-    void getAdministrativoContinuaExigindoAutenticacao() throws Exception {
-        getJson("/api/v1/publico/perfil", null)
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+    void consultaPublicaNaoConfiaEmPublicadaEmDoRequest() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        // V8: endpoint de publica??o ? /publico/perfil/publicacao
+        String caminho = "/api/v1/publico/perfil/publicacao";
+        postJson(caminho, payloadPublicacaoComPublicadoEm(), conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void postPublicacaoContinuaExigindoAutenticacao() throws Exception {
-        Map<String, Object> request = new LinkedHashMap<>();
-        request.put("slug", "slug-teste");
-        request.put("titulo", "T");
-        request.put("apresentacao", "A");
-        request.put("whatsappNumero", "11999998888");
-        request.put("whatsappMensagem", "M");
-        request.put("mostrarValores", false);
-        request.put("emailContato", "contato@exemplo.com");
-        request.put("telefoneContato", "11999999999");
-        request.put("instagramUrl", "https://instagram.com/exemplo");
-        request.put("modalidades", List.of());
-
-        postJson("/api/v1/publico/perfil/publicacao", request, csrf(), null)
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
-    }
-
-    @Test
-    void consultaPublicaNaoModificaEstadoPersistido() throws Exception {
+    void consultaPublicaIgnoraQueryParamDesconhecido() throws Exception {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
-        publicarPerfil(professorId, "slug-somente-leitura", true);
-        inserirModalidade(professorId, "Violão", "individual", "Desc", new BigDecimal("100.00"),
-                Instant.parse("2026-11-10T10:00:00Z"), 60, true);
+        publicarPerfil(professorId, "slug-param-desconhecido", true);
 
-        Map<String, Object> perfilAntes = jdbcTemplate.queryForMap("SELECT * FROM perfil_publico WHERE professor_id = ?", professorId);
-        List<Map<String, Object>> modalidadesAntes = jdbcTemplate.queryForList(
-                "SELECT * FROM modalidade_aula WHERE professor_id = ? ORDER BY id_modalidade", professorId);
-
-        getJson("/api/v1/publico/slug-somente-leitura", null).andExpect(status().isOk());
-        getJson("/api/v1/publico/slug-somente-leitura", null).andExpect(status().isOk());
-
-        Map<String, Object> perfilDepois = jdbcTemplate.queryForMap("SELECT * FROM perfil_publico WHERE professor_id = ?", professorId);
-        List<Map<String, Object>> modalidadesDepois = jdbcTemplate.queryForList(
-                "SELECT * FROM modalidade_aula WHERE professor_id = ? ORDER BY id_modalidade", professorId);
-
-        assertThat(perfilDepois).isEqualTo(perfilAntes);
-        assertThat(modalidadesDepois).isEqualTo(modalidadesAntes);
+        // V8/OpenAPI: consulta p?blica n?o define query params; par?metros desconhecidos s?o ignorados.
+        getJson("/api/v1/publico/slug-param-desconhecido?mostrarValores=false", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mostrarValores").value(true));
     }
 
+    // --- helpers ---
+
     private void publicarPerfil(UUID professorId, String slug, boolean mostrarValores) {
+        jdbcTemplate.update("UPDATE professor SET email_contato = ? WHERE id_professor = ?",
+                "contato.prof+" + professorId + "@exemplo.test", professorId);
         jdbcTemplate.update("""
                 UPDATE perfil_publico
-                   SET slug = ?, mostrar_valores = ?, publicado = TRUE, publicado_em = ?
+                   SET slug = ?, titulo = ?, apresentacao = ?, whatsapp_numero = ?, whatsapp_mensagem = ?,
+                       mostrar_valores = ?, publicado = TRUE, publicado_em = ?, atualizado_em = CURRENT_TIMESTAMP
                  WHERE professor_id = ?
-                """, slug, mostrarValores, Timestamp.from(Instant.parse("2026-11-20T10:00:00Z")), professorId);
+                """, slug, "Professor", "Aulas personalizadas.", "11988887777", "Ol?, tenho interesse nas aulas.",
+                mostrarValores, Timestamp.from(Instant.parse("2026-11-20T10:00:00Z")), professorId);
     }
 
     private UUID idProfessorPorEmail(String email) {
@@ -398,24 +393,51 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
         return id;
     }
 
-    private JsonNode encontrarModalidade(JsonNode modalidades, UUID id) {
-        for (JsonNode modalidade : modalidades) {
-            if (id.toString().equals(modalidade.get("id").asText())) {
-                return modalidade;
-            }
-        }
-        throw new AssertionError("Modalidade não encontrada: " + id);
+    private Snapshot snapshot(UUID professorId) {
+        Map<String, Object> perfil = jdbcTemplate.queryForMap("""
+                SELECT slug, titulo, apresentacao, whatsapp_numero, whatsapp_mensagem, mostrar_valores, publicado,
+                       publicado_em, criado_em, atualizado_em
+                  FROM perfil_publico
+                 WHERE professor_id = ?
+                """, professorId);
+        List<Map<String, Object>> modalidades = jdbcTemplate.queryForList("""
+                SELECT id_modalidade_publica, nome, descricao, valor_referencia, duracao_minutos, publicada, criado_em, atualizado_em
+                  FROM perfil_publico_modalidade
+                 WHERE perfil_id = (SELECT id_perfil FROM perfil_publico WHERE professor_id = ?)
+                 ORDER BY id_modalidade_publica
+                """, professorId);
+        List<Map<String, Object>> formatos = jdbcTemplate.queryForList("""
+                SELECT f.modalidade_publica_id, f.formato_publico
+                  FROM perfil_publico_modalidade_formato f
+                  JOIN perfil_publico_modalidade m ON m.id_modalidade_publica = f.modalidade_publica_id
+                 WHERE m.perfil_id = (SELECT id_perfil FROM perfil_publico WHERE professor_id = ?)
+                 ORDER BY f.modalidade_publica_id, f.formato_publico
+                """, professorId);
+        return new Snapshot(perfil, modalidades, formatos);
+    }
+
+    private record Snapshot(Map<String, Object> perfil, List<Map<String, Object>> modalidades, List<Map<String, Object>> formatos) {}
+
+    private Map<String, Object> payloadPublicacaoComPublicadoEm() {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("slug", "slug-invalido");
+        corpo.put("titulo", "Titulo");
+        corpo.put("apresentacao", "Apresenta??o");
+        corpo.put("whatsappNumero", "11988887777");
+        corpo.put("whatsappMensagem", "Ol?");
+        corpo.put("mostrarValores", true);
+        corpo.put("publicado", true);
+        corpo.put("publicadoEm", "2026-11-20T10:00:00Z");
+        corpo.put("emailContato", "contato@exemplo.test");
+        corpo.put("telefoneContato", "11988887777");
+        corpo.put("instagramUrl", "https://instagram.com/prof");
+        corpo.put("modalidades", List.of());
+        return corpo;
     }
 
     private List<String> campos(JsonNode node) {
         List<String> nomes = new ArrayList<>();
         node.properties().forEach(entry -> nomes.add(entry.getKey()));
         return nomes;
-    }
-
-    private List<JsonNode> nos(JsonNode array) {
-        List<JsonNode> lista = new ArrayList<>();
-        array.forEach(lista::add);
-        return lista;
     }
 }

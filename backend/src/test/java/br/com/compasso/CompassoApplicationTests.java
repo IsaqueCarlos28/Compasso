@@ -89,8 +89,7 @@ class CompassoApplicationTests {
                 FROM pg_indexes
                 WHERE schemaname = 'public'
                   AND indexname IN (
-                    'uq_plano_ativo_por_aluno',
-                    'uq_pagamento_aluno_periodo_ativo',
+                    'uq_plano_ativo_por_aluno_modalidade',
                     'uq_pagamento_aula_ativo',
                     'idx_sessao_usuario',
                     'idx_aceite_usuario',
@@ -99,25 +98,29 @@ class CompassoApplicationTests {
                     'idx_aula_professor_inicio',
                     'idx_aula_aluno_inicio',
                     'idx_plano_professor_aluno',
+                    'idx_plano_modalidade_professor',
+                    'idx_aula_plano',
                     'idx_pagamento_professor_status_vencimento',
                     'idx_pagamento_aluno_periodo',
-                    'idx_evento_professor_data_hora'
+                    'idx_evento_professor_data_hora',
+                    'idx_perfil_publico_modalidade_perfil_publicada'
                   )
                 """,
                 Integer.class
         );
 
-        assertThat(indexCount).isEqualTo(13);
+        assertThat(indexCount).isEqualTo(15);
     }
 
     @Test
     void migrationV2CreatesAulaAlunoProfessorUniqueConstraint() {
+        // V8: constraint inclui plano_id.
         String contype = jdbcTemplate.queryForObject(
                 """
                 SELECT c.contype::text
                 FROM pg_constraint c
                 WHERE c.conrelid = 'public.aula'::regclass
-                  AND c.conname = 'uq_aula_id_aluno_professor'
+                  AND c.conname = 'uq_aula_id_aluno_professor_plano'
                 """,
                 String.class
         );
@@ -131,13 +134,13 @@ class CompassoApplicationTests {
                 JOIN unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord) ON true
                 JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
                 WHERE c.conrelid = 'public.aula'::regclass
-                  AND c.conname = 'uq_aula_id_aluno_professor'
+                  AND c.conname = 'uq_aula_id_aluno_professor_plano'
                 ORDER BY k.ord
                 """,
                 String.class
         );
 
-        assertThat(columns).containsExactly("id_aula", "aluno_id", "professor_id");
+        assertThat(columns).containsExactly("id_aula", "aluno_id", "professor_id", "plano_id");
     }
 
     @Test
@@ -372,15 +375,17 @@ class CompassoApplicationTests {
 
     @Test
     void studentCannotHaveTwoActivePaymentPlans() {
+        // V8: unicidade ? por aluno+modalidade (n?o por aluno). Mesmo modalidade => conflito.
         UUID user = uuid(20);
         UUID professor = uuid(21);
         UUID student = uuid(22);
 
         insertProfessor(user, professor, "prof-plan@example.test", "00000000000004");
         insertStudent(student, professor);
-        insertMonthlyPlan(uuid(23), professor, student);
+        UUID modalidade = insertModalidade(professor, "Piano");
+        insertMonthlyPlanForModalidade(uuid(23), professor, student, modalidade);
 
-        assertThatThrownBy(() -> insertMonthlyPlan(uuid(24), professor, student))
+        assertThatThrownBy(() -> insertMonthlyPlanForModalidade(uuid(24), professor, student, modalidade))
                 .isInstanceOf(DataAccessException.class);
     }
 
@@ -989,6 +994,10 @@ class CompassoApplicationTests {
 
     private void insertMonthlyPlan(UUID planId, UUID professorId, UUID studentId) {
         UUID modalidadeId = insertModalidade(professorId, planId.toString());
+        insertMonthlyPlanForModalidade(planId, professorId, studentId, modalidadeId);
+    }
+
+    private void insertMonthlyPlanForModalidade(UUID planId, UUID professorId, UUID studentId, UUID modalidadeId) {
         jdbcTemplate.update(
                 """
                 INSERT INTO plano_pagamento (
