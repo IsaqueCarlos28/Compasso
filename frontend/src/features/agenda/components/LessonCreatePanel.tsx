@@ -297,7 +297,7 @@ export function LessonCreatePanel({
     setPlanosError(null)
     async function load() {
       try {
-        const items = await listPlanosAluno(alunoId)
+        const items = (await listPlanosAluno(alunoId)) ?? []
         if (!active) return
         setPlanos(items)
         // keep selection only if still present

@@ -3,10 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgendaPage } from '../src/features/agenda'
 import * as agendaApi from '../src/features/agenda/services/agendaApi'
+import * as alunosApi from '../src/features/alunos/services/alunosApi'
 
 vi.mock('../src/features/agenda/services/agendaApi')
+vi.mock('../src/features/alunos/services/alunosApi')
 
 const mockedApi = vi.mocked(agendaApi)
+const mockedAlunosApi = vi.mocked(alunosApi)
 
 const AULA_AGENDADA = {
   id: 'aula-1',
@@ -108,20 +111,17 @@ afterEach(() => {
 })
 
 describe('AgendaPage - C4 operações sobre aulas existentes', () => {
-  it('edita modalidade e observações via JSON Merge Patch', async () => {
+  it('edita observa??es via JSON Merge Patch (V8: v?nculo imut?vel)', async () => {
     const user = await openDetails()
     await user.click(screen.getByRole('button', { name: 'Editar aula' }))
     await screen.findByRole('heading', { name: 'Editar aula' })
 
-    await waitFor(() => expect(mockedApi.listModalidadesResumo).toHaveBeenCalled())
-    await user.selectOptions(screen.getByLabelText('Modalidade'), 'mod-2')
     await user.clear(screen.getByLabelText('Observações'))
     await user.type(screen.getByLabelText('Observações'), 'Obs nova')
     await user.click(screen.getByRole('button', { name: 'Salvar edição' }))
 
     await waitFor(() =>
       expect(mockedApi.patchAula).toHaveBeenCalledWith('aula-1', {
-        modalidadeId: 'mod-2',
         observacoes: 'Obs nova',
       }),
     )
@@ -294,6 +294,11 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
   it('cria reposição como nova aula sem vínculo reutilizando fluxo C3', async () => {
     mockedApi.listAulas.mockResolvedValue(page([AULA_CANCELADA]))
     mockedApi.getAula.mockResolvedValue(AULA_CANCELADA)
+    mockedApi.listAlunosResumo.mockResolvedValue([{ id: 'aluno-1', nome: 'Aluno Ativo' }])
+    mockedApi.listModalidadesResumo.mockResolvedValue([{ id: 'mod-1', nome: 'Viol?o' }])
+    mockedAlunosApi.listPlanosAluno.mockResolvedValue([{ id: 'plano-1', modalidadeId: 'mod-1', modalidadeNome: 'Viol?o', frequenciaCobranca: 'MENSAL', periodicidade: 'MENSAL', valor: 300, inicioEm: '2026-01-01', status: 'ATIVO', encerradoEm: null }])
+    mockedApi.getAlunoNome.mockResolvedValue({ id: 'aluno-1', nome: 'Aluno Ativo' })
+    mockedApi.listAlunos.mockResolvedValue(page([{ id: 'aluno-1', nome: 'Aluno Ativo' }]))
 
     const user = userEvent.setup()
     renderAgenda()
@@ -308,10 +313,11 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Violão' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('option', { name: /Viol?o/ })).toBeInTheDocument())
 
     expect(screen.getByLabelText('Aluno')).toHaveValue('aluno-1')
-    expect(screen.getByLabelText('Modalidade')).toHaveValue('mod-1')
+    await user.selectOptions(screen.getByLabelText('Contrata??o (plano)'), 'plano-1')
+    expect(screen.getByLabelText('Contrata??o (plano)')).toHaveValue('plano-1')
     expect(screen.getByLabelText('Observações (opcional)')).toHaveValue('')
     expect(screen.getByLabelText('Repetir semanalmente')).not.toBeChecked()
 
@@ -323,7 +329,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
     expect(mockedApi.createAulas).toHaveBeenCalledWith(
       expect.objectContaining({
         alunoId: 'aluno-1',
-        modalidadeId: 'mod-1',
+        planoId: 'plano-1',
         observacoes: null,
         repetirSemanalmente: null,
       }),

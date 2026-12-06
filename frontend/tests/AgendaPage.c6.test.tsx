@@ -9,7 +9,7 @@ vi.mock('../src/features/agenda/services/agendaApi')
 vi.mock('../src/features/alunos/services/alunosApi')
 
 const mockedApi = vi.mocked(agendaApi)
-const mockedAlunosApi = vi.mocked(alunosApi)
+void alunosApi
 
 const AULA = {
   id: 'aula-1',
