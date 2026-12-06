@@ -558,20 +558,19 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Override
     @Transactional
-    public void gerarCobrancaPorAula(UUID professorId, UUID alunoId, UUID aulaId, LocalDate dataAula) {
-        // Ordem na aplicação: Plano → Aula (quando aplicável) → Cobrança, com integração mínima via lock de linha no banco.
-        // Sem serviço de domínio Agenda, a revalidação completa de elegibilidade/estado da aula na aplicação é limitada;
-        // validar_e_proteger_pagamento (INSERT) continua como garantia definitiva de consistência.
-        PlanoPagamento plano = planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId)
-                .orElse(null);
-
-        if (plano == null || plano.getPeriodicidade() != PeriodicidadePlano.POR_AULA) {
-            return; // No active plan or not per-class
+    public void gerarCobrancaPorAula(UUID professorId, UUID alunoId, UUID planoId, UUID aulaId, LocalDate dataAula) {
+        // Ordem na aplica??o: Plano -> Aula (quando aplic?vel) -> Cobran?a.
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professorId).orElse(null);
+        if (plano == null || !plano.getAlunoId().equals(alunoId)) {
+            throw Exceptions.naoEncontrado("Plano n?o encontrado.");
+        }
+        if (plano.getEncerradoEm() != null || plano.getFrequenciaCobranca() != PeriodicidadePlano.POR_AULA) {
+            return; // plano encerrado ou n?o ? por aula
         }
 
         bloquearAulaSeAplicavel(aulaId, alunoId, professorId);
 
-        // Não duplicar cobrança para a mesma aula (inclui cobrança cancelada/final existente).
+        // N?o duplicar cobran?a para a mesma aula.
         if (cobrancaRepository.existsByAulaId(aulaId)) {
             return;
         }
@@ -579,8 +578,6 @@ public class FinanceiroService implements GeracaoCobrancaService {
         int prazo = plano.getPrazoVencimentoDias() != null ? plano.getPrazoVencimentoDias() : 0;
         LocalDate vencimento = dataAula.plusDays(prazo);
 
-        // Inserção atômica e idempotente: ON CONFLICT DO NOTHING evita abortar a transação em conflito de unicidade
-        // esperado sob concorrência/repetição; violações de outras constraints (FK/trigger/regras) propagam.
         cobrancaRepository.inserirPorAulaSeNaoExistir(
                 UuidV7.generate(),
                 professorId,
@@ -596,10 +593,9 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PrevisaoCobrancaAula> preverCobrancasPorAula(UUID professorId, UUID alunoId, List<LocalDate> datasAula) {
-        PlanoPagamento plano = planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNull(alunoId, professorId)
-                .orElse(null);
-        if (plano == null || plano.getPeriodicidade() != PeriodicidadePlano.POR_AULA || datasAula.isEmpty()) {
+    public List<PrevisaoCobrancaAula> preverCobrancasPorAula(UUID professorId, UUID alunoId, UUID planoId, List<LocalDate> datasAula) {
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorId(planoId, professorId).orElse(null);
+        if (plano == null || !plano.getAlunoId().equals(alunoId) || plano.getFrequenciaCobranca() != PeriodicidadePlano.POR_AULA || datasAula.isEmpty()) {
             return List.of();
         }
 
@@ -629,13 +625,16 @@ public class FinanceiroService implements GeracaoCobrancaService {
             return;
         }
 
-        planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId);
+        // V8: sem plano de cobran?a pendente, o caller deve bloquear o plano espec?fico da aula.
     }
 
     @Override
     @Transactional
-    public void bloquearPlanoAtivoDoAluno(UUID professorId, UUID alunoId) {
-        planoRepository.findByAlunoIdAndProfessorIdAndEncerradoEmIsNullForUpdate(alunoId, professorId);
+    public void bloquearPlanoDoAluno(UUID professorId, UUID alunoId, UUID planoId) {
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professorId).orElse(null);
+        if (plano == null || !plano.getAlunoId().equals(alunoId)) {
+            throw Exceptions.naoEncontrado("Plano n?o encontrado.");
+        }
     }
 
     @Override

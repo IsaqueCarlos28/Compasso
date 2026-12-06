@@ -128,7 +128,7 @@ public class AgendaService {
         validarSemSobreposicao(professor.getId(), null, ocorrencias);
         List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
         List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
-                professor.getId(), aluno.getId(), datas);
+                professor.getId(), aluno.getId(), plano.getId(), datas);
 
         List<AulaCreationPreviewResponse.CobrancaPrevista> cobrancas = new ArrayList<>();
         for (int indice = 0; indice < ocorrencias.size() && indice < previsoes.size(); indice++) {
@@ -174,11 +174,11 @@ public class AgendaService {
         validarSemSobreposicao(professor.getId(), null, ocorrencias);
         List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
 
-        geracaoCobrancaService.bloquearPlanoAtivoDoAluno(professor.getId(), aluno.getId());
+        geracaoCobrancaService.bloquearPlanoDoAluno(professor.getId(), aluno.getId(), plano.getId());
 
         // Recalcula as cobran?as previstas com o plano bloqueado.
         List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
-                professor.getId(), aluno.getId(), datas);
+                professor.getId(), aluno.getId(), plano.getId(), datas);
 
         List<Aula> aulas = new ArrayList<>();
         for (Ocorrencia ocorrencia : ocorrencias) {
@@ -197,7 +197,7 @@ public class AgendaService {
 
         for (Aula aula : aulas) {
             geracaoCobrancaService.gerarCobrancaPorAula(
-                    professor.getId(), aluno.getId(), aula.getId(), dataLocal(aula.getInicioEm()));
+                    professor.getId(), aluno.getId(), plano.getId(), aula.getId(), dataLocal(aula.getInicioEm()));
         }
 
         List<AulaResponse> respostas = aulas.stream().map(AulaResponse::de).toList();

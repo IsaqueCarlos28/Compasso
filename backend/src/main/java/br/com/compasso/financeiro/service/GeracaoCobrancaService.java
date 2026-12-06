@@ -6,61 +6,33 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Serviço público de geração e manutenção de cobranças, disponibilizado para
- * outros módulos (ex.: Agenda) sem expor repositórios ou entidades internas do
- * Financeiro.
+ * Servi?o p?blico de gera??o/manuten??o de cobran?as para outros m?dulos.
  */
 public interface GeracaoCobrancaService {
 
-    /**
-     * Gera cobranças mensais para todos os planos mensais ativos.
-     * Idempotente: executar mais de uma vez não duplica cobranças.
-     * Recupera períodos não processados após indisponibilidade.
-     */
+    /** Gera cobran?as mensais para todos os planos mensais ativos (idempotente). */
     void gerarCobrancasMensais();
 
-    /**
-     * Gera uma cobrança por aula para um plano com periodicidade POR_AULA.
-     *
-     * @param professorId identificador do professor
-     * @param alunoId     identificador do aluno
-     * @param aulaId      identificador da aula
-     * @param dataAula    data local da aula em America/Sao_Paulo
-     */
-    void gerarCobrancaPorAula(UUID professorId, UUID alunoId, UUID aulaId, LocalDate dataAula);
+    /** Gera cobran?a por aula para o plano POR_AULA informado (V8: plano espec?fico). */
+    void gerarCobrancaPorAula(UUID professorId, UUID alunoId, UUID planoId, UUID aulaId, LocalDate dataAula);
 
-    /**
-     * Calcula as cobranças previstas para as datas locais informadas, sem
-     * persistir. Retorna lista vazia quando o aluno não possui plano ativo por
-     * aula.
-     */
-    List<PrevisaoCobrancaAula> preverCobrancasPorAula(UUID professorId, UUID alunoId, List<LocalDate> datasAula);
+    /** Calcula cobran?as previstas para as datas informadas, sem persistir (V8: plano espec?fico). */
+    List<PrevisaoCobrancaAula> preverCobrancasPorAula(UUID professorId, UUID alunoId, UUID planoId, List<LocalDate> datasAula);
 
-    /** Consulta a cobrança ativa (pendente ou paga) vinculada à aula, sem mutação. */
+    /** Consulta a cobran?a ativa (pendente ou paga) vinculada ? aula, sem muta??o. */
     Optional<CobrancaAulaResumo> consultarCobrancaDaAula(UUID professorId, UUID aulaId);
 
     /**
-     * Bloqueia o plano relacionado à aula para serializar operações Agenda/Financeiro.
-     * Usa o plano da cobrança pendente quando existir; caso contrário, bloqueia o plano
-     * ativo do aluno. Não bloqueia aula nem cobrança: o chamador deve adquirir os locks
-     * restantes na ordem acordada (conta → aluno → plano → aula → cobrança).
-     * Não falha quando não há plano.
+     * Bloqueia o plano relacionado ? aula para serializar opera??es Agenda/Financeiro.
      */
     void bloquearPlanoRelacionadoAAula(UUID professorId, UUID alunoId, UUID aulaId);
 
-    /** Bloqueia o plano ativo do aluno, quando existir, antes da criação de aulas. */
-    void bloquearPlanoAtivoDoAluno(UUID professorId, UUID alunoId);
+    /** Bloqueia o plano informado (V8), quando existir, antes da cria??o de aulas. */
+    void bloquearPlanoDoAluno(UUID professorId, UUID alunoId, UUID planoId);
 
-    /**
-     * Ajusta a cobrança pendente vinculada à aula para a nova data local,
-     * preservando cobranças pagas e canceladas. Deve participar da mesma
-     * transação da remarcação da aula.
-     */
+    /** Ajusta a cobran?a pendente vinculada ? aula para a nova data local. */
     void ajustarCobrancaPendentePorAula(UUID professorId, UUID alunoId, UUID aulaId, LocalDate novaDataAula);
 
-    /**
-     * Cancela a cobrança pendente vinculada à aula, preservando cobranças pagas
-     * e canceladas. Deve participar da mesma transação do cancelamento da aula.
-     */
+    /** Cancela a cobran?a pendente vinculada ? aula. */
     void cancelarCobrancaPendentePorAula(UUID professorId, UUID alunoId, UUID aulaId);
 }
