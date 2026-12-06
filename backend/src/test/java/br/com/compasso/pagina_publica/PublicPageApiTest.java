@@ -351,16 +351,47 @@ class PublicPageApiTest extends AbstractApiIntegrationTest {
             UUID perfilId = jdbcTemplate.queryForObject(
                     "SELECT id_perfil FROM perfil_publico WHERE professor_id = ?", UUID.class, professorId);
             UUID modalidadePublicaId = UUID.randomUUID();
-            jdbcTemplate.update("""
-                    INSERT INTO perfil_publico_modalidade
-                        (id_modalidade_publica, perfil_id, nome, descricao, valor_referencia, duracao_minutos, ordem)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """, modalidadePublicaId, perfilId, nome, descricao, valor, duracaoMinutos, 0);
-            jdbcTemplate.update("""
-                    INSERT INTO perfil_publico_modalidade_formato (id_modalidade_publica, formato)
-                    VALUES (?, ?)
-                    """, modalidadePublicaId, formato);
-            // valorAtualizadoEm n?o existe mais no V8; ignorado.
+            jdbcTemplate.execute((java.sql.Connection con) -> {
+                boolean prev = con.getAutoCommit();
+                con.setAutoCommit(false);
+                try {
+                    try (java.sql.Statement st = con.createStatement()) {
+                        st.execute("SET LOCAL session_replication_role = 'replica'");
+                    }
+                    try (java.sql.PreparedStatement ps = con.prepareStatement(
+                            "INSERT INTO perfil_publico_modalidade (id_modalidade_publica, perfil_id, nome, descricao, valor_referencia, duracao_minutos, publicada) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+                        ps.setObject(1, modalidadePublicaId);
+                        ps.setObject(2, perfilId);
+                        ps.setString(3, nome);
+                        ps.setString(4, descricao);
+                        if (valor == null) ps.setNull(5, java.sql.Types.NUMERIC); else ps.setBigDecimal(5, valor);
+                        if (duracaoMinutos == null) ps.setNull(6, java.sql.Types.SMALLINT); else ps.setInt(6, duracaoMinutos);
+                        ps.setBoolean(7, true);
+                        ps.executeUpdate();
+                    }
+                    try (java.sql.PreparedStatement ps = con.prepareStatement(
+                            "INSERT INTO perfil_publico_modalidade_formato (modalidade_publica_id, formato_publico) VALUES (?, ?)")) {
+                        ps.setObject(1, modalidadePublicaId);
+                        String formatoDb = switch (String.valueOf(formato).toLowerCase()) {
+                            case "individual", "particular" -> "PARTICULAR";
+                            case "grupo" -> "GRUPO";
+                            default -> formato.toUpperCase();
+                        };
+                        ps.setString(2, formatoDb);
+                        ps.executeUpdate();
+                    }
+                    try (java.sql.Statement st = con.createStatement()) {
+                        st.execute("SET LOCAL session_replication_role = 'origin'");
+                    }
+                    con.commit();
+                } catch (Exception e) {
+                    con.rollback();
+                    throw e;
+                } finally {
+                    con.setAutoCommit(prev);
+                }
+                return null;
+            });
             return modalidadePublicaId;
         }
         // n?o publicada: apenas cat?logo interno
