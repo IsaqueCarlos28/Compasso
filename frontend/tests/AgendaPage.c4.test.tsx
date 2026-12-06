@@ -163,6 +163,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
     mockedApi.getAula.mockResolvedValue(AULA_CANCELADA)
     mockedApi.listAlunosResumo.mockResolvedValue([{ id: 'aluno-1', nome: 'Aluno Ativo' }])
     mockedApi.listModalidadesResumo.mockResolvedValue([{ id: 'mod-1', nome: 'Violão' }])
+    mockedAlunosApi.listPlanosAluno.mockResolvedValue([{ id: 'plano-1', modalidadeId: 'mod-1', modalidadeNome: 'Viol?o', frequenciaCobranca: 'MENSAL', periodicidade: 'MENSAL', valor: 300, inicioEm: '2026-01-01', status: 'ATIVO', encerradoEm: null }])
     mockedApi.getAlunoNome.mockResolvedValue({ id: 'aluno-1', nome: 'Aluno Ativo' })
 
     const user2 = userEvent.setup()
@@ -263,6 +264,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
     mockedApi.getAula.mockResolvedValue(AULA_DADA)
     mockedApi.listAlunosResumo.mockResolvedValue([{ id: 'aluno-1', nome: 'Aluno Ativo' }])
     mockedApi.listModalidadesResumo.mockResolvedValue([{ id: 'mod-1', nome: 'Violão' }])
+    mockedAlunosApi.listPlanosAluno.mockResolvedValue([{ id: 'plano-1', modalidadeId: 'mod-1', modalidadeNome: 'Viol?o', frequenciaCobranca: 'MENSAL', periodicidade: 'MENSAL', valor: 300, inicioEm: '2026-01-01', status: 'ATIVO', encerradoEm: null }])
     mockedApi.getAlunoNome.mockResolvedValue({ id: 'aluno-1', nome: 'Aluno Ativo' })
     mockedApi.updateAulaStatus.mockResolvedValue({ ...AULA_DADA, status: 'FALTA' })
 
@@ -346,6 +348,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
       mockedApi.getAula.mockResolvedValue(aula)
       mockedApi.listAlunosResumo.mockResolvedValue([{ id: 'aluno-1', nome: 'Aluno Ativo' }])
       mockedApi.listModalidadesResumo.mockResolvedValue([{ id: 'mod-1', nome: 'Violão' }])
+      mockedAlunosApi.listPlanosAluno.mockResolvedValue([{ id: 'plano-1', modalidadeId: 'mod-1', modalidadeNome: 'Viol?o', frequenciaCobranca: 'MENSAL', periodicidade: 'MENSAL', valor: 300, inicioEm: '2026-01-01', status: 'ATIVO', encerradoEm: null }])
       mockedApi.getAlunoNome.mockResolvedValue({ id: 'aluno-1', nome: 'Aluno Ativo' })
 
       const user = userEvent.setup()
@@ -395,6 +398,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
       mockedApi.getAula.mockResolvedValue(aula)
       mockedApi.listAlunosResumo.mockResolvedValue([{ id: 'aluno-1', nome: 'Aluno Ativo' }])
       mockedApi.listModalidadesResumo.mockResolvedValue([{ id: 'mod-1', nome: 'Violão' }])
+      mockedAlunosApi.listPlanosAluno.mockResolvedValue([{ id: 'plano-1', modalidadeId: 'mod-1', modalidadeNome: 'Viol?o', frequenciaCobranca: 'MENSAL', periodicidade: 'MENSAL', valor: 300, inicioEm: '2026-01-01', status: 'ATIVO', encerradoEm: null }])
       mockedApi.getAlunoNome.mockResolvedValue({ id: 'aluno-1', nome: 'Aluno Ativo' })
 
       const user = userEvent.setup()
