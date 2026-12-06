@@ -3,10 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgendaPage } from '../src/features/agenda'
 import * as agendaApi from '../src/features/agenda/services/agendaApi'
+import * as alunosApi from '../src/features/alunos/services/alunosApi'
 
 vi.mock('../src/features/agenda/services/agendaApi')
+vi.mock('../src/features/alunos/services/alunosApi')
 
 const mockedApi = vi.mocked(agendaApi)
+const mockedAlunosApi = vi.mocked(alunosApi)
 
 const AULA = {
   id: 'aula-1',
@@ -114,13 +117,13 @@ describe('AgendaPage - C6 regressão acessibilidade/foco', () => {
     await user.click(createButton)
 
     expect(
-      await screen.findByRole('heading', { name: 'Criar aula ou série semanal' }),
+      await screen.findByRole('heading', { name: /Criar aula/ }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Fechar' }))
 
     await waitFor(() => {
       expect(
-        screen.queryByRole('heading', { name: 'Criar aula ou série semanal' }),
+        screen.queryByRole('heading', { name: /Criar aula/ }),
       ).not.toBeInTheDocument()
     })
     await waitFor(() => {
