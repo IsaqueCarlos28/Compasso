@@ -569,33 +569,30 @@ export function LessonCreatePanel({
                   {planosError}
                 </Notice>
               ) : null}
-              {alunoId && !planosLoading && !planosError ? (
-                <>
-                  <select
-                    id={`${titleId}-plano`}
-                    className="input"
-                    value={planoId}
-                    aria-invalid={errors.planoId ? 'true' : undefined}
-                    aria-describedby={errors.planoId ? `${titleId}-plano-error` : undefined}
-                    onChange={(e) => {
-                      setPlanoId(e.target.value)
-                      setErrors((current) => ({ ...current, planoId: undefined }))
-                      invalidatePreview()
-                    }}
-                  >
-                    <option value="">Selecione uma contrata??o ativa</option>
-                    {planosAtivos.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {planoLabel(p)}
-                      </option>
-                    ))}
-                  </select>
-                  {hasNoPlanos ? (
-                    <p className="help-text" aria-live="polite">
-                      Este aluno n?o possui contrata??o ativa. Crie uma contrata??o antes de agendar.
-                    </p>
-                  ) : null}
-                </>
+              <select
+                id={`${titleId}-plano`}
+                className="input"
+                value={planoId}
+                aria-invalid={errors.planoId ? 'true' : undefined}
+                aria-describedby={errors.planoId ? `${titleId}-plano-error` : undefined}
+                onChange={(e) => {
+                  setPlanoId(e.target.value)
+                  setErrors((current) => ({ ...current, planoId: undefined }))
+                  invalidatePreview()
+                }}
+                disabled={!alunoId || planosLoading}
+              >
+                <option value="">{!alunoId ? 'Selecione um aluno primeiro' : 'Selecione uma contrata??o ativa'}</option>
+                {alunoId && !planosError ? planosAtivos.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {planoLabel(p)}
+                  </option>
+                )) : null}
+              </select>
+              {hasNoPlanos ? (
+                <p className="help-text" aria-live="polite">
+                  Este aluno n?o possui contrata??o ativa. Crie uma contrata??o antes de agendar.
+                </p>
               ) : null}
               {errors.planoId ? (
                 <p id={`${titleId}-plano-error`} className="error-text" role="status">
