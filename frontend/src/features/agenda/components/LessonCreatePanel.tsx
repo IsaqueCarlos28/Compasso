@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Button, Input, Notice } from '../../../components/ui'
 import { getRateLimitMessage } from '../../../services/api/errors'
 import type { ApiError } from '../../../types/api'
+import { listPlanosAluno } from '../../alunos/services/alunosApi'
+import type { PlanoApi } from '../../alunos/types/api'
 import {
   createAulas,
   listAlunos,
-  listModalidadesResumo,
   previewAulaCreation,
 } from '../services/agendaApi'
 import type {
@@ -13,7 +14,6 @@ import type {
   AulaCreateApi,
   AulaCreationPreviewApi,
   AulaCreationResultApi,
-  ModalidadeResumoApi,
 } from '../types/api'
 import { addMinutesToTime, toLocalDateTimeRFC3339 } from '../utils/period'
 
@@ -22,14 +22,14 @@ interface LessonCreatePanelProps {
   onClose: () => void
   onCreated: () => void
   initialAluno?: AlunoResumoApi | null
-  initialModalidadeId?: string | null
+  initialPlanoId?: string | null
   title?: string
   description?: string
 }
 
 interface FormErrors {
   alunoId?: string
-  modalidadeId?: string
+  planoId?: string
   data?: string
   inicio?: string
   fim?: string
@@ -78,28 +78,28 @@ function getErrorMessage(error: unknown): string {
     return (
       apiError?.problem?.detail ??
       apiError?.problem?.title ??
-      'A operação não pôde ser concluída. Revise os dados e tente novamente.'
+      'A opera??o n?o p?de ser conclu?da. Revise os dados e tente novamente.'
     )
   if (status === 429)
     return getRateLimitMessage(
       apiError,
-      'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
+      'Muitas solicita??es em pouco tempo. Aguarde antes de tentar novamente.',
     )
   if (typeof status === 'number' && status >= 500)
-    return 'O serviço está temporariamente indisponível. Tente novamente em instantes.'
+    return 'O servi?o est? temporariamente indispon?vel. Tente novamente em instantes.'
   if (isNetworkError(error))
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.'
+    return 'N?o foi poss?vel conectar ao servidor. Verifique sua conex?o e tente novamente.'
   const detail = apiError?.problem?.detail
   if (typeof detail === 'string' && detail.trim()) return detail
   const title = apiError?.problem?.title
   if (typeof title === 'string' && title.trim()) return title
   if (error instanceof Error && error.message.trim()) return error.message
-  return 'Não foi possível concluir a operação. Tente novamente.'
+  return 'N?o foi poss?vel concluir a opera??o. Tente novamente.'
 }
 
 function buildPayload(form: {
   alunoId: string
-  modalidadeId: string
+  planoId: string
   data: string
   inicio: string
   fim: string
@@ -109,7 +109,7 @@ function buildPayload(form: {
 }): AulaCreateApi {
   return {
     alunoId: form.alunoId,
-    modalidadeId: form.modalidadeId,
+    planoId: form.planoId,
     inicioEm: toLocalDateTimeRFC3339(form.data, form.inicio),
     fimEm: toLocalDateTimeRFC3339(form.data, form.fim),
     observacoes: form.observacoes.trim() ? form.observacoes.trim() : null,
@@ -123,7 +123,7 @@ function isSamePayload(a: AulaCreateApi | null, b: AulaCreateApi | null): boolea
 
 function validate(form: {
   alunoId: string
-  modalidadeId: string
+  planoId: string
   data: string
   inicio: string
   fim: string
@@ -132,25 +132,34 @@ function validate(form: {
 }): FormErrors {
   const errors: FormErrors = {}
   if (!form.alunoId) errors.alunoId = 'Selecione um aluno ativo.'
-  if (!form.modalidadeId) errors.modalidadeId = 'Selecione uma modalidade.'
+  if (!form.planoId) errors.planoId = 'Selecione uma contrata??o ativa.'
   if (!form.data) errors.data = 'Informe a data da aula.'
-  if (!form.inicio) errors.inicio = 'Informe o horário de início.'
-  if (!form.fim) errors.fim = 'Informe o horário de fim.'
+  if (!form.inicio) errors.inicio = 'Informe o hor?rio de in?cio.'
+  if (!form.fim) errors.fim = 'Informe o hor?rio de fim.'
   if (form.data && form.inicio && form.fim) {
     const inicio = toLocalDateTimeRFC3339(form.data, form.inicio)
     const fim = toLocalDateTimeRFC3339(form.data, form.fim)
     if (!(new Date(inicio).getTime() < new Date(fim).getTime())) {
-      errors.fim = 'O horário de fim deve ser posterior ao início.'
+      errors.fim = 'O hor?rio de fim deve ser posterior ao in?cio.'
     }
   }
   if (form.repetirSemanalmente) {
     if (!form.repetirAte) {
-      errors.repetirAte = 'Informe a data final da repetição.'
+      errors.repetirAte = 'Informe a data final da repeti??o.'
     } else if (form.data && form.repetirAte < form.data) {
-      errors.repetirAte = 'A data final deve ser igual ou posterior à data da aula.'
+      errors.repetirAte = 'A data final deve ser igual ou posterior ? data da aula.'
     }
   }
   return errors
+}
+
+function planoLabel(plano: PlanoApi): string {
+  const modalidade = plano.modalidadeNome
+  const freqRaw = plano.frequenciaCobranca ?? plano.periodicidade
+  const freq = freqRaw === 'MENSAL' ? 'Mensal' : freqRaw === 'POR_AULA' ? 'Por aula' : 'Frequ?ncia n?o informada'
+  const status = plano.status === 'ATIVO' ? 'ativa' : 'encerrada'
+  const base = modalidade ? `${modalidade} ? ${freq}` : `Contrata??o ${freq}`
+  return `${base} (${status})`
 }
 
 export function LessonCreatePanel({
@@ -158,14 +167,14 @@ export function LessonCreatePanel({
   onClose,
   onCreated,
   initialAluno = null,
-  initialModalidadeId = null,
-  title = 'Criar aula ou série semanal',
-  description = 'Preencha os dados, gere a prévia e confirme a criação.',
+  initialPlanoId = null,
+  title = 'Criar aula ou s?rie semanal',
+  description = 'Preencha os dados, gere a pr?via e confirme a cria??o.',
 }: LessonCreatePanelProps) {
   const titleId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
   const [alunoId, setAlunoId] = useState(initialAluno?.id ?? '')
-  const [modalidadeId, setModalidadeId] = useState(initialModalidadeId ?? '')
+  const [planoId, setPlanoId] = useState(initialPlanoId ?? '')
   const [data, setData] = useState(initialDate)
   const [inicio, setInicio] = useState('09:00')
   const [fim, setFim] = useState('10:00')
@@ -182,9 +191,9 @@ export function LessonCreatePanel({
   const [alunoBuscaAplicada, setAlunoBuscaAplicada] = useState('')
   const alunosRequestRef = useRef(0)
 
-  const [modalidades, setModalidades] = useState<ModalidadeResumoApi[]>([])
-  const [modalidadesLoading, setModalidadesLoading] = useState(true)
-  const [modalidadesError, setModalidadesError] = useState<string | null>(null)
+  const [planos, setPlanos] = useState<PlanoApi[]>([])
+  const [planosLoading, setPlanosLoading] = useState(false)
+  const [planosError, setPlanosError] = useState<string | null>(null)
 
   const [errors, setErrors] = useState<FormErrors>({})
   const [preview, setPreview] = useState<AulaCreationPreviewApi | null>(null)
@@ -198,7 +207,7 @@ export function LessonCreatePanel({
 
   const currentPayload = buildPayload({
     alunoId,
-    modalidadeId,
+    planoId,
     data,
     inicio,
     fim,
@@ -210,7 +219,7 @@ export function LessonCreatePanel({
   const isDirty =
     !result &&
     (alunoId !== (initialAluno?.id ?? '') ||
-      modalidadeId !== (initialModalidadeId ?? '') ||
+      planoId !== (initialPlanoId ?? '') ||
       data !== initialDate ||
       inicio !== '09:00' ||
       fim !== '10:00' ||
@@ -220,7 +229,7 @@ export function LessonCreatePanel({
       !!preview)
 
   function requestClose() {
-    if (isDirty && !window.confirm('Existem dados não salvos. Deseja descartar as alterações?')) {
+    if (isDirty && !window.confirm('Existem dados n?o salvos. Deseja descartar as altera??es?')) {
       return
     }
     onClose()
@@ -278,26 +287,32 @@ export function LessonCreatePanel({
 
   useEffect(() => {
     let active = true
-    setModalidadesLoading(true)
-    setModalidadesError(null)
+    if (!alunoId) {
+      setPlanos([])
+      setPlanosError(null)
+      setPlanosLoading(false)
+      return
+    }
+    setPlanosLoading(true)
+    setPlanosError(null)
     async function load() {
       try {
-        const items = await listModalidadesResumo()
+        const items = await listPlanosAluno(alunoId)
         if (!active) return
-        setModalidades(items)
+        setPlanos(items)
+        // keep selection only if still present
+        setPlanoId((current) => (current && items.some((p) => p.id === current) ? current : ''))
       } catch (err) {
         if (!active) return
-        setModalidades([])
-        setModalidadesError(getErrorMessage(err))
+        setPlanos([])
+        setPlanosError(getErrorMessage(err))
       } finally {
-        if (active) setModalidadesLoading(false)
+        if (active) setPlanosLoading(false)
       }
     }
     void load()
-    return () => {
-      active = false
-    }
-  }, [])
+    return () => { active = false }
+  }, [alunoId])
 
   function invalidatePreview() {
     setPreviewPayload(null)
@@ -320,6 +335,7 @@ export function LessonCreatePanel({
     const nome = alunoBusca.trim()
     setAlunoBuscaAplicada(nome)
     setAlunoId('')
+    setPlanoId('')
     invalidatePreview()
     await loadAlunos(0, nome, false)
   }
@@ -331,7 +347,7 @@ export function LessonCreatePanel({
   async function handlePreview() {
     const nextErrors = validate({
       alunoId,
-      modalidadeId,
+      planoId,
       data,
       inicio,
       fim,
@@ -348,7 +364,7 @@ export function LessonCreatePanel({
 
     const payload = buildPayload({
       alunoId,
-      modalidadeId,
+      planoId,
       data,
       inicio,
       fim,
@@ -387,7 +403,8 @@ export function LessonCreatePanel({
   }
 
   const hasNoAlunos = !alunosLoading && !alunosError && alunos.length === 0
-  const hasNoModalidades = !modalidadesLoading && !modalidadesError && modalidades.length === 0
+  const planosAtivos = planos.filter((p) => p.status === 'ATIVO')
+  const hasNoPlanos = !!alunoId && !planosLoading && !planosError && planosAtivos.length === 0
 
   return (
     <section aria-labelledby={titleId} className="card p-5 sm:p-6">
@@ -416,8 +433,8 @@ export function LessonCreatePanel({
             </p>
             <p className="mt-1">
               {result.totalCobrancasPrevistas === 0
-                ? 'Nenhuma cobrança prevista foi gerada para esta criação.'
-                : `${result.totalCobrancasPrevistas} cobrança(s) prevista(s) foram associadas conforme retorno da API.`}
+                ? 'Nenhuma cobran?a prevista foi gerada para esta cria??o.'
+                : `${result.totalCobrancasPrevistas} cobran?a(s) prevista(s) foram associadas conforme retorno da API.`}
             </p>
           </Notice>
           <div className="flex flex-wrap gap-2">
@@ -492,7 +509,8 @@ export function LessonCreatePanel({
                     aria-describedby={errors.alunoId ? `${titleId}-aluno-error` : undefined}
                     onChange={(e) => {
                       setAlunoId(e.target.value)
-                      setErrors((current) => ({ ...current, alunoId: undefined }))
+                      setPlanoId('')
+                      setErrors((current) => ({ ...current, alunoId: undefined, planoId: undefined }))
                       invalidatePreview()
                     }}
                     disabled={alunosLoading && alunos.length === 0}
@@ -535,54 +553,53 @@ export function LessonCreatePanel({
             </div>
 
             <div>
-              <label className="field-label" htmlFor={`${titleId}-modalidade`}>
-                Modalidade
+              <label className="field-label" htmlFor={`${titleId}-plano`}>
+                Contrata??o (plano)
               </label>
-              {modalidadesLoading ? (
+              {!alunoId ? (
+                <p className="help-text">Selecione um aluno para carregar as contrata??es ativas.</p>
+              ) : null}
+              {planosLoading ? (
                 <p className="text-sm text-[var(--muted)]" aria-live="polite">
-                  Carregando modalidades...
+                  Carregando contrata??es...
                 </p>
               ) : null}
-              {modalidadesError ? (
-                <div className="space-y-2">
-                  <Notice variant="error" title="Erro ao carregar modalidades" live="polite">
-                    {modalidadesError}
-                  </Notice>
-                </div>
+              {planosError ? (
+                <Notice variant="error" title="Erro ao carregar contrata??es" live="polite">
+                  {planosError}
+                </Notice>
               ) : null}
-              {!modalidadesLoading && !modalidadesError ? (
+              {alunoId && !planosLoading && !planosError ? (
                 <>
                   <select
-                    id={`${titleId}-modalidade`}
+                    id={`${titleId}-plano`}
                     className="input"
-                    value={modalidadeId}
-                    aria-invalid={errors.modalidadeId ? 'true' : undefined}
-                    aria-describedby={
-                      errors.modalidadeId ? `${titleId}-modalidade-error` : undefined
-                    }
+                    value={planoId}
+                    aria-invalid={errors.planoId ? 'true' : undefined}
+                    aria-describedby={errors.planoId ? `${titleId}-plano-error` : undefined}
                     onChange={(e) => {
-                      setModalidadeId(e.target.value)
-                      setErrors((current) => ({ ...current, modalidadeId: undefined }))
+                      setPlanoId(e.target.value)
+                      setErrors((current) => ({ ...current, planoId: undefined }))
                       invalidatePreview()
                     }}
                   >
-                    <option value="">Selecione uma modalidade</option>
-                    {modalidades.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nome}
+                    <option value="">Selecione uma contrata??o ativa</option>
+                    {planosAtivos.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {planoLabel(p)}
                       </option>
                     ))}
                   </select>
-                  {hasNoModalidades ? (
+                  {hasNoPlanos ? (
                     <p className="help-text" aria-live="polite">
-                      Nenhuma modalidade cadastrada.
+                      Este aluno n?o possui contrata??o ativa. Crie uma contrata??o antes de agendar.
                     </p>
                   ) : null}
                 </>
               ) : null}
-              {errors.modalidadeId ? (
-                <p id={`${titleId}-modalidade-error`} className="error-text" role="status">
-                  {errors.modalidadeId}
+              {errors.planoId ? (
+                <p id={`${titleId}-plano-error`} className="error-text" role="status">
+                  {errors.planoId}
                 </p>
               ) : null}
             </div>
@@ -600,7 +617,7 @@ export function LessonCreatePanel({
                 }}
               />
               <Input
-                label="Início"
+                label="In?cio"
                 type="time"
                 value={inicio}
                 error={errors.inicio}
@@ -621,7 +638,7 @@ export function LessonCreatePanel({
 
             <div>
               <label className="field-label" htmlFor={`${titleId}-obs`}>
-                Observações (opcional)
+                Observa??es (opcional)
               </label>
               <textarea
                 id={`${titleId}-obs`}
@@ -650,7 +667,7 @@ export function LessonCreatePanel({
               </label>
               {repetirSemanalmente ? (
                 <Input
-                  label="Repetir até"
+                  label="Repetir at?"
                   type="date"
                   value={repetirAte}
                   error={errors.repetirAte}
@@ -666,12 +683,12 @@ export function LessonCreatePanel({
 
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="secondary" loading={previewLoading}>
-              Gerar prévia
+              Gerar pr?via
             </Button>
           </div>
 
           {previewError ? (
-            <Notice variant="error" title="Não foi possível gerar a prévia" live="polite">
+            <Notice variant="error" title="N?o foi poss?vel gerar a pr?via" live="polite">
               {previewError}
             </Notice>
           ) : null}
@@ -682,16 +699,16 @@ export function LessonCreatePanel({
               aria-live="polite"
             >
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-base font-semibold">Prévia da criação</h4>
+                <h4 className="text-base font-semibold">Pr?via da cria??o</h4>
                 {!previewIsValid ? (
                   <span className="text-xs font-semibold text-[var(--warning)]">
-                    Prévia desatualizada
+                    Pr?via desatualizada
                   </span>
                 ) : null}
               </div>
               {!previewIsValid ? (
                 <Notice variant="warning" title="Dados alterados" live="polite">
-                  Os dados do formulário foram alterados. Gere uma nova prévia antes de confirmar.
+                  Os dados do formul?rio foram alterados. Gere uma nova pr?via antes de confirmar.
                 </Notice>
               ) : null}
               <dl className="grid gap-3 sm:grid-cols-2">
@@ -703,7 +720,7 @@ export function LessonCreatePanel({
                 </div>
                 <div>
                   <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
-                    Cobranças previstas
+                    Cobran?as previstas
                   </dt>
                   <dd className="text-sm text-[var(--ink)]">{preview.totalCobrancasPrevistas}</dd>
                 </div>
@@ -711,7 +728,7 @@ export function LessonCreatePanel({
               {preview.cobrancasPrevistas.length > 0 ? (
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-[var(--ink)]">
-                    Detalhes das cobranças previstas
+                    Detalhes das cobran?as previstas
                   </p>
                   <ul className="space-y-2">
                     {preview.cobrancasPrevistas.map((cobranca, index) => (
@@ -720,9 +737,9 @@ export function LessonCreatePanel({
                         className="rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-3 py-2 text-sm"
                       >
                         <span className="font-medium">{formatDateTime(cobranca.inicioEm)}</span>
-                        <span className="text-[var(--muted)]"> · </span>
+                        <span className="text-[var(--muted)]"> ? </span>
                         <span>{formatCurrency(cobranca.valor)}</span>
-                        <span className="text-[var(--muted)]"> · vencimento </span>
+                        <span className="text-[var(--muted)]"> ? vencimento </span>
                         <span>{formatDate(cobranca.vencimentoEm)}</span>
                       </li>
                     ))}
@@ -730,12 +747,12 @@ export function LessonCreatePanel({
                 </div>
               ) : (
                 <p className="text-sm text-[var(--muted)]">
-                  Nenhuma cobrança prevista para esta criação.
+                  Nenhuma cobran?a prevista para esta cria??o.
                 </p>
               )}
 
               {confirmError ? (
-                <Notice variant="error" title="Não foi possível criar a aula" live="polite">
+                <Notice variant="error" title="N?o foi poss?vel criar a aula" live="polite">
                   {confirmError}
                 </Notice>
               ) : null}
@@ -747,7 +764,7 @@ export function LessonCreatePanel({
                   disabled={!previewIsValid}
                   loading={confirmLoading}
                 >
-                  Confirmar criação
+                  Confirmar cria??o
                 </Button>
               </div>
             </section>

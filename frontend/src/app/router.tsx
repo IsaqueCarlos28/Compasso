@@ -6,6 +6,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AgendaPage } from '../features/agenda'
+import { ModalidadesPage } from '../pages/app/ModalidadesPage'
 import { IndicadoresPage } from '../pages/indicadores/IndicadoresPage'
 import { AlunoCreatePage, AlunoDetailPage, AlunosPage } from '../features/alunos'
 import { FinanceiroPage } from '../features/financeiro'
@@ -66,6 +67,8 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <AppHomePage /> },
               { path: 'agenda', element: <AgendaPage /> },
+              { path: 'aulas/modalidades', element: <ModalidadesPage /> },
+              { path: 'aulas', element: <Navigate to="/app/agenda" replace /> },
               { path: 'alunos', element: <AlunosPage /> },
               { path: 'alunos/novo', element: <AlunoCreatePage /> },
               { path: 'alunos/:alunoId', element: <AlunoDetailPage /> },

@@ -5,14 +5,13 @@ import type { ApiError } from '../../../types/api'
 import { fetchLessonDetails } from '../hooks/useAgendaLessons'
 import {
   cancelAula,
-  listModalidadesResumo,
   patchAula,
   previewAulaCancellation,
   rescheduleAula,
   updateAulaStatus,
 } from '../services/agendaApi'
 import type { AgendaLesson, AgendaLessonStatus } from '../types'
-import type { AulaCancelamentoPreviewApi, ModalidadeResumoApi } from '../types/api'
+import type { AulaCancelamentoPreviewApi } from '../types/api'
 import { toLocalDateTimeRFC3339 } from '../utils/period'
 import {
   formatLessonTimeRange,
@@ -189,12 +188,8 @@ export function LessonDetailsPanel({
   const [actionError, setActionError] = useState<string | null>(null)
 
   const [editOpen, setEditOpen] = useState(false)
-  const [editModalidadeId, setEditModalidadeId] = useState('')
   const [editObservacoes, setEditObservacoes] = useState('')
   const [editLoading, setEditLoading] = useState(false)
-  const [modalidades, setModalidades] = useState<ModalidadeResumoApi[]>([])
-  const [modalidadesLoading, setModalidadesLoading] = useState(false)
-  const [modalidadesError, setModalidadesError] = useState<string | null>(null)
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
   const [rescheduleDate, setRescheduleDate] = useState('')
@@ -214,9 +209,7 @@ export function LessonDetailsPanel({
 
   const isDirty =
     !!lesson &&
-    ((editOpen &&
-      (editModalidadeId !== (lesson.modalidadeId ?? '') ||
-        editObservacoes !== (lesson.observacoes ?? ''))) ||
+    ((editOpen && (editObservacoes !== (lesson.observacoes ?? ''))) ||
       (rescheduleOpen &&
         (rescheduleDate !== getLessonDate(lesson) ||
           rescheduleInicio !== getLessonTime(lesson.inicioEm) ||
@@ -296,30 +289,15 @@ export function LessonDetailsPanel({
     cancelConfirmLoading ||
     statusLoading !== null
 
-  async function ensureModalidades() {
-    if (modalidades.length > 0 || modalidadesLoading) return
-    setModalidadesLoading(true)
-    setModalidadesError(null)
-    try {
-      const items = await listModalidadesResumo()
-      setModalidades(items)
-    } catch (err) {
-      setModalidadesError(getActionError(err, 'Não foi possível carregar modalidades.'))
-    } finally {
-      setModalidadesLoading(false)
-    }
-  }
 
   function openEdit() {
     if (!lesson || lesson.status !== 'AGENDADA' || isMutating) return
-    setEditModalidadeId(lesson.modalidadeId ?? '')
     setEditObservacoes(lesson.observacoes ?? '')
     setEditOpen(true)
     setRescheduleOpen(false)
     setCancelPreview(null)
     setActionError(null)
     setActionMessage(null)
-    void ensureModalidades()
   }
 
   function openReschedule() {
@@ -337,18 +315,11 @@ export function LessonDetailsPanel({
   async function handleEditSubmit(e: FormEvent) {
     e.preventDefault()
     if (!lesson || lesson.status !== 'AGENDADA' || isMutating) return
-    if (!editModalidadeId) {
-      setActionError('Selecione uma modalidade.')
-      return
-    }
     setEditLoading(true)
     setActionError(null)
     setActionMessage(null)
     try {
-      const payload: { modalidadeId?: string; observacoes?: string | null } = {}
-      if (editModalidadeId !== lesson.modalidadeId) {
-        payload.modalidadeId = editModalidadeId
-      }
+      const payload: { observacoes?: string | null } = {}
       const nextObs = editObservacoes.trim() ? editObservacoes.trim() : null
       const currentObs = lesson.observacoes?.trim() ? lesson.observacoes.trim() : null
       if (nextObs !== currentObs) {
@@ -644,33 +615,7 @@ export function LessonDetailsPanel({
                     <p className="text-sm text-[var(--muted)]">
                       Altera apenas modalidade e observações. O aluno não pode ser alterado.
                     </p>
-                    <label className="field-label" htmlFor="edit-modalidade">
-                      Modalidade
-                    </label>
-                    {modalidadesLoading ? (
-                      <p className="text-sm text-[var(--muted)]">Carregando modalidades...</p>
-                    ) : null}
-                    {modalidadesError ? (
-                      <Notice variant="error" title="Erro ao carregar modalidades">
-                        {modalidadesError}
-                      </Notice>
-                    ) : null}
-                    <select
-                      id="edit-modalidade"
-                      className="input"
-                      value={editModalidadeId}
-                      onChange={(e) => setEditModalidadeId(e.target.value)}
-                    >
-                      <option value="">Selecione uma modalidade</option>
-                      {modalidades.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.nome}
-                        </option>
-                      ))}
-                      {editModalidadeId && !modalidades.some((m) => m.id === editModalidadeId) ? (
-                        <option value={editModalidadeId}>Modalidade atual</option>
-                      ) : null}
-                    </select>
+                    <p className="text-sm text-[var(--muted)]">V?nculo com contrata??o/modalidade ? imut?vel.</p>
                     <label className="field-label" htmlFor="edit-obs">
                       Observações
                     </label>

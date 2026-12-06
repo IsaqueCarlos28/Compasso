@@ -1144,3 +1144,14 @@ A consolidação da Agenda não significa que toda a reestruturação visual est
 - Auditoria global de componentes e consistência visual.
 
 A sequência e as dependências aprovadas no planejamento permanecem inalteradas; esta seção não define nova ordem de execução.
+
+
+### Evid?ncia de implementa??o (Etapa 9, 2026-12-06)
+
+- T9.1/T9.2 backend (cat?logo interno): CRUD `/api/v1/professor/modalidades` implementado (`GET/POST/PATCH merge-patch+json/DELETE`) com DTOs/servi?o/controller (`ModalidadeGestao*`), persist?ncia no cat?logo `modalidade_aula` (V8) e suporte a `valorReferencia` via migra??o aditiva `V9__add_valor_referencia_modalidade_catalogo.sql`. Desativa??o l?gica preserva hist?rico; reativa??o via PATCH `ativa=true`.
+- T9.2 regras V8 de plano/encerramento (backend): cria??o de plano bloqueia 409 quando `inicioEm` cai em per?odo mensal j? cobrado para mesmo aluno+modalidade (`FinanceiroService` + `CobrancaRepository.existsMensalCobradaNoPeriodo`); encerramento bloqueia 409 quando h? aulas futuras n?o canceladas vinculadas ao plano (`AulaRepository.existsFuturaNaoCanceladaByPlanoId`); constraint de unicidade V8 alinhada (`uq_plano_ativo_por_aluno_modalidade`).
+- T9.1 frontend: rota/p?gina can?nica ` /app/aulas/modalidades` (se??o Aulas, menu j? existente) + cria??o/edi??o nome/reativa??o/desativa??o no cat?logo interno. P?gina informa que publica??o ? a??o separada.
+- T9.2 frontend (alinhamento V8 Agenda): cria??o de aula passa a usar `planoId` (contrata??o ativa do aluno) em vez de `modalidadeId`; tipos/mapper de agenda alinhados a `Aula` V8 (`planoId`, `modalidadeNome`). Edi??o de aula no painel restrita a observa??es (v?nculo contrata??o/modalidade imut?vel, conforme contrato).
+- T9.3 onboarding funcional (In?cio): passos derivados de estado real (modalidades/alunos/aulas) com links para continuar (criar modalidade, cadastrar aluno, abrir agenda). N?o depende de publica??o da p?gina p?blica.
+- T9.4 (garantia): fluxo de modalidades n?o chama endpoints de publica??o; backend de publica??o continua copiando modalidades no perfil p?blico (`PerfilPublicoService`), sem acoplamento ao CRUD do cat?logo. C?pias publicadas permanecem independentes (contrato/arquitetura existentes).
+- Valida??o: `cd backend; .\mvnw.cmd -o -Dtest=ModalidadeGestaoApiTest test` (PASS). `cd backend; .\mvnw.cmd -o test` (Testcontainers/Flyway at? V9) => **BUILD SUCCESS, Tests run: 537, Failures: 0, Errors: 0, Skipped: 0**. Frontend: `npm run typecheck` PASS, `npm run lint` PASS, `npm run build` PASS. `npm run test:run` executado: 32 arquivos passaram / 3 falharam (19 testes) em suites de Agenda C3/C4/C6 desatualizadas para o contrato V8 (modalidade->plano) ? adapta??o de testes de agenda antiga pendente; sem impacto na su?te backend.

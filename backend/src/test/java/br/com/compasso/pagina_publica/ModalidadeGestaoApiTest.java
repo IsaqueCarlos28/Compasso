@@ -1,0 +1,57 @@
+package br.com.compasso.pagina_publica;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+
+import br.com.compasso.support.AbstractApiIntegrationTest;
+import jakarta.servlet.http.Cookie;
+import tools.jackson.databind.JsonNode;
+
+class ModalidadeGestaoApiTest extends AbstractApiIntegrationTest {
+
+    private static final MediaType MERGE_PATCH = MediaType.valueOf("application/merge-patch+json");
+
+    @Test
+    void crudModalidadeSegueContratoBasico() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        MvcResult criado = postJson("/api/v1/professor/modalidades", Map.of(
+                "nome", "Piano",
+                "descricao", "Aulas individuais",
+                "valorReferencia", new BigDecimal("150.00"),
+                "frequenciaCobrancaPadrao", "mensal",
+                "duracaoMinutos", 60), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        JsonNode body = json(criado);
+        assertThat(body.get("nome").asText()).isEqualTo("Piano");
+        assertThat(body.get("ativa").asBoolean()).isTrue();
+        UUID id = UUID.fromString(body.get("id").asText());
+
+        getJson("/api/v1/professor/modalidades", conta.sessao()).andExpect(status().isOk());
+
+        mockMvc.perform(patch("/api/v1/professor/modalidades/" + id)
+                        .contentType(MERGE_PATCH)
+                        .content(objectMapper.writeValueAsString(Map.of("nome", "Piano Premium")))
+                        .session(conta.sessao())
+                        .header("X-XSRF-TOKEN", conta.csrf().token())
+                        .cookie(new Cookie("XSRF-TOKEN", conta.csrf().token())))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/v1/professor/modalidades/" + id)
+                        .session(conta.sessao())
+                        .header("X-XSRF-TOKEN", conta.csrf().token())
+                        .cookie(new Cookie("XSRF-TOKEN", conta.csrf().token())))
+                .andExpect(status().isNoContent());
+    }
+}

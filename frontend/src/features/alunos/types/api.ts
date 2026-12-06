@@ -83,7 +83,13 @@ export type StatusPlano = 'ATIVO' | 'ENCERRADO'
 
 export interface PlanoApi {
   id: string
-  periodicidade: PeriodicidadePlano
+  /** V8 */
+  modalidadeId?: string
+  modalidadeNome?: string
+  frequenciaCobranca?: PeriodicidadePlano
+  duracaoMinutos?: number
+  /** legado */
+  periodicidade?: PeriodicidadePlano
   valor: number
   inicioEm: string
   diaVencimento?: number | null

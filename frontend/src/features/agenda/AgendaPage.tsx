@@ -122,7 +122,7 @@ export function AgendaPage({
   const [reposicaoContext, setReposicaoContext] = useState<{
     alunoId: string
     alunoNome: string
-    modalidadeId?: string | null
+    planoId?: string | null
   } | null>(null)
   const layoutRef = useRef<HTMLDivElement | null>(null)
   const detailsTriggerRef = useRef<HTMLElement | null>(null)
@@ -434,7 +434,7 @@ export function AgendaPage({
     setReposicaoContext({
       alunoId: lesson.alunoId,
       alunoNome: lesson.alunoNome,
-      modalidadeId: lesson.modalidadeId ?? null,
+      planoId: lesson.planoId ?? null,
     })
     setSelectedLessonId(null)
     setCreateOpen(true)
@@ -711,7 +711,7 @@ export function AgendaPage({
                       ? { id: reposicaoContext.alunoId, nome: reposicaoContext.alunoNome }
                       : null
                   }
-                  initialModalidadeId={reposicaoContext?.modalidadeId ?? null}
+                  initialPlanoId={reposicaoContext?.planoId ?? null}
                   title={reposicaoContext ? 'Criar reposição' : undefined}
                   description={
                     reposicaoContext

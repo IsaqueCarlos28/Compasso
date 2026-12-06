@@ -10,6 +10,7 @@ export interface AgendaLesson {
   modalidade: string
   status: AgendaLessonStatus
   alunoId?: string
+  planoId?: string
   modalidadeId?: string
   observacoes?: string | null
 }
