@@ -312,6 +312,34 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
     await screen.findByRole('heading', { name: /Criar reposi/i })
     expect(screen.getByText(/não terá vínculo com a aula original/i)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
+    )
+
+    expect(screen.getByLabelText('Aluno')).toHaveValue('aluno-1')
+    // V8: contexto da reposi??o preenche plano da aula original; planos s?o carregados para o aluno
+    await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /Viol/ }).length).toBeGreaterThan(0),
+    )
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
+
+    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+    await screen.findByText('Prévia da criação')
+    await user.click(screen.getByRole('button', { name: 'Confirmar criação' }))
+
+    await waitFor(() =>
+      expect(mockedApi.createAulas).toHaveBeenCalledWith(
+        expect.objectContaining({
+          alunoId: 'aluno-1',
+          planoId: 'plano-1',
+        }),
+      ),
+    )
+    const call = mockedApi.createAulas.mock.calls[0]
+    expect(call).toBeDefined()
+    const payload = (call as [unknown])[0] as unknown as Record<string, unknown>
+    expect(payload).not.toHaveProperty('aulaOrigemId')
   })
 
   it('não exibe edição, remarcação e cancelamento para aulas DADA e FALTA', async () => {

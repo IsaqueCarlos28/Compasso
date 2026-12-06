@@ -108,7 +108,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
   it('abre formulário de criação pela Agenda', async () => {
     await openCreateForm()
     expect(screen.getByLabelText('Aluno')).toBeInTheDocument()
-    expect(screen.getByLabelText('Contratação (plano)')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Contrata.*\(plano\)/)).toBeInTheDocument()
     expect(screen.getByLabelText('Data')).toBeInTheDocument()
     expect(screen.getByLabelText('Início')).toBeInTheDocument()
     expect(screen.getByLabelText('Fim')).toBeInTheDocument()
@@ -123,7 +123,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
     await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
-    expect(screen.getByLabelText('Contratação (plano)')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Contrata.*\(plano\)/)).toBeInTheDocument()
   })
 
   it('permite buscar alunos por nome e carregar mais páginas', async () => {
@@ -193,7 +193,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     expect(mockedApi.previewAulaCreation).not.toHaveBeenCalled()
 
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    await user.selectOptions(screen.getByLabelText('Contratação (plano)'), 'plano-1')
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
     await user.clear(screen.getByLabelText('Fim'))
     await user.type(screen.getByLabelText('Fim'), '08:00')
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
@@ -208,11 +208,11 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    const planoSel = screen.getByLabelText('Contratação (plano)') as HTMLSelectElement
-    if (![...planoSel.options].some(o => o.value === 'plano-1')) {
-      const opt = document.createElement('option'); opt.value = 'plano-1'; opt.text = 'Violão'; planoSel.appendChild(opt)
-    }
-    await user.selectOptions(planoSel, 'plano-1')
+    await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /Viol/ }).length).toBeGreaterThan(0),
+    )
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
 
     await waitFor(() => expect(mockedApi.previewAulaCreation).toHaveBeenCalled())
@@ -246,11 +246,11 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    const planoSel = screen.getByLabelText('Contratação (plano)') as HTMLSelectElement
-    if (![...planoSel.options].some(o => o.value === 'plano-1')) {
-      const opt = document.createElement('option'); opt.value = 'plano-1'; opt.text = 'Violão'; planoSel.appendChild(opt)
-    }
-    await user.selectOptions(planoSel, 'plano-1')
+    await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /Viol/ }).length).toBeGreaterThan(0),
+    )
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
     await user.click(screen.getByLabelText('Repetir semanalmente'))
     await user.clear(screen.getByLabelText('Repetir até'))
     await user.type(screen.getByLabelText('Repetir até'), '2026-12-14')
@@ -273,11 +273,11 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    const planoSel = screen.getByLabelText('Contratação (plano)') as HTMLSelectElement
-    if (![...planoSel.options].some(o => o.value === 'plano-1')) {
-      const opt = document.createElement('option'); opt.value = 'plano-1'; opt.text = 'Violão'; planoSel.appendChild(opt)
-    }
-    await user.selectOptions(planoSel, 'plano-1')
+    await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /Viol/ }).length).toBeGreaterThan(0),
+    )
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
     await screen.findByText('Prévia da criação')
 
@@ -304,11 +304,11 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    const planoSel = screen.getByLabelText('Contratação (plano)') as HTMLSelectElement
-    if (![...planoSel.options].some(o => o.value === 'plano-1')) {
-      const opt = document.createElement('option'); opt.value = 'plano-1'; opt.text = 'Violão'; planoSel.appendChild(opt)
-    }
-    await user.selectOptions(planoSel, 'plano-1')
+    await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /Viol/ }).length).toBeGreaterThan(0),
+    )
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
     await screen.findByText('Prévia da criação')
 
@@ -341,17 +341,19 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    const planoSel = screen.getByLabelText('Contratação (plano)') as HTMLSelectElement
-    if (![...planoSel.options].some(o => o.value === 'plano-1')) {
-      const opt = document.createElement('option'); opt.value = 'plano-1'; opt.text = 'Violão'; planoSel.appendChild(opt)
-    }
-    await user.selectOptions(planoSel, 'plano-1')
+    await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /Viol/ }).length).toBeGreaterThan(0),
+    )
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
     await screen.findByText('Prévia da criação')
     await user.click(screen.getByRole('button', { name: 'Confirmar criação' }))
 
     await waitFor(() => expect(mockedApi.createAulas).toHaveBeenCalled())
-    // formulário permanece utilizável após erro
+    expect(await screen.findByText(/poss.*vel criar a aula/)).toBeInTheDocument()
+    expect(screen.getByText('Conflito')).toBeInTheDocument()
+    // formul?rio permanece utiliz?vel ap?s erro
     expect(screen.getByLabelText('Aluno')).toHaveValue('aluno-1')
   })
 
@@ -364,16 +366,18 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    const planoSel = screen.getByLabelText('Contratação (plano)') as HTMLSelectElement
-    if (![...planoSel.options].some(o => o.value === 'plano-1')) {
-      const opt = document.createElement('option'); opt.value = 'plano-1'; opt.text = 'Violão'; planoSel.appendChild(opt)
-    }
-    await user.selectOptions(planoSel, 'plano-1')
+    await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /Viol/ }).length).toBeGreaterThan(0),
+    )
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
 
     await waitFor(() => expect(mockedApi.previewAulaCreation).toHaveBeenCalled())
+    expect(await screen.findByText(/poss.*vel gerar a pr/)).toBeInTheDocument()
+    expect(screen.getByText(/Dados inv.*lidos/)).toBeInTheDocument()
     expect(screen.getByLabelText('Aluno')).toHaveValue('aluno-1')
-    expect(screen.queryByRole('button', { name: 'Confirmar criação' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Confirmar cria/ })).not.toBeInTheDocument()
   })
 
   it('exibe ausência de contratações ativas como estado vazio', async () => {
@@ -391,11 +395,11 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    const planoSel = screen.getByLabelText('Contratação (plano)') as HTMLSelectElement
-    if (![...planoSel.options].some(o => o.value === 'plano-1')) {
-      const opt = document.createElement('option'); opt.value = 'plano-1'; opt.text = 'Violão'; planoSel.appendChild(opt)
-    }
-    await user.selectOptions(planoSel, 'plano-1')
+    await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
+    await waitFor(() =>
+      expect(screen.getAllByRole('option', { name: /Viol/ }).length).toBeGreaterThan(0),
+    )
+    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
     await user.click(screen.getByLabelText('Repetir semanalmente'))
     await user.clear(screen.getByLabelText('Repetir até'))
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
