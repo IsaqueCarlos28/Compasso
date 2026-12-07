@@ -225,7 +225,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
       return route.fulfill({ status: 404, body: '{}' })
     })
     await page.goto('/app/pagina-publica')
-    await expect(page.getByLabel(/^Slug público$/)).toHaveValue('maria-silva')
+    await expect(page.getByLabel(/^Link da sua página$/)).toHaveValue('maria-silva')
     await page.getByRole('button', { name: /Pré-visualizar/i }).click()
     await expect(page.getByRole('heading', { name: /Prévia local/i })).toBeVisible()
     await expect(page.getByText(/não foi persistida/i)).toBeVisible()
@@ -254,7 +254,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
     })
     await page.goto('/p/maria-silva')
     await expect(page.getByRole('heading', { name: 'Aulas de Música' })).toBeVisible()
-    await expect(page.getByRole('link', { name: /Conversar no WhatsApp/i })).toHaveAttribute('href', /wa\.me\/5511999990000/)
+    await expect(page.getByRole('link', { name: /Falar no WhatsApp/i })).toHaveAttribute('href', /wa\.me\/5511999990000/)
     await expect.poll(() => events.length).toBeGreaterThan(0)
   })
 

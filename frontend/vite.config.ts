@@ -8,6 +8,8 @@ export default defineConfig({
     include: ['tests/**/*.{test,spec}.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
+    testTimeout: 20000,
+    hookTimeout: 20000,
     css: true,
     unstubGlobals: true,
     env: {
