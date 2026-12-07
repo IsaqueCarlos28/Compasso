@@ -178,6 +178,7 @@ export function PublicEditorPage() {
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [copyFeedback, setCopyFeedback] = useState(false)
+  const [pendingFocusKey, setPendingFocusKey] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -204,6 +205,27 @@ export function PublicEditorPage() {
     void load()
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (!pendingFocusKey) return
+    const card = document.getElementById(`mod-card-${pendingFocusKey}`)
+    const input = document.getElementById(`mod-nome-${pendingFocusKey}`) as HTMLInputElement | null
+    if (!card && !input) return
+
+    try {
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } catch {
+      // jsdom/ambientes sem scrollIntoView completo: ignora o scroll e mantém o foco
+    }
+
+    try {
+      input?.focus({ preventScroll: true })
+    } catch {
+      input?.focus()
+    }
+
+    setPendingFocusKey(null)
+  }, [pendingFocusKey, editor?.modalidades])
 
   const previewModalidades = useMemo(() => {
     if (!editor) return []
@@ -372,13 +394,23 @@ export function PublicEditorPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-lg font-semibold">Modalidades</h3>
-              <Button type="button" variant="secondary" onClick={() => updateField('modalidades', [...editor.modalidades, emptyModality()])}>Adicionar modalidade</Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  const nova = emptyModality()
+                  updateField('modalidades', [...editor.modalidades, nova])
+                  setPendingFocusKey(nova.key)
+                }}
+              >
+                Adicionar modalidade
+              </Button>
             </div>
             {editor.modalidades.length === 0 ? <Notice variant="info">Nenhuma modalidade cadastrada. Você pode publicar sem modalidades.</Notice> : null}
             {editor.modalidades.map((mod, index) => (
-              <div key={mod.key} className="rounded-xl border border-[var(--border)] p-4 space-y-3">
+              <div key={mod.key} id={`mod-card-${mod.key}`} className="rounded-xl border border-[var(--border)] p-4 space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Input label={`Nome da modalidade ${index + 1}`} value={mod.nome} onChange={(e) => updateModality(mod.key, { nome: e.target.value })} error={fieldErrors[`mod-${index}-nome`]} maxLength={100} required />
+                  <Input id={`mod-nome-${mod.key}`} label={`Nome da modalidade ${index + 1}`} value={mod.nome} onChange={(e) => updateModality(mod.key, { nome: e.target.value })} error={fieldErrors[`mod-${index}-nome`]} maxLength={100} required />
                   <label className="block">
                     <span className="field-label">Formato</span>
                     <select className="input" value={mod.formato} onChange={(e) => updateModality(mod.key, { formato: e.target.value as ModalidadeFormato })}>
