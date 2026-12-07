@@ -551,8 +551,9 @@ class CompassoApplicationTests {
                     UUID.class, lesson
             );
             jdbcTemplate.update(
-                    "UPDATE aula SET inicio_em = ? WHERE id_aula = ?",
-                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")), lesson
+                    "UPDATE aula SET inicio_em = ?, fim_em = ? WHERE id_aula = ?",
+                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")),
+                    Timestamp.from(Instant.parse("2026-03-17T14:00:00Z")), lesson
             );
             jdbcTemplate.update(
                     """
@@ -598,8 +599,9 @@ class CompassoApplicationTests {
                     UUID.class, lesson
             );
             jdbcTemplate.update(
-                    "UPDATE aula SET inicio_em = ? WHERE id_aula = ?",
-                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")), lesson
+                    "UPDATE aula SET inicio_em = ?, fim_em = ? WHERE id_aula = ?",
+                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")),
+                    Timestamp.from(Instant.parse("2026-03-17T14:00:00Z")), lesson
             );
             return null;
         })).isInstanceOf(RuntimeException.class);
@@ -812,8 +814,9 @@ class CompassoApplicationTests {
                     UUID.class, lesson
             );
             jdbcTemplate.update(
-                    "UPDATE aula SET inicio_em = ? WHERE id_aula = ?",
-                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")), lesson
+                    "UPDATE aula SET inicio_em = ?, fim_em = ? WHERE id_aula = ?",
+                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")),
+                    Timestamp.from(Instant.parse("2026-03-17T14:00:00Z")), lesson
             );
             return null;
         });
@@ -1030,12 +1033,14 @@ class CompassoApplicationTests {
             UUID lessonId, UUID professorId, UUID studentId, UUID planId, String startInstant) {
         UUID modalidadeId = jdbcTemplate.queryForObject("SELECT modalidade_id FROM plano_pagamento WHERE id_plano = ?",
                 UUID.class, planId);
+        Instant inicio = Instant.parse(startInstant);
         jdbcTemplate.update(
                 """
-                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, status)
-                VALUES (?, ?, ?, ?, ?, ?, 'agendada')
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, fim_em, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'agendada')
                 """,
-                lessonId, professorId, studentId, modalidadeId, planId, Timestamp.from(Instant.parse(startInstant))
+                lessonId, professorId, studentId, modalidadeId, planId,
+                Timestamp.from(inicio), Timestamp.from(inicio.plusSeconds(3600))
         );
     }
 

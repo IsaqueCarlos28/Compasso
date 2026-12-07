@@ -39,7 +39,7 @@ public class Aula {
     @Column(name = "inicio_em", nullable = false)
     private Instant inicioEm;
 
-    @Column(name = "fim_em")
+    @Column(name = "fim_em", nullable = false)
     private Instant fimEm;
 
     @Convert(converter = StatusAulaConverter.class)

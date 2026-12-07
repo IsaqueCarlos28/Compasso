@@ -36,7 +36,7 @@ public record AulaResponse(
                 aula.getModalidadeId(),
                 modalidadeNome,
                 aula.getInicioEm() == null ? null : aula.getInicioEm().atZone(ZONA_CALENDARIO).toOffsetDateTime(),
-                aula.getFimEm() == null ? null : aula.getFimEm().atZone(ZONA_CALENDARIO).toOffsetDateTime(),
+                aula.getFimEm().atZone(ZONA_CALENDARIO).toOffsetDateTime(),
                 aula.getStatus(),
                 aula.getObservacoes());
     }
