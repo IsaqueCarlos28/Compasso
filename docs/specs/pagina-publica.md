@@ -1,6 +1,6 @@
 # SPEC — Página pública
 
-**Status:** fluxo atual consolidado; o modelo aprovado de cópias independentes de serviços na Página pública está documentado como evolução pendente da PR 6. As tabelas correspondentes foram incluídas no arquivo V8, ainda pendente de validação PostgreSQL/Testcontainers e integração backend/frontend; não considerar o fluxo implementado.  
+**Status:** fluxo atual consolidado e modelo de cópias independentes de serviços implementado na branch `feature/ui-restructuring` (editor em seções, prévia local explícita, publicação confirmada, serviços como cópias independentes com tipos `PARTICULAR`/`GRUPO`). V8/V9 validada pela suíte de backend com Testcontainers/PostgreSQL. Evidências em `docs/development/UI-RESTRUCTURING-QA-REMEDIATION.md`.  
 **Módulo:** `pagina_publica`  
 **Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 

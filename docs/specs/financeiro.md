@@ -1,6 +1,6 @@
 # SPEC — Financeiro
 
-**Status:** regras do modelo V1–V7 implementadas; evolução para contratações por modalidade, com duração acordada e unicidade aluno–modalidade, aprovada. O arquivo da V8 foi criado, mas ainda depende de validação PostgreSQL/Testcontainers; integração backend/frontend permanece pendente.  
+**Status:** regras do modelo V1–V7 e evolução para contratações por modalidade (duração acordada, unicidade aluno–modalidade e bloqueio de período mensal já cobrado independentemente do status) implementadas na branch `feature/ui-restructuring`; V8/V9 validada pela suíte de backend com Testcontainers/PostgreSQL. Evidências em `docs/development/UI-RESTRUCTURING-QA-REMEDIATION.md`.  
 **Módulo:** `financeiro`  
 **Rastreabilidade:** RF22–RF25, RF42, RF57–RF60; RN03, RN12, RN17, RN20–RN30; A14; D-012.
 
