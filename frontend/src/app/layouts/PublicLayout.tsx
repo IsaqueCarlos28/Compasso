@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom'
+import { VLibrasWidget } from '../../pages/public-page/VLibrasWidget'
 
 export function PublicLayout() {
   return (
@@ -9,6 +10,7 @@ export function PublicLayout() {
       >
         Pular para o conteúdo
       </a>
+      <VLibrasWidget />
       <div className="mx-auto max-w-4xl space-y-6">
         <header className="space-y-2">
           <p className="text-xs font-bold tracking-[0.2em] text-[var(--muted)] uppercase">Compasso</p>

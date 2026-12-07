@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { useTheme } from '../../theme/useTheme'
 import { Button } from '../ui/Button'
 import { ThemeToggle } from '../ui/ThemeToggle'
+import { VLibrasWidget } from '../../pages/public-page/VLibrasWidget'
 
 export interface AdminNavItem {
   id: string
@@ -265,6 +266,7 @@ export function AdminLayout({
         aria-hidden={mobileMenuOpen || undefined}
         inert={mobileMenuOpen ? true : undefined}
       >
+        <VLibrasWidget />
         <header className="surface sticky top-0 z-30 border-b border-[var(--border)] px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Button
