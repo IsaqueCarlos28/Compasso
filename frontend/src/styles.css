@@ -1,4 +1,4 @@
-﻿@import 'tailwindcss';
+@import 'tailwindcss';
 
 :root {
   color-scheme: light;
@@ -376,7 +376,6 @@ p {
   border-top: 1px solid var(--border);
 }
 }
-
 /* PÃ¡gina pÃºblica: paleta prÃ³pria, isolada do tema global do painel. */
 .public-page {
   color-scheme: light;
@@ -508,20 +507,24 @@ p {
   outline-color: var(--focus);
 }
 
-/* VLibras: botÃ£o de acesso sempre visÃ­vel, empilhado acima do "Voltar ao inÃ­cio". */
-.public-page .pp-vlibras {
+/* VLibras: botão de acesso sempre visível. Na página pública fica empilhado acima do "Voltar ao início". */
+.pp-vlibras {
   position: relative;
   z-index: 49;
 }
 
-.public-page .pp-vlibras [vw-access-button] {
+.pp-vlibras [vw-access-button] {
   position: fixed !important;
   right: 1rem !important;
-  bottom: 4.75rem !important;
+  bottom: 1rem !important;
   z-index: 49 !important;
 }
 
-.public-page .pp-vlibras [vw-plugin-wrapper] {
+.public-page .pp-vlibras [vw-access-button] {
+  bottom: 4.75rem !important;
+}
+
+.pp-vlibras [vw-plugin-wrapper] {
   z-index: 51 !important;
 }
 
@@ -531,8 +534,12 @@ p {
     bottom: 1.5rem;
   }
 
-  .public-page .pp-vlibras [vw-access-button] {
+  .pp-vlibras [vw-access-button] {
     right: 1.5rem !important;
+    bottom: 1.5rem !important;
+  }
+
+  .public-page .pp-vlibras [vw-access-button] {
     bottom: 5.5rem !important;
   }
 }

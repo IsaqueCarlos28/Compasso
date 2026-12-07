@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { useTheme } from '../../theme/useTheme'
 import { Button } from '../ui/Button'
 import { ThemeToggle } from '../ui/ThemeToggle'
+import { VLibrasWidget } from '../../pages/public-page/VLibrasWidget'
 
 export interface AdminNavItem {
   id: string
@@ -187,6 +188,7 @@ export function AdminLayout({
       >
         Pular para o conteúdo
       </a>
+      <VLibrasWidget />
 
       <aside
         id="navegacao-administrativa"
