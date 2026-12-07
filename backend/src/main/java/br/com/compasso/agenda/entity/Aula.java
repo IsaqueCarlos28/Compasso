@@ -13,8 +13,8 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 /**
- * Aula individual da agenda. No modelo V8, toda aula pertence a uma contrata??o (plano)
- * e mant?m coer?ncia com aluno/professor/modalidade via FK composta.
+ * Aula individual da agenda. No modelo V8, toda aula pertence a uma contratação (plano)
+ * e mantém coerência com aluno/professor/modalidade via FK composta.
  */
 @Entity
 @Table(name = "aula")
@@ -76,25 +76,25 @@ public class Aula {
         this.observacoes = observacoes;
     }
 
-    /** Altera dados edit?veis. O v?nculo de contrata??o/modalidade ? imut?vel ap?s cria??o. */
+    /** Altera dados editáveis. O vínculo de contratação/modalidade é imutável após criação. */
     public void atualizarDados(Instant inicioEm, Instant fimEm, String observacoes) {
         this.inicioEm = inicioEm;
         this.fimEm = fimEm;
         this.observacoes = observacoes;
     }
 
-    /** Compatibilidade tempor?ria: ignora modalidadeId (imut?vel no V8). */
+    /** Compatibilidade temporária: ignora modalidadeId (imutável no V8). */
     public void atualizarDados(UUID modalidadeId, Instant inicioEm, Instant fimEm, String observacoes) {
         atualizarDados(inicioEm, fimEm, observacoes);
     }
 
-    /** Remarca??o move a mesma aula, preservando o identificador. */
+    /** Remarcação move a mesma aula, preservando o identificador. */
     public void remarcar(Instant inicioEm, Instant fimEm) {
         this.inicioEm = inicioEm;
         this.fimEm = fimEm;
     }
 
-    /** Registra dada/falta. O cancelamento possui opera??o pr?pria. */
+    /** Registra dada/falta. O cancelamento possui operação própria. */
     public void registrarStatus(StatusAula status) {
         this.status = status;
     }
@@ -104,7 +104,7 @@ public class Aula {
         this.status = StatusAula.CANCELADA;
     }
 
-    /** Remove observa??es textuais durante a anonimiza??o do aluno (RF40). */
+    /** Remove observações textuais durante a anonimização do aluno (RF40). */
     public void limparObservacoes() {
         this.observacoes = null;
     }

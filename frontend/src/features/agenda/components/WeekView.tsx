@@ -1,6 +1,7 @@
 import type { AgendaLesson } from '../types'
 import { formatDayLabel, getWeekDays } from '../utils/date'
 import { getAgendaHours, getLessonTime, getLessonsForDate } from '../utils/lessons'
+import { ScrollableRegion } from '../../../components/ui/ScrollableRegion'
 import { LessonCard } from './LessonCard'
 
 interface WeekViewProps {
@@ -30,7 +31,7 @@ export function WeekView({
         </p>
       </div>
 
-      <div className="table-wrap">
+      <ScrollableRegion className="table-wrap" label="Agenda semanal">
         <table className="data-table min-w-[920px]" aria-label="Agenda semanal">
           <caption className="sr-only">
             Agenda semanal com aulas organizadas por horário e dia da semana.
@@ -78,7 +79,7 @@ export function WeekView({
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollableRegion>
     </section>
   )
 }

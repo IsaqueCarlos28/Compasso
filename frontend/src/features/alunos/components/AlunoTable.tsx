@@ -10,7 +10,7 @@ interface AlunoTableProps {
 
 function resumoPlanos(aluno: AlunoListItemApi): string {
   const planos = aluno.planosResumo ?? []
-  if (planos.length === 0) return 'Sem contrata??o'
+  if (planos.length === 0) return 'Sem contratação'
   const ativas = planos.filter((p) => p.status === 'ATIVO')
   if (ativas.length === 0) return `${planos.length} encerrada(s)`
   const nomes = ativas.slice(0, 2).map((p) => p.modalidadeNome)
@@ -25,7 +25,7 @@ function resumoPendencias(aluno: AlunoListItemApi): string {
   const parts: string[] = []
   if (p.qtdEmAtraso > 0) parts.push(`${p.qtdEmAtraso} em atraso`)
   if (p.qtdPendentes > 0) parts.push(`${p.qtdPendentes} a vencer`)
-  return parts.join(' ? ')
+  return parts.join(' • ')
 }
 
 export function AlunoTable({ alunos }: AlunoTableProps) {
@@ -35,10 +35,10 @@ export function AlunoTable({ alunos }: AlunoTableProps) {
         <TableRow>
           <Th>Nome</Th>
           <Th>Telefone</Th>
-          <Th>Contrata??es</Th>
-          <Th>Pend?ncias</Th>
-          <Th>Situa??o</Th>
-          <Th>A??es</Th>
+          <Th>Contratações</Th>
+          <Th>Pendências</Th>
+          <Th>Situação</Th>
+          <Th>Ações</Th>
         </TableRow>
       </TableHead>
       <TableBody>

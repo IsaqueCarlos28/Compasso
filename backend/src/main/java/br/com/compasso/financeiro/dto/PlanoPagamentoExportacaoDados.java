@@ -7,7 +7,7 @@ import java.util.UUID;
 
 import br.com.compasso.financeiro.entity.PeriodicidadePlano;
 
-/** Proje??o de exporta??o RF44: plano de pagamento, ativo ou encerrado. */
+/** Projeção de exportação RF44: plano de pagamento, ativo ou encerrado. */
 public record PlanoPagamentoExportacaoDados(
         UUID id,
         UUID professorId,

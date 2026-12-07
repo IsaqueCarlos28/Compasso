@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
 
-/** Representa??o de cobran?a conforme o schema {@code Cobranca} do contrato. */
+/** Representação de cobrança conforme o schema {@code Cobranca} do contrato. */
 public class CobrancaResponse {
 
     private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");

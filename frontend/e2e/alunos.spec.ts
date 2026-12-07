@@ -74,7 +74,9 @@ test.describe('B1 Alunos', () => {
     await page.getByLabel('Data de nascimento').fill('2000-05-10')
     await page.getByRole('button', { name: 'Cadastrar aluno' }).click()
 
-    await expect(page.getByText('Aluno cadastrado com sucesso.')).toBeVisible()
+    await expect(page.getByText('O cadastro foi salvo com sucesso.')).toBeVisible()
+    await page.getByRole('link', { name: 'Ir para a ficha' }).click()
+    await expect(page).toHaveURL(new RegExp(`/app/alunos/${ALUNO.id}$`))
     await page.getByRole('button', { name: 'Editar' }).click()
     await page.getByLabel('E-mail (opcional)').fill('ana.nova@example.invalid')
     await page.getByRole('button', { name: 'Salvar alterações' }).click()

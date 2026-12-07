@@ -46,7 +46,7 @@ public class ModalidadeGestaoService {
     public ModalidadeGestaoResponse criar(UUID usuarioId, ModalidadeCreateRequest req) {
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        if (req == null) throw Exceptions.requisicaoInvalida("Requisi??o inv?lida.", List.of());
+        if (req == null) throw Exceptions.requisicaoInvalida("Requisição inválida.", List.of());
         String nome = validarNome(req.nome());
         String descricao = validarDescricao(req.descricao());
         BigDecimal valor = validarValor(req.valorReferencia());
@@ -61,9 +61,9 @@ public class ModalidadeGestaoService {
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         ModalidadeAula m = modalidadeAulaRepository.findByIdAndProfessorId(modalidadeId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Modalidade n?o encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Modalidade não encontrada."));
         if (body == null || !body.isObject()) {
-            throw Exceptions.requisicaoInvalida("Requisi??o inv?lida.", List.of());
+            throw Exceptions.requisicaoInvalida("Requisição inválida.", List.of());
         }
         String nome = m.getNome();
         String descricao = m.getDescricao();
@@ -105,7 +105,7 @@ public class ModalidadeGestaoService {
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         ModalidadeAula m = modalidadeAulaRepository.findByIdAndProfessorId(modalidadeId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Modalidade n?o encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Modalidade não encontrada."));
         if (m.isAtiva()) {
             m.desativar();
             modalidadeAulaRepository.save(m);
@@ -114,13 +114,13 @@ public class ModalidadeGestaoService {
 
     private String validarNome(String nome) {
         if (nome == null || nome.isBlank()) {
-            throw Exceptions.requisicaoInvalida("Nome ? obrigat?rio.",
-                    List.of(new ValidationError("nome", "REQUIRED", "O nome ? obrigat?rio.")));
+            throw Exceptions.requisicaoInvalida("Nome é obrigatório.",
+                    List.of(new ValidationError("nome", "REQUIRED", "O nome é obrigatório.")));
         }
         String n = nome.trim();
         if (n.length() > 100) {
-            throw Exceptions.requisicaoInvalida("Nome inv?lido.",
-                    List.of(new ValidationError("nome", "INVALID_VALUE", "O nome deve ter no m?ximo 100 caracteres.")));
+            throw Exceptions.requisicaoInvalida("Nome inválido.",
+                    List.of(new ValidationError("nome", "INVALID_VALUE", "O nome deve ter no máximo 100 caracteres.")));
         }
         return n;
     }
@@ -128,24 +128,24 @@ public class ModalidadeGestaoService {
     private String validarDescricao(String d) {
         if (d == null) return null;
         if (d.length() > 500) {
-            throw Exceptions.requisicaoInvalida("Descri??o inv?lida.",
-                    List.of(new ValidationError("descricao", "INVALID_VALUE", "A descri??o deve ter no m?ximo 500 caracteres.")));
+            throw Exceptions.requisicaoInvalida("Descrição inválida.",
+                    List.of(new ValidationError("descricao", "INVALID_VALUE", "A descrição deve ter no máximo 500 caracteres.")));
         }
         return d;
     }
 
     private BigDecimal validarValor(BigDecimal v) {
         if (v != null && v.signum() < 0) {
-            throw Exceptions.requisicaoInvalida("Valor inv?lido.",
-                    List.of(new ValidationError("valorReferencia", "INVALID_VALUE", "O valor n?o pode ser negativo.")));
+            throw Exceptions.requisicaoInvalida("Valor inválido.",
+                    List.of(new ValidationError("valorReferencia", "INVALID_VALUE", "O valor não pode ser negativo.")));
         }
         return v;
     }
 
     private Integer validarDuracao(Integer d) {
         if (d != null && d < 1) {
-            throw Exceptions.requisicaoInvalida("Dura??o inv?lida.",
-                    List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A dura??o deve ser maior que zero.")));
+            throw Exceptions.requisicaoInvalida("Duração inválida.",
+                    List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A duração deve ser maior que zero.")));
         }
         return d;
     }
@@ -154,8 +154,8 @@ public class ModalidadeGestaoService {
         if (f == null || f.isBlank()) return null;
         String n = f.trim().toLowerCase();
         if (n.equals("mensal") || n.equals("por_aula")) return n;
-        throw Exceptions.requisicaoInvalida("Frequ?ncia inv?lida.",
-                List.of(new ValidationError("frequenciaCobrancaPadrao", "INVALID_VALUE", "Frequ?ncia inv?lida.")));
+        throw Exceptions.requisicaoInvalida("Frequência inválida.",
+                List.of(new ValidationError("frequenciaCobrancaPadrao", "INVALID_VALUE", "Frequência inválida.")));
     }
 
     private String textoOuNull(JsonNode n) {
@@ -166,8 +166,8 @@ public class ModalidadeGestaoService {
     private BigDecimal numeroOuNull(JsonNode n) {
         if (n == null || n.isNull()) return null;
         if (!n.isNumber()) {
-            throw Exceptions.requisicaoInvalida("Valor inv?lido.",
-                    List.of(new ValidationError("valorReferencia", "INVALID_VALUE", "O valor deve ser num?rico.")));
+            throw Exceptions.requisicaoInvalida("Valor inválido.",
+                    List.of(new ValidationError("valorReferencia", "INVALID_VALUE", "O valor deve ser numérico.")));
         }
         return n.decimalValue();
     }
@@ -175,8 +175,8 @@ public class ModalidadeGestaoService {
     private Integer inteiroOuNull(JsonNode n) {
         if (n == null || n.isNull()) return null;
         if (!n.isInt()) {
-            throw Exceptions.requisicaoInvalida("Dura??o inv?lida.",
-                    List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A dura??o deve ser inteira.")));
+            throw Exceptions.requisicaoInvalida("Duração inválida.",
+                    List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A duração deve ser inteira.")));
         }
         return n.asInt();
     }

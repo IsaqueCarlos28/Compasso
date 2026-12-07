@@ -78,23 +78,23 @@ function getErrorMessage(error: unknown): string {
     return (
       apiError?.problem?.detail ??
       apiError?.problem?.title ??
-      'A opera??o não pôde ser concluída. Revise os dados e tente novamente.'
+      'A operação não pôde ser concluída. Revise os dados e tente novamente.'
     )
   if (status === 429)
     return getRateLimitMessage(
       apiError,
-      'Muitas solicita??es em pouco tempo. Aguarde antes de tentar novamente.',
+      'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
     )
   if (typeof status === 'number' && status >= 500)
-    return 'O servi?o est? temporariamente indispon?vel. Tente novamente em instantes.'
+    return 'O serviço está temporariamente indisponível. Tente novamente em instantes.'
   if (isNetworkError(error))
-    return 'Não foi poss?vel conectar ao servidor. Verifique sua conex?o e tente novamente.'
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.'
   const detail = apiError?.problem?.detail
   if (typeof detail === 'string' && detail.trim()) return detail
   const title = apiError?.problem?.title
   if (typeof title === 'string' && title.trim()) return title
   if (error instanceof Error && error.message.trim()) return error.message
-  return 'Não foi poss?vel concluir a opera??o. Tente novamente.'
+  return 'Não foi possível concluir a operação. Tente novamente.'
 }
 
 function buildPayload(form: {
@@ -562,15 +562,15 @@ export function LessonCreatePanel({
                 Contratação (plano)
               </label>
               {!alunoId ? (
-                <p className="help-text">Selecione um aluno para carregar as contrata??es ativas.</p>
+                <p className="help-text">Selecione um aluno para carregar as contratações ativas.</p>
               ) : null}
               {planosLoading ? (
                 <p className="text-sm text-[var(--muted)]" aria-live="polite">
-                  Carregando contrata??es...
+                  Carregando contratações...
                 </p>
               ) : null}
               {planosError ? (
-                <Notice variant="error" title="Erro ao carregar contrata??es" live="polite">
+                <Notice variant="error" title="Erro ao carregar contratações" live="polite">
                   {planosError}
                 </Notice>
               ) : null}
@@ -690,7 +690,7 @@ export function LessonCreatePanel({
           </div>
 
           {previewError ? (
-            <Notice variant="error" title="Não foi poss?vel gerar a prévia" live="polite">
+            <Notice variant="error" title="Não foi possível gerar a prévia" live="polite">
               {previewError}
             </Notice>
           ) : null}
@@ -710,7 +710,7 @@ export function LessonCreatePanel({
               </div>
               {!previewIsValid ? (
                 <Notice variant="warning" title="Dados alterados" live="polite">
-                  Os dados do formul?rio foram alterados. Gere uma nova prévia antes de confirmar.
+                  Os dados do formulário foram alterados. Gere uma nova prévia antes de confirmar.
                 </Notice>
               ) : null}
               <dl className="grid gap-3 sm:grid-cols-2">
@@ -722,7 +722,7 @@ export function LessonCreatePanel({
                 </div>
                 <div>
                   <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
-                    Cobran?as previstas
+                    Cobranças previstas
                   </dt>
                   <dd className="text-sm text-[var(--ink)]">{preview.totalCobrancasPrevistas}</dd>
                 </div>
@@ -739,9 +739,9 @@ export function LessonCreatePanel({
                         className="rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-3 py-2 text-sm"
                       >
                         <span className="font-medium">{formatDateTime(cobranca.inicioEm)}</span>
-                        <span className="text-[var(--muted)]"> ? </span>
+                        <span className="text-[var(--muted)]"> • </span>
                         <span>{formatCurrency(cobranca.valor)}</span>
-                        <span className="text-[var(--muted)]"> ? vencimento </span>
+                        <span className="text-[var(--muted)]"> • vencimento </span>
                         <span>{formatDate(cobranca.vencimentoEm)}</span>
                       </li>
                     ))}
@@ -754,7 +754,7 @@ export function LessonCreatePanel({
               )}
 
               {confirmError ? (
-                <Notice variant="error" title="Não foi poss?vel criar a aula" live="polite">
+                <Notice variant="error" title="Não foi possível criar a aula" live="polite">
                   {confirmError}
                 </Notice>
               ) : null}

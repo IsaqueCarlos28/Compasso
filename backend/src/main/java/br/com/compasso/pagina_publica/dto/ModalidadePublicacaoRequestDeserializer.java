@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.exc.MismatchedInputException;
 
-/** Valida presen?a das propriedades obrigat?rias do item de modalidade (c?pia independente). */
+/** Valida presença das propriedades obrigatórias do item de modalidade (cópia independente). */
 public class ModalidadePublicacaoRequestDeserializer extends ValueDeserializer<ModalidadePublicacaoRequest> {
 
     private static final Set<String> CAMPOS_OBRIGATORIOS = Set.of(
@@ -38,7 +38,7 @@ public class ModalidadePublicacaoRequestDeserializer extends ValueDeserializer<M
         for (String campo : CAMPOS_OBRIGATORIOS) {
             if (!node.has(campo)) {
                 ctxt.reportInputMismatch(ModalidadePublicacaoRequest.class,
-                        "A propriedade obrigat?ria '%s' est? ausente.", campo);
+                        "A propriedade obrigatória '%s' está ausente.", campo);
             }
         }
 
@@ -58,7 +58,7 @@ public class ModalidadePublicacaoRequestDeserializer extends ValueDeserializer<M
         if (!node.isString()) return ctxt.reportInputMismatch(UUID.class, "O campo '%s' deve ser textual.", campo);
         try { return UUID.fromString(node.asText()); }
         catch (IllegalArgumentException ex) {
-            throw MismatchedInputException.from(p, UUID.class, String.format("O campo '%s' deve ser um UUID v?lido.", campo));
+            throw MismatchedInputException.from(p, UUID.class, String.format("O campo '%s' deve ser um UUID válido.", campo));
         }
     }
 
@@ -70,7 +70,7 @@ public class ModalidadePublicacaoRequestDeserializer extends ValueDeserializer<M
 
     private BigDecimal lerBigDecimal(JsonNode node, String campo, JsonParser p, DeserializationContext ctxt) {
         if (node == null || node.isNull()) return null;
-        if (!node.isNumber()) return ctxt.reportInputMismatch(BigDecimal.class, "O campo '%s' deve ser num?rico.", campo);
+        if (!node.isNumber()) return ctxt.reportInputMismatch(BigDecimal.class, "O campo '%s' deve ser numérico.", campo);
         return node.decimalValue();
     }
 
@@ -78,7 +78,7 @@ public class ModalidadePublicacaoRequestDeserializer extends ValueDeserializer<M
         if (node == null || node.isNull()) return null;
         if (!node.isIntegralNumber()) return ctxt.reportInputMismatch(Integer.class, "O campo '%s' deve ser um inteiro.", campo);
         long v = node.asLong();
-        if (v < Integer.MIN_VALUE || v > Integer.MAX_VALUE) return ctxt.reportInputMismatch(Integer.class, "O campo '%s' est? fora do intervalo inteiro.", campo);
+        if (v < Integer.MIN_VALUE || v > Integer.MAX_VALUE) return ctxt.reportInputMismatch(Integer.class, "O campo '%s' está fora do intervalo inteiro.", campo);
         return (int) v;
     }
 

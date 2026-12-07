@@ -99,7 +99,7 @@ test.describe('B4 Financeiro', () => {
     await expect(page.getByText('Cobranças em atraso (geral)')).toBeVisible()
     await expect(page.getByRole('cell', { name: 'R$ 150,50' })).toBeVisible()
 
-    await page.getByRole('button', { name: `Baixar cobrança ${COBRANCA_PENDENTE.id}` }).click()
+    await page.getByRole('button', { name: 'Baixar cobrança de aluno' }).click()
     await page.getByLabel('Data de recebimento').fill('2026-05-12')
     await page.getByLabel('Forma de pagamento (opcional)').fill('PIX')
     await page.getByRole('button', { name: 'Confirmar baixa' }).click()
@@ -137,7 +137,7 @@ test.describe('B4 Financeiro', () => {
 
     await page.goto('/app/financeiro')
     await expect(page.getByRole('cell', { name: 'R$ 150,50' })).toBeVisible()
-    await page.getByRole('button', { name: `Cancelar cobrança ${COBRANCA_PENDENTE.id}` }).click()
+    await page.getByRole('button', { name: 'Cancelar cobrança de aluno' }).click()
     await page.getByRole('button', { name: 'Confirmar cancelamento' }).click()
     await expect(page.getByText('Cobrança cancelada com sucesso.')).toBeVisible()
   })

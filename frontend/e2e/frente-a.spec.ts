@@ -209,7 +209,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
     const pub = {
       id: 'pub1', slug: 'maria-silva', titulo: 'Aulas', apresentacao: 'Oi', whatsappNumero: '5511999990000', whatsappMensagem: 'Olá', mostrarValores: true, publicado: true, publicadoEm: null,
       emailContato: 'c@e.test', telefoneContato: null, instagramUrl: null,
-      modalidades: [{ id: 'm1', nome: 'Violão', formato: 'INDIVIDUAL', descricao: 'desc', valor: 120, valorAtualizadoEm: null, duracaoMinutos: 60, publicada: true }],
+      modalidades: [{ id: 'm1', nome: 'Violão', descricao: 'desc', valorReferencia: 120, formatosPublicos: ['PARTICULAR'], duracaoMinutos: 60, publicada: true }],
     }
     await page.route('**/api/v1/**', async (route) => {
       const req = route.request()
@@ -227,9 +227,8 @@ test.describe('Frente A E2E (mocks locais)', () => {
     await page.goto('/app/pagina-publica')
     await expect(page.getByLabel(/^Slug público$/)).toHaveValue('maria-silva')
     await page.getByRole('button', { name: /Pré-visualizar/i }).click()
-    await expect(page.getByRole('heading', { name: /Prévia local/i })).toBeVisible()
-    await expect(page.getByText(/não foi persistida/i)).toBeVisible()
-    await page.getByLabel(/^Título$/).fill('Novo título')
+    await expect(page.getByRole('heading', { name: /Prévia da página pública/i })).toBeVisible()
+    await expect(page.getByText(/não publica nada automaticamente/i)).toBeVisible()
     await page.getByRole('button', { name: /^Publicar$/i }).click()
     await expect(page.getByText(/publicada com sucesso/i)).toBeVisible()
   })
@@ -325,6 +324,8 @@ test.describe('Frente A E2E (mocks locais)', () => {
     await page.getByLabel('Senha atual').nth(1).fill('SenhaCorreta1')
     await encerrarButton.click()
 
+    await expect(page.getByText(/Conta encerrada/i)).toBeVisible()
+    await page.getByRole('button', { name: /Ir para a tela inicial/i }).click()
     await expect(page).toHaveURL(/\/login$/)
     await page.goto('/app/conta')
     await expect(page).toHaveURL(/\/login$/)

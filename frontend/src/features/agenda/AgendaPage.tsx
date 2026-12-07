@@ -343,7 +343,7 @@ export function AgendaPage({
     view,
     alunoId: alunoFilter || undefined,
     status: statusFilter || undefined,
-    sort,
+    sort: DEFAULT_SORT,
     staticLessons: lessons,
   })
 

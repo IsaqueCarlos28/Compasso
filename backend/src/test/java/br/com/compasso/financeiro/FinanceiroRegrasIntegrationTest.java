@@ -1,8 +1,10 @@
 package br.com.compasso.financeiro;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
@@ -697,6 +699,63 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         if ("cancelada".equals(statusAula)) {
             assertThat(finalCobranca.getStatus()).isNotEqualTo(CobrancaStatus.PENDENTE);
         }
+    }
+
+    @Test
+    void novaContratacaoBloqueadaEmPeriodoMensalJaCobradoIndependentementeDoStatus() throws Exception {
+        // QA-02: existência de cobrança mensal no período bloqueia nova contratação
+        // mesmo quando a cobrança está cancelada, paga ou pendente.
+        for (CobrancaStatus statusCobranca : List.of(CobrancaStatus.CANCELADO, CobrancaStatus.PAGO, CobrancaStatus.PENDENTE)) {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            boolean pago = statusCobranca == CobrancaStatus.PAGO;
+            inserirCobranca(dados.professorId(), dados.alunoId(), dados.planoId(), new BigDecimal("100.00"),
+                    LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                    statusCobranca, pago ? LocalDate.of(2026, 1, 10) : null, pago ? "PIX" : null, null);
+
+            // Encerra a contratação original para permitir uma nova sem violar unicidade de plano ativo.
+            financeiroService.encerrar(usuarioIdDaConta(dados.conta()), dados.planoId());
+
+            postJson("/api/v1/alunos/" + dados.alunoId() + "/planos", planoMensal(dados.modalidadeId()),
+                    dados.conta().csrf(), dados.conta().sessao())
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail", containsString("período mensal já cobrado")));
+
+            assertThat(planoRepository.findByAlunoIdAndProfessorId(dados.alunoId(), dados.professorId()))
+                    .as("nenhuma nova contratação deve ser criada no período já cobrado (%s)", statusCobranca)
+                    .hasSize(1);
+        }
+    }
+
+    @Test
+    void criacaoConcorrenteDePlanoEmPeriodoMensalCobradoBloqueiaTodasAsTentativas() throws Exception {
+        ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+        inserirCobranca(dados.professorId(), dados.alunoId(), dados.planoId(), new BigDecimal("100.00"),
+                LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 2, 9),
+                CobrancaStatus.CANCELADO, null, null, null);
+        financeiroService.encerrar(usuarioIdDaConta(dados.conta()), dados.planoId());
+
+        java.util.concurrent.atomic.AtomicInteger conflitos = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger sucessos = new java.util.concurrent.atomic.AtomicInteger();
+
+        executarConcorrente(2, () -> {
+            postJson("/api/v1/alunos/" + dados.alunoId() + "/planos", planoMensal(dados.modalidadeId()),
+                    dados.conta().csrf(), dados.conta().sessao())
+                    .andExpect(result -> {
+                        int status = result.getResponse().getStatus();
+                        if (status == 409) {
+                            conflitos.incrementAndGet();
+                        } else if (status == 201) {
+                            sucessos.incrementAndGet();
+                        } else {
+                            throw new AssertionError("Status inesperado: " + status);
+                        }
+                    });
+            return null;
+        });
+
+        assertThat(sucessos.get()).as("nenhuma tentativa deve criar plano em período já cobrado").isZero();
+        assertThat(conflitos.get()).isEqualTo(2);
+        assertThat(planoRepository.findByAlunoIdAndProfessorId(dados.alunoId(), dados.professorId())).hasSize(1);
     }
 
     // --- helpers ---

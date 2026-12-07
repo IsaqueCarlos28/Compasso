@@ -16,7 +16,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Contrata??o aluno-modalidade (plano de pagamento), modelo V8. */
+/** Contratação aluno-modalidade (plano de pagamento), modelo V8. */
 @Entity
 @Table(name = "plano_pagamento")
 public class PlanoPagamento {
@@ -133,7 +133,7 @@ public class PlanoPagamento {
     public UUID getModalidadeId() { return modalidadeId; }
     public Integer getDuracaoMinutos() { return duracaoMinutos; }
     public PeriodicidadePlano getFrequenciaCobranca() { return frequenciaCobranca; }
-    /** Compatibilidade tempor?ria para c?digo legado. */
+    /** Compatibilidade temporária para código legado. */
     public PeriodicidadePlano getPeriodicidade() { return frequenciaCobranca; }
     public BigDecimal getValor() { return valor; }
     public Integer getDiaVencimento() { return diaVencimento; }

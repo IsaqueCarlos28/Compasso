@@ -615,7 +615,7 @@ export function LessonDetailsPanel({
                     <p className="text-sm text-[var(--muted)]">
                       Altera apenas modalidade e observações. O aluno não pode ser alterado.
                     </p>
-                    <p className="text-sm text-[var(--muted)]">V?nculo com contrata??o/modalidade ? imut?vel.</p>
+                    <p className="text-sm text-[var(--muted)]">Vínculo com contratação/modalidade é imutável.</p>
                     <label className="field-label" htmlFor="edit-obs">
                       Observações
                     </label>

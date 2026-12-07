@@ -75,14 +75,14 @@ export function loadPublicPageDraft(ownerId: string): { draft: PublicPageDraftDa
     const parsed = JSON.parse(raw) as unknown
     if (!isValidDraft(parsed) || parsed.ownerId !== ownerId) {
       localStorage.removeItem(keyFor(ownerId))
-      return { draft: null, usedMemory: false, error: 'O rascunho salvo estava inv?lido e foi descartado.' }
+      return { draft: null, usedMemory: false, error: 'O rascunho salvo estava inválido e foi descartado.' }
     }
     memoryDrafts.set(ownerId, parsed)
     return { draft: parsed, usedMemory: false, error: null }
   } catch {
-    if (mem) return { draft: mem, usedMemory: true, error: 'N?o foi poss?vel acessar o armazenamento local. Usando rascunho tempor?rio desta sess?o.' }
+    if (mem) return { draft: mem, usedMemory: true, error: 'Não foi possível acessar o armazenamento local. Usando rascunho temporário desta sessão.' }
     try { localStorage.removeItem(keyFor(ownerId)) } catch { /* ignore */ }
-    return { draft: null, usedMemory: false, error: 'N?o foi poss?vel acessar o armazenamento local.' }
+    return { draft: null, usedMemory: false, error: 'Não foi possível acessar o armazenamento local.' }
   }
 }
 
@@ -92,7 +92,7 @@ export function savePublicPageDraft(draft: PublicPageDraftData): { ok: boolean; 
     localStorage.setItem(keyFor(draft.ownerId), JSON.stringify(draft))
     return { ok: true, usedMemory: false, error: null }
   } catch {
-    return { ok: true, usedMemory: true, error: 'N?o foi poss?vel salvar no armazenamento local (indispon?vel ou sem espa?o). O rascunho ficar? dispon?vel apenas nesta sess?o.' }
+    return { ok: true, usedMemory: true, error: 'Não foi possível salvar no armazenamento local (indisponível ou sem espaço). O rascunho ficará disponível apenas nesta sessão.' }
   }
 }
 

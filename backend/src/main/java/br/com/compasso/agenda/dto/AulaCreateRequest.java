@@ -7,21 +7,21 @@ import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
-/** Cria??o de aula (modelo V8): v?nculo definido por planoId; modalidade derivada da contrata??o. */
+/** Criação de aula (modelo V8): vínculo definido por planoId; modalidade derivada da contratação. */
 public record AulaCreateRequest(
-        @NotNull(message = "O aluno ? obrigat?rio.")
+        @NotNull(message = "O aluno é obrigatório.")
         UUID alunoId,
 
-        /** Contrata??o ativa (modelo V8). */
+        /** Contratação ativa (modelo V8). */
         UUID planoId,
 
-        /** Legado; quando planoId for informado, a modalidade ? derivada do plano. */
+        /** Legado; quando planoId for informado, a modalidade é derivada do plano. */
         UUID modalidadeId,
 
-        @NotNull(message = "O in?cio da aula ? obrigat?rio.")
+        @NotNull(message = "O início da aula é obrigatório.")
         OffsetDateTime inicioEm,
 
-        @NotNull(message = "O t?rmino da aula ? obrigat?rio.")
+        @NotNull(message = "O término da aula é obrigatório.")
         OffsetDateTime fimEm,
 
         String observacoes,
@@ -29,9 +29,9 @@ public record AulaCreateRequest(
         @Valid
         RepeticaoSemanal repetirSemanalmente) {
 
-    /** Repeti??o semanal at? a data final informada. */
+    /** Repetição semanal até a data final informada. */
     public record RepeticaoSemanal(
-            @NotNull(message = "A data final da repeti??o ? obrigat?ria.")
+            @NotNull(message = "A data final da repetição é obrigatória.")
             LocalDate ate) {
     }
 }

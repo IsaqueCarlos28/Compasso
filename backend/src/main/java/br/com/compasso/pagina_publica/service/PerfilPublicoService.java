@@ -37,7 +37,7 @@ import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
 import br.com.compasso.usuario.service.UsuarioService;
 
-/** Servi?o p?blico do perfil p?blico. */
+/** Serviço público do perfil público. */
 @Service
 public class PerfilPublicoService {
 
@@ -62,8 +62,8 @@ public class PerfilPublicoService {
     }
 
     /**
-     * Cria o perfil p?blico inicial do professor. Deve participar da mesma
-     * transa??o do cadastro para garantir atomicidade.
+     * Cria o perfil público inicial do professor. Deve participar da mesma
+     * transação do cadastro para garantir atomicidade.
      */
     @Transactional
     public PerfilPublico criarPerfilInicial(UUID professorId, String nomeProfessor) {
@@ -77,8 +77,8 @@ public class PerfilPublicoService {
         Professor professor = professorService.obterPorUsuarioId(idUsuario);
         PerfilPublico perfil = perfilPublicoRepository.findByProfessorId(professor.getId())
                 .orElseThrow(() -> {
-                    log.error("Inconsist?ncia de integridade: professor {} sem perfil p?blico.", professor.getId());
-                    return new IllegalStateException("Perfil p?blico n?o encontrado para o professor autenticado.");
+                    log.error("Inconsistência de integridade: professor {} sem perfil público.", professor.getId());
+                    return new IllegalStateException("Perfil público não encontrado para o professor autenticado.");
                 });
 
         List<ModalidadePublicaResponse> modalidades = montarModalidadesAdministrativas(perfil.getId());
@@ -88,13 +88,13 @@ public class PerfilPublicoService {
     @Transactional(readOnly = true)
     public PerfilPublico obterPublicadoPorSlug(String slug) {
         return perfilPublicoRepository.findBySlugAndPublicadoTrue(slug)
-                .orElseThrow(() -> Exceptions.naoEncontrado("P?gina p?blica n?o encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Página pública não encontrada."));
     }
 
     @Transactional(readOnly = true)
     public PublicPageResponse consultarPorSlug(String slug) {
         PerfilPublico perfil = perfilPublicoRepository.findBySlugAndPublicadoTrue(slug)
-                .orElseThrow(() -> Exceptions.naoEncontrado("P?gina p?blica n?o encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Página pública não encontrada."));
 
         Professor professor = professorService.obterPorId(perfil.getProfessorId());
 
@@ -112,12 +112,12 @@ public class PerfilPublicoService {
         usuarioService.garantirContaAtivaParaEscrita(idUsuario);
         Professor professor = professorService.obterPorUsuarioId(idUsuario);
         PerfilPublico perfil = perfilPublicoRepository.findByProfessorId(professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Perfil p?blico n?o encontrado para a conta autenticada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Perfil público não encontrado para a conta autenticada."));
 
         List<ValidationError> erros = new ArrayList<>();
         validarCampos(request, erros);
         if (!erros.isEmpty()) {
-            throw Exceptions.requisicaoInvalida("Um ou mais campos s?o inv?lidos.", erros);
+            throw Exceptions.requisicaoInvalida("Um ou mais campos são inválidos.", erros);
         }
 
         Instant agora = Instant.now();
@@ -138,13 +138,13 @@ public class PerfilPublicoService {
 
     private void validarCampos(PublicProfilePublicationRequest request, List<ValidationError> erros) {
         if (request.slug() != null && request.slug().isBlank()) {
-            erros.add(new ValidationError("slug", "REQUIRED", "O slug n?o pode ser vazio."));
+            erros.add(new ValidationError("slug", "REQUIRED", "O slug não pode ser vazio."));
         } else if (request.slug() != null && SlugsReservados.isReservado(request.slug())) {
-            erros.add(new ValidationError("slug", "INVALID_VALUE", "O slug informado ? reservado."));
+            erros.add(new ValidationError("slug", "INVALID_VALUE", "O slug informado é reservado."));
         }
         if (request.instagramUrl() != null && !request.instagramUrl().isBlank() && !uriValida(request.instagramUrl())) {
             erros.add(new ValidationError("instagramUrl", "INVALID_FORMAT",
-                    "Informe uma URL de Instagram v?lida."));
+                    "Informe uma URL de Instagram válida."));
         }
 
         Set<UUID> idsVistos = new HashSet<>();
@@ -153,29 +153,29 @@ public class PerfilPublicoService {
             ModalidadePublicacaoRequest modalidade = modalidades.get(i);
             String prefixo = "modalidades[" + i + "]";
             if (modalidade == null) {
-                erros.add(new ValidationError(prefixo, "REQUIRED", "A modalidade n?o pode ser nula."));
+                erros.add(new ValidationError(prefixo, "REQUIRED", "A modalidade não pode ser nula."));
                 continue;
             }
             if (modalidade.id() != null && !idsVistos.add(modalidade.id())) {
                 erros.add(new ValidationError(prefixo + ".id", "DUPLICATE_VALUE",
-                        "A mesma modalidade n?o pode ser informada mais de uma vez no snapshot."));
+                        "A mesma modalidade não pode ser informada mais de uma vez no snapshot."));
             }
             List<String> formatos = modalidade.formatosPublicos();
             if (formatos == null || formatos.isEmpty()) {
                 erros.add(new ValidationError(prefixo + ".formatosPublicos", "REQUIRED",
-                        "Informe ao menos um formato de divulga??o."));
+                        "Informe ao menos um formato de divulgação."));
             } else {
                 Set<String> normalizados = new HashSet<>();
                 for (String formato : formatos) {
                     String f = formato == null ? "" : formato.trim().toUpperCase(Locale.ROOT);
                     if (!FORMATOS_PERMITIDOS.contains(f)) {
                         erros.add(new ValidationError(prefixo + ".formatosPublicos", "INVALID_VALUE",
-                                "Formato de divulga??o inv?lido."));
+                                "Formato de divulgação inválido."));
                         break;
                     }
                     if (!normalizados.add(f)) {
                         erros.add(new ValidationError(prefixo + ".formatosPublicos", "DUPLICATE_VALUE",
-                                "Os formatos de divulga??o n?o podem se repetir."));
+                                "Os formatos de divulgação não podem se repetir."));
                         break;
                     }
                 }
@@ -210,7 +210,7 @@ public class PerfilPublicoService {
             perfilPublicoRepository.saveAndFlush(perfil);
         } catch (DataIntegrityViolationException ex) {
             if (violacaoUnicidadeSlug(ex)) {
-                throw Exceptions.conflito(ErrorCodes.CONFLICT, "O slug informado j? est? em uso.");
+                throw Exceptions.conflito(ErrorCodes.CONFLICT, "O slug informado já está em uso.");
             }
             throw ex;
         }
@@ -219,7 +219,7 @@ public class PerfilPublicoService {
     private void validarSlugDisponivel(String slug, UUID professorId) {
         Optional<PerfilPublico> existente = perfilPublicoRepository.findBySlug(slug);
         if (existente.isPresent() && !existente.get().getProfessorId().equals(professorId)) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O slug informado j? est? em uso.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O slug informado já está em uso.");
         }
     }
 
@@ -261,7 +261,7 @@ public class PerfilPublicoService {
 
             PerfilPublicoModalidade existente = existentesPorId.get(item.id());
             if (existente == null || !existente.getPerfilId().equals(perfilId)) {
-                throw Exceptions.naoEncontrado("Modalidade n?o encontrada.");
+                throw Exceptions.naoEncontrado("Modalidade não encontrada.");
             }
             idsNoSnapshot.add(item.id());
             existente.atualizar(item.nome().trim(), normalizarOpcional(item.descricao()), valorAplicar,

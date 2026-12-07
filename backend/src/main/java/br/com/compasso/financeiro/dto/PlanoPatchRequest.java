@@ -12,18 +12,18 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 
-/** Patch de contrata??o (plano) conforme contrato V8 (JSON Merge Patch). */
+/** Patch de contratação (plano) conforme contrato V8 (JSON Merge Patch). */
 public class PlanoPatchRequest {
 
-    @Pattern(regexp = "MENSAL|POR_AULA", message = "A frequ?ncia de cobran?a deve ser MENSAL ou POR_AULA.")
+    @Pattern(regexp = "MENSAL|POR_AULA", message = "A frequência de cobrança deve ser MENSAL ou POR_AULA.")
     private String frequenciaCobranca;
 
-    @DecimalMin(value = "0", message = "O valor n?o pode ser negativo.")
-    @Digits(integer = 8, fraction = 2, message = "O valor deve ter no m?ximo 8 d?gitos inteiros e 2 decimais.")
+    @DecimalMin(value = "0", message = "O valor não pode ser negativo.")
+    @Digits(integer = 8, fraction = 2, message = "O valor deve ter no máximo 8 dígitos inteiros e 2 decimais.")
     private BigDecimal valor;
 
-    @Min(value = 1, message = "A dura??o deve ser maior que zero.")
-    @Max(value = 32767, message = "A dura??o deve ser no m?ximo 32767 minutos.")
+    @Min(value = 1, message = "A duração deve ser maior que zero.")
+    @Max(value = 32767, message = "A duração deve ser no máximo 32767 minutos.")
     private Integer duracaoMinutos;
 
     private LocalDate inicioEm;

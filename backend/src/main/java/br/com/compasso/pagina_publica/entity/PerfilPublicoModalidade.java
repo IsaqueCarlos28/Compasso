@@ -18,7 +18,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
-/** C?pia independente de servi?o publicada na p?gina p?blica (V8). */
+/** Cópia independente de serviço publicada na página pública (V8). */
 @Entity
 @Table(name = "perfil_publico_modalidade")
 public class PerfilPublicoModalidade {

@@ -22,7 +22,7 @@ export function AlunoCreatePage() {
       const created = await createAluno(payload)
       setCreatedAluno(created)
     } catch (error) {
-      setServerError(getApiErrorMessage(error, 'N?o foi poss?vel cadastrar o aluno.'))
+      setServerError(getApiErrorMessage(error, 'Não foi possível cadastrar o aluno.'))
       setServerFieldErrors(getAlunoFieldErrors(error))
     } finally {
       setIsSubmitting(false)
@@ -38,9 +38,9 @@ export function AlunoCreatePage() {
       </p>
 
       {createdAluno ? (
-        <Card title="Aluno cadastrado" description="O cadastro foi salvo com sucesso. Escolha o pr?ximo passo.">
-          <Notice variant="success" title="Cadastro conclu?do">
-            <p><strong>{createdAluno.nome}</strong> foi cadastrado(a). Voc? pode agendar uma aula ou abrir a ficha para completar informa??es e contrata??es.</p>
+        <Card title="Aluno cadastrado" description="O cadastro foi salvo com sucesso. Escolha o próximo passo.">
+          <Notice variant="success" title="Cadastro concluído">
+            <p><strong>{createdAluno.nome}</strong> foi cadastrado(a). Você pode agendar uma aula ou abrir a ficha para completar informações e contratações.</p>
           </Notice>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link className="btn btn-primary" to="/app/agenda" state={{ alunoId: createdAluno.id, alunoNome: createdAluno.nome }}>
@@ -55,7 +55,7 @@ export function AlunoCreatePage() {
           </div>
         </Card>
       ) : (
-        <Card title="Cadastrar aluno" description="Preencha os dados cadastrais do aluno. O cadastro pode ser salvo sem contrata??o; a contrata??o pode ser feita depois na ficha.">
+        <Card title="Cadastrar aluno" description="Preencha os dados cadastrais do aluno. O cadastro pode ser salvo sem contratação; a contratação pode ser feita depois na ficha.">
           <AlunoForm
             mode="create"
             isSubmitting={isSubmitting}

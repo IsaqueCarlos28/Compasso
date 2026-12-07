@@ -111,16 +111,16 @@ public class AgendaService {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obter(usuarioId, requisicao.alunoId());
         if (requisicao.planoId() == null) {
-            throw Exceptions.requisicaoInvalida("A contrata??o (planoId) ? obrigat?ria.",
-                    List.of(new ValidationError("planoId", "REQUIRED", "A contrata??o (planoId) deve ser informada.")));
+            throw Exceptions.requisicaoInvalida("A contratação (planoId) é obrigatória.",
+                    List.of(new ValidationError("planoId", "REQUIRED", "A contratação (planoId) deve ser informada.")));
         }
         br.com.compasso.financeiro.entity.PlanoPagamento plano = entityManager.find(
                 br.com.compasso.financeiro.entity.PlanoPagamento.class, requisicao.planoId());
         if (plano == null || !plano.getProfessorId().equals(professor.getId()) || !plano.getAlunoId().equals(aluno.getId())) {
-            throw Exceptions.naoEncontrado("Plano n?o encontrado.");
+            throw Exceptions.naoEncontrado("Plano não encontrado.");
         }
         if (plano.getEncerradoEm() != null) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contrata??o informada est? encerrada.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contratação informada está encerrada.");
         }
         validarModalidade(professor.getId(), plano.getModalidadeId());
 
@@ -147,24 +147,24 @@ public class AgendaService {
      */
     @Transactional
     public AulaCreationResult criar(UUID usuarioId, AulaCreateRequest requisicao) {
-        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobran?a.
+        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, requisicao.alunoId());
         if (!aluno.isAtivo()) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo n?o pode receber novas aulas.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novas aulas.");
         }
         if (requisicao.planoId() == null) {
-            throw Exceptions.requisicaoInvalida("A contrata??o (planoId) ? obrigat?ria.",
-                    List.of(new ValidationError("planoId", "REQUIRED", "A contrata??o (planoId) deve ser informada.")));
+            throw Exceptions.requisicaoInvalida("A contratação (planoId) é obrigatória.",
+                    List.of(new ValidationError("planoId", "REQUIRED", "A contratação (planoId) deve ser informada.")));
         }
         br.com.compasso.financeiro.entity.PlanoPagamento plano = entityManager.find(
                 br.com.compasso.financeiro.entity.PlanoPagamento.class, requisicao.planoId());
         if (plano == null || !plano.getProfessorId().equals(professor.getId()) || !plano.getAlunoId().equals(aluno.getId())) {
-            throw Exceptions.naoEncontrado("Plano n?o encontrado.");
+            throw Exceptions.naoEncontrado("Plano não encontrado.");
         }
         if (plano.getEncerradoEm() != null) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contrata??o informada est? encerrada.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contratação informada está encerrada.");
         }
         UUID modalidadeId = plano.getModalidadeId();
         validarModalidade(professor.getId(), modalidadeId);
@@ -176,7 +176,7 @@ public class AgendaService {
 
         geracaoCobrancaService.bloquearPlanoDoAluno(professor.getId(), aluno.getId(), plano.getId());
 
-        // Recalcula as cobran?as previstas com o plano bloqueado.
+        // Recalcula as cobranças previstas com o plano bloqueado.
         List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
                 professor.getId(), aluno.getId(), plano.getId(), datas);
 

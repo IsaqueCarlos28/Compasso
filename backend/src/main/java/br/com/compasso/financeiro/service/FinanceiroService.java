@@ -108,35 +108,35 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public PlanoResponse criar(UUID usuarioId, UUID alunoId, PlanoCreateRequest requisicao) {
-        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobran?a.
+        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, alunoId);
         if (!aluno.isAtivo()) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo n?o pode receber novos planos.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novos planos.");
         }
         if (requisicao.modalidadeId() == null) {
-            throw Exceptions.requisicaoInvalida("A modalidade ? obrigat?ria.",
+            throw Exceptions.requisicaoInvalida("A modalidade é obrigatória.",
                     List.of(new ValidationError("modalidadeId", "REQUIRED", "A modalidade deve ser informada.")));
         }
         if (!modalidadeAulaRepository.existsByIdAndProfessorId(requisicao.modalidadeId(), professor.getId())) {
-            throw Exceptions.naoEncontrado("Modalidade n?o encontrada.");
+            throw Exceptions.naoEncontrado("Modalidade não encontrada.");
         }
         if (planoRepository.findByAlunoIdAndProfessorIdAndModalidadeIdAndEncerradoEmIsNullForUpdate(alunoId, professor.getId(), requisicao.modalidadeId()).isPresent()) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno j? possui uma contrata??o ativa para esta modalidade.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno já possui uma contratação ativa para esta modalidade.");
         }
 
         validarConfiguracao(requisicao.frequenciaCobranca(), requisicao.valor(), requisicao.inicioEm(), requisicao.diaVencimento(),
                 requisicao.prazoVencimentoDias());
         if (requisicao.duracaoMinutos() == null || requisicao.duracaoMinutos() < 1) {
-            throw Exceptions.requisicaoInvalida("A dura??o ? obrigat?ria.",
-                    List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A dura??o deve ser maior que zero.")));
+            throw Exceptions.requisicaoInvalida("A duração é obrigatória.",
+                    List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A duração deve ser maior que zero.")));
         }
-        // V8/T9.2: bloqueia inicioEm em per?odo mensal j? cobrado para mesmo aluno+modalidade (evita duplicidade financeira entre planos).
+        // V8/T9.2: bloqueia inicioEm em período mensal já cobrado para mesmo aluno+modalidade (evita duplicidade financeira entre planos).
         if (requisicao.inicioEm() != null
                 && cobrancaRepository.existsMensalCobradaNoPeriodo(professor.getId(), alunoId, requisicao.modalidadeId(), requisicao.inicioEm())) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT,
-                    "O in?cio informado cai em per?odo mensal j? cobrado para este aluno e modalidade. Encerre/ajuste o per?odo antes de criar nova contrata??o.");
+                    "O início informado cai em período mensal já cobrado para este aluno e modalidade. Encerre/ajuste o período antes de criar nova contratação.");
         }
 
         PlanoPagamento plano = new PlanoPagamento(
@@ -151,13 +151,13 @@ public class FinanceiroService implements GeracaoCobrancaService {
                 requisicao.prazoVencimentoDias());
 
         try {
-            // flush imediato para capturar viola??o de unicidade dentro do try e n?o continuar ap?s erro de constraint
+            // flush imediato para capturar violação de unicidade dentro do try e não continuar após erro de constraint
             return PlanoResponse.de(planoRepository.saveAndFlush(plano));
         } catch (DataIntegrityViolationException e) {
             if (violacaoPlanoAtivoDuplicado(e)) {
-                throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno j? possui uma contrata??o ativa para esta modalidade.");
+                throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno já possui uma contratação ativa para esta modalidade.");
             }
-            throw e; // outras viola??es de integridade n?o s?o convertidas em conflito de plano ativo
+            throw e; // outras violações de integridade não são convertidas em conflito de plano ativo
         }
     }
 
@@ -225,7 +225,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
                 if (patch.getFrequenciaCobranca() == null) {
                     throw Exceptions.requisicaoInvalida("A periodicidade não pode ser nula.",
                             List.of(new ValidationError("frequenciaCobranca", "INVALID_VALUE",
-                                    "A frequ?ncia de cobran?a deve ser informada.")));
+                                    "A frequência de cobrança deve ser informada.")));
                 }
                 periodicidadeFinal = PeriodicidadePlano.valueOf(patch.getFrequenciaCobranca());
             }
@@ -260,8 +260,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
             Integer duracaoFinal = plano.getDuracaoMinutos();
             if (patch.possui("duracaoMinutos")) {
                 if (patch.getDuracaoMinutos() == null || patch.getDuracaoMinutos() < 1) {
-                    throw Exceptions.requisicaoInvalida("A dura??o ? obrigat?ria.",
-                            List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A dura??o deve ser maior que zero.")));
+                    throw Exceptions.requisicaoInvalida("A duração é obrigatória.",
+                            List.of(new ValidationError("duracaoMinutos", "INVALID_VALUE", "A duração deve ser maior que zero.")));
                 }
                 duracaoFinal = patch.getDuracaoMinutos();
             }
@@ -279,16 +279,16 @@ public class FinanceiroService implements GeracaoCobrancaService {
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Plano n?o encontrado."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
 
         if (plano.getEncerradoEm() != null) {
-            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O plano j? est? encerrado.");
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "O plano já está encerrado.");
         }
 
         java.time.Instant agora = clock.instant();
         if (aulaRepository.existsFuturaNaoCanceladaByPlanoId(professor.getId(), planoId, agora)) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT,
-                    "N?o ? poss?vel encerrar a contrata??o enquanto houver aulas futuras n?o canceladas. Cancele ou remarque essas aulas antes de tentar novamente.");
+                    "Não é possível encerrar a contratação enquanto houver aulas futuras não canceladas. Cancele ou remarque essas aulas antes de tentar novamente.");
         }
 
         LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
@@ -365,9 +365,9 @@ public class FinanceiroService implements GeracaoCobrancaService {
     }
 
     /**
-     * Monta a consulta din?mica de cobran?as do professor. Somente os filtros
-     * informados entram na cl?usula, evitando predicados opcionais em par?metros
-     * de SQL n?o tipados.
+     * Monta a consulta dinâmica de cobranças do professor. Somente os filtros
+     * informados entram na cláusula, evitando predicados opcionais em parâmetros
+     * de SQL não tipados.
      */
     private Specification<Cobranca> filtroDeListagem(UUID professorId,
             CobrancaStatus status,
@@ -404,7 +404,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
     public CobrancaResponse obterCobranca(UUID usuarioId, UUID cobrancaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobrança não encontrada."));
 
         return toResponse(usuarioId, cobranca);
     }
@@ -417,7 +417,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
         // Step 1: Busca cobrança para obter plano/aula (escopo do professor).
         Cobranca cobrancaInicial = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobrança não encontrada."));
 
         // Step 2: Lock do plano primeiro (ordem de aplicação: conta → plano → aula → cobrança).
         planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
@@ -429,7 +429,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
         // Step 4: Lock da cobrança.
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobrança não encontrada."));
         entityManager.refresh(cobranca, LockModeType.PESSIMISTIC_WRITE);
         if (!java.util.Objects.equals(cobranca.getAulaId(), cobrancaInicial.getAulaId())) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "A cobrança foi alterada durante a operação.");
@@ -458,7 +458,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
         // Step 1: Busca cobrança para obter plano/aula (escopo do professor).
         Cobranca cobrancaInicial = cobrancaRepository.findByIdAndProfessorId(cobrancaId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobrança não encontrada."));
 
         // Step 2: Lock do plano primeiro (ordem de aplicação: conta → plano → aula → cobrança).
         planoRepository.findByIdAndProfessorIdForUpdate(cobrancaInicial.getPlanoId(), professor.getId())
@@ -470,7 +470,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
         // Step 4: Lock da cobrança.
         Cobranca cobranca = cobrancaRepository.findByIdAndProfessorIdForUpdate(cobrancaId, professor.getId())
-                .orElseThrow(() -> Exceptions.naoEncontrado("Cobranca não encontrada."));
+                .orElseThrow(() -> Exceptions.naoEncontrado("Cobrança não encontrada."));
         entityManager.refresh(cobranca, LockModeType.PESSIMISTIC_WRITE);
         if (!java.util.Objects.equals(cobranca.getAulaId(), cobrancaInicial.getAulaId())) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "A cobrança foi alterada durante a operação.");
@@ -575,18 +575,18 @@ public class FinanceiroService implements GeracaoCobrancaService {
     @Override
     @Transactional
     public void gerarCobrancaPorAula(UUID professorId, UUID alunoId, UUID planoId, UUID aulaId, LocalDate dataAula) {
-        // Ordem na aplica??o: Plano -> Aula (quando aplic?vel) -> Cobran?a.
+        // Ordem na aplicação: Plano -> Aula (quando aplicável) -> Cobrança.
         PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professorId).orElse(null);
         if (plano == null || !plano.getAlunoId().equals(alunoId)) {
-            throw Exceptions.naoEncontrado("Plano n?o encontrado.");
+            throw Exceptions.naoEncontrado("Plano não encontrado.");
         }
         if (plano.getEncerradoEm() != null || plano.getFrequenciaCobranca() != PeriodicidadePlano.POR_AULA) {
-            return; // plano encerrado ou n?o ? por aula
+            return; // plano encerrado ou não é por aula
         }
 
         bloquearAulaSeAplicavel(aulaId, alunoId, professorId);
 
-        // N?o duplicar cobran?a para a mesma aula.
+        // Não duplicar cobrança para a mesma aula.
         if (cobrancaRepository.existsByAulaId(aulaId)) {
             return;
         }
@@ -641,7 +641,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
             return;
         }
 
-        // V8: sem plano de cobran?a pendente, o caller deve bloquear o plano espec?fico da aula.
+        // V8: sem plano de cobrança pendente, o caller deve bloquear o plano específico da aula.
     }
 
     @Override
@@ -649,7 +649,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
     public void bloquearPlanoDoAluno(UUID professorId, UUID alunoId, UUID planoId) {
         PlanoPagamento plano = planoRepository.findByIdAndProfessorIdForUpdate(planoId, professorId).orElse(null);
         if (plano == null || !plano.getAlunoId().equals(alunoId)) {
-            throw Exceptions.naoEncontrado("Plano n?o encontrado.");
+            throw Exceptions.naoEncontrado("Plano não encontrado.");
         }
     }
 

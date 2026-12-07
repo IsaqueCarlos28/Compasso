@@ -6,7 +6,7 @@ import java.util.UUID;
 
 import br.com.compasso.pagina_publica.entity.PerfilPublicoModalidade;
 
-/** C?pia publicada exposta na consulta p?blica por slug. */
+/** Cópia publicada exposta na consulta pública por slug. */
 public record ModalidadePublicadaResponse(
         UUID id,
         String nome,

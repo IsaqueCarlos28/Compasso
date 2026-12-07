@@ -6,7 +6,7 @@ import java.util.UUID;
 
 import br.com.compasso.pagina_publica.entity.PerfilPublicoModalidade;
 
-/** Representa??o administrativa de c?pia independente da p?gina p?blica. */
+/** Representação administrativa de cópia independente da página pública. */
 public record ModalidadePublicaResponse(
         UUID id,
         String nome,

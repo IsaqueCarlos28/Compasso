@@ -9,14 +9,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record ModalidadeCreateRequest(
-        @NotBlank(message = "O nome ? obrigat?rio.")
-        @Size(max = 100, message = "O nome deve ter no m?ximo 100 caracteres.")
+        @NotBlank(message = "O nome é obrigatório.")
+        @Size(max = 100, message = "O nome deve ter no máximo 100 caracteres.")
         String nome,
-        @Size(max = 500, message = "A descri??o deve ter no m?ximo 500 caracteres.")
+        @Size(max = 500, message = "A descrição deve ter no máximo 500 caracteres.")
         String descricao,
-        @DecimalMin(value = "0.0", inclusive = true, message = "O valor n?o pode ser negativo.")
+        @DecimalMin(value = "0.0", inclusive = true, message = "O valor não pode ser negativo.")
         BigDecimal valorReferencia,
         String frequenciaCobrancaPadrao,
-        @Min(value = 1, message = "A dura??o deve ser maior que zero.")
-        @Max(value = 32767, message = "A dura??o deve ser no m?ximo 32767 minutos.")
+        @Min(value = 1, message = "A duração deve ser maior que zero.")
+        @Max(value = 32767, message = "A duração deve ser no máximo 32767 minutos.")
         Integer duracaoMinutos) {}

@@ -7,7 +7,7 @@ import java.util.UUID;
 import br.com.compasso.financeiro.entity.PlanoPagamento;
 import br.com.compasso.financeiro.entity.PeriodicidadePlano;
 
-/** Representa??o de contrata??o/plano conforme contrato V8. */
+/** Representação de contratação/plano conforme contrato V8. */
 public record PlanoResponse(
         UUID id,
         UUID alunoId,

@@ -1,4 +1,5 @@
 import type { HTMLAttributes, TableHTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react'
+import { ScrollableRegion } from './ScrollableRegion'
 
 export interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
   caption?: string
@@ -6,12 +7,12 @@ export interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
 
 export function Table({ caption, className = '', children, ...props }: TableProps) {
   return (
-    <div className="table-wrap">
+    <ScrollableRegion className="table-wrap" label={caption ?? 'Tabela de dados'}>
       <table className={`data-table ${className}`.trim()} {...props}>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         {children}
       </table>
-    </div>
+    </ScrollableRegion>
   )
 }
 
