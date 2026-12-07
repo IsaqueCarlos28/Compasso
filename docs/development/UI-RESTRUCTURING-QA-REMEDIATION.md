@@ -2,10 +2,10 @@
 
 ## Estado da rodada
 
-- Data: 2026-12-06 (rodada 1) e 2026-12-07 (rodada corretiva final)
+- Data: 2026-12-06 (rodada 1), 2026-12-07 (rodada 2 corretiva) e 2026-12-07 (rodada 3 final de contrato)
 - Branch: `feature/ui-restructuring`
-- SHA de referência da rodada 2: `8d45992706a51b4dcd703d666f42d37d6c3579fa`
-- SHA final: sem commit/push/merge/PR nesta rodada corretiva; alterações locais não commitadas
+- SHA de referência da rodada 3: `2e07384c6ab979cdcfb5befede32e91bfb72048c`
+- SHA final da correção: `57b9c6c` (commit local de código/testes, não publicado); este registro documental é commitado em seguida, também local
 - Status geral: **aprovado no escopo automatizável** (typecheck, lint com guarda anti-mojibake, build, Vitest, Playwright mockado com auditoria axe e suíte backend completa verdes). Itens que dependem de ambiente real/humano (E2E real, leitor de tela real e revisão visual manual) permanecem **PENDENTES** com justificativa.
 
 ## Escopo e método
@@ -78,9 +78,9 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 - A consulta é escopada pelo professor da sessão (`existsByProfessorId`), não aceita filtros e não retorna dados das aulas. Teste de isolamento comprova que aulas de outro professor não afetam o resultado.
 - Considera qualquer status, inclusive cancelada, porque o passo do onboarding indica que o professor já cadastrou aulas; uma aula cancelada não deve fazer o passo regredir.
 
-### Divergência de contrato documentada (não corrigida nesta rodada)
+### Divergência de contrato documentada na rodada 2 (resolvida na rodada 3)
 
-- O schema `Aula` do OpenAPI exige `planoId` e `modalidadeNome`, mas `AulaResponse` retorna apenas `id`, `alunoId`, `modalidadeId`, `inicioEm`, `fimEm`, `status` e `observacoes`. O frontend tolera a ausência com fallback. A correção exige enriquecer todas as respostas da Agenda com dados da contratação, ampliando o escopo além desta rodada; registrada em `docs/specs/agenda.md` (seção 10) como pendência técnica.
+- O schema `Aula` do OpenAPI exigia `planoId` e `modalidadeNome`, mas `AulaResponse` não os retornava. Corrigido na rodada 3 (ver "Rodada final de contrato", QA-FINAL-01), com testes de criação, listagem, detalhe, edição, renomeação/desativação da modalidade e anonimização.
 
 ### Arquivos alterados
 
@@ -94,6 +94,29 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 - **Passagem 1 (correção funcional):** revisão do diff de `AppHomePage`/`FinanceiroPage`/`AgendaService`; casos-limite cobertos: falha HTTP ≠ ausência, aula cancelada, aula fora da semana, isolamento entre professores, foco após fechar modal/painel, recarga da página. O teste de foco do modal falhou antes da correção e passou depois, comprovando que o teste detecta o defeito.
 - **Passagem 2 (consistência e qualidade):** conferência de OpenAPI (YAML válido, 45 paths, schema novo presente), DTOs (`AulaExistenciaResponse`), SPECs contra V8/V9, migrations e serviços. Achados: `AulaCreateRequest.modalidadeId` legado (corrigido), `AulaPatch.modalidadeId` aceito (corrigido) e `AulaResponse` divergente do schema `Aula` (documentado como pendência). `npm audit` mantém 2 vulnerabilidades dev transitivas pré-existentes, sem relação com as mudanças.
 
+## Rodada final de contrato (2026-12-07) — QA-FINAL-01/02/03
+
+**Base:** `2e07384c6ab979cdcfb5befede32e91bfb72048c`. Branch `feature/ui-restructuring`. Sem push, PR ou merge.
+
+### QA-FINAL-01 — `AulaResponse` alinhado ao schema `Aula`
+
+- **Problema:** o schema `Aula` do OpenAPI exigia `planoId` e `modalidadeNome`, mas `AulaResponse` retornava apenas `id`, `alunoId`, `modalidadeId`, `inicioEm`, `fimEm`, `status` e `observacoes`.
+- **Investigação:** a entidade `Aula` armazena `planoId` e `modalidadeId` (ambos `NOT NULL`); o nome da modalidade não é persistido na aula. A origem correta do nome é `modalidade_aula.nome` via `modalidade_id`, com a FK composta do V8 garantindo coerência plano–aluno–professor–modalidade. O Financeiro já adota o mesmo critério para `Cobranca.modalidadeNome`: nome vigente do catálogo, não snapshot histórico, preservado após anonimização.
+- **Solução:** `AulaResponse` recebeu `planoId` e `modalidadeNome`; `AulaResponseMapper` resolve todos os nomes de uma página com **uma única consulta** (`findAllById` em lote via `ModalidadeAulaService.nomesPorIds`), sem N+1 e sem consulta para página vazia. Fallback defensivo `"Modalidade"` (mesmo padrão do Financeiro) quando o id não resolve; com a FK do V8 isso não ocorre em dados íntegros.
+- **Mapeamentos revisados:** `AgendaController` (listar, detalhe, PATCH, remarcação, status), `AlunoAulasController` (histórico) e `AgendaService.criar` (resultado da criação). Nenhum `AulaResponse::de` isolado restou.
+- **Frontend:** `AulaApi.planoId` e `AulaApi.modalidadeNome` passaram a obrigatórios; fixtures de testes tipadas atualizadas.
+- **Testes:** `AgendaApiTest.respostasDeAulaIncluemPlanoEModalidadeDerivada` (criação, listagem, detalhe e PATCH); `nomeDaModalidadeAcompanhaCatalogoEPermaneceAposDesativacao` (renomeação reflete no nome, desativação não apaga histórico); asserção em `AlunoAnonimizacaoTransversalIntegrationTest` (após anonimização, `planoId`/`modalidadeId`/`modalidadeNome` permanecem e `observacoes` some).
+
+### QA-FINAL-02 — Contagens reais
+
+- A divergência 540 × 548 tem causa conhecida: 540 era o total da rodada 1; a rodada 2 adicionou 8 testes (7 de `AgendaExistenciaApiTest` + 1 de `AgendaApiTest`), totalizando 548. Esta rodada adicionou 2 testes de contrato → **550**.
+- Todos os números da tabela abaixo vêm de execuções desta rodada, não de relatórios anteriores.
+
+### QA-FINAL-03 — Revisão de regressão
+
+- **Passagem A (funcionalidade e contrato):** criação, listagem, detalhe, Merge Patch, imutabilidade de modalidade, vínculo por `planoId`, isolamento por professor, anonimização, serialização e tipos do frontend revisados; cobertos pelos testes citados. OpenAPI validado (YAML, 45 paths; `Aula` e `AulaCreate` conferem campo a campo com os DTOs).
+- **Passagem B (regressão e consistência):** nenhuma consulta N+1 introduzida; `modalidadeNome` nunca é nulo; todos os pontos de mapeamento usam o mapper; nenhuma alteração fora da Agenda/frontend de tipos/documentação. Achado residual menor documentado: `fim_em` é anulável no banco e o DTO tem ramo defensivo para nulo, enquanto o OpenAPI o declara obrigatório e não anulável; os dados atuais sempre têm valor (a criação/edição o exige), então não foi alterado nesta rodada.
+
 ## Validações executadas nesta rodada
 
 | Verificação | Resultado | Evidência |
@@ -104,7 +127,7 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 | Vitest frontend completo | PASS | 38 arquivos, 347 testes, 0 falhas |
 | Playwright mockado (fluxos) | PASS | 28 testes |
 | axe-core (11 rotas × 2 temas + 5 estados interativos) | PASS | 27 testes, zero violações (wcag2a/2aa/21a/21aa) |
-| Backend completo (Testcontainers/PostgreSQL) | PASS | 548 testes, 0 falhas, 0 erros, BUILD SUCCESS |
+| Backend completo (Testcontainers/PostgreSQL) | PASS | 550 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
 | Contraste WCAG (tokens claro/escuro) | PASS | todos os pares ≥ 4,5:1 |
 | E2E real | PENDENTE | requer stack frontend+backend+PostgreSQL isolado |
 | Leitor de tela real (NVDA/VoiceOver) | PENDENTE | requer SO com leitor e inspeção humana; proxy automatizado aprovado |
