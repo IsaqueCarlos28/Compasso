@@ -2,8 +2,11 @@
 
 ## Estado atual
 
-- Branch: `pagina-publica-by-lise`
-- Escopo: página pública (`/p/:slug`) e editor (`/app/pagina-publica`), sem alterações em aluno, login, painel, agenda ou financeiro.
+- Branch de convergência: `convergence/ui-restructuring-main`, a partir de `feature/ui-restructuring` com merge de `main` (PR #90).
+- Escopo: página pública (`/p/:slug`), prévia e editor (`/app/pagina-publica`), sem alterações em aluno, login, painel, agenda ou financeiro.
+- A composição visual do PR #90 foi recuperada e adaptada ao contrato novo de cópias independentes (`formatosPublicos`, `valorReferencia`, `duracaoMinutos`).
+- Página publicada e prévia compartilham o mesmo `PublicPageRenderer`.
+- O tema da página pública é o tema global da aplicação, com preferência do sistema quando não há escolha salva.
 - A opção de foto de perfil foi removida do contrato e da UI da página pública.
 - O avatar da página pública usa iniciais do professor.
 - O endpoint autenticado `POST /api/v1/publico/perfil/foto` e os artefatos de storage de foto foram removidos.

@@ -1,6 +1,6 @@
 # SPEC — Página pública
 
-**Status:** fluxo atual consolidado e modelo de cópias independentes de serviços implementado na branch `feature/ui-restructuring` (editor em seções, prévia local explícita, publicação confirmada, serviços como cópias independentes com tipos `PARTICULAR`/`GRUPO`). V8/V9 validada pela suíte de backend com Testcontainers/PostgreSQL. Evidências em `docs/development/UI-RESTRUCTURING-QA-REMEDIATION.md`.  
+**Status:** fluxo atual consolidado e modelo de cópias independentes de serviços implementado na branch `feature/ui-restructuring`, integrado à `main` na branch de convergência (editor em seções, prévia local explícita usando o mesmo renderer da página publicada, publicação confirmada, serviços como cópias independentes com tipos `PARTICULAR`/`GRUPO`). A sequência de migrations vigente é V8 histórica (foto) + V8.1 estrutural + V9, validada pela suíte de backend com Testcontainers/PostgreSQL. Evidências em `docs/development/UI-RESTRUCTURING-QA-REMEDIATION.md` e `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`.
 **Módulo:** `pagina_publica`  
 **Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 
@@ -32,6 +32,7 @@ Administrar conteúdo explicitamente destinado à divulgação pública do profe
 - Não publicar dados de alunos, responsáveis, menores, agenda, pagamentos, credenciais ou dados internos.
 - Analytics não usa cookies nem IP e não identifica origem do visitante. Registrar apenas tipo e momento do evento; indicadores mostram totais e conversão sem filtro temporal (RN35–RN36).
 - Sem upload de mídia, personalização livre de cores/fontes, rascunho/publicado avançado ou recursos fora do MVP.
+- A foto de perfil está fora do escopo atual: o contrato não expõe nem aceita `fotoUrl` e o avatar usa iniciais. A coluna histórica `foto_url` pode existir em bancos que aplicaram a migration V8 da `main`, sem uso pela aplicação.
 
 ## 4. Modelo e persistência
 

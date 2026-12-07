@@ -102,3 +102,72 @@ O merge não pode ser aceito com as duas V8 presentes: o Flyway rejeita versões
 - **CSS:** regras antigas podem forçar tema diferente do global; a adaptação deve ser manual, não um copiar/colar.
 - **Contrato:** componentes visuais antigos usam `formato`/`valor`; qualquer adaptação precisa ser feita no renderer, não reintroduzindo os campos no backend.
 - **Regressão silenciosa:** arquivos da `main` que entram sem conflito (ex.: `PublicPageContent.tsx`, `VLibrasWidget.tsx`) precisam ser revisados semanticamente, não aceitos apenas por existirem.
+
+## 7. Resultado da convergência
+
+### 7.1 Integração Git
+
+- Branch de convergência: `convergence/ui-restructuring-main`.
+- Base: `origin/feature/ui-restructuring` em `07544c6`.
+- Merge normal de `origin/main` (`7fed3b0`), sem rebase, no commit de merge `6b90090`.
+- Conflitos de conteúdo resolvidos preservando o modelo da reestruturação: testes de API pública, SPEC da página pública, editor, página por slug e testes de frontend.
+- A V8 histórica da `main` foi mantida; a transformação estrutural da reestruturação passou a `V8.1`.
+
+### 7.2 Migrations
+
+Sequência final: `V1 … V7, V8 (foto histórica), V8.1 (reset estrutural), V9 (valor de referência), V10 (fim_em NOT NULL)`.
+
+Justificativa para V8.1 em vez de V11:
+
+- A V8 histórica da `main` pode já estar aplicada em ambientes que seguiram a `main`; apagá-la ou renumera-la quebraria `flyway_schema_history`.
+- A `MigrationV10Test` migra até a versão 9, insere uma aula usando `plano_id`/`modalidade_id` do schema estrutural e então aplica a V10 esperando falha segura por `fim_em` nulo. Com a transformação estrutural na V11, esse teste obrigatório deixaria de exercitar o cenário correto.
+- A V9 (valor de referência no catálogo) é compatível antes ou depois da transformação, mas a V10 depende do truncamento e do novo schema introduzidos pela V8.1.
+- Não houve `repair`, `baseline`, `clean`, edição de migration aplicada ou operação destrutiva em banco.
+
+Evidência de histórico:
+
+- `DATABASE-SETUP.md` registra auditoria histórica do Supabase Dev (24/11/2026) apenas com V1–V7 aplicadas.
+- O mesmo documento afirma que a V8 estrutural não foi aplicada ao Supabase compartilhado.
+- Não há evidência versionada de aplicação da V8 estrutural, V9 ou V10 em ambiente compartilhado.
+- Ambientes que eventualmente tenham aplicado a V8 estrutural da branch antiga exigem intervenção manual documentada; não há reparo automático.
+
+### 7.3 Página pública e prévia
+
+- `PublicPageRenderer` é a única composição visual; `PublicPageBySlug` e `PublicPreviewPage` apenas normalizam a origem dos dados.
+- O visual do PR #90 foi recuperado (`PublicHeader`, navegação por âncoras, hero, avatar por iniciais, cards de conteúdo, agrupamento de modalidades, valores, CTA, canais, rodapé, VLibras e voltar ao topo) e adaptado ao contrato `formatosPublicos`/`valorReferencia`/`duracaoMinutos`.
+- A prévia usa o mesmo renderer, não grava no backend e só publica após confirmação explícita.
+- O tema é o global (`ThemeProvider`); a preferência do sistema é usada quando não existe escolha salva. O tema isolado da página pública foi removido.
+- A rota `/p/:slug` ficou fora do `PublicLayout`, como na `main`, preservando a composição full-bleed.
+- O editor manteve seções, validação, rascunho local, recuperação, descarte e prévia em rota própria; recuperou da `main` o link copiável, a abertura da página publicada, o estado “sujo” e o foco/scroll na nova modalidade.
+
+### 7.4 Backend e contratos
+
+- `ModalidadeAula` permanece como catálogo interno de serviço, sem formato de divulgação.
+- A divulgação usa exclusivamente `perfil_publico_modalidade`/`perfil_publico_modalidade_formato`, sem FK para o catálogo interno.
+- A publicação continua transacional e substitui as cópias públicas; não altera o catálogo interno.
+- `foto_url` não foi reintroduzida no código, DTOs ou OpenAPI. A coluna permanece apenas como histórico da V8.
+- OpenAPI: respostas genéricas de upload (`PayloadTooLarge`, `ServiceUnavailable`) foram removidas por não serem referenciadas por nenhum endpoint após a remoção do upload.
+
+### 7.5 Validação executada
+
+| Verificação | Resultado |
+| --- | --- |
+| Frontend typecheck (`tsc -b`) | PASS |
+| Frontend lint (`eslint` + mojibake) | PASS |
+| Frontend build (`tsc -b && vite build`) | PASS |
+| Frontend Vitest completo | 38 arquivos, 360 testes, 0 falhas |
+| Backend `test-compile` | PASS |
+| Backend testes de migração + página pública | 89 testes, 0 falhas |
+| Backend suíte completa | 559 testes, 0 falhas |
+| PostgreSQL/Testcontainers | PostgreSQL 17.11, 11 migrations validadas |
+| V10 rollback | PASS (schema, dados e histórico preservados) |
+| Axe WCAG 2A/AA (página pública) | 0 violações (VLibras externo excluído) |
+| Responsividade 320/390/768/1280 px, claro e escuro | Sem overflow horizontal |
+| `prefers-reduced-motion` no voltar ao topo | `behavior: auto` |
+
+### 7.6 Pendências e limites
+
+- A V8.1 ainda não foi aplicada em banco compartilhado; qualquer aplicação exige autorização operacional.
+- Ambientes que já tenham aplicado a V8 estrutural antiga exigem análise manual de `flyway_schema_history`.
+- A validação visual automatizada cobre estrutura, tema, responsividade, foco e acessibilidade; a comparação estética lado a lado com capturas da `main` permanece uma revisão humana.
+- O VLibras depende de serviço externo e foi validado apenas quanto à montagem tolerante a falha; não substitui testes com leitores de tela.
