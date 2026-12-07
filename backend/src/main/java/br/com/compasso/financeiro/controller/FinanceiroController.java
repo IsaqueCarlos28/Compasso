@@ -102,9 +102,10 @@ public class FinanceiroController {
             @RequestParam(required = false) String mes,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) UUID alunoId,
+            @RequestParam(required = false) String alunoNome,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
 
-        return financeiroService.listarCobrancas(usuario.id(), mes, status, alunoId, paginacaoPermitida(pageable));
+        return financeiroService.listarCobrancas(usuario.id(), mes, status, alunoId, alunoNome, paginacaoPermitida(pageable));
     }
 
     /**

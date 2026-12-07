@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button, Card, Input, Notice } from '../../components/ui'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
+import { useTheme } from '../../theme/useTheme'
 import { closeAccount, exportAccount } from '../../services/api/account'
 import type { ApiError } from '../../types/api'
 import {
@@ -38,6 +40,7 @@ function getCloseAccountError(error: unknown): string {
 export function AccountPage() {
   const navigate = useNavigate()
   const { clearSession } = useSession()
+  const { theme, toggleTheme } = useTheme()
   // O limitador do Backend é por usuário e compartilhado entre módulos; o estado
   // e o timer pertencem ao SensitiveCooldownProvider, não a esta página.
   const { bloqueado, mensagem, ativarCooldownSensivel } = useSensitiveCooldown()
@@ -112,8 +115,7 @@ export function AccountPage() {
     try {
       await closeAccount(encerrarSenha, true)
       setEncerramentoSucesso(true)
-      clearSession()
-      navigate('/', { replace: true })
+      // A sessão só é limpa/navegação só ocorre após confirmação final explícita (P46/F12).
     } catch (err) {
       const apiError = err as ApiError
       const status = apiError?.status
@@ -139,6 +141,21 @@ export function AccountPage() {
       {bloqueado && mensagem ? (
         <Notice variant="error" title="Reautenticação temporariamente bloqueada">{mensagem}</Notice>
       ) : null}
+
+      <Card title="Aparência" description="Escolha como o Compasso é exibido nesta conta.">
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-[var(--muted)]">Tema atual: <span className="font-semibold text-[var(--text)]">{theme === 'escuro' ? 'Escuro' : 'Claro'}</span></p>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        </div>
+      </Card>
+
+      <Card title="Documentos legais" description="Consulte os documentos vigentes do Compasso.">
+        <ul className="space-y-2 text-sm">
+          <li><Link className="link-inline font-bold" to="/termos" target="_blank" rel="noreferrer">Termos de Uso</Link></li>
+          <li><Link className="link-inline font-bold" to="/politica-privacidade" target="_blank" rel="noreferrer">Política de Privacidade</Link></li>
+        </ul>
+      </Card>
+
       <Card
         title="Exportação de dados da conta"
         description="Exporte os dados essenciais da sua conta em CSV. A exportação não encerra a conta nem invalida sua sessão."
@@ -180,7 +197,15 @@ export function AccountPage() {
           </Notice>
 
           {encerramentoSucesso ? (
-            <Notice variant="success">Conta encerrada. Redirecionando...</Notice>
+            <Notice variant="success" title="Conta encerrada">
+              <p>Sua conta foi encerrada e seus dados pessoais foram anonimizados conforme solicitado.</p>
+              <p className="mt-2">Quando estiver pronto, clique abaixo para sair e voltar à tela inicial.</p>
+              <div className="mt-4">
+                <Button type="button" onClick={() => { clearSession(); navigate('/login', { replace: true }) }}>
+                  Ir para a tela inicial
+                </Button>
+              </div>
+            </Notice>
           ) : null}
 
           {encerramentoInconclusivo ? (

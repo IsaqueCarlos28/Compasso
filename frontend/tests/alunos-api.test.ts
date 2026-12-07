@@ -78,7 +78,7 @@ describe('alunosApi', () => {
 
   it('cria, edita e encerra plano', async () => {
     mockApiRequest.mockResolvedValue({ id: 'p1' })
-    await createPlano('a1', { periodicidade: 'MENSAL', valor: 100, inicioEm: '2026-01-01', diaVencimento: 5, prazoVencimentoDias: null })
+    await createPlano('a1', { modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 100, duracaoMinutos: 60, inicioEm: '2026-01-01', diaVencimento: 5, prazoVencimentoDias: null })
     expect(mockApiRequest).toHaveBeenCalledWith('/alunos/a1/planos', expect.objectContaining({ method: 'POST' }))
 
     mockApiRequest.mockResolvedValue({ id: 'p1' })

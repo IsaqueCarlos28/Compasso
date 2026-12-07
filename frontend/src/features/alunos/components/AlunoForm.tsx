@@ -165,87 +165,96 @@ export function AlunoForm(props: AlunoFormProps) {
         </Notice>
       ) : null}
 
-      <Input
-        label="Nome"
-        value={nome}
-        onChange={(e) => setNome(e.target.value)}
-        required
-        maxLength={150}
-        autoComplete="name"
-        error={fieldErrors.nome}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-4">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Dados do aluno</p>
         <Input
-          label="Telefone/WhatsApp"
-          value={telefone}
-          onChange={(e) => setTelefone(e.target.value)}
+          label="Nome"
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
           required
-          maxLength={30}
-          autoComplete="tel"
-          error={fieldErrors.telefone}
+          maxLength={150}
+          autoComplete="name"
+          error={fieldErrors.nome}
         />
-        <Input
-          label="Data de nascimento"
-          type="date"
-          value={dataNascimento}
-          onChange={(e) => setDataNascimento(e.target.value)}
-          required
-          error={fieldErrors.dataNascimento}
-        />
-      </div>
-      <Input
-        label="E-mail (opcional)"
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        maxLength={254}
-        autoComplete="email"
-        error={fieldErrors.email}
-      />
-      <div>
-        <label className="field-label" htmlFor="aluno-observacoes">
-          Observações (opcional)
-        </label>
-        <textarea
-          id="aluno-observacoes"
-          className="input min-h-24"
-          value={observacoes}
-          onChange={(e) => setObservacoes(e.target.value)}
-          aria-invalid={fieldErrors.observacoes ? 'true' : undefined}
-          aria-describedby={fieldErrors.observacoes ? 'aluno-observacoes-error' : undefined}
-        />
-        {fieldErrors.observacoes ? (
-          <p id="aluno-observacoes-error" className="error-text" role="status">
-            {fieldErrors.observacoes}
-          </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Telefone/WhatsApp"
+            value={telefone}
+            onChange={(e) => setTelefone(e.target.value)}
+            required
+            maxLength={30}
+            autoComplete="tel"
+            error={fieldErrors.telefone}
+          />
+          <Input
+            label="Data de nascimento"
+            type="date"
+            value={dataNascimento}
+            onChange={(e) => setDataNascimento(e.target.value)}
+            required
+            error={fieldErrors.dataNascimento}
+            helpText="Se o aluno for menor de 18 anos, os dados do responsável legal serão solicitados."
+          />
+        </div>
+
+        {showResponsavel ? (
+          <fieldset className="space-y-4 rounded-xl border border-[var(--border)] p-4">
+            <legend className="px-1 text-sm font-semibold text-[var(--ink)]">
+              Responsável legal {minor ? '(obrigatório para menor de 18 anos)' : '(opcional)'}
+            </legend>
+            <p className="text-sm text-[var(--muted)]">Informe os dados do responsável junto ao cadastro do aluno menor.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Nome do responsável"
+                value={responsavelNome}
+                onChange={(e) => setResponsavelNome(e.target.value)}
+                required={minor}
+                maxLength={150}
+                error={fieldErrors.responsavelNome}
+              />
+              <Input
+                label="Contato do responsável (telefone)"
+                value={responsavelContato}
+                onChange={(e) => setResponsavelContato(e.target.value)}
+                required={minor}
+                maxLength={30}
+                error={fieldErrors.responsavelContato}
+              />
+            </div>
+          </fieldset>
         ) : null}
       </div>
 
-      {showResponsavel ? (
-        <fieldset className="space-y-4 rounded-xl border border-[var(--border)] p-4">
-          <legend className="px-1 text-sm font-semibold text-[var(--ink)]">
-            Responsável legal {minor ? '(obrigatório para menor de 18 anos)' : '(opcional)'}
-          </legend>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Nome do responsável"
-              value={responsavelNome}
-              onChange={(e) => setResponsavelNome(e.target.value)}
-              required={minor}
-              maxLength={150}
-              error={fieldErrors.responsavelNome}
-            />
-            <Input
-              label="Contato do responsável"
-              value={responsavelContato}
-              onChange={(e) => setResponsavelContato(e.target.value)}
-              required={minor}
-              maxLength={30}
-              error={fieldErrors.responsavelContato}
-            />
-          </div>
-        </fieldset>
-      ) : null}
+      <div className="space-y-4">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--muted)]">Contato e observações</p>
+        <Input
+          label="E-mail (opcional)"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          maxLength={254}
+          autoComplete="email"
+          error={fieldErrors.email}
+        />
+        <div>
+          <label className="field-label" htmlFor="aluno-observacoes">
+            Observações (opcional)
+          </label>
+          <textarea
+            id="aluno-observacoes"
+            className="input min-h-24"
+            value={observacoes}
+            onChange={(e) => setObservacoes(e.target.value)}
+            aria-invalid={fieldErrors.observacoes ? 'true' : undefined}
+            aria-describedby={fieldErrors.observacoes ? 'aluno-observacoes-error' : undefined}
+          />
+          {fieldErrors.observacoes ? (
+            <p id="aluno-observacoes-error" className="error-text" role="status">
+              {fieldErrors.observacoes}
+            </p>
+          ) : null}
+        </div>
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" loading={isSubmitting}>

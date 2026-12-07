@@ -1,8 +1,10 @@
 ﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, Card, Input, Notice } from '../../../components/ui'
+import { listModalidadesCatalogo } from '../services/alunosApi'
 import { closePlano, createPlano, patchPlano } from '../services/alunosApi'
 import { usePlanosAluno } from '../hooks/usePlanosAluno'
-import type { PeriodicidadePlano, PlanoApi, PlanoCreateApi, PlanoPatchApi } from '../types'
+import type { PlanoApi, PlanoCreateApi, PlanoPatchApi } from '../types'
+import type { FrequenciaCobranca, ModalidadeGestaoApi } from '../../../types/modalidade'
 import { getApiErrorMessage } from '../utils/errors'
 
 function formatDate(value: string | null | undefined): string {
@@ -25,12 +27,47 @@ interface PlanoFormProps {
 }
 
 function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: PlanoFormProps) {
-  const [periodicidade, setPeriodicidade] = useState<PeriodicidadePlano>(initial?.periodicidade ?? 'MENSAL')
+  const [modalidadeId, setModalidadeId] = useState(initial?.modalidadeId ?? '')
+  const [frequencia, setFrequencia] = useState<FrequenciaCobranca>(initial?.frequenciaCobranca ?? 'MENSAL')
   const [valor, setValor] = useState(initial ? String(initial.valor) : '')
+  const [duracaoMinutos, setDuracaoMinutos] = useState(
+    initial?.duracaoMinutos != null ? String(initial.duracaoMinutos) : '',
+  )
   const [inicioEm, setInicioEm] = useState(initial?.inicioEm ?? '')
   const [diaVencimento, setDiaVencimento] = useState(initial?.diaVencimento?.toString() ?? '')
-  const [prazoVencimentoDias, setPrazoVencimentoDias] = useState(initial?.prazoVencimentoDias?.toString() ?? '0')
+  const [prazoVencimentoDias, setPrazoVencimentoDias] = useState(
+    initial?.prazoVencimentoDias?.toString() ?? '0',
+  )
   const [localError, setLocalError] = useState<string | null>(null)
+
+  const [modalidades, setModalidades] = useState<ModalidadeGestaoApi[] | null>(null)
+  const [modalidadesError, setModalidadesError] = useState(false)
+  const [modalidadesReloadKey, setModalidadesReloadKey] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    listModalidadesCatalogo()
+      .then((data) => {
+        if (active) setModalidades(data)
+      })
+      .catch(() => {
+        if (active) setModalidadesError(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [modalidadesReloadKey])
+
+  function selecionarModalidade(id: string) {
+    setModalidadeId(id)
+    const modalidade = modalidades?.find((m) => m.id === id)
+    if (!modalidade) return
+    if (modalidade.duracaoMinutos != null) setDuracaoMinutos(String(modalidade.duracaoMinutos))
+    if (modalidade.frequenciaCobrancaPadrao) setFrequencia(modalidade.frequenciaCobrancaPadrao)
+    if (modalidade.valorReferencia != null) {
+      setValor((atual) => (atual === '' ? String(modalidade.valorReferencia) : atual))
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -39,46 +76,129 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
       setLocalError('Aluno inativo não pode receber novo plano.')
       return
     }
+    if (!initial && !modalidadeId) {
+      setLocalError('Selecione uma modalidade.')
+      return
+    }
     const valorNum = Number(valor.replace(',', '.'))
     if (!valor || Number.isNaN(valorNum) || valorNum < 0) {
       setLocalError('Informe um valor válido.')
+      return
+    }
+    const duracao = Number(duracaoMinutos)
+    if (
+      !duracaoMinutos ||
+      !Number.isInteger(duracao) ||
+      duracao < 1 ||
+      duracao > 32767
+    ) {
+      setLocalError('Informe a duração em minutos (entre 1 e 32767).')
       return
     }
     if (!inicioEm) {
       setLocalError('Informe a data de início.')
       return
     }
-    if (periodicidade === 'MENSAL') {
+    if (frequencia === 'MENSAL') {
       const dia = Number(diaVencimento)
       if (!diaVencimento || !Number.isInteger(dia) || dia < 1 || dia > 28) {
         setLocalError('Informe o dia de vencimento entre 1 e 28.')
         return
       }
-      await onSubmit({ periodicidade, valor: valorNum, inicioEm, diaVencimento: dia, prazoVencimentoDias: null })
+    } else {
+      const prazo = Number(prazoVencimentoDias)
+      if (prazoVencimentoDias === '' || !Number.isInteger(prazo) || prazo < 0) {
+        setLocalError('Informe o prazo de vencimento em dias (0 ou maior).')
+        return
+      }
+    }
+
+    const comum = {
+      frequenciaCobranca: frequencia,
+      valor: valorNum,
+      duracaoMinutos: duracao,
+      inicioEm,
+      diaVencimento: frequencia === 'MENSAL' ? Number(diaVencimento) : null,
+      prazoVencimentoDias: frequencia === 'MENSAL' ? null : Number(prazoVencimentoDias),
+    }
+
+    if (initial) {
+      await onSubmit(comum)
       return
     }
-    const prazo = Number(prazoVencimentoDias)
-    if (prazoVencimentoDias === '' || !Number.isInteger(prazo) || prazo < 0) {
-      setLocalError('Informe o prazo de vencimento em dias (0 ou maior).')
-      return
-    }
-    await onSubmit({ periodicidade, valor: valorNum, inicioEm, diaVencimento: null, prazoVencimentoDias: prazo })
+    await onSubmit({ modalidadeId, ...comum })
   }
 
   return (
     <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)} noValidate>
       {localError ? <Notice variant="error" live="polite">{localError}</Notice> : null}
       <div className="grid gap-4 sm:grid-cols-2">
+        {initial ? (
+          <p className="text-sm text-[var(--muted)] sm:col-span-2">
+            Modalidade:{' '}
+            <strong className="text-[var(--ink)]">
+              {modalidades?.find((m) => m.id === initial.modalidadeId)?.nome ?? initial.modalidadeId}
+            </strong>
+          </p>
+        ) : (
+          <div className="sm:col-span-2">
+            <label className="field-label" htmlFor="plano-modalidade">Modalidade</label>
+            {modalidadesError ? (
+              <div className="space-y-2">
+                <p className="error-text" role="status">Não foi possível carregar as modalidades.</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setModalidadesError(false)
+                    setModalidadesReloadKey((v) => v + 1)
+                  }}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : (
+              <select
+                id="plano-modalidade"
+                className="input"
+                value={modalidadeId}
+                onChange={(e) => selecionarModalidade(e.target.value)}
+                required
+              >
+                <option value="">
+                  {modalidades === null ? 'Carregando modalidades...' : 'Selecione uma modalidade'}
+                </option>
+                {(modalidades ?? []).filter((modalidade) => modalidade.ativa).map((modalidade) => (
+                  <option key={modalidade.id} value={modalidade.id}>
+                    {modalidade.nome}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
         <div>
-          <label className="field-label" htmlFor="plano-periodicidade">Periodicidade</label>
-          <select id="plano-periodicidade" className="input" value={periodicidade} onChange={(e) => setPeriodicidade(e.target.value as PeriodicidadePlano)}>
+          <label className="field-label" htmlFor="plano-frequencia">Frequência de cobrança</label>
+          <select
+            id="plano-frequencia"
+            className="input"
+            value={frequencia}
+            onChange={(e) => setFrequencia(e.target.value as FrequenciaCobranca)}
+          >
             <option value="MENSAL">Mensal</option>
             <option value="POR_AULA">Por aula</option>
           </select>
         </div>
         <Input label="Valor" value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" required />
+        <Input
+          label="Duração (minutos)"
+          value={duracaoMinutos}
+          onChange={(e) => setDuracaoMinutos(e.target.value)}
+          inputMode="numeric"
+          required
+        />
         <Input label="Início" type="date" value={inicioEm} onChange={(e) => setInicioEm(e.target.value)} required />
-        {periodicidade === 'MENSAL' ? (
+        {frequencia === 'MENSAL' ? (
           <Input label="Dia de vencimento (1-28)" value={diaVencimento} onChange={(e) => setDiaVencimento(e.target.value)} inputMode="numeric" required />
         ) : (
           <Input label="Prazo de vencimento (dias)" value={prazoVencimentoDias} onChange={(e) => setPrazoVencimentoDias(e.target.value)} inputMode="numeric" required />
@@ -220,10 +340,10 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold text-[var(--ink)]">
-                      {plano.periodicidade === 'MENSAL' ? 'Mensal' : 'Por aula'} — {formatCurrency(plano.valor)}
+                      {plano.frequenciaCobranca === 'MENSAL' ? 'Mensal' : 'Por aula'} — {formatCurrency(plano.valor)}
                     </p>
                     <p className="text-sm text-[var(--muted)]">
-                      Início: {formatDate(plano.inicioEm)} | {plano.periodicidade === 'MENSAL' ? `Dia venc.: ${plano.diaVencimento ?? '—'}` : `Prazo: ${plano.prazoVencimentoDias ?? 0} dia(s)`}
+                      Início: {formatDate(plano.inicioEm)} | Duração: {plano.duracaoMinutos} min | {plano.frequenciaCobranca === 'MENSAL' ? `Dia venc.: ${plano.diaVencimento ?? '—'}` : `Prazo: ${plano.prazoVencimentoDias ?? 0} dia(s)`}
                     </p>
                     <p className="text-sm text-[var(--muted)]">
                       Status: {plano.status === 'ATIVO' ? 'Ativo' : `Encerrado em ${formatDate(plano.encerradoEm)}`}

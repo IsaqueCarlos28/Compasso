@@ -5,26 +5,23 @@ import { getPublicPage, registerPublicEvent } from '../../services/api/public-pa
 import type { ApiError } from '../../types/api'
 import type { PublicPage } from '../../types/public-page'
 import { PublicHeader } from './PublicHeader'
-import { PublicPageContent } from './PublicPageContent'
+import { PublicPageRenderer } from './PublicPageRenderer'
 import { VLibrasWidget } from './VLibrasWidget'
-import { usePublicTheme, type PublicPageTheme } from './usePublicTheme'
 
 interface PublicPageStatusProps {
   children: ReactNode
-  theme: PublicPageTheme
-  onToggleTheme: () => void
 }
 
-function PublicPageStatus({ children, theme, onToggleTheme }: PublicPageStatusProps) {
+function PublicPageStatus({ children }: PublicPageStatusProps) {
   return (
-    <div className="public-page min-h-screen" data-theme={theme}>
+    <div className="public-page min-h-screen">
       <a
         href="#conteudo-principal"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-[var(--ink)]"
       >
         Pular para o conteúdo
       </a>
-      <PublicHeader theme={theme} onToggleTheme={onToggleTheme} />
+      <PublicHeader />
       <main
         id="conteudo-principal"
         tabIndex={-1}
@@ -39,7 +36,6 @@ function PublicPageStatus({ children, theme, onToggleTheme }: PublicPageStatusPr
 
 export function PublicPageBySlug() {
   const { slug } = useParams<{ slug: string }>()
-  const { theme, toggleTheme } = usePublicTheme()
   const [page, setPage] = useState<PublicPage | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -69,12 +65,14 @@ export function PublicPageBySlug() {
       }
     }
     void load()
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [slug])
 
   if (loading) {
     return (
-      <PublicPageStatus theme={theme} onToggleTheme={toggleTheme}>
+      <PublicPageStatus>
         <div className="rounded-[28px] border border-[var(--border)] bg-[var(--surface)] p-10 text-center shadow-[var(--shadow)]">
           <p role="status" className="text-sm text-[var(--muted)]">
             Carregando página pública...
@@ -86,7 +84,7 @@ export function PublicPageBySlug() {
 
   if (error || !page) {
     return (
-      <PublicPageStatus theme={theme} onToggleTheme={toggleTheme}>
+      <PublicPageStatus>
         <div className="rounded-[28px] border border-[var(--border)] bg-[var(--surface)] p-8 shadow-[var(--shadow)] sm:p-10">
           <h1 className="text-2xl text-[var(--ink)]">Página pública</h1>
           <Notice variant="warning" title="Página indisponível" className="mt-4">
@@ -98,10 +96,8 @@ export function PublicPageBySlug() {
   }
 
   return (
-    <PublicPageContent
+    <PublicPageRenderer
       page={page}
-      theme={theme}
-      onToggleTheme={toggleTheme}
       onWhatsAppClick={() => {
         if (slug) void registerPublicEvent(slug, 'CLIQUE_WHATSAPP').catch(() => undefined)
       }}

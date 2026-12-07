@@ -154,7 +154,8 @@ class EncerrarContaAtomicidadeIntegrationTest extends AbstractApiIntegrationTest
                 UUID.class, usuarioId);
 
         UUID alunoAtivo = criarAluno(conta, "Aluno Ativo");
-        UUID planoId = criarPlanoMensal(conta, alunoAtivo);
+        UUID modalidadeId = criarModalidade(professorId, "Modalidade");
+        UUID planoId = criarPlanoMensal(conta, alunoAtivo, modalidadeId);
         criarCobrancaPendente(professorId, alunoAtivo, planoId);
 
         jdbcTemplate.update("""
@@ -219,10 +220,22 @@ class EncerrarContaAtomicidadeIntegrationTest extends AbstractApiIntegrationTest
         return UUID.fromString(objectMapper.readTree(resposta).get("id").asText());
     }
 
-    private UUID criarPlanoMensal(ContaTeste conta, UUID alunoId) throws Exception {
+    private UUID criarModalidade(UUID professorId, String nome) {
+        UUID modalidadeId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO modalidade_aula
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, NULL, 60, NULL, TRUE)
+                """, modalidadeId, professorId, nome);
+        return modalidadeId;
+    }
+
+    private UUID criarPlanoMensal(ContaTeste conta, UUID alunoId, UUID modalidadeId) throws Exception {
         String resposta = postJson("/api/v1/alunos/" + alunoId + "/planos", Map.of(
-                "periodicidade", "MENSAL",
+                "modalidadeId", modalidadeId.toString(),
+                "frequenciaCobranca", "MENSAL",
                 "valor", "100.00",
+                "duracaoMinutos", 60,
                 "diaVencimento", 10,
                 "inicioEm", "2026-01-01"), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())

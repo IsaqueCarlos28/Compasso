@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import type { PublicPageTheme } from './usePublicTheme'
+import { useTheme } from '../../theme/useTheme'
 
 export interface PublicHeaderLink {
   id: string
@@ -8,8 +8,6 @@ export interface PublicHeaderLink {
 
 interface PublicHeaderProps {
   links?: PublicHeaderLink[]
-  theme: PublicPageTheme
-  onToggleTheme: () => void
 }
 
 function scrollToSection(event: MouseEvent<HTMLAnchorElement>, id: string) {
@@ -62,7 +60,8 @@ function SunIcon() {
   )
 }
 
-export function PublicHeader({ links = [], theme, onToggleTheme }: PublicHeaderProps) {
+export function PublicHeader({ links = [] }: PublicHeaderProps) {
+  const { theme, toggleTheme } = useTheme()
   const escuro = theme === 'escuro'
   const rotuloTema = escuro ? 'Ativar modo claro' : 'Ativar modo noturno'
 
@@ -101,7 +100,7 @@ export function PublicHeader({ links = [], theme, onToggleTheme }: PublicHeaderP
             className="pp-theme-toggle ml-auto shrink-0 sm:ml-0"
             aria-label={rotuloTema}
             title={rotuloTema}
-            onClick={onToggleTheme}
+            onClick={toggleTheme}
           >
             {escuro ? <SunIcon /> : <MoonIcon />}
           </button>

@@ -12,7 +12,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-mojibake.mjs",
+    "check:mojibake": "node scripts/check-mojibake.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest",
@@ -31,6 +32,7 @@
     }
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "9.39.1",
     "@playwright/test": "1.58.2",
     "@tailwindcss/vite": "4.3.3",

@@ -68,9 +68,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         JsonNode aluno = criarAluno(conta, "Aluno Inativacao");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
 
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
@@ -78,7 +78,7 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         JsonNode aulaFutura = json(criacao).get("aulas").get(0);
         UUID aulaFuturaId = UUID.fromString(aulaFutura.get("id").asText());
 
-        MvcResult criacaoPassada = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult criacaoPassada = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 5), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 5), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
@@ -87,7 +87,7 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID cobrancaPassadaId = cobrancaDaAula(aulaPassadaId).orElseThrow().id();
         baixarCobranca(conta, cobrancaPassadaId, LocalDate.of(2026, 3, 6));
 
-        MvcResult criacaoFuturaPaga = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult criacaoFuturaPaga = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 25), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 25), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
@@ -121,7 +121,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
 
         getJson("/api/v1/alunos/" + alunoId + "/historico-aulas", conta.sessao())
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(3));
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].planoId").value(planoId.toString()))
+                .andExpect(jsonPath("$.content[0].modalidadeNome").value("Piano"));
     }
 
     @Test
@@ -134,27 +136,27 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
 
         // Plano mensal encerrado com cobrança pendente sem aula_id (deve ser preservada).
-        UUID planoMensalId = criarPlanoMensal(conta, alunoId, "2026-02-01", 10, new BigDecimal("300.00"));
+        UUID planoMensalId = criarPlanoMensal(conta, alunoId, modalidadeId, "2026-02-01", 10, new BigDecimal("300.00"));
         UUID cobrancaMensalId = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO pagamento (id_pagamento, professor_id, aluno_id, plano_id, aula_id, valor, vencimento_em,
                                        periodo_inicio, periodo_fim, data_pagamento, status, forma_pagamento, descricao, criado_em, atualizado_em)
                 VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 'pendente', NULL, 'Mensalidade', now(), now())
                 """, cobrancaMensalId, professorId, alunoId, planoMensalId, new BigDecimal("300.00"),
-                LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31));
+                LocalDate.of(2026, 2, 10), LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28));
         jdbcTemplate.update("UPDATE plano_pagamento SET encerrado_em = ? WHERE id_plano = ?",
-                LocalDate.of(2026, 3, 5), planoMensalId);
+                LocalDate.of(2026, 2, 15), planoMensalId);
 
         // Plano por aula ativo para gerar cobranças vinculadas a aulas.
-        criarPlanoPorAula(conta, alunoId, "2026-03-06", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-06", 0, new BigDecimal("50.00"));
 
-        MvcResult aulaPendenteRes = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult aulaPendenteRes = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
         UUID aulaPendenteId = UUID.fromString(json(aulaPendenteRes).get("aulas").get(0).get("id").asText());
 
-        MvcResult aulaPagaRes = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult aulaPagaRes = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 21), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 21), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
@@ -182,9 +184,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID modalidadeId = criarModalidade(professorId, "Bateria");
         JsonNode aluno = criarAluno(conta, "Aluno Rollback");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
@@ -214,25 +216,27 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID modalidadeId = criarModalidade(professorId, "Violino");
         JsonNode aluno = criarAluno(conta, "Aluno Bloqueio");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
         postSemCorpo("/api/v1/alunos/" + alunoId + "/inativacao", conta.csrf(), conta.sessao())
                 .andExpect(status().isOk());
 
-        postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isConflict());
 
-        postJson("/api/v1/alunos/" + alunoId + "/planos", planoPorAula("2026-03-10", 0, new BigDecimal("30.00")), conta.csrf(), conta.sessao())
+        postJson("/api/v1/alunos/" + alunoId + "/planos", planoPorAula(modalidadeId, "2026-03-10", 0, new BigDecimal("30.00")), conta.csrf(), conta.sessao())
                 .andExpect(status().isConflict());
 
         postSemCorpo("/api/v1/alunos/" + alunoId + "/reativacao", conta.csrf(), conta.sessao())
                 .andExpect(status().isNoContent());
 
-        postJson("/api/v1/alunos/" + alunoId + "/planos", planoPorAula("2026-03-10", 0, new BigDecimal("30.00")), conta.csrf(), conta.sessao())
-                .andExpect(status().isCreated());
+        MvcResult novoPlano = postJson("/api/v1/alunos/" + alunoId + "/planos", planoPorAula(modalidadeId, "2026-03-10", 0, new BigDecimal("30.00")), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        UUID novoPlanoId = UUID.fromString(json(novoPlano).get("id").asText());
 
-        postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        postJson("/api/v1/aulas", aulaRequest(alunoId, novoPlanoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated());
@@ -248,8 +252,8 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         JsonNode aluno = criarAluno(conta, "Aluno Historico");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
 
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("40.00"));
-        postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("40.00"));
+        postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated());
@@ -273,9 +277,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID modalidadeId = criarModalidade(professorId, "Guitarra");
         JsonNode aluno = criarAluno(conta, "Aluno Previa");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated());
@@ -284,7 +288,7 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.aulasFuturas").value(1));
 
-        postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 21), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 21), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated());
@@ -317,16 +321,17 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID modalidadeId = criarModalidade(professorId, "Piano");
         JsonNode aluno = criarAluno(conta, "Aluno Sort Historico");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        MvcResult r1 = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult r1 = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
-        MvcResult r2 = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult r2 = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 21), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 21), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
-        MvcResult r3 = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult r3 = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 22), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 22), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
@@ -394,7 +399,7 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID modalidadeId = criarModalidade(professorId, "Canto");
         JsonNode aluno = criarAluno(conta, "Aluno Conc Aula");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
         CountDownLatch inativacaoNoMeio = new CountDownLatch(1);
         CountDownLatch liberarInativacao = new CountDownLatch(1);
@@ -417,7 +422,7 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
             assertThat(inativacaoNoMeio.await(10, TimeUnit.SECONDS)).isTrue();
             Future<?> f2 = executor.submit(() -> {
                 try {
-                    statusCriacao.set(postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                    statusCriacao.set(postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                             emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                             emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                             .andReturn().getResponse().getStatus());
@@ -442,6 +447,8 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         clock.fixar(LocalDate.of(2026, 3, 10));
         JsonNode aluno = criarAluno(conta, "Aluno Conc Plano");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Piano");
 
         CountDownLatch inativacaoNoMeio = new CountDownLatch(1);
         CountDownLatch liberarInativacao = new CountDownLatch(1);
@@ -464,7 +471,7 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
             assertThat(inativacaoNoMeio.await(10, TimeUnit.SECONDS)).isTrue();
             Future<?> f2 = executor.submit(() -> {
                 try {
-                    statusCriacaoPlano.set(postJson("/api/v1/alunos/" + alunoId + "/planos", planoPorAula("2026-03-10", 0, new BigDecimal("30.00")), conta.csrf(), conta.sessao())
+                    statusCriacaoPlano.set(postJson("/api/v1/alunos/" + alunoId + "/planos", planoPorAula(modalidadeId, "2026-03-10", 0, new BigDecimal("30.00")), conta.csrf(), conta.sessao())
                             .andReturn().getResponse().getStatus());
                 } catch (Exception e) { throw new RuntimeException(e); }
             });
@@ -488,9 +495,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID modalidadeId = criarModalidade(professorId, "Cello");
         JsonNode aluno = criarAluno(conta, "Aluno Conc Rem");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
@@ -553,9 +560,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID modalidadeId = criarModalidade(professorId, "Sax");
         JsonNode aluno = criarAluno(conta, "Aluno Conc Status");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+        MvcResult criacao = postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                 emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated()).andReturn();
@@ -609,7 +616,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         clock.fixar(LocalDate.of(2026, 3, 10));
         JsonNode aluno = criarAluno(conta, "Aluno Conc Plano Enc");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        UUID planoId = criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = criarModalidade(professorId, "Sax");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
         CountDownLatch inativacaoNoMeio = new CountDownLatch(1);
         CountDownLatch liberarInativacao = new CountDownLatch(1);
@@ -652,10 +661,12 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
         }
     }
 
-    private Map<String, Object> planoPorAula(String inicioEm, int prazoDias, BigDecimal valor) {
+    private Map<String, Object> planoPorAula(UUID modalidadeId, String inicioEm, int prazoDias, BigDecimal valor) {
         Map<String, Object> plano = new LinkedHashMap<>();
-        plano.put("periodicidade", "POR_AULA");
+        plano.put("modalidadeId", modalidadeId.toString());
+        plano.put("frequenciaCobranca", "POR_AULA");
         plano.put("valor", valor);
+        plano.put("duracaoMinutos", 60);
         plano.put("inicioEm", inicioEm);
         plano.put("diaVencimento", null);
         plano.put("prazoVencimentoDias", prazoDias);

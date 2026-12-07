@@ -57,7 +57,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
                    SET slug = ?, titulo = ?, apresentacao = ?, whatsapp_numero = ?, whatsapp_mensagem = ?,
                        mostrar_valores = ?, publicado = ?, publicado_em = ?
                  WHERE professor_id = ?
-                """, "meu-slug", "Meu TÃ­tulo", "ApresentaÃ§Ã£o", "11999998888", "OlÃ¡",
+                """, "meu-slug", "Meu Titulo", "Apresentacao", "11999998888", "Ola",
                 false, true, java.sql.Timestamp.from(Instant.parse("2026-11-20T10:00:00Z")), professorId);
 
         MvcResult resultado = getJson("/api/v1/publico/perfil", conta.sessao())
@@ -67,10 +67,10 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         JsonNode body = json(resultado);
         assertThat(body.get("id").asText()).isNotBlank();
         assertThat(body.get("slug").asText()).isEqualTo("meu-slug");
-        assertThat(body.get("titulo").asText()).isEqualTo("Meu TÃ­tulo");
-        assertThat(body.get("apresentacao").asText()).isEqualTo("ApresentaÃ§Ã£o");
+        assertThat(body.get("titulo").asText()).isEqualTo("Meu Titulo");
+        assertThat(body.get("apresentacao").asText()).isEqualTo("Apresentacao");
         assertThat(body.get("whatsappNumero").asText()).isEqualTo("11999998888");
-        assertThat(body.get("whatsappMensagem").asText()).isEqualTo("OlÃ¡");
+        assertThat(body.get("whatsappMensagem").asText()).isEqualTo("Ola");
         assertThat(body.get("mostrarValores").asBoolean()).isFalse();
         assertThat(body.get("publicado").asBoolean()).isTrue();
         assertThat(body.get("publicadoEm").asText()).isNotBlank();
@@ -89,9 +89,8 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
 
-        UUID idPublicada = inserirModalidade(professorId, "ViolÃ£o", "individual", "Aulas", new BigDecimal("100.00"),
-                Instant.parse("2026-11-10T10:00:00Z"), 60, true);
-        UUID idNaoPublicada = inserirModalidade(professorId, "Canto", "grupo", null, null, null, 45, false);
+        UUID idPublicada = inserirModalidadeCopia(professorId, "Violao", "PARTICULAR", "Aulas", new BigDecimal("100.00"), 60, true);
+        UUID idNaoPublicada = inserirModalidadeCopia(professorId, "Canto", "GRUPO", null, null, 45, false);
 
         MvcResult resultado = getJson("/api/v1/publico/perfil", conta.sessao())
                 .andExpect(status().isOk())
@@ -103,18 +102,19 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
                 .containsExactlyInAnyOrder(idPublicada.toString(), idNaoPublicada.toString());
 
         JsonNode publicada = encontrarModalidade(modalidades, idPublicada);
-        assertThat(publicada.get("nome").asText()).isEqualTo("ViolÃ£o");
-        assertThat(publicada.get("formato").asText()).isEqualTo("INDIVIDUAL");
+        assertThat(publicada.get("nome").asText()).isEqualTo("Violao");
         assertThat(publicada.get("descricao").asText()).isEqualTo("Aulas");
         assertThat(publicada.get("duracaoMinutos").asInt()).isEqualTo(60);
         assertThat(publicada.get("publicada").asBoolean()).isTrue();
         assertThat(publicada.properties().stream().map(Map.Entry::getKey))
-                .containsExactlyInAnyOrder("id", "nome", "formato", "descricao", "valor", "valorAtualizadoEm",
+                .containsExactlyInAnyOrder("id", "nome", "descricao", "valorReferencia", "formatosPublicos",
                         "duracaoMinutos", "publicada");
+        assertThat(publicada.get("valorReferencia").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(nomesFormatos(publicada)).containsExactly("PARTICULAR");
 
         JsonNode naoPublicada = encontrarModalidade(modalidades, idNaoPublicada);
         assertThat(naoPublicada.get("publicada").asBoolean()).isFalse();
-        assertThat(naoPublicada.get("formato").asText()).isEqualTo("GRUPO");
+        assertThat(nomesFormatos(naoPublicada)).containsExactly("GRUPO");
     }
 
     @Test
@@ -127,8 +127,8 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         UUID professorA = idProfessorPorEmail(contaA.email());
         UUID professorB = idProfessorPorEmail(contaB.email());
 
-        UUID idA = inserirModalidade(professorA, "Piano", "individual", null, null, null, 30, true);
-        UUID idB = inserirModalidade(professorB, "Bateria", "individual", null, null, null, 30, true);
+        UUID idA = inserirModalidadeCopia(professorA, "Piano", "PARTICULAR", null, null, 30, true);
+        UUID idB = inserirModalidadeCopia(professorB, "Bateria", "PARTICULAR", null, null, 30, true);
 
         JsonNode modalidadesA = json(getJson("/api/v1/publico/perfil", contaA.sessao()).andExpect(status().isOk()).andReturn())
                 .get("modalidades");
@@ -148,15 +148,14 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
 
         jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = FALSE WHERE professor_id = ?", professorId);
-        Instant atualizadoEm = Instant.parse("2026-11-10T10:00:00Z");
-        inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
+        inserirModalidadeCopia(professorId, "Violao", "PARTICULAR", "Desc", new BigDecimal("150.00"), 60, true);
 
         JsonNode body = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         assertThat(body.get("mostrarValores").asBoolean()).isFalse();
 
+        // V8 admin: valorReferencia ? persistido na c?pia; visibilidade p?blica ? controlada na consulta p?blica.
         JsonNode modalidade = body.get("modalidades").get(0);
-        assertThat(modalidade.get("valor").decimalValue()).isEqualByComparingTo(new BigDecimal("150.00"));
-        assertThat(Instant.parse(modalidade.get("valorAtualizadoEm").asText())).isEqualTo(atualizadoEm);
+        assertThat(modalidade.get("valorReferencia").decimalValue()).isEqualByComparingTo(new BigDecimal("150.00"));
     }
 
     @Test
@@ -166,14 +165,12 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
 
         jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = TRUE WHERE professor_id = ?", professorId);
-        Instant atualizadoEm = Instant.parse("2026-11-10T10:00:00Z");
-        inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc", new BigDecimal("150.00"), atualizadoEm, 60, true);
+        inserirModalidadeCopia(professorId, "Violao", "PARTICULAR", "Desc", new BigDecimal("150.00"), 60, true);
 
         JsonNode modalidade = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn())
                 .get("modalidades").get(0);
 
-        assertThat(modalidade.get("valor").decimalValue()).isEqualByComparingTo(new BigDecimal("150.00"));
-        assertThat(modalidade.get("valorAtualizadoEm").isNull()).isFalse();
+        assertThat(modalidade.get("valorReferencia").decimalValue()).isEqualByComparingTo(new BigDecimal("150.00"));
     }
 
     @Test
@@ -207,30 +204,24 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
-        inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc", new BigDecimal("100.00"),
-                Instant.parse("2026-11-10T10:00:00Z"), 60, true);
+        inserirModalidadeCopia(professorId, "Violao", "PARTICULAR", "Desc", new BigDecimal("100.00"), 60, true);
 
         Map<String, Object> perfilAntes = jdbcTemplate.queryForMap(
                 "SELECT * FROM perfil_publico WHERE professor_id = ?", professorId);
-        Map<String, Object> modalidadeAntes = jdbcTemplate.queryForMap(
-                "SELECT * FROM modalidade_aula WHERE professor_id = ?", professorId);
         Integer totalPerfisAntes = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM perfil_publico", Integer.class);
-        Integer totalModalidadesAntes = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM modalidade_aula", Integer.class);
+        Integer totalCopiasAntes = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM perfil_publico_modalidade", Integer.class);
 
         getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk());
         getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk());
 
         Map<String, Object> perfilDepois = jdbcTemplate.queryForMap(
                 "SELECT * FROM perfil_publico WHERE professor_id = ?", professorId);
-        Map<String, Object> modalidadeDepois = jdbcTemplate.queryForMap(
-                "SELECT * FROM modalidade_aula WHERE professor_id = ?", professorId);
         Integer totalPerfisDepois = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM perfil_publico", Integer.class);
-        Integer totalModalidadesDepois = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM modalidade_aula", Integer.class);
+        Integer totalCopiasDepois = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM perfil_publico_modalidade", Integer.class);
 
         assertThat(totalPerfisDepois).isEqualTo(totalPerfisAntes);
-        assertThat(totalModalidadesDepois).isEqualTo(totalModalidadesAntes);
+        assertThat(totalCopiasDepois).isEqualTo(totalCopiasAntes);
         assertThat(perfilDepois).isEqualTo(perfilAntes);
-        assertThat(modalidadeDepois).isEqualTo(modalidadeAntes);
     }
 
     @Test
@@ -260,15 +251,14 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
 
         jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = FALSE WHERE professor_id = ?", professorId);
-        inserirModalidade(professorId, "Teoria", "grupo", null, null, null, 45, true);
+        inserirModalidadeCopia(professorId, "Teoria", "GRUPO", null, null, 45, true);
 
         JsonNode modalidade = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn())
                 .get("modalidades").get(0);
 
-        assertThat(modalidade.has("valor")).isTrue();
-        assertThat(modalidade.has("valorAtualizadoEm")).isTrue();
-        assertThat(modalidade.get("valor").isNull()).isTrue();
-        assertThat(modalidade.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(modalidade.has("valorReferencia")).isTrue();
+        assertThat(modalidade.get("valorReferencia").isNull()).isTrue();
+        assertThat(nomesFormatos(modalidade)).containsExactly("GRUPO");
     }
 
     @Test
@@ -278,9 +268,8 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
 
         jdbcTemplate.update("UPDATE perfil_publico SET mostrar_valores = FALSE WHERE professor_id = ?", professorId);
-        Instant atualizadoEm = Instant.parse("2026-11-12T10:00:00Z");
-        UUID idNaoPublicada = inserirModalidade(professorId, "Canto", "individual", "Desc",
-                new BigDecimal("90.00"), atualizadoEm, 50, false);
+        UUID idNaoPublicada = inserirModalidadeCopia(professorId, "Canto", "PARTICULAR", "Desc",
+                new BigDecimal("90.00"), 50, false);
 
         JsonNode modalidade = encontrarModalidade(
                 json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn())
@@ -288,8 +277,7 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
                 idNaoPublicada);
 
         assertThat(modalidade.get("publicada").asBoolean()).isFalse();
-        assertThat(modalidade.get("valor").decimalValue()).isEqualByComparingTo(new BigDecimal("90.00"));
-        assertThat(Instant.parse(modalidade.get("valorAtualizadoEm").asText())).isEqualTo(atualizadoEm);
+        assertThat(modalidade.get("valorReferencia").decimalValue()).isEqualByComparingTo(new BigDecimal("90.00"));
     }
 
     private UUID idProfessorPorEmail(String email) {
@@ -301,33 +289,73 @@ class PerfilPublicoApiTest extends AbstractApiIntegrationTest {
                 """, UUID.class, email);
     }
 
-    private UUID inserirModalidade(UUID professorId, String nome, String formato, String descricao,
-            BigDecimal valor, Instant valorAtualizadoEm, Integer duracaoMinutos, boolean publicada) {
-        UUID id = UUID.randomUUID();
-        jdbcTemplate.update("""
-                INSERT INTO modalidade_aula
-                    (id_modalidade, professor_id, nome, formato, descricao, valor, valor_atualizado_em,
-                     duracao_minutos, publicada, criado_em, atualizado_em)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                """, id, professorId, nome, formato, descricao, valor,
-                valorAtualizadoEm == null ? null : java.sql.Timestamp.from(valorAtualizadoEm),
-                duracaoMinutos, publicada);
-        return id;
+    private UUID inserirModalidadeCopia(UUID professorId, String nome, String formatoPublico, String descricao,
+            BigDecimal valorReferencia, Integer duracaoMinutos, boolean publicada) {
+        UUID perfilId = jdbcTemplate.queryForObject(
+                "SELECT id_perfil FROM perfil_publico WHERE professor_id = ?", UUID.class, professorId);
+        UUID modalidadePublicaId = UUID.randomUUID();
+        jdbcTemplate.execute((java.sql.Connection con) -> {
+            boolean prev = con.getAutoCommit();
+            con.setAutoCommit(false);
+            try {
+                try (java.sql.Statement st = con.createStatement()) {
+                    st.execute("SET LOCAL session_replication_role = 'replica'");
+                }
+                try (java.sql.PreparedStatement ps = con.prepareStatement(
+                        "INSERT INTO perfil_publico_modalidade (id_modalidade_publica, perfil_id, nome, descricao, valor_referencia, duracao_minutos, publicada) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+                    ps.setObject(1, modalidadePublicaId);
+                    ps.setObject(2, perfilId);
+                    ps.setString(3, nome);
+                    ps.setString(4, descricao);
+                    if (valorReferencia == null) ps.setNull(5, java.sql.Types.NUMERIC); else ps.setBigDecimal(5, valorReferencia);
+                    if (duracaoMinutos == null) ps.setNull(6, java.sql.Types.SMALLINT); else ps.setInt(6, duracaoMinutos);
+                    ps.setBoolean(7, publicada);
+                    ps.executeUpdate();
+                }
+                try (java.sql.PreparedStatement ps = con.prepareStatement(
+                        "INSERT INTO perfil_publico_modalidade_formato (modalidade_publica_id, formato_publico) VALUES (?, ?)")) {
+                    ps.setObject(1, modalidadePublicaId);
+                    String formatoDb = switch (String.valueOf(formatoPublico).toUpperCase()) {
+                        case "INDIVIDUAL", "PARTICULAR" -> "PARTICULAR";
+                        case "GRUPO" -> "GRUPO";
+                        default -> formatoPublico.toUpperCase();
+                    };
+                    ps.setString(2, formatoDb);
+                    ps.executeUpdate();
+                }
+                try (java.sql.Statement st = con.createStatement()) {
+                    st.execute("SET LOCAL session_replication_role = 'origin'");
+                }
+                con.commit();
+            } catch (Exception e) {
+                con.rollback();
+                throw e;
+            } finally {
+                con.setAutoCommit(prev);
+            }
+            return null;
+        });
+        return modalidadePublicaId;
     }
 
-    private JsonNode encontrarModalidade(JsonNode modalidades, UUID id) {
-        for (JsonNode modalidade : modalidades) {
+    private static List<String> nomesFormatos(JsonNode modalidade) {
+        List<String> nomes = new ArrayList<>();
+        modalidade.get("formatosPublicos").forEach(n -> nomes.add(n.asText()));
+        return nomes;
+    }
+
+    private static JsonNode encontrarModalidade(JsonNode modalidades, UUID id) {
+        for (JsonNode modalidade : nos(modalidades)) {
             if (id.toString().equals(modalidade.get("id").asText())) {
                 return modalidade;
             }
         }
-        throw new AssertionError("Modalidade nÃ£o encontrada: " + id);
+        throw new AssertionError("Modalidade n?o encontrada: " + id);
     }
 
-    private List<JsonNode> nos(JsonNode array) {
+    private static List<JsonNode> nos(JsonNode array) {
         List<JsonNode> lista = new ArrayList<>();
         array.forEach(lista::add);
         return lista;
     }
 }
-

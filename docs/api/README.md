@@ -182,6 +182,7 @@ Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+jso
 ## Agenda: prévias sem mutação
 
 - `POST /aulas/previa` calcula a quantidade de aulas e cobranças previstas, incluindo valores e vencimentos para plano por aula, sem persistir.
+- `GET /aulas/existencia` responde apenas `{ "existe": boolean }` para o professor autenticado, considerando aulas de qualquer data e status (inclusive canceladas). É a consulta usada pelo onboarding; não substitui `GET /aulas`, que exige `inicio` e `fim` em `date-time`.
 - `GET /aulas/{aulaId}/cancelamento/previa` apresenta o impacto financeiro do cancelamento sem mutação.
 - A operação efetiva sempre recalcula e valida as regras no backend; prévias não reservam nem garantem estado futuro.
 

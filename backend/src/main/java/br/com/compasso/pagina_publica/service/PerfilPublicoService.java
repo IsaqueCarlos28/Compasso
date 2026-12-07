@@ -26,9 +26,9 @@ import br.com.compasso.pagina_publica.dto.ModalidadePublicacaoRequest;
 import br.com.compasso.pagina_publica.dto.PublicPageResponse;
 import br.com.compasso.pagina_publica.dto.PublicProfilePublicationRequest;
 import br.com.compasso.pagina_publica.dto.PublicProfileResponse;
-import br.com.compasso.pagina_publica.entity.ModalidadeAula;
 import br.com.compasso.pagina_publica.entity.PerfilPublico;
-import br.com.compasso.pagina_publica.repository.ModalidadeAulaRepository;
+import br.com.compasso.pagina_publica.entity.PerfilPublicoModalidade;
+import br.com.compasso.pagina_publica.repository.PerfilPublicoModalidadeRepository;
 import br.com.compasso.pagina_publica.repository.PerfilPublicoRepository;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
@@ -45,18 +45,18 @@ public class PerfilPublicoService {
     private static final int LIMITE_SLUG = 120;
     private static final int TAMANHO_SUFIXO_UUID = 12;
     private static final String SLUG_PADRAO = "professor";
-    private static final Set<String> FORMATOS_PERMITIDOS = Set.of("INDIVIDUAL", "GRUPO", "PERSONALIZADO");
+    private static final Set<String> FORMATOS_PERMITIDOS = Set.of("PARTICULAR", "GRUPO");
 
     private final PerfilPublicoRepository perfilPublicoRepository;
-    private final ModalidadeAulaRepository modalidadeAulaRepository;
+    private final PerfilPublicoModalidadeRepository modalidadeRepository;
     private final ProfessorService professorService;
     private final UsuarioService usuarioService;
 
     public PerfilPublicoService(PerfilPublicoRepository perfilPublicoRepository,
-            ModalidadeAulaRepository modalidadeAulaRepository, ProfessorService professorService,
+            PerfilPublicoModalidadeRepository modalidadeRepository, ProfessorService professorService,
             UsuarioService usuarioService) {
         this.perfilPublicoRepository = perfilPublicoRepository;
-        this.modalidadeAulaRepository = modalidadeAulaRepository;
+        this.modalidadeRepository = modalidadeRepository;
         this.professorService = professorService;
         this.usuarioService = usuarioService;
     }
@@ -81,7 +81,7 @@ public class PerfilPublicoService {
                     return new IllegalStateException("Perfil público não encontrado para o professor autenticado.");
                 });
 
-        List<ModalidadePublicaResponse> modalidades = montarModalidadesAdministrativas(professor.getId());
+        List<ModalidadePublicaResponse> modalidades = montarModalidadesAdministrativas(perfil.getId());
         return PublicProfileResponse.de(perfil, professor, modalidades);
     }
 
@@ -98,8 +98,8 @@ public class PerfilPublicoService {
 
         Professor professor = professorService.obterPorId(perfil.getProfessorId());
 
-        List<ModalidadePublicadaResponse> modalidades = modalidadeAulaRepository
-                .findByProfessorIdAndPublicadaTrue(professor.getId())
+        List<ModalidadePublicadaResponse> modalidades = modalidadeRepository
+                .findByPerfilIdAndPublicadaTrue(perfil.getId())
                 .stream()
                 .map(modalidade -> ModalidadePublicadaResponse.publica(modalidade, perfil.isMostrarValores()))
                 .toList();
@@ -122,16 +122,15 @@ public class PerfilPublicoService {
 
         Instant agora = Instant.now();
         aplicarPerfil(perfil, request, agora);
-        aplicarModalidades(professor.getId(), request, agora);
+        aplicarModalidades(perfil.getId(), request);
 
-        // Recarrega professor para refletir canais atualizados na mesma transação.
         Professor professorAtualizado = professorService.obterPorUsuarioId(idUsuario);
-        List<ModalidadePublicaResponse> modalidades = montarModalidadesAdministrativas(professor.getId());
+        List<ModalidadePublicaResponse> modalidades = montarModalidadesAdministrativas(perfil.getId());
         return PublicProfileResponse.de(perfil, professorAtualizado, modalidades);
     }
 
-    private List<ModalidadePublicaResponse> montarModalidadesAdministrativas(UUID professorId) {
-        return modalidadeAulaRepository.findByProfessorId(professorId)
+    private List<ModalidadePublicaResponse> montarModalidadesAdministrativas(UUID perfilId) {
+        return modalidadeRepository.findByPerfilId(perfilId)
                 .stream()
                 .map(ModalidadePublicaResponse::administrativa)
                 .toList();
@@ -161,9 +160,25 @@ public class PerfilPublicoService {
                 erros.add(new ValidationError(prefixo + ".id", "DUPLICATE_VALUE",
                         "A mesma modalidade não pode ser informada mais de uma vez no snapshot."));
             }
-            if (modalidade.formato() == null || !FORMATOS_PERMITIDOS.contains(modalidade.formato().toUpperCase(Locale.ROOT))) {
-                erros.add(new ValidationError(prefixo + ".formato", "INVALID_VALUE",
-                        "O formato da modalidade é inválido."));
+            List<String> formatos = modalidade.formatosPublicos();
+            if (formatos == null || formatos.isEmpty()) {
+                erros.add(new ValidationError(prefixo + ".formatosPublicos", "REQUIRED",
+                        "Informe ao menos um formato de divulgação."));
+            } else {
+                Set<String> normalizados = new HashSet<>();
+                for (String formato : formatos) {
+                    String f = formato == null ? "" : formato.trim().toUpperCase(Locale.ROOT);
+                    if (!FORMATOS_PERMITIDOS.contains(f)) {
+                        erros.add(new ValidationError(prefixo + ".formatosPublicos", "INVALID_VALUE",
+                                "Formato de divulgação inválido."));
+                        break;
+                    }
+                    if (!normalizados.add(f)) {
+                        erros.add(new ValidationError(prefixo + ".formatosPublicos", "DUPLICATE_VALUE",
+                                "Os formatos de divulgação não podem se repetir."));
+                        break;
+                    }
+                }
             }
         }
     }
@@ -220,69 +235,63 @@ public class PerfilPublicoService {
         return false;
     }
 
-    private void aplicarModalidades(UUID professorId, PublicProfilePublicationRequest request, Instant agora) {
-        List<ModalidadeAula> existentes = modalidadeAulaRepository.findByProfessorId(professorId);
-        Map<UUID, ModalidadeAula> existentesPorId = new HashMap<>();
-        for (ModalidadeAula modalidade : existentes) {
+    private void aplicarModalidades(UUID perfilId, PublicProfilePublicationRequest request) {
+        List<PerfilPublicoModalidade> existentes = modalidadeRepository.findByPerfilId(perfilId);
+        Map<UUID, PerfilPublicoModalidade> existentesPorId = new HashMap<>();
+        for (PerfilPublicoModalidade modalidade : existentes) {
             existentesPorId.put(modalidade.getId(), modalidade);
         }
 
         Set<UUID> idsNoSnapshot = new HashSet<>();
-        List<ModalidadeAula> paraSalvar = new ArrayList<>();
+        List<PerfilPublicoModalidade> paraSalvar = new ArrayList<>();
         List<ModalidadePublicacaoRequest> modalidades = request.modalidades() == null ? List.of() : request.modalidades();
 
         for (ModalidadePublicacaoRequest item : modalidades) {
-            String formato = item.formato().trim().toLowerCase(Locale.ROOT);
+            Set<String> formatos = normalizarFormatos(item.formatosPublicos());
             Integer duracaoMinutos = item.duracaoMinutos();
             boolean publicada = Boolean.TRUE.equals(item.publicada());
+            BigDecimal valorAplicar = item.valorReferencia();
 
             if (item.id() == null) {
-                BigDecimal valorAplicar = item.valor();
-                Instant valorAtualizadoEm = valorAplicar != null ? agora : null;
-                ModalidadeAula nova = new ModalidadeAula(professorId, item.nome().trim(), formato,
-                        normalizarOpcional(item.descricao()), valorAplicar, valorAtualizadoEm, duracaoMinutos, publicada);
+                PerfilPublicoModalidade nova = new PerfilPublicoModalidade(perfilId, item.nome().trim(),
+                        normalizarOpcional(item.descricao()), valorAplicar, duracaoMinutos, publicada, formatos);
                 paraSalvar.add(nova);
                 continue;
             }
 
-            ModalidadeAula existente = existentesPorId.get(item.id());
-            if (existente == null) {
-                // Não expõe existência de modalidade de outro professor.
+            PerfilPublicoModalidade existente = existentesPorId.get(item.id());
+            if (existente == null || !existente.getPerfilId().equals(perfilId)) {
                 throw Exceptions.naoEncontrado("Modalidade não encontrada.");
             }
             idsNoSnapshot.add(item.id());
-
-            BigDecimal valorAplicar = item.valor();
-            Instant valorAtualizadoEm = calcularValorAtualizadoEm(existente, valorAplicar, agora);
-
-            existente.atualizar(item.nome().trim(), formato, normalizarOpcional(item.descricao()), valorAplicar,
-                    valorAtualizadoEm, duracaoMinutos, publicada);
+            existente.atualizar(item.nome().trim(), normalizarOpcional(item.descricao()), valorAplicar,
+                    duracaoMinutos, publicada, formatos);
             paraSalvar.add(existente);
         }
 
-        for (ModalidadeAula existente : existentes) {
+        List<PerfilPublicoModalidade> paraRemover = new ArrayList<>();
+        for (PerfilPublicoModalidade existente : existentes) {
             if (!idsNoSnapshot.contains(existente.getId())) {
-                existente.despublicar();
-                paraSalvar.add(existente);
+                paraRemover.add(existente);
             }
         }
 
-        modalidadeAulaRepository.saveAllAndFlush(paraSalvar);
+        if (!paraRemover.isEmpty()) {
+            modalidadeRepository.deleteAll(paraRemover);
+        }
+        if (!paraSalvar.isEmpty()) {
+            modalidadeRepository.saveAllAndFlush(paraSalvar);
+        }
     }
 
-    private Instant calcularValorAtualizadoEm(ModalidadeAula existente, BigDecimal novoValor, Instant agora) {
-        BigDecimal valorAtual = existente.getValor();
-        if (mesmoValor(valorAtual, novoValor)) {
-            return existente.getValorAtualizadoEm();
+    private Set<String> normalizarFormatos(List<String> formatos) {
+        Set<String> out = new HashSet<>();
+        if (formatos == null) return out;
+        for (String formato : formatos) {
+            if (formato == null) continue;
+            out.add(formato.trim().toUpperCase(Locale.ROOT));
         }
-        return novoValor != null ? agora : null;
-    }
-
-    private boolean mesmoValor(BigDecimal a, BigDecimal b) {
-        if (a == null || b == null) {
-            return a == null && b == null;
-        }
-        return a.compareTo(b) == 0;
+        return out;
     }
 
     private String normalizarOpcional(String valor) {
@@ -301,6 +310,8 @@ public class PerfilPublicoService {
 
     @Transactional
     public void removerPorProfessorId(UUID professorId) {
+        perfilPublicoRepository.findByProfessorId(professorId)
+                .ifPresent(perfil -> modalidadeRepository.deleteAll(modalidadeRepository.findByPerfilId(perfil.getId())));
         perfilPublicoRepository.deleteByProfessorId(professorId);
     }
 

@@ -150,10 +150,20 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
     <div className="space-y-6">
       <p><Link className="text-sm font-bold text-[var(--link)] underline" to="/app/alunos">Voltar para alunos</Link></p>
 
-      {notice ? <Notice variant="success" live="polite" title="Sucesso">{notice}</Notice> : null}
+            {notice ? <Notice variant="success" live="polite" title="Sucesso">{notice}</Notice> : null}
       {isLoading && aluno ? <p className="text-sm text-[var(--muted)]" role="status">Atualizando dados do aluno...</p> : null}
+      {isAlunoAnonimizado(aluno) ? (
+        <Notice variant="info" title="Registro histórico (somente leitura)">
+          Este aluno foi anonimizado. Os dados pessoais foram removidos e ações de edição/mutação não estão disponíveis. O histórico permitido permanece disponível para consulta.
+        </Notice>
+      ) : null}
 
-      <Card title={aluno.nome} description="Ficha do aluno." actions={<AlunoStatusBadge ativo={aluno.ativo} anonimizado={isAlunoAnonimizado(aluno)} />}>
+      <Card title={aluno.nome} description="Resumo e acesso rápido às informações do aluno." actions={<AlunoStatusBadge ativo={aluno.ativo} anonimizado={isAlunoAnonimizado(aluno)} />}>
+        <dl className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div><dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Nascimento</dt><dd className="mt-1 text-sm text-[var(--ink)]">{formatDate(aluno.dataNascimento)}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Responsável</dt><dd className="mt-1 text-sm text-[var(--ink)]">{aluno.responsavelLegal ? aluno.responsavelLegal.nome : 'Não informado'}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Status do cadastro</dt><dd className="mt-1 text-sm text-[var(--ink)]">{isAlunoAnonimizado(aluno) ? 'Anonimizado (somente leitura)' : aluno.ativo ? 'Ativo' : 'Inativo'}</dd></div>
+        </dl>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Seções da ficha do aluno">
           {tabs.map((t, index) => (
             <button
@@ -216,7 +226,7 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
 
         {tab === 'historico' ? <AlunoHistoricoSection alunoId={alunoId} /> : null}
         {tab === 'cobrancas' ? <AlunoCobrancasSection alunoId={alunoId} /> : null}
-        {tab === 'planos' ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo} /> : null}
+        {tab === 'planos' ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo && !isAlunoAnonimizado(aluno)} /> : null}
       </div>
     </div>
   )

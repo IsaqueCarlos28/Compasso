@@ -1,33 +1,29 @@
 package br.com.compasso.pagina_publica.dto;
 
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Locale;
+import java.util.List;
 import java.util.UUID;
 
-import br.com.compasso.pagina_publica.entity.ModalidadeAula;
+import br.com.compasso.pagina_publica.entity.PerfilPublicoModalidade;
 
-/** Modalidade publicada exposta na consulta pública por slug. */
+/** Cópia publicada exposta na consulta pública por slug. */
 public record ModalidadePublicadaResponse(
         UUID id,
         String nome,
-        String formato,
         String descricao,
-        BigDecimal valor,
-        Instant valorAtualizadoEm,
+        BigDecimal valorReferencia,
+        List<String> formatosPublicos,
         Integer duracaoMinutos,
         boolean publicada) {
 
-    public static ModalidadePublicadaResponse publica(ModalidadeAula modalidade, boolean mostrarValores) {
-        BigDecimal valor = mostrarValores ? modalidade.getValor() : null;
-        Instant valorAtualizadoEm = mostrarValores ? modalidade.getValorAtualizadoEm() : null;
+    public static ModalidadePublicadaResponse publica(PerfilPublicoModalidade modalidade, boolean mostrarValores) {
+        BigDecimal valor = mostrarValores ? modalidade.getValorReferencia() : null;
         return new ModalidadePublicadaResponse(
                 modalidade.getId(),
                 modalidade.getNome(),
-                modalidade.getFormato() == null ? null : modalidade.getFormato().toUpperCase(Locale.ROOT),
                 modalidade.getDescricao(),
                 valor,
-                valorAtualizadoEm,
+                modalidade.getFormatosPublicos().stream().sorted().toList(),
                 modalidade.getDuracaoMinutos(),
                 true);
     }

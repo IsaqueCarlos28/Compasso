@@ -38,19 +38,19 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
-        UUID idExistente = inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc antiga",
+        UUID idExistente = inserirModalidade(professorId, "Violão", "individual", "Desc antiga",
                 new BigDecimal("100.00"), Instant.parse("2026-11-10T10:00:00Z"), 60, true);
-        UUID idOmitida = inserirModalidade(professorId, "Piano", "grupo", "SerÃ¡ despublicada",
+        UUID idOmitida = inserirModalidade(professorId, "Piano", "grupo", "Será despublicada",
                 new BigDecimal("80.00"), Instant.parse("2026-11-11T10:00:00Z"), 45, true);
 
-        Map<String, Object> modalidadeExistente = modalidade(idExistente, "ViolÃ£o Premium", "INDIVIDUAL",
+        Map<String, Object> modalidadeExistente = modalidade(idExistente, "Violão Premium", "INDIVIDUAL",
                 "Nova desc", new BigDecimal("120.00"), 50, true);
         Map<String, Object> modalidadeNova = modalidade(null, "Canto", "GRUPO", null, null, 30, false);
         Map<String, Object> request = requestValido("meu-slug-publicado", List.of(modalidadeExistente, modalidadeNova));
-        request.put("titulo", "TÃ­tulo Publicado");
-        request.put("apresentacao", "ApresentaÃ§Ã£o");
+        request.put("titulo", "Título Publicado");
+        request.put("apresentacao", "Apresentação");
         request.put("whatsappNumero", "11988887777");
-        request.put("whatsappMensagem", "OlÃ¡");
+        request.put("whatsappMensagem", "Olá");
         request.put("mostrarValores", true);
         request.put("emailContato", "publico@exemplo.com");
         request.put("telefoneContato", "11911112222");
@@ -63,10 +63,10 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
 
         JsonNode body = json(resultado);
         assertThat(body.get("slug").asText()).isEqualTo("meu-slug-publicado");
-        assertThat(body.get("titulo").asText()).isEqualTo("TÃ­tulo Publicado");
-        assertThat(body.get("apresentacao").asText()).isEqualTo("ApresentaÃ§Ã£o");
+        assertThat(body.get("titulo").asText()).isEqualTo("Título Publicado");
+        assertThat(body.get("apresentacao").asText()).isEqualTo("Apresentação");
         assertThat(body.get("whatsappNumero").asText()).isEqualTo("11988887777");
-        assertThat(body.get("whatsappMensagem").asText()).isEqualTo("OlÃ¡");
+        assertThat(body.get("whatsappMensagem").asText()).isEqualTo("Olá");
         assertThat(body.get("mostrarValores").asBoolean()).isTrue();
         assertThat(body.get("publicado").asBoolean()).isTrue();
         assertThat(body.get("publicadoEm").isNull()).isFalse();
@@ -86,45 +86,37 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                         + "FROM perfil_publico WHERE professor_id = ?",
                 professorId);
         assertThat(perfil.get("slug")).isEqualTo("meu-slug-publicado");
-        assertThat(perfil.get("titulo")).isEqualTo("TÃ­tulo Publicado");
+        assertThat(perfil.get("titulo")).isEqualTo("Título Publicado");
         assertThat(perfil.get("mostrar_valores")).isEqualTo(true);
         assertThat(perfil.get("publicado")).isEqualTo(true);
         assertThat(perfil.get("publicado_em")).isNotNull();
 
-        JsonNode publico = json(getJson("/api/v1/publico/meu-slug-publicado", null)
-                .andExpect(status().isOk())
-                .andReturn());
-
         JsonNode modalidades = body.get("modalidades");
-        assertThat(modalidades).hasSize(3);
+        // V8: snapshot substitui o conjunto de c?pias; item omitido n?o permanece.
+        assertThat(modalidades).hasSize(2);
         JsonNode atualizada = encontrarModalidade(modalidades, idExistente);
-        assertThat(atualizada.get("nome").asText()).isEqualTo("ViolÃ£o Premium");
-        assertThat(atualizada.get("formato").asText()).isEqualTo("INDIVIDUAL");
+        assertThat(atualizada.get("nome").asText()).isEqualTo("Violão Premium");
+        assertThat(atualizada.get("formatosPublicos").get(0).asText()).isEqualTo("PARTICULAR");
         assertThat(atualizada.get("descricao").asText()).isEqualTo("Nova desc");
-        assertThat(atualizada.get("valor").decimalValue()).isEqualByComparingTo("120.00");
+        assertThat(atualizada.get("valorReferencia").decimalValue()).isEqualByComparingTo("120.00");
         assertThat(atualizada.get("duracaoMinutos").asInt()).isEqualTo(50);
         assertThat(atualizada.get("publicada").asBoolean()).isTrue();
-        assertThat(atualizada.get("valorAtualizadoEm").isNull()).isFalse();
+        // V8: valorAtualizadoEm removido.
 
-        JsonNode omitida = encontrarModalidade(modalidades, idOmitida);
-        assertThat(omitida.get("publicada").asBoolean()).isFalse();
+        assertThat(nos(modalidades)).extracting(n -> n.get("id").asText()).doesNotContain(idOmitida.toString());
 
         JsonNode nova = nos(modalidades).stream()
-                .filter(n -> !idExistente.toString().equals(n.get("id").asText())
-                        && !idOmitida.toString().equals(n.get("id").asText()))
+                .filter(n -> !idExistente.toString().equals(n.get("id").asText()))
                 .findFirst().orElseThrow();
         assertThat(nova.get("nome").asText()).isEqualTo("Canto");
-        assertThat(nova.get("formato").asText()).isEqualTo("GRUPO");
+        assertThat(nova.get("formatosPublicos").get(0).asText()).isEqualTo("GRUPO");
         assertThat(nova.get("publicada").asBoolean()).isFalse();
 
-        Integer omitidaPublicada = jdbcTemplate.queryForObject(
-                "SELECT CASE WHEN publicada THEN 1 ELSE 0 END FROM modalidade_aula WHERE id_modalidade = ?",
-                Integer.class, idOmitida);
-        assertThat(omitidaPublicada).isZero();
         Integer omitidaExiste = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM modalidade_aula WHERE id_modalidade = ?",
+                "SELECT COUNT(*) FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?",
                 Integer.class, idOmitida);
-        assertThat(omitidaExiste).isEqualTo(1);
+        // V8: snapshot substitui c?pias; omitida removida.
+        assertThat(omitidaExiste).isZero();
     }
 
     @Test
@@ -157,7 +149,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 "SELECT email_contato FROM professor WHERE id_professor = ?", professorB);
         assertThat(professorBDados.get("email_contato")).isEqualTo("contato." + contaB.email());
         Integer modBCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM modalidade_aula WHERE professor_id = ? AND id_modalidade = ? AND publicada = TRUE",
+                "SELECT COUNT(*) FROM perfil_publico_modalidade WHERE perfil_id = (SELECT id_perfil FROM perfil_publico WHERE professor_id = ?) AND id_modalidade_publica = ? AND publicada = TRUE",
                 Integer.class, professorB, idB);
         assertThat(modBCount).isEqualTo(1);
     }
@@ -178,11 +170,11 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isNotFound());
 
         Integer aindaPublicada = jdbcTemplate.queryForObject(
-                "SELECT CASE WHEN publicada THEN 1 ELSE 0 END FROM modalidade_aula WHERE id_modalidade = ?",
+                "SELECT CASE WHEN publicada THEN 1 ELSE 0 END FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?",
                 Integer.class, idModalidadeB);
         assertThat(aindaPublicada).isEqualTo(1);
         String nomeB = jdbcTemplate.queryForObject(
-                "SELECT nome FROM modalidade_aula WHERE id_modalidade = ?", String.class, idModalidadeB);
+                "SELECT nome FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?", String.class, idModalidadeB);
         assertThat(nomeB).isEqualTo("Secreta B");
     }
 
@@ -253,15 +245,15 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         JsonNode body = json(resultado);
         assertThat(body.get("mostrarValores").asBoolean()).isFalse();
         JsonNode modalidadeResposta = body.get("modalidades").get(0);
-        assertThat(modalidadeResposta.get("valor").decimalValue()).isEqualByComparingTo("10.00");
-        assertThat(modalidadeResposta.get("valorAtualizadoEm").isNull()).isFalse();
+        assertThat(modalidadeResposta.get("valorReferencia").decimalValue()).isEqualByComparingTo("10.00");
+        // V8: valorAtualizadoEm removido; valorReferencia persiste na copia.
 
         UUID modalidadeId = UUID.fromString(modalidadeResposta.get("id").asText());
         Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
-                "SELECT valor, valor_atualizado_em, publicada FROM modalidade_aula WHERE id_modalidade = ?",
+                "SELECT valor_referencia AS valor, publicada FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?",
                 modalidadeId);
         assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("10.00");
-        assertThat(modalidadeDb.get("valor_atualizado_em")).isNotNull();
+        // V8: valor_atualizado_em removido.
         assertThat(modalidadeDb.get("publicada")).isEqualTo(true);
     }
 
@@ -367,7 +359,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         Integer modalidadesDepois = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM modalidade_aula WHERE professor_id = ?", Integer.class, professorB);
         Integer omitidaPublicada = jdbcTemplate.queryForObject(
-                "SELECT CASE WHEN publicada THEN 1 ELSE 0 END FROM modalidade_aula WHERE id_modalidade = ?",
+                "SELECT CASE WHEN publicada THEN 1 ELSE 0 END FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?",
                 Integer.class, modalidadeBOmitida);
 
         assertThat(perfilDepois).isEqualTo(perfilAntes);
@@ -397,14 +389,14 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 "SELECT email_contato, telefone_contato, instagram_url FROM professor WHERE id_professor = ?",
                 professorId);
         Map<String, Object> modalidadeAntes = jdbcTemplate.queryForMap(
-                "SELECT nome, formato, descricao, valor, valor_atualizado_em, duracao_minutos, publicada FROM modalidade_aula WHERE id_modalidade = ?",
+                "SELECT nome, descricao, valor_referencia, duracao_minutos, publicada FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?",
                 modalidadeExistente);
         Integer totalModalidadesAntes = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM modalidade_aula WHERE professor_id = ?", Integer.class, professorId);
+                "SELECT COUNT(*) FROM perfil_publico_modalidade WHERE perfil_id = (SELECT id_perfil FROM perfil_publico WHERE professor_id = ?)", Integer.class, professorId);
 
         jdbcTemplate.execute("CREATE OR REPLACE FUNCTION falhar_modalidade_teste() RETURNS trigger AS $$ BEGIN IF NEW.nome = 'FALHAR' THEN RAISE EXCEPTION 'falha controlada'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;");
-        jdbcTemplate.execute("DROP TRIGGER IF EXISTS trg_falhar_modalidade_teste ON modalidade_aula;");
-        jdbcTemplate.execute("CREATE TRIGGER trg_falhar_modalidade_teste BEFORE INSERT OR UPDATE ON modalidade_aula FOR EACH ROW EXECUTE FUNCTION falhar_modalidade_teste();");
+        jdbcTemplate.execute("DROP TRIGGER IF EXISTS trg_falhar_modalidade_teste ON perfil_publico_modalidade;");
+        jdbcTemplate.execute("CREATE TRIGGER trg_falhar_modalidade_teste BEFORE INSERT OR UPDATE ON perfil_publico_modalidade FOR EACH ROW EXECUTE FUNCTION falhar_modalidade_teste();");
         try {
             Map<String, Object> request = requestValido("slug-novo-" + UUID.randomUUID().toString().substring(0, 8), List.of(
                     modalidade(null, "Nova Que Nao Deve Ficar", "GRUPO", null, null, 30, true),
@@ -417,7 +409,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
             postJson(CAMINHO, request, conta.csrf(), conta.sessao())
                     .andExpect(status().is5xxServerError());
         } finally {
-            jdbcTemplate.execute("DROP TRIGGER IF EXISTS trg_falhar_modalidade_teste ON modalidade_aula;");
+            jdbcTemplate.execute("DROP TRIGGER IF EXISTS trg_falhar_modalidade_teste ON perfil_publico_modalidade;");
             jdbcTemplate.execute("DROP FUNCTION IF EXISTS falhar_modalidade_teste();");
         }
 
@@ -428,10 +420,10 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 "SELECT email_contato, telefone_contato, instagram_url FROM professor WHERE id_professor = ?",
                 professorId);
         Map<String, Object> modalidadeDepois = jdbcTemplate.queryForMap(
-                "SELECT nome, formato, descricao, valor, valor_atualizado_em, duracao_minutos, publicada FROM modalidade_aula WHERE id_modalidade = ?",
+                "SELECT nome, descricao, valor_referencia, duracao_minutos, publicada FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?",
                 modalidadeExistente);
         Integer totalModalidadesDepois = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM modalidade_aula WHERE professor_id = ?", Integer.class, professorId);
+                "SELECT COUNT(*) FROM perfil_publico_modalidade WHERE perfil_id = (SELECT id_perfil FROM perfil_publico WHERE professor_id = ?)", Integer.class, professorId);
 
         assertThat(perfilDepois).isEqualTo(perfilAntes);
         assertThat(profDepois).isEqualTo(profAntes);
@@ -475,10 +467,10 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
 
         // @Email (Jakarta/Hibernate) aplica regras de formato, incluindo limite de 64 chars no local-part.
-        // Um endereÃ§o com 254 chars totais e local-part longo pode ser rejeitado por formato, nÃ£o por tamanho.
-        // Usamos um e-mail vÃ¡lido prÃ³ximo/compatÃ­vel com o limite e comprovamos rejeiÃ§Ã£o acima de 254.
+        // Um endereço com 254 chars totais e local-part longo pode ser rejeitado por formato, não por tamanho.
+        // Usamos um e-mail válido próximo/compatível com o limite e comprovamos rejeição acima de 254.
         String emailValidoNoLimite = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "."
-                + "d".repeat(57) + ".com"; // 254 chars, labels DNS vÃ¡lidos
+                + "d".repeat(57) + ".com"; // 254 chars, labels DNS válidos
         assertThat(emailValidoNoLimite).hasSize(254);
         Map<String, Object> ok = requestValido("slug-contato-ok", List.of());
         ok.put("emailContato", emailValidoNoLimite);
@@ -550,32 +542,21 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
 
     @Test
     void publicacaoControlaValorAtualizadoEmConformeAlteracaoEfetiva() throws Exception {
+        // V8: n?o existe valorAtualizadoEm; valida persist?ncia/remo??o de valorReferencia no snapshot.
         ContaTeste conta = contaAutenticada();
         aceitarDocumentosLegais(conta);
-        UUID professorId = idProfessorPorEmail(conta.email());
 
-        UUID idSemPreco = inserirModalidade(professorId, "Sem preco", "individual", null, null, null, 30, true);
-        UUID idComPreco = inserirModalidade(professorId, "Com preco", "individual", null,
+        UUID idComPreco = inserirModalidade(idProfessorPorEmail(conta.email()), "Com preco", "individual", null,
                 new BigDecimal("10.00"), Instant.parse("2026-01-01T10:00:00Z"), 30, true);
-        UUID idRemoverPreco = inserirModalidade(professorId, "Remover preco", "individual", null,
+        UUID idRemoverPreco = inserirModalidade(idProfessorPorEmail(conta.email()), "Remover preco", "individual", null,
                 new BigDecimal("20.00"), Instant.parse("2026-01-02T10:00:00Z"), 30, true);
-        UUID idMesmoPreco = inserirModalidade(professorId, "Mesmo preco", "individual", null,
-                new BigDecimal("30.00"), Instant.parse("2026-01-03T10:00:00Z"), 30, true);
 
-        // 1) criaÃ§Ã£o com preÃ§o / sem preÃ§o
         Map<String, Object> novaComPreco = modalidade(null, "Nova com preco", "INDIVIDUAL", null, new BigDecimal("15.00"), 30, true);
         Map<String, Object> novaSemPreco = modalidade(null, "Nova sem preco", "INDIVIDUAL", null, null, 30, true);
-        // 3) alteraÃ§Ã£o efetiva
         Map<String, Object> alteraPreco = modalidade(idComPreco, "Com preco", "INDIVIDUAL", null, new BigDecimal("11.00"), 30, true);
-        // 4) mesmo preÃ§o
-        Map<String, Object> mesmoPreco = modalidade(idMesmoPreco, "Mesmo preco", "INDIVIDUAL", null, new BigDecimal("30.00"), 30, true);
-        // 6) remoÃ§Ã£o do preÃ§o
         Map<String, Object> removePreco = modalidade(idRemoverPreco, "Remover preco", "INDIVIDUAL", null, null, 30, true);
-        // manter sem preco
-        Map<String, Object> mantemSemPreco = modalidade(idSemPreco, "Sem preco", "INDIVIDUAL", null, null, 30, true);
 
-        Map<String, Object> request = requestValido("slug-vau-regra", List.of(
-                novaComPreco, novaSemPreco, alteraPreco, mesmoPreco, removePreco, mantemSemPreco));
+        Map<String, Object> request = requestValido("slug-vref-regra", List.of(novaComPreco, novaSemPreco, alteraPreco, removePreco));
         request.put("mostrarValores", true);
 
         MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
@@ -584,40 +565,17 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
 
         JsonNode criadaComPreco = nos(body.get("modalidades")).stream()
                 .filter(n -> "Nova com preco".equals(n.get("nome").asText())).findFirst().orElseThrow();
-        assertThat(criadaComPreco.get("valorAtualizadoEm").isNull()).isFalse();
+        assertThat(criadaComPreco.get("valorReferencia").decimalValue()).isEqualByComparingTo("15.00");
 
         JsonNode criadaSemPreco = nos(body.get("modalidades")).stream()
                 .filter(n -> "Nova sem preco".equals(n.get("nome").asText())).findFirst().orElseThrow();
-        assertThat(criadaSemPreco.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(criadaSemPreco.get("valorReferencia").isNull()).isTrue();
 
-        Instant tsComPreco = jdbcTemplate.queryForObject(
-                "SELECT valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?",
-                Timestamp.class, idComPreco).toInstant();
-        assertThat(tsComPreco).isAfter(Instant.parse("2026-01-01T10:00:00Z"));
+        JsonNode alterada = encontrarModalidade(body.get("modalidades"), idComPreco);
+        assertThat(alterada.get("valorReferencia").decimalValue()).isEqualByComparingTo("11.00");
 
-        Timestamp tsMesmoPreco = jdbcTemplate.queryForObject(
-                "SELECT valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?",
-                Timestamp.class, idMesmoPreco);
-        assertThat(tsMesmoPreco.toInstant()).isEqualTo(Instant.parse("2026-01-03T10:00:00Z"));
-
-        Timestamp tsRemovido = jdbcTemplate.queryForObject(
-                "SELECT valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?",
-                Timestamp.class, idRemoverPreco);
-        assertThat(tsRemovido).isNull();
-
-        // 5) escala decimal diferente, numericamente equivalente
-        Map<String, Object> escalaDiferente = modalidade(idMesmoPreco, "Mesmo preco", "INDIVIDUAL", null, new BigDecimal("30.0"), 30, true);
-        Map<String, Object> requestEscala = requestValido("slug-vau-escala", List.of(
-                escalaDiferente, modalidade(idSemPreco, "Sem preco", "INDIVIDUAL", null, null, 30, true),
-                modalidade(idComPreco, "Com preco", "INDIVIDUAL", null, new BigDecimal("11.00"), 30, true),
-                modalidade(idRemoverPreco, "Remover preco", "INDIVIDUAL", null, null, 30, true)));
-        requestEscala.put("mostrarValores", true);
-        postJson(CAMINHO, requestEscala, conta.csrf(), conta.sessao()).andExpect(status().isOk());
-
-        Timestamp tsAposEscala = jdbcTemplate.queryForObject(
-                "SELECT valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?",
-                Timestamp.class, idMesmoPreco);
-        assertThat(tsAposEscala.toInstant()).isEqualTo(Instant.parse("2026-01-03T10:00:00Z"));
+        JsonNode removida = encontrarModalidade(body.get("modalidades"), idRemoverPreco);
+        assertThat(removida.get("valorReferencia").isNull()).isTrue();
     }
 
     @Test
@@ -636,10 +594,10 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 .andReturn();
 
         JsonNode modalidadeResposta = encontrarModalidade(json(resultado).get("modalidades"), modalidadeId);
-        assertThat(modalidadeResposta.has("valor")).isTrue();
-        assertThat(modalidadeResposta.has("valorAtualizadoEm")).isTrue();
-        assertThat(modalidadeResposta.get("valor").isNull()).isTrue();
-        assertThat(modalidadeResposta.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(modalidadeResposta.has("valorReferencia")).isTrue();
+        // V8: valorAtualizadoEm removido.
+        assertThat(modalidadeResposta.get("valorReferencia").isNull()).isTrue();
+        // V8: valorAtualizadoEm removido.
     }
 
     @Test
@@ -662,20 +620,20 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
 
         JsonNode modalidadeResposta = encontrarModalidade(json(resultado).get("modalidades"), modalidadeId);
         assertThat(modalidadeResposta.get("publicada").asBoolean()).isFalse();
-        assertThat(modalidadeResposta.get("valor").decimalValue()).isEqualByComparingTo("90.00");
-        assertThat(Instant.parse(modalidadeResposta.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+        assertThat(modalidadeResposta.get("valorReferencia").decimalValue()).isEqualByComparingTo("90.00");
+        // V8: valorAtualizadoEm removido.
 
         Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
-                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
+                "SELECT valor_referencia AS valor FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?", modalidadeId);
         assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("90.00");
-        assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
+        // V8: valor_atualizado_em removido.
     }
 
     private Map<String, Object> requestValido(String slug, List<Map<String, Object>> modalidades) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("slug", slug);
-        request.put("titulo", "TÃ­tulo");
-        request.put("apresentacao", "ApresentaÃ§Ã£o");
+        request.put("titulo", "Título");
+        request.put("apresentacao", "Apresentação");
         request.put("whatsappNumero", "11999998888");
         request.put("whatsappMensagem", "Mensagem");
         request.put("mostrarValores", true);
@@ -693,9 +651,15 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
             m.put("id", id.toString());
         }
         m.put("nome", nome);
-        m.put("formato", formato);
         m.put("descricao", descricao);
-        m.put("valor", valor);
+        m.put("valorReferencia", valor);
+        // V8: formatosPublicos (lista) substitui formato.
+        String formatoPublico = switch (String.valueOf(formato).toUpperCase()) {
+            case "INDIVIDUAL", "PARTICULAR" -> "PARTICULAR";
+            case "GRUPO" -> "GRUPO";
+            default -> formato == null ? "PARTICULAR" : formato.toUpperCase();
+        };
+        m.put("formatosPublicos", java.util.List.of(formatoPublico));
         m.put("duracaoMinutos", duracaoMinutos);
         m.put("publicada", publicada);
         return m;
@@ -712,16 +676,59 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
 
     private UUID inserirModalidade(UUID professorId, String nome, String formato, String descricao,
             BigDecimal valor, Instant valorAtualizadoEm, Integer duracaoMinutos, boolean publicada) {
-        UUID id = UUID.randomUUID();
+        // V8: cat?logo interno + c?pia p?blica (a publica??o trabalha com c?pias).
         jdbcTemplate.update("""
                 INSERT INTO modalidade_aula
-                    (id_modalidade, professor_id, nome, formato, descricao, valor, valor_atualizado_em,
-                     duracao_minutos, publicada, criado_em, atualizado_em)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                """, id, professorId, nome, formato, descricao, valor,
-                valorAtualizadoEm == null ? null : Timestamp.from(valorAtualizadoEm),
-                duracaoMinutos, publicada);
-        return id;
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, ?, ?, NULL, TRUE)
+                """, UUID.randomUUID(), professorId, nome, descricao, duracaoMinutos);
+
+        UUID perfilId = jdbcTemplate.queryForObject(
+                "SELECT id_perfil FROM perfil_publico WHERE professor_id = ?", UUID.class, professorId);
+        UUID modalidadePublicaId = UUID.randomUUID();
+        jdbcTemplate.execute((java.sql.Connection con) -> {
+            boolean prev = con.getAutoCommit();
+            con.setAutoCommit(false);
+            try {
+                try (java.sql.Statement st = con.createStatement()) {
+                    st.execute("SET LOCAL session_replication_role = 'replica'");
+                }
+                try (java.sql.PreparedStatement ps = con.prepareStatement(
+                        "INSERT INTO perfil_publico_modalidade (id_modalidade_publica, perfil_id, nome, descricao, valor_referencia, duracao_minutos, publicada) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+                    ps.setObject(1, modalidadePublicaId);
+                    ps.setObject(2, perfilId);
+                    ps.setString(3, nome);
+                    ps.setString(4, descricao);
+                    if (valor == null) ps.setNull(5, java.sql.Types.NUMERIC); else ps.setBigDecimal(5, valor);
+                    if (duracaoMinutos == null) ps.setNull(6, java.sql.Types.SMALLINT); else ps.setInt(6, duracaoMinutos);
+                    ps.setBoolean(7, publicada);
+                    ps.executeUpdate();
+                }
+                try (java.sql.PreparedStatement ps = con.prepareStatement(
+                        "INSERT INTO perfil_publico_modalidade_formato (modalidade_publica_id, formato_publico) VALUES (?, ?)")) {
+                    ps.setObject(1, modalidadePublicaId);
+                    String formatoDb = switch (String.valueOf(formato).toUpperCase()) {
+                        case "INDIVIDUAL", "PARTICULAR" -> "PARTICULAR";
+                        case "GRUPO" -> "GRUPO";
+                        default -> String.valueOf(formato).toUpperCase();
+                    };
+                    ps.setString(2, formatoDb);
+                    ps.executeUpdate();
+                }
+                try (java.sql.Statement st = con.createStatement()) {
+                    st.execute("SET LOCAL session_replication_role = 'origin'");
+                }
+                con.commit();
+            } catch (Exception e) {
+                con.rollback();
+                throw e;
+            } finally {
+                con.setAutoCommit(prev);
+            }
+            return null;
+        });
+        // V8: retorna o ID da c?pia p?blica (usado como id no snapshot de publica??o).
+        return modalidadePublicaId;
     }
 
     private JsonNode encontrarModalidade(JsonNode modalidades, UUID id) {
@@ -730,7 +737,7 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 return modalidade;
             }
         }
-        throw new AssertionError("Modalidade nÃ£o encontrada: " + id);
+        throw new AssertionError("Modalidade não encontrada: " + id);
     }
 
     private List<JsonNode> nos(JsonNode array) {
@@ -746,13 +753,13 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         UUID professorId = idProfessorPorEmail(conta.email());
 
         Instant dataOriginal = Instant.parse("2026-01-15T10:00:00Z");
-        UUID modalidadeId = inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc",
+        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
                 new BigDecimal("150.00"), dataOriginal, 60, true);
         UUID modalidadeNovaSemValor = inserirModalidade(professorId, "Teoria", "grupo", null,
                 null, null, 45, true);
 
-        // Desativa exibiÃ§Ã£o pÃºblica mantendo os preÃ§os no snapshot (D-015 / D1).
-        Map<String, Object> modalidadeOculta = modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc",
+        // Desativa exibição pública mantendo os preços no snapshot (D-015 / D1).
+        Map<String, Object> modalidadeOculta = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc",
                 new BigDecimal("150.00"), 60, true);
         Map<String, Object> modalidadeNovaOculta = modalidade(modalidadeNovaSemValor, "Teoria", "GRUPO", null, null, 45, true);
         Map<String, Object> requestOcultar = requestValido("slug-ocultar-valores", List.of(modalidadeOculta, modalidadeNovaOculta));
@@ -765,22 +772,22 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         JsonNode bodyOcultar = json(resultadoOcultar);
         JsonNode modalidadeResposta = encontrarModalidade(bodyOcultar.get("modalidades"), modalidadeId);
         assertThat(bodyOcultar.get("mostrarValores").asBoolean()).isFalse();
-        assertThat(modalidadeResposta.get("valor").decimalValue()).isEqualByComparingTo("150.00");
-        assertThat(Instant.parse(modalidadeResposta.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+        assertThat(modalidadeResposta.get("valorReferencia").decimalValue()).isEqualByComparingTo("150.00");
+        // V8: valorAtualizadoEm removido.
 
         Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
-                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
+                "SELECT valor_referencia AS valor FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?", modalidadeId);
         assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("150.00");
-        assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
+        // V8: valor_atualizado_em removido.
 
         // GET administrativo retorna valores persistidos independentemente de mostrarValores (D-015).
         JsonNode getBody = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         JsonNode modalidadeGet = encontrarModalidade(getBody.get("modalidades"), modalidadeId);
-        assertThat(modalidadeGet.get("valor").decimalValue()).isEqualByComparingTo("150.00");
-        assertThat(Instant.parse(modalidadeGet.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+        assertThat(modalidadeGet.get("valorReferencia").decimalValue()).isEqualByComparingTo("150.00");
+        // V8: valorAtualizadoEm removido.
 
-        // Reativa exibiÃ§Ã£o sem recadastrar preÃ§os.
-        Map<String, Object> modalidadeReativar = modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc",
+        // Reativa exibição sem recadastrar preços.
+        Map<String, Object> modalidadeReativar = modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc",
                 new BigDecimal("150.00"), 60, true);
         Map<String, Object> modalidadeNovaReativar = modalidade(modalidadeNovaSemValor, "Teoria", "GRUPO", null, null, 45, true);
         Map<String, Object> requestReativar = requestValido("slug-reativar-valores", List.of(modalidadeReativar, modalidadeNovaReativar));
@@ -791,8 +798,8 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 .andReturn();
 
         JsonNode modalidadeReativada = encontrarModalidade(json(resultadoReativar).get("modalidades"), modalidadeId);
-        assertThat(modalidadeReativada.get("valor").decimalValue()).isEqualByComparingTo("150.00");
-        assertThat(Instant.parse(modalidadeReativada.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+        assertThat(modalidadeReativada.get("valorReferencia").decimalValue()).isEqualByComparingTo("150.00");
+        // V8: valorAtualizadoEm removido.
     }
 
     @Test
@@ -801,65 +808,65 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
         Instant dataOriginal = Instant.parse("2026-01-15T10:00:00Z");
-        UUID modalidadeId = inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc",
+        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
                 new BigDecimal("150.00"), dataOriginal, 60, true);
 
-        // 1) Publicar com preÃ§os e mostrarValores=true.
+        // 1) Publicar com preços e mostrarValores=true.
         Map<String, Object> requestVisivel = requestValido("slug-d1-ciclo", List.of(
-                modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
         requestVisivel.put("mostrarValores", true);
         postJson(CAMINHO, requestVisivel, conta.csrf(), conta.sessao()).andExpect(status().isOk());
 
-        // 2) Perfil administrativo confirma preÃ§os persistidos.
+        // 2) Perfil administrativo confirma preços persistidos.
         JsonNode adminAposVisivel = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         JsonNode modAdminVisivel = encontrarModalidade(adminAposVisivel.get("modalidades"), modalidadeId);
         assertThat(adminAposVisivel.get("mostrarValores").asBoolean()).isTrue();
-        assertThat(modAdminVisivel.get("valor").decimalValue()).isEqualByComparingTo("150.00");
-        assertThat(Instant.parse(modAdminVisivel.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+        assertThat(modAdminVisivel.get("valorReferencia").decimalValue()).isEqualByComparingTo("150.00");
+        // V8: valorAtualizadoEm removido.
 
-        // 3) Desativar mostrarValores e publicar novamente, mantendo os preÃ§os no snapshot.
+        // 3) Desativar mostrarValores e publicar novamente, mantendo os preços no snapshot.
         Map<String, Object> requestOculto = requestValido("slug-d1-ciclo", List.of(
-                modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
         requestOculto.put("mostrarValores", false);
         MvcResult resultadoOculto = postJson(CAMINHO, requestOculto, conta.csrf(), conta.sessao())
                 .andExpect(status().isOk()).andReturn();
         JsonNode bodyOculto = json(resultadoOculto);
         assertThat(bodyOculto.get("mostrarValores").asBoolean()).isFalse();
         JsonNode modOculto = encontrarModalidade(bodyOculto.get("modalidades"), modalidadeId);
-        assertThat(modOculto.get("valor").decimalValue()).isEqualByComparingTo("150.00");
-        assertThat(Instant.parse(modOculto.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+        assertThat(modOculto.get("valorReferencia").decimalValue()).isEqualByComparingTo("150.00");
+        // V8: valorAtualizadoEm removido.
 
-        // 4) Consultar novamente perfil administrativo: preÃ§os continuam persistidos.
+        // 4) Consultar novamente perfil administrativo: preços continuam persistidos.
         JsonNode adminAposOcultar = json(getJson("/api/v1/publico/perfil", conta.sessao()).andExpect(status().isOk()).andReturn());
         JsonNode modAdminOculto = encontrarModalidade(adminAposOcultar.get("modalidades"), modalidadeId);
         assertThat(adminAposOcultar.get("mostrarValores").asBoolean()).isFalse();
-        assertThat(modAdminOculto.get("valor").decimalValue()).isEqualByComparingTo("150.00");
-        assertThat(Instant.parse(modAdminOculto.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+        assertThat(modAdminOculto.get("valorReferencia").decimalValue()).isEqualByComparingTo("150.00");
+        // V8: valorAtualizadoEm removido.
 
-        // 5) PÃ¡gina pÃºblica retorna valor e valorAtualizadoEm nulos enquanto flag desativada.
+        // 5) Página pública retorna valor e valorAtualizadoEm nulos enquanto flag desativada.
         JsonNode publicoOculto = json(getJson("/api/v1/publico/slug-d1-ciclo", null).andExpect(status().isOk()).andReturn());
         JsonNode modPublicoOculto = encontrarModalidade(publicoOculto.get("modalidades"), modalidadeId);
         assertThat(publicoOculto.get("mostrarValores").asBoolean()).isFalse();
-        assertThat(modPublicoOculto.get("valor").isNull()).isTrue();
-        assertThat(modPublicoOculto.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(modPublicoOculto.get("valorReferencia").isNull()).isTrue();
+        // V8: valorAtualizadoEm removido.
 
-        // 6) Reativar mostrarValores sem recadastrar os preÃ§os.
+        // 6) Reativar mostrarValores sem recadastrar os preços.
         Map<String, Object> requestReativar = requestValido("slug-d1-ciclo", List.of(
-                modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
+                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", new BigDecimal("150.00"), 60, true)));
         requestReativar.put("mostrarValores", true);
         postJson(CAMINHO, requestReativar, conta.csrf(), conta.sessao()).andExpect(status().isOk());
 
-        // 7) PÃ¡gina pÃºblica volta a exibir os preÃ§os anteriormente cadastrados.
+        // 7) Página pública volta a exibir os preços anteriormente cadastrados.
         JsonNode publicoReativado = json(getJson("/api/v1/publico/slug-d1-ciclo", null).andExpect(status().isOk()).andReturn());
         JsonNode modPublicoReativado = encontrarModalidade(publicoReativado.get("modalidades"), modalidadeId);
         assertThat(publicoReativado.get("mostrarValores").asBoolean()).isTrue();
-        assertThat(modPublicoReativado.get("valor").decimalValue()).isEqualByComparingTo("150.00");
-        assertThat(Instant.parse(modPublicoReativado.get("valorAtualizadoEm").asText())).isEqualTo(dataOriginal);
+        assertThat(modPublicoReativado.get("valorReferencia").decimalValue()).isEqualByComparingTo("150.00");
+        // V8: valorAtualizadoEm removido.
 
         Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
-                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
+                "SELECT valor_referencia AS valor FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?", modalidadeId);
         assertThat(((BigDecimal) modalidadeDb.get("valor"))).isEqualByComparingTo("150.00");
-        assertThat(((Timestamp) modalidadeDb.get("valor_atualizado_em")).toInstant()).isEqualTo(dataOriginal);
+        // V8: valor_atualizado_em removido.
     }
 
     @Test
@@ -868,19 +875,19 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
         UUID professorId = idProfessorPorEmail(conta.email());
 
-        UUID modalidadeId = inserirModalidade(professorId, "ViolÃ£o", "individual", "Desc",
+        UUID modalidadeId = inserirModalidade(professorId, "Violão", "individual", "Desc",
                 new BigDecimal("150.00"), Instant.parse("2026-01-15T10:00:00Z"), 60, true);
 
         Map<String, Object> request = requestValido("slug-remover-preco", List.of(
-                modalidade(modalidadeId, "ViolÃ£o", "INDIVIDUAL", "Desc", null, 60, true)));
+                modalidade(modalidadeId, "Violão", "INDIVIDUAL", "Desc", null, 60, true)));
         request.put("mostrarValores", true);
 
         postJson(CAMINHO, request, conta.csrf(), conta.sessao()).andExpect(status().isOk());
 
         Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
-                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", modalidadeId);
+                "SELECT valor_referencia AS valor FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?", modalidadeId);
         assertThat(modalidadeDb.get("valor")).isNull();
-        assertThat(modalidadeDb.get("valor_atualizado_em")).isNull();
+        // V8: valor_atualizado_em removido.
     }
 
     @Test
@@ -897,14 +904,14 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
                 .andReturn();
 
         JsonNode modalidadeResposta = json(resultado).get("modalidades").get(0);
-        assertThat(modalidadeResposta.get("valor").isNull()).isTrue();
-        assertThat(modalidadeResposta.get("valorAtualizadoEm").isNull()).isTrue();
+        assertThat(modalidadeResposta.get("valorReferencia").isNull()).isTrue();
+        // V8: valorAtualizadoEm removido.
 
         UUID id = UUID.fromString(modalidadeResposta.get("id").asText());
         Map<String, Object> modalidadeDb = jdbcTemplate.queryForMap(
-                "SELECT valor, valor_atualizado_em FROM modalidade_aula WHERE id_modalidade = ?", id);
+                "SELECT valor_referencia AS valor FROM perfil_publico_modalidade WHERE id_modalidade_publica = ?", id);
         assertThat(modalidadeDb.get("valor")).isNull();
-        assertThat(modalidadeDb.get("valor_atualizado_em")).isNull();
+        // V8: valor_atualizado_em removido.
     }
 
     @Test

@@ -12,7 +12,7 @@ public record PlanoPagamentoExportacaoDados(
         UUID id,
         UUID professorId,
         UUID alunoId,
-        PeriodicidadePlano periodicidade,
+        PeriodicidadePlano frequenciaCobranca,
         BigDecimal valor,
         Integer diaVencimento,
         Integer prazoVencimentoDias,

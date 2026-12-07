@@ -44,7 +44,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
     await page.getByLabel('Senha').fill('SenhaCorreta1')
     await page.getByRole('button', { name: 'Entrar' }).click()
     await expect(page).toHaveURL(/\/app$/)
-    await expect(page.getByRole('heading', { name: 'Visão geral', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible()
     await page.getByRole('button', { name: 'Sair' }).click()
     await expect(page).toHaveURL(/\/login$/)
   })
@@ -135,11 +135,11 @@ test.describe('Frente A E2E (mocks locais)', () => {
       }
       return route.fulfill({ status: 404, body: '{}' })
     })
-    await page.goto('/app/perfil')
+    await page.goto('/app/meus-dados')
     await expect(page).toHaveURL(/\/app\/aceite-legal$/)
     await page.getByLabel(/Li e aceito os Termos de Uso e a Política de Privacidade vigentes/i).check()
     await page.getByRole('button', { name: /Aceitar e continuar/i }).click()
-    await expect(page).toHaveURL(/\/app\/perfil$/)
+    await expect(page).toHaveURL(/\/app\/meus-dados$/)
   })
 
   test('sessão expirada simulada em ação protegida mostra erro e redireciona', async ({ page }) => {
@@ -209,7 +209,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
     const pub = {
       id: 'pub1', slug: 'maria-silva', titulo: 'Aulas', apresentacao: 'Oi', whatsappNumero: '5511999990000', whatsappMensagem: 'Olá', mostrarValores: true, publicado: true, publicadoEm: null,
       emailContato: 'c@e.test', telefoneContato: null, instagramUrl: null,
-      modalidades: [{ id: 'm1', nome: 'Violão', formato: 'INDIVIDUAL', descricao: 'desc', valor: 120, valorAtualizadoEm: null, duracaoMinutos: 60, publicada: true }],
+      modalidades: [{ id: 'm1', nome: 'Violão', descricao: 'desc', valorReferencia: 120, formatosPublicos: ['PARTICULAR'], duracaoMinutos: 60, publicada: true }],
     }
     await page.route('**/api/v1/**', async (route) => {
       const req = route.request()
@@ -225,11 +225,11 @@ test.describe('Frente A E2E (mocks locais)', () => {
       return route.fulfill({ status: 404, body: '{}' })
     })
     await page.goto('/app/pagina-publica')
-    await expect(page.getByLabel(/^Link da sua página$/)).toHaveValue('maria-silva')
+    await expect(page.getByLabel(/^Slug público$/i)).toHaveValue('maria-silva')
+    await expect(page.getByText(/\/p\/maria-silva/)).toBeVisible()
     await page.getByRole('button', { name: /Pré-visualizar/i }).click()
-    await expect(page.getByRole('heading', { name: /Prévia local/i })).toBeVisible()
-    await expect(page.getByText(/não foi persistida/i)).toBeVisible()
-    await page.getByLabel(/^Título$/).fill('Novo título')
+    await expect(page.getByRole('heading', { name: /Prévia da página pública/i })).toBeVisible()
+    await expect(page.getByText(/não publica nada automaticamente/i)).toBeVisible()
     await page.getByRole('button', { name: /^Publicar$/i }).click()
     await expect(page.getByText(/publicada com sucesso/i)).toBeVisible()
   })
@@ -247,7 +247,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
           nome: 'Maria Silva', razaoSocial: 'Maria ME', cnpj: '12345678000195', titulo: 'Aulas de Música', apresentacao: 'Olá', mostrarValores: true, publicado: true,
           emailContato: null, telefoneContato: null, instagramUrl: null, whatsappNumero: '5511999990000', whatsappMensagem: 'Oi',
-          modalidades: [{ id: 'm1', nome: 'Violão', formato: 'INDIVIDUAL', descricao: null, valor: 120, valorAtualizadoEm: null, duracaoMinutos: 60, publicada: true }],
+          modalidades: [{ id: 'm1', nome: 'Violão', formatosPublicos: ['PARTICULAR'], descricao: null, valorReferencia: 120, duracaoMinutos: 60, publicada: true }],
         }) })
       }
       return route.fulfill({ status: 404, body: '{}' })
@@ -325,6 +325,8 @@ test.describe('Frente A E2E (mocks locais)', () => {
     await page.getByLabel('Senha atual').nth(1).fill('SenhaCorreta1')
     await encerrarButton.click()
 
+    await expect(page.getByText(/Conta encerrada/i)).toBeVisible()
+    await page.getByRole('button', { name: /Ir para a tela inicial/i }).click()
     await expect(page).toHaveURL(/\/login$/)
     await page.goto('/app/conta')
     await expect(page).toHaveURL(/\/login$/)

@@ -12,7 +12,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
-/** Modalidade de aula cadastrada pelo professor. */
+/** Modalidade/serviço interno do catálogo do professor (modelo V8+). */
 @Entity
 @Table(name = "modalidade_aula")
 public class ModalidadeAula {
@@ -27,23 +27,20 @@ public class ModalidadeAula {
     @Column(name = "nome", nullable = false, length = 100)
     private String nome;
 
-    @Column(name = "formato", nullable = false, length = 30)
-    private String formato;
-
     @Column(name = "descricao")
     private String descricao;
 
-    @Column(name = "valor", precision = 10, scale = 2)
-    private BigDecimal valor;
-
-    @Column(name = "valor_atualizado_em")
-    private Instant valorAtualizadoEm;
+    @Column(name = "valor_referencia")
+    private BigDecimal valorReferencia;
 
     @Column(name = "duracao_minutos")
     private Short duracaoMinutos;
 
-    @Column(name = "publicada", nullable = false)
-    private boolean publicada;
+    @Column(name = "frequencia_cobranca_padrao", length = 20)
+    private String frequenciaCobrancaPadrao;
+
+    @Column(name = "ativa", nullable = false)
+    private boolean ativa = true;
 
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
@@ -54,11 +51,36 @@ public class ModalidadeAula {
     protected ModalidadeAula() {
     }
 
-    public ModalidadeAula(UUID professorId, String nome, String formato, String descricao, BigDecimal valor,
-            Instant valorAtualizadoEm, Integer duracaoMinutos, boolean publicada) {
+    public ModalidadeAula(UUID professorId, String nome, String descricao, Integer duracaoMinutos,
+            String frequenciaCobrancaPadrao, boolean ativa) {
+        this(professorId, nome, descricao, null, duracaoMinutos, frequenciaCobrancaPadrao, ativa);
+    }
+
+    public ModalidadeAula(UUID professorId, String nome, String descricao, BigDecimal valorReferencia,
+            Integer duracaoMinutos, String frequenciaCobrancaPadrao, boolean ativa) {
         this.id = UuidV7.generate();
         this.professorId = professorId;
-        aplicar(nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada);
+        aplicar(nome, descricao, valorReferencia, duracaoMinutos, frequenciaCobrancaPadrao, ativa);
+    }
+
+    public void atualizar(String nome, String descricao, BigDecimal valorReferencia,
+            Integer duracaoMinutos, String frequenciaCobrancaPadrao, Boolean ativa) {
+        aplicar(nome, descricao, valorReferencia, duracaoMinutos, frequenciaCobrancaPadrao,
+                ativa == null ? this.ativa : ativa);
+    }
+
+    public void desativar() {
+        this.ativa = false;
+    }
+
+    private void aplicar(String nome, String descricao, BigDecimal valorReferencia,
+            Integer duracaoMinutos, String frequenciaCobrancaPadrao, boolean ativa) {
+        this.nome = nome;
+        this.descricao = descricao;
+        this.valorReferencia = valorReferencia;
+        this.duracaoMinutos = duracaoMinutos == null ? null : duracaoMinutos.shortValue();
+        this.frequenciaCobrancaPadrao = frequenciaCobrancaPadrao;
+        this.ativa = ativa;
     }
 
     @PrePersist
@@ -78,68 +100,14 @@ public class ModalidadeAula {
         atualizadoEm = Instant.now();
     }
 
-    /** Atualiza os campos editáveis pelo snapshot de publicação. */
-    public void atualizar(String nome, String formato, String descricao, BigDecimal valor,
-            Instant valorAtualizadoEm, Integer duracaoMinutos, boolean publicada) {
-        aplicar(nome, formato, descricao, valor, valorAtualizadoEm, duracaoMinutos, publicada);
-    }
-
-    public void despublicar() {
-        this.publicada = false;
-    }
-
-    private void aplicar(String nome, String formato, String descricao, BigDecimal valor,
-            Instant valorAtualizadoEm, Integer duracaoMinutos, boolean publicada) {
-        this.nome = nome;
-        this.formato = formato;
-        this.descricao = descricao;
-        this.valor = valor;
-        this.valorAtualizadoEm = valorAtualizadoEm;
-        this.duracaoMinutos = duracaoMinutos == null ? null : duracaoMinutos.shortValue();
-        this.publicada = publicada;
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getProfessorId() {
-        return professorId;
-    }
-
-    public String getNome() {
-        return nome;
-    }
-
-    public String getFormato() {
-        return formato;
-    }
-
-    public String getDescricao() {
-        return descricao;
-    }
-
-    public BigDecimal getValor() {
-        return valor;
-    }
-
-    public Instant getValorAtualizadoEm() {
-        return valorAtualizadoEm;
-    }
-
-    public Integer getDuracaoMinutos() {
-        return duracaoMinutos == null ? null : duracaoMinutos.intValue();
-    }
-
-    public boolean isPublicada() {
-        return publicada;
-    }
-
-    public Instant getCriadoEm() {
-        return criadoEm;
-    }
-
-    public Instant getAtualizadoEm() {
-        return atualizadoEm;
-    }
+    public UUID getId() { return id; }
+    public UUID getProfessorId() { return professorId; }
+    public String getNome() { return nome; }
+    public String getDescricao() { return descricao; }
+    public BigDecimal getValorReferencia() { return valorReferencia; }
+    public Integer getDuracaoMinutos() { return duracaoMinutos == null ? null : duracaoMinutos.intValue(); }
+    public String getFrequenciaCobrancaPadrao() { return frequenciaCobrancaPadrao; }
+    public boolean isAtiva() { return ativa; }
+    public Instant getCriadoEm() { return criadoEm; }
+    public Instant getAtualizadoEm() { return atualizadoEm; }
 }

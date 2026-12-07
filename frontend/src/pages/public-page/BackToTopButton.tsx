@@ -7,6 +7,13 @@ function scrollAtual() {
   return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0
 }
 
+function prefereMovimentoReduzido() {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  )
+}
+
 /**
  * Botão flutuante que aparece somente depois que o visitante rola a página.
  * Fica restrito à página pública e usa as variáveis de tema do contêiner.
@@ -32,7 +39,12 @@ export function BackToTopButton() {
       className="pp-back-to-top"
       aria-label="Voltar ao início"
       title="Voltar ao início"
-      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      onClick={() =>
+        window.scrollTo({
+          top: 0,
+          behavior: prefereMovimentoReduzido() ? 'auto' : 'smooth',
+        })
+      }
     >
       <svg
         aria-hidden="true"

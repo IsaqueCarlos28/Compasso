@@ -128,7 +128,7 @@ public class ExportacaoContaCsvSerializer {
                 vazio(), vazio(), vazio(), vazio(), vazio(), vazio(), vazio(),
                 vazio(), vazio(), vazio(), vazio(), vazio(), vazio(),
                 vazio(), vazio(), vazio(), vazio(),
-                enumValor(p.periodicidade() == null ? null : p.periodicidade().name()),
+                enumValor(p.frequenciaCobranca() == null ? null : p.frequenciaCobranca().name()),
                 decimal(p.valor()),
                 inteiro(p.diaVencimento()),
                 inteiro(p.prazoVencimentoDias()),

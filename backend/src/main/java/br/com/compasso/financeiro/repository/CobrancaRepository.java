@@ -22,6 +22,21 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
 
     boolean existsByPlanoIdAndPeriodoInicio(UUID planoId, LocalDate periodoInicio);
 
+    @Query("""
+            select (count(c) > 0) from Cobranca c
+            join PlanoPagamento p on p.id = c.planoId and p.professorId = c.professorId and p.alunoId = c.alunoId
+            where c.professorId = :professorId
+              and c.alunoId = :alunoId
+              and p.modalidadeId = :modalidadeId
+              and c.aulaId is null
+              and c.periodoInicio <= :inicioEm
+              and c.periodoFim >= :inicioEm
+            """)
+    boolean existsMensalCobradaNoPeriodo(@Param("professorId") UUID professorId,
+            @Param("alunoId") UUID alunoId,
+            @Param("modalidadeId") UUID modalidadeId,
+            @Param("inicioEm") LocalDate inicioEm);
+
     boolean existsByAulaId(UUID aulaId);
 
     Optional<Cobranca> findByIdAndProfessorId(UUID id, UUID professorId);
@@ -128,6 +143,15 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
             """)
     List<br.com.compasso.financeiro.dto.CobrancaExportacaoDados> listarDadosExportacaoPorProfessorId(
             @Param("professorId") UUID professorId);
+
+    @Query(value = """
+            select m.nome
+            from pagamento c
+            join plano_pagamento p on p.id_plano = c.plano_id
+            join modalidade_aula m on m.id_modalidade = p.modalidade_id
+            where c.id_pagamento = :cobrancaId
+            """, nativeQuery = true)
+    Optional<String> findModalidadeNomeByCobrancaId(@Param("cobrancaId") UUID cobrancaId);
 
     /**
      * Insere cobrança mensal de forma atômica e idempotente. Conflito de unicidade

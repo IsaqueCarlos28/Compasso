@@ -1,31 +1,28 @@
 package br.com.compasso.pagina_publica.dto;
 
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Locale;
+import java.util.List;
 import java.util.UUID;
 
-import br.com.compasso.pagina_publica.entity.ModalidadeAula;
+import br.com.compasso.pagina_publica.entity.PerfilPublicoModalidade;
 
-/** Representação administrativa de modalidade do perfil público (D-015). */
+/** Representação administrativa de cópia independente da página pública. */
 public record ModalidadePublicaResponse(
         UUID id,
         String nome,
-        String formato,
         String descricao,
-        BigDecimal valor,
-        Instant valorAtualizadoEm,
+        BigDecimal valorReferencia,
+        List<String> formatosPublicos,
         Integer duracaoMinutos,
         boolean publicada) {
 
-    public static ModalidadePublicaResponse administrativa(ModalidadeAula modalidade) {
+    public static ModalidadePublicaResponse administrativa(PerfilPublicoModalidade modalidade) {
         return new ModalidadePublicaResponse(
                 modalidade.getId(),
                 modalidade.getNome(),
-                modalidade.getFormato() == null ? null : modalidade.getFormato().toUpperCase(Locale.ROOT),
                 modalidade.getDescricao(),
-                modalidade.getValor(),
-                modalidade.getValorAtualizadoEm(),
+                modalidade.getValorReferencia(),
+                modalidade.getFormatosPublicos().stream().sorted().toList(),
                 modalidade.getDuracaoMinutos(),
                 modalidade.isPublicada());
     }

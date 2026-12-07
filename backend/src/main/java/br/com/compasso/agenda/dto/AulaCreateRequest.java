@@ -7,13 +7,13 @@ import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
-/** Criação de aula única ou série semanal conforme o schema {@code AulaCreate}. */
+/** Criação de aula (modelo V8): vínculo definido por planoId; modalidade derivada da contratação. */
 public record AulaCreateRequest(
         @NotNull(message = "O aluno é obrigatório.")
         UUID alunoId,
 
-        @NotNull(message = "A modalidade é obrigatória.")
-        UUID modalidadeId,
+        /** Contratação ativa (modelo V8). */
+        UUID planoId,
 
         @NotNull(message = "O início da aula é obrigatório.")
         OffsetDateTime inicioEm,

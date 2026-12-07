@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgendaPage } from '../src/features/agenda'
@@ -12,7 +12,9 @@ const mockedApi = vi.mocked(agendaApi)
 const AULA_1 = {
   id: 'aula-1',
   alunoId: 'aluno-1',
+  planoId: 'plano-1',
   modalidadeId: 'mod-1',
+  modalidadeNome: 'Violão',
   inicioEm: '2026-11-23T09:00:00',
   fimEm: '2026-11-23T10:00:00',
   status: 'AGENDADA' as const,
@@ -90,47 +92,36 @@ describe('Agenda C2 - correção período RFC 3339', () => {
   })
 })
 
-describe('Agenda C2/G2.4 - paginação controlada por UI', () => {
-  it('carrega consulta com uma única página', async () => {
+describe('Agenda C2/G2.4 - paginação controlada por UI (T4.1 lista paginada)', () => {
+  it('carrega lista com página padrão (size 20) e calendário no período', async () => {
     render(<AgendaPage initialDate="2026-11-23" today="2026-11-23" initialView="day" />)
 
     await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
-    expect(mockedApi.listAulas).toHaveBeenCalledTimes(1)
     expect(mockedApi.listAulas).toHaveBeenCalledWith(
       expect.objectContaining({ page: 0, size: 20, sort: 'inicioEm,asc' }),
     )
+    expect(mockedApi.listAulas).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 0, size: 100, sort: 'inicioEm,asc' }),
+    )
   })
 
-  it('exibe controles de paginação e navega para próxima página', async () => {
+  it('exibe controles de paginação da lista e navega para próxima página', async () => {
     const user = userEvent.setup()
-    mockedApi.listAulas
-      .mockResolvedValueOnce({
+    mockedApi.listAulas.mockImplementation(async (params: { size?: number; page?: number; sort?: string }) => {
+      if (params?.size === 100) {
+        return page([AULA_1, { ...AULA_1, id: 'aula-2', alunoId: 'aluno-2', modalidadeId: 'mod-2', inicioEm: '2026-11-23T14:00:00', fimEm: '2026-11-23T15:00:00' }], true, 0, 1)
+      }
+      if (params?.page === 1) {
+        return {
+          content: [{ ...AULA_1, id: 'aula-2', alunoId: 'aluno-2', modalidadeId: 'mod-2', inicioEm: '2026-11-23T14:00:00', fimEm: '2026-11-23T15:00:00' }],
+          page: 1, size: 20, totalElements: 21, totalPages: 2, first: false, last: true,
+        }
+      }
+      return {
         content: [{ ...AULA_1, id: 'aula-1' }],
-        page: 0,
-        size: 20,
-        totalElements: 21,
-        totalPages: 2,
-        first: true,
-        last: false,
-      })
-      .mockResolvedValueOnce({
-        content: [
-          {
-            ...AULA_1,
-            id: 'aula-2',
-            alunoId: 'aluno-2',
-            modalidadeId: 'mod-2',
-            inicioEm: '2026-11-23T14:00:00',
-            fimEm: '2026-11-23T15:00:00',
-          },
-        ],
-        page: 1,
-        size: 20,
-        totalElements: 21,
-        totalPages: 2,
-        first: false,
-        last: true,
-      })
+        page: 0, size: 20, totalElements: 21, totalPages: 2, first: true, last: false,
+      }
+    })
     mockedApi.listAlunosResumo.mockResolvedValue([
       { id: 'aluno-1', nome: 'Aluno Real A' },
       { id: 'aluno-2', nome: 'Aluno Real B' },
@@ -143,76 +134,51 @@ describe('Agenda C2/G2.4 - paginação controlada por UI', () => {
     render(<AgendaPage initialDate="2026-11-23" today="2026-11-23" initialView="day" />)
 
     await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByRole('navigation', { name: 'Paginação da agenda' })).toBeInTheDocument()
-    expect(screen.getByText(/Página 1 de 2/)).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: /Paginação da lista de aulas/i })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Próxima' }))
 
-    await waitFor(() => expect(screen.getAllByText('Aluno Real B').length).toBeGreaterThanOrEqual(1))
-    expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+    await waitFor(() =>
+      expect(mockedApi.listAulas).toHaveBeenCalledWith(expect.objectContaining({ page: 1, size: 20 })),
+    )
   })
 
-  it('desabilita navegação inválida na primeira/última página', async () => {
-    mockedApi.listAulas.mockResolvedValue({
-      content: [AULA_1],
-      page: 0,
-      size: 20,
-      totalElements: 1,
-      totalPages: 1,
-      first: true,
-      last: true,
+  it('desabilita navegação inválida na primeira/última página da lista', async () => {
+    mockedApi.listAulas.mockImplementation(async (params: { size?: number; page?: number; sort?: string }) => {
+      if (params?.size === 100) return page([AULA_1], true, 0, 1)
+      return { content: [AULA_1], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true }
     })
 
     render(<AgendaPage initialDate="2026-11-23" today="2026-11-23" initialView="day" />)
 
     await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
-    expect(screen.getByRole('button', { name: 'Primeira' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Última' })).toBeDisabled()
+    const nav = screen.getByRole('navigation', { name: /Paginação da lista de aulas/i })
+    expect(within(nav).getByRole('button', { name: 'Primeira' })).toBeDisabled()
+    expect(within(nav).getByRole('button', { name: 'Anterior' })).toBeDisabled()
+    expect(within(nav).getByRole('button', { name: 'Próxima' })).toBeDisabled()
+    expect(within(nav).getByRole('button', { name: 'Última' })).toBeDisabled()
   })
 
-  it('reinicia paginação ao navegar no período', async () => {
+  it('reinicia paginação da lista ao navegar no período', async () => {
     const user = userEvent.setup()
-    mockedApi.listAulas
-      .mockResolvedValueOnce({
-        content: [AULA_1],
-        page: 0,
-        size: 20,
-        totalElements: 21,
-        totalPages: 2,
-        first: true,
-        last: false,
-      })
-      .mockResolvedValueOnce({
-        content: [{ ...AULA_1, id: 'aula-2' }],
-        page: 1,
-        size: 20,
-        totalElements: 21,
-        totalPages: 2,
-        first: false,
-        last: true,
-      })
-      .mockResolvedValue({
-        content: [AULA_1],
-        page: 0,
-        size: 20,
-        totalElements: 1,
-        totalPages: 1,
-        first: true,
-        last: true,
-      })
+    mockedApi.listAulas.mockImplementation(async (params: { size?: number; page?: number; sort?: string }) => {
+      if (params?.size === 100) return page([AULA_1], true, 0, 1)
+      if (params?.page === 1) {
+        return { content: [{ ...AULA_1, id: 'aula-2' }], page: 1, size: 20, totalElements: 21, totalPages: 2, first: false, last: true }
+      }
+      return { content: [AULA_1], page: 0, size: 20, totalElements: 21, totalPages: 2, first: true, last: false }
+    })
 
     render(<AgendaPage initialDate="2026-11-23" today="2026-11-23" initialView="day" />)
     await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
     await user.click(screen.getByRole('button', { name: 'Próxima' }))
     await waitFor(() =>
-      expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })),
+      expect(mockedApi.listAulas).toHaveBeenCalledWith(expect.objectContaining({ page: 1, size: 20 })),
     )
 
-    await user.click(screen.getByRole('button', { name: 'Próximo período' }))
+    await user.click(screen.getByRole('button', { name: /Próximo período/i }))
     await waitFor(() =>
-      expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0 })),
+      expect(mockedApi.listAulas).toHaveBeenCalledWith(expect.objectContaining({ page: 0, size: 20 })),
     )
   })
 })

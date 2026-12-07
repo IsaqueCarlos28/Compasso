@@ -130,7 +130,9 @@ describe('B1 Alunos', () => {
         }),
       )
     })
-    expect(await screen.findByText('Aluno cadastrado com sucesso.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /aluno cadastrado/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /agendar aula/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /ir para a ficha/i })).toBeInTheDocument()
   })
 
   it('consulta ficha por ID sem fallback e mostra 404', async () => {
@@ -601,8 +603,8 @@ describe('B1 Alunos', () => {
     const user = userEvent.setup()
     const alunoA = { ...alunoAtivo, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
     const alunoB = { ...alunoAtivo, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
-    const planosA = [{ id: 'pa1', periodicidade: 'MENSAL', valor: 111, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
-    const planosB = [{ id: 'pb1', periodicidade: 'POR_AULA', valor: 222, inicioEm: '2026-02-01', diaVencimento: null, prazoVencimentoDias: 7, status: 'ATIVO', encerradoEm: null }]
+    const planosA = [{ id: 'pa1', alunoId: alunoA.id, modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 111, duracaoMinutos: 60, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
+    const planosB = [{ id: 'pb1', alunoId: alunoB.id, modalidadeId: 'm1', frequenciaCobranca: 'POR_AULA', valor: 222, duracaoMinutos: 60, inicioEm: '2026-02-01', diaVencimento: null, prazoVencimentoDias: 7, status: 'ATIVO', encerradoEm: null }]
     let resolvePlanosB!: (value: unknown) => void
 
     mockApiRequest.mockImplementation((path: string) => {
@@ -785,11 +787,14 @@ describe('Frente B - StrictMode e lifecycle', () => {
     const createBodies: unknown[] = []
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
       if (path === `/alunos/${alunoId}` && !init) return Promise.resolve(aluno)
+      if (path === '/professor/modalidades') {
+        return Promise.resolve([{ id: 'm1', nome: 'Violão', descricao: null, valorReferencia: 80, frequenciaCobrancaPadrao: 'MENSAL', duracaoMinutos: 60, ativa: true }])
+      }
       if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve(planos)
       if (path === `/alunos/${alunoId}/planos` && init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
         createBodies.push(body)
-        const created = { id: 'p-strict', ...body, status: 'ATIVO', encerradoEm: null }
+        const created = { id: 'p-strict', alunoId, ...body, status: 'ATIVO', encerradoEm: null }
         planos.push(created)
         return Promise.resolve(created)
       }
@@ -809,6 +814,7 @@ describe('Frente B - StrictMode e lifecycle', () => {
     expect(await screen.findByRole('heading', { name: 'Ana Souza', level: 2 })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Planos' }))
     await user.click(await screen.findByRole('button', { name: 'Criar plano' }))
+    await user.selectOptions(await screen.findByLabelText('Modalidade'), 'm1')
     await user.type(screen.getByLabelText('Valor'), '150')
     await user.type(screen.getByLabelText('Início'), '2026-01-01')
     await user.type(screen.getByLabelText('Dia de vencimento (1-28)'), '10')
@@ -943,8 +949,8 @@ describe('Frente B - StrictMode e lifecycle', () => {
     const user = userEvent.setup()
     const alunoA = { ...aluno, id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', nome: 'Aluno A' }
     const alunoB = { ...aluno, id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', nome: 'Aluno B' }
-    const planosA = [{ id: 'pa1', periodicidade: 'MENSAL', valor: 111, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
-    const planosB = [{ id: 'pb1', periodicidade: 'MENSAL', valor: 222, inicioEm: '2026-02-01', diaVencimento: 5, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
+    const planosA = [{ id: 'pa1', alunoId: alunoA.id, modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 111, duracaoMinutos: 60, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
+    const planosB = [{ id: 'pb1', alunoId: alunoB.id, modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 222, duracaoMinutos: 60, inicioEm: '2026-02-01', diaVencimento: 5, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
     let resolveCloseA: ((v: unknown) => void) | undefined
 
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {

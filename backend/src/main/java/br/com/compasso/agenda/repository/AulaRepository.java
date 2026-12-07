@@ -20,6 +20,13 @@ public interface AulaRepository extends JpaRepository<Aula, UUID>, JpaSpecificat
     Optional<Aula> findByIdAndProfessorId(UUID id, UUID professorId);
 
     /**
+     * Verifica se o professor possui alguma aula registrada, sem carregar
+     * entidades nem aplicar janela de datas. Usado pelo onboarding para
+     * reconhecer aulas passadas, atuais e futuras.
+     */
+    boolean existsByProfessorId(UUID professorId);
+
+    /**
      * Consulta somente o aluno vinculado, sem carregar a entidade Aula no contexto
      * de persistência antes da aquisição dos bloqueios. Usado para respeitar a
      * ordem plano → aula e evitar validar estado com uma entidade obsoleta.
@@ -72,4 +79,41 @@ public interface AulaRepository extends JpaRepository<Aula, UUID>, JpaSpecificat
             @Param("alunoId") UUID alunoId);
 
     long countByProfessorIdAndAlunoId(UUID professorId, UUID alunoId);
+
+    @Query("""
+            select (count(a) > 0) from Aula a
+            where a.professorId = :professorId
+              and a.status <> br.com.compasso.agenda.entity.StatusAula.CANCELADA
+              and (:excluirAulaId is null or a.id <> :excluirAulaId)
+              and a.inicioEm < :fim
+              and a.fimEm > :inicio
+            """)
+    boolean existeSobreposicao(@Param("professorId") UUID professorId,
+            @Param("excluirAulaId") UUID excluirAulaId,
+            @Param("inicio") Instant inicio,
+            @Param("fim") Instant fim);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a.id from Aula a
+            where a.professorId = :professorId
+              and a.status <> br.com.compasso.agenda.entity.StatusAula.CANCELADA
+              and (:excluirAulaId is null or a.id <> :excluirAulaId)
+              and a.inicioEm < :fim
+              and a.fimEm > :inicio
+            """)
+    List<UUID> findIdsSobrepostosForUpdate(@Param("professorId") UUID professorId,
+            @Param("excluirAulaId") UUID excluirAulaId,
+            @Param("inicio") Instant inicio,
+            @Param("fim") Instant fim);
+
+    @Query("""
+            select (count(a) > 0) from Aula a
+            where a.planoId = :planoId
+              and a.professorId = :professorId
+              and a.status <> br.com.compasso.agenda.entity.StatusAula.CANCELADA
+              and a.inicioEm > :agora
+            """)
+    boolean existsFuturaNaoCanceladaByPlanoId(@Param("professorId") UUID professorId,
+            @Param("planoId") UUID planoId, @Param("agora") java.time.Instant agora);
 }

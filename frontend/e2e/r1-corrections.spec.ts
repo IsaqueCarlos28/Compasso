@@ -64,8 +64,8 @@ test.describe('UI-R1 correções homologação', () => {
     await page.goto('/app/rota-inexistente')
     await expect(page.getByRole('heading', { name: 'Página não encontrada', level: 1 })).toBeVisible()
 
-    await page.goto('/app/perfil')
-    await expect(page.getByRole('heading', { name: 'Perfil do professor', level: 1 })).toBeVisible()
+    await page.goto('/app/meus-dados')
+    await expect(page.getByRole('heading', { name: 'Meus dados', level: 1 })).toBeVisible()
   })
 
   test('UI-R1-06: cadastro não exibe RF35', async ({ page }) => {

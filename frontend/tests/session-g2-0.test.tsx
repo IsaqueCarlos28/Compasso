@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { routes } from '../src/app/router'
 import { SessionProvider } from '../src/app/providers/SessionProvider'
@@ -52,6 +52,20 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
     return Promise.resolve(handler(url, init))
   }))
 }
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockImplementation(() => ({
+      matches: true,
+      media: '(min-width: 1024px)',
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  )
+})
 
 afterEach(() => {
   cleanup()
@@ -107,10 +121,10 @@ describe('G2.0 - sessão expirada estrita', () => {
     })
 
     renderAt('/app/conta')
-    expect(await screen.findByRole('heading', { name: /^conta$/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /configurações/i, level: 1 })).toBeInTheDocument()
     await expect(apiRequest('/account/exportacao', { method: 'POST' })).rejects.toMatchObject({ status: 401 })
     expect(listener).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { name: /^conta$/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /configurações/i, level: 1 })).toBeInTheDocument()
     unsub()
   })
 
@@ -254,7 +268,7 @@ describe('G2.0 - logout estrito', () => {
     })
 
     renderAt('/app')
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^sair$/i }))
     expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
   })
@@ -278,10 +292,10 @@ describe('G2.0 - logout estrito', () => {
     })
 
     renderAt('/app')
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^sair$/i }))
     expect(await screen.findByText(/não foi possível sair/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
   })
 
   it('logout com 401 INVALID_CREDENTIALS preserva estado e apresenta erro', async () => {
@@ -303,10 +317,10 @@ describe('G2.0 - logout estrito', () => {
     })
 
     renderAt('/app')
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^sair$/i }))
     expect(await screen.findByText(/não foi possível sair/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
   })
 
   it('logout com 403, 5xx ou falha de rede preserva estado e permite nova tentativa até 204', async () => {
@@ -342,19 +356,19 @@ describe('G2.0 - logout estrito', () => {
     })
 
     renderAt('/app')
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^sair$/i }))
     expect(await screen.findByText(/não foi possível sair/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
     expect(await screen.findByText(/não foi possível sair/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
     expect(await screen.findByText(/não foi possível sair/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
     expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
@@ -517,20 +531,20 @@ describe('G2.0 - R1 preservação de usuário em verificação inconclusiva', ()
     })
 
     renderWithProbe('/app')
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('session-probe')).toHaveTextContent('authenticated|professor@exemplo.test')
 
     await user.click(screen.getByRole('button', { name: 'probe-refresh' }))
 
     expect(await screen.findByText(/indisponível/i)).toBeInTheDocument()
     expect(screen.getByTestId('session-probe')).toHaveTextContent('unavailable|professor@exemplo.test')
-    expect(screen.queryByRole('heading', { name: /visão geral/i, level: 1 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /início/i, level: 1 })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /tentar novamente/i }))
     await waitFor(() => {
       expect(screen.getByTestId('session-probe')).toHaveTextContent('authenticated|professor@exemplo.test')
     })
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
   })
 
   it('refresh com falha de rede preserva usuário e recupera com retry', async () => {
@@ -557,7 +571,7 @@ describe('G2.0 - R1 preservação de usuário em verificação inconclusiva', ()
     })
 
     renderWithProbe('/app')
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'probe-refresh' }))
 
     expect(await screen.findByText(/indisponível/i)).toBeInTheDocument()
@@ -587,7 +601,7 @@ describe('G2.0 - R1 preservação de usuário em verificação inconclusiva', ()
     })
 
     renderWithProbe('/app')
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'probe-refresh' }))
 
     expect(await screen.findByText(/indisponível/i)).toBeInTheDocument()
@@ -616,7 +630,7 @@ describe('G2.0 - R1 preservação de usuário em verificação inconclusiva', ()
     })
 
     renderWithProbe('/app')
-    expect(await screen.findByRole('heading', { name: /visão geral/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /início/i, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'probe-refresh' }))
 
     await waitFor(() => {

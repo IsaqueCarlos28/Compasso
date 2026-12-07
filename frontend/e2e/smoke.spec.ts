@@ -24,7 +24,7 @@ test('renders app shell and toggles theme', async ({ page }) => {
 
   await page.goto('/app')
 
-  await expect(page.getByRole('heading', { name: /visão geral/i, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /início/i, level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /ativar tema escuro/i })).toBeVisible()
 
   await page.getByRole('button', { name: /ativar tema escuro/i }).click()

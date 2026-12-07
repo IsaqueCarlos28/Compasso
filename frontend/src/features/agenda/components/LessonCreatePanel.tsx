@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Button, Input, Notice } from '../../../components/ui'
 import { getRateLimitMessage } from '../../../services/api/errors'
 import type { ApiError } from '../../../types/api'
+import { listPlanosAluno } from '../../alunos/services/alunosApi'
+import type { PlanoApi } from '../../alunos/types/api'
 import {
   createAulas,
   listAlunos,
-  listModalidadesResumo,
   previewAulaCreation,
 } from '../services/agendaApi'
 import type {
@@ -13,7 +14,6 @@ import type {
   AulaCreateApi,
   AulaCreationPreviewApi,
   AulaCreationResultApi,
-  ModalidadeResumoApi,
 } from '../types/api'
 import { addMinutesToTime, toLocalDateTimeRFC3339 } from '../utils/period'
 
@@ -22,14 +22,14 @@ interface LessonCreatePanelProps {
   onClose: () => void
   onCreated: () => void
   initialAluno?: AlunoResumoApi | null
-  initialModalidadeId?: string | null
+  initialPlanoId?: string | null
   title?: string
   description?: string
 }
 
 interface FormErrors {
   alunoId?: string
-  modalidadeId?: string
+  planoId?: string
   data?: string
   inicio?: string
   fim?: string
@@ -99,7 +99,7 @@ function getErrorMessage(error: unknown): string {
 
 function buildPayload(form: {
   alunoId: string
-  modalidadeId: string
+  planoId: string
   data: string
   inicio: string
   fim: string
@@ -109,7 +109,7 @@ function buildPayload(form: {
 }): AulaCreateApi {
   return {
     alunoId: form.alunoId,
-    modalidadeId: form.modalidadeId,
+    planoId: form.planoId,
     inicioEm: toLocalDateTimeRFC3339(form.data, form.inicio),
     fimEm: toLocalDateTimeRFC3339(form.data, form.fim),
     observacoes: form.observacoes.trim() ? form.observacoes.trim() : null,
@@ -123,7 +123,7 @@ function isSamePayload(a: AulaCreateApi | null, b: AulaCreateApi | null): boolea
 
 function validate(form: {
   alunoId: string
-  modalidadeId: string
+  planoId: string
   data: string
   inicio: string
   fim: string
@@ -132,7 +132,7 @@ function validate(form: {
 }): FormErrors {
   const errors: FormErrors = {}
   if (!form.alunoId) errors.alunoId = 'Selecione um aluno ativo.'
-  if (!form.modalidadeId) errors.modalidadeId = 'Selecione uma modalidade.'
+  if (!form.planoId) errors.planoId = 'Selecione uma contratação ativa.'
   if (!form.data) errors.data = 'Informe a data da aula.'
   if (!form.inicio) errors.inicio = 'Informe o horário de início.'
   if (!form.fim) errors.fim = 'Informe o horário de fim.'
@@ -153,19 +153,26 @@ function validate(form: {
   return errors
 }
 
+function planoLabel(plano: PlanoApi): string {
+  const freqRaw = plano.frequenciaCobranca
+  const freq = freqRaw === 'MENSAL' ? 'Mensal' : freqRaw === 'POR_AULA' ? 'Por aula' : 'Frequência não informada'
+  const status = plano.status === 'ATIVO' ? 'ativa' : 'encerrada'
+  return `Contratação ${freq} (${status})`
+}
+
 export function LessonCreatePanel({
   initialDate,
   onClose,
   onCreated,
   initialAluno = null,
-  initialModalidadeId = null,
+  initialPlanoId = null,
   title = 'Criar aula ou série semanal',
   description = 'Preencha os dados, gere a prévia e confirme a criação.',
 }: LessonCreatePanelProps) {
   const titleId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
   const [alunoId, setAlunoId] = useState(initialAluno?.id ?? '')
-  const [modalidadeId, setModalidadeId] = useState(initialModalidadeId ?? '')
+  const [planoId, setPlanoId] = useState(initialPlanoId ?? '')
   const [data, setData] = useState(initialDate)
   const [inicio, setInicio] = useState('09:00')
   const [fim, setFim] = useState('10:00')
@@ -182,9 +189,9 @@ export function LessonCreatePanel({
   const [alunoBuscaAplicada, setAlunoBuscaAplicada] = useState('')
   const alunosRequestRef = useRef(0)
 
-  const [modalidades, setModalidades] = useState<ModalidadeResumoApi[]>([])
-  const [modalidadesLoading, setModalidadesLoading] = useState(true)
-  const [modalidadesError, setModalidadesError] = useState<string | null>(null)
+  const [planos, setPlanos] = useState<PlanoApi[]>([])
+  const [planosLoading, setPlanosLoading] = useState(false)
+  const [planosError, setPlanosError] = useState<string | null>(null)
 
   const [errors, setErrors] = useState<FormErrors>({})
   const [preview, setPreview] = useState<AulaCreationPreviewApi | null>(null)
@@ -198,7 +205,7 @@ export function LessonCreatePanel({
 
   const currentPayload = buildPayload({
     alunoId,
-    modalidadeId,
+    planoId,
     data,
     inicio,
     fim,
@@ -207,6 +214,24 @@ export function LessonCreatePanel({
     repetirAte,
   })
   const previewIsValid = !!preview && isSamePayload(previewPayload, currentPayload)
+  const isDirty =
+    !result &&
+    (alunoId !== (initialAluno?.id ?? '') ||
+      planoId !== (initialPlanoId ?? '') ||
+      data !== initialDate ||
+      inicio !== '09:00' ||
+      fim !== '10:00' ||
+      observacoes.trim() !== '' ||
+      repetirSemanalmente ||
+      repetirAte !== initialDate ||
+      !!preview)
+
+  function requestClose() {
+    if (isDirty && !window.confirm('Existem dados não salvos. Deseja descartar as alterações?')) {
+      return
+    }
+    onClose()
+  }
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -216,12 +241,12 @@ export function LessonCreatePanel({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        requestClose()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  })
 
   const loadAlunos = async (page: number, nome: string, append: boolean) => {
     const requestId = ++alunosRequestRef.current
@@ -260,26 +285,37 @@ export function LessonCreatePanel({
 
   useEffect(() => {
     let active = true
-    setModalidadesLoading(true)
-    setModalidadesError(null)
+    if (!alunoId) {
+      setPlanos([])
+      setPlanosError(null)
+      setPlanosLoading(false)
+      return
+    }
+    setPlanosLoading(true)
+    setPlanosError(null)
     async function load() {
       try {
-        const items = await listModalidadesResumo()
+        const items = (await listPlanosAluno(alunoId)) ?? []
         if (!active) return
-        setModalidades(items)
+        setPlanos(items)
+        // keep selection only if still present (preserve initial preselection)
+        setPlanoId((current) => {
+          if (!current) return ''
+          if (items.some((p) => p.id === current)) return current
+          if (current === initialPlanoId) return current
+          return ''
+        })
       } catch (err) {
         if (!active) return
-        setModalidades([])
-        setModalidadesError(getErrorMessage(err))
+        setPlanos([])
+        setPlanosError(getErrorMessage(err))
       } finally {
-        if (active) setModalidadesLoading(false)
+        if (active) setPlanosLoading(false)
       }
     }
     void load()
-    return () => {
-      active = false
-    }
-  }, [])
+    return () => { active = false }
+  }, [alunoId, initialPlanoId])
 
   function invalidatePreview() {
     setPreviewPayload(null)
@@ -302,6 +338,7 @@ export function LessonCreatePanel({
     const nome = alunoBusca.trim()
     setAlunoBuscaAplicada(nome)
     setAlunoId('')
+    setPlanoId('')
     invalidatePreview()
     await loadAlunos(0, nome, false)
   }
@@ -313,7 +350,7 @@ export function LessonCreatePanel({
   async function handlePreview() {
     const nextErrors = validate({
       alunoId,
-      modalidadeId,
+      planoId,
       data,
       inicio,
       fim,
@@ -330,7 +367,7 @@ export function LessonCreatePanel({
 
     const payload = buildPayload({
       alunoId,
-      modalidadeId,
+      planoId,
       data,
       inicio,
       fim,
@@ -369,7 +406,8 @@ export function LessonCreatePanel({
   }
 
   const hasNoAlunos = !alunosLoading && !alunosError && alunos.length === 0
-  const hasNoModalidades = !modalidadesLoading && !modalidadesError && modalidades.length === 0
+  const planosAtivos = planos.filter((p) => p.status === 'ATIVO')
+  const hasNoPlanos = !!alunoId && !planosLoading && !planosError && planosAtivos.length === 0
 
   return (
     <section aria-labelledby={titleId} className="card p-5 sm:p-6">
@@ -383,7 +421,7 @@ export function LessonCreatePanel({
           </h3>
           <p className="text-sm text-[var(--muted)]">{description}</p>
         </div>
-        <Button ref={closeRef} variant="secondary" onClick={onClose}>
+        <Button ref={closeRef} variant="secondary" onClick={requestClose}>
           Fechar
         </Button>
       </div>
@@ -403,7 +441,7 @@ export function LessonCreatePanel({
             </p>
           </Notice>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={onClose}>Voltar para agenda</Button>
+            <Button onClick={requestClose}>Voltar para agenda</Button>
           </div>
         </div>
       ) : (
@@ -474,7 +512,8 @@ export function LessonCreatePanel({
                     aria-describedby={errors.alunoId ? `${titleId}-aluno-error` : undefined}
                     onChange={(e) => {
                       setAlunoId(e.target.value)
-                      setErrors((current) => ({ ...current, alunoId: undefined }))
+                      setPlanoId('')
+                      setErrors((current) => ({ ...current, alunoId: undefined, planoId: undefined }))
                       invalidatePreview()
                     }}
                     disabled={alunosLoading && alunos.length === 0}
@@ -517,54 +556,50 @@ export function LessonCreatePanel({
             </div>
 
             <div>
-              <label className="field-label" htmlFor={`${titleId}-modalidade`}>
-                Modalidade
+              <label className="field-label" htmlFor={`${titleId}-plano`}>
+                Contratação (plano)
               </label>
-              {modalidadesLoading ? (
+              {!alunoId ? (
+                <p className="help-text">Selecione um aluno para carregar as contratações ativas.</p>
+              ) : null}
+              {planosLoading ? (
                 <p className="text-sm text-[var(--muted)]" aria-live="polite">
-                  Carregando modalidades...
+                  Carregando contratações...
                 </p>
               ) : null}
-              {modalidadesError ? (
-                <div className="space-y-2">
-                  <Notice variant="error" title="Erro ao carregar modalidades" live="polite">
-                    {modalidadesError}
-                  </Notice>
-                </div>
+              {planosError ? (
+                <Notice variant="error" title="Erro ao carregar contratações" live="polite">
+                  {planosError}
+                </Notice>
               ) : null}
-              {!modalidadesLoading && !modalidadesError ? (
-                <>
-                  <select
-                    id={`${titleId}-modalidade`}
-                    className="input"
-                    value={modalidadeId}
-                    aria-invalid={errors.modalidadeId ? 'true' : undefined}
-                    aria-describedby={
-                      errors.modalidadeId ? `${titleId}-modalidade-error` : undefined
-                    }
-                    onChange={(e) => {
-                      setModalidadeId(e.target.value)
-                      setErrors((current) => ({ ...current, modalidadeId: undefined }))
-                      invalidatePreview()
-                    }}
-                  >
-                    <option value="">Selecione uma modalidade</option>
-                    {modalidades.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nome}
-                      </option>
-                    ))}
-                  </select>
-                  {hasNoModalidades ? (
-                    <p className="help-text" aria-live="polite">
-                      Nenhuma modalidade cadastrada.
-                    </p>
-                  ) : null}
-                </>
+              <select
+                id={`${titleId}-plano`}
+                className="input"
+                value={planoId}
+                aria-invalid={errors.planoId ? 'true' : undefined}
+                aria-describedby={errors.planoId ? `${titleId}-plano-error` : undefined}
+                onChange={(e) => {
+                  setPlanoId(e.target.value)
+                  setErrors((current) => ({ ...current, planoId: undefined }))
+                  invalidatePreview()
+                }}
+                disabled={!alunoId || planosLoading}
+              >
+                <option value="">{!alunoId ? 'Selecione um aluno primeiro' : 'Selecione uma contratação ativa'}</option>
+                {alunoId && !planosError ? planosAtivos.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {planoLabel(p)}
+                  </option>
+                )) : null}
+              </select>
+              {hasNoPlanos ? (
+                <p className="help-text" aria-live="polite">
+                  Este aluno não possui contratação ativa. Crie uma contratação antes de agendar.
+                </p>
               ) : null}
-              {errors.modalidadeId ? (
-                <p id={`${titleId}-modalidade-error`} className="error-text" role="status">
-                  {errors.modalidadeId}
+              {errors.planoId ? (
+                <p id={`${titleId}-plano-error`} className="error-text" role="status">
+                  {errors.planoId}
                 </p>
               ) : null}
             </div>
@@ -702,9 +737,9 @@ export function LessonCreatePanel({
                         className="rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-3 py-2 text-sm"
                       >
                         <span className="font-medium">{formatDateTime(cobranca.inicioEm)}</span>
-                        <span className="text-[var(--muted)]"> · </span>
+                        <span className="text-[var(--muted)]"> • </span>
                         <span>{formatCurrency(cobranca.valor)}</span>
-                        <span className="text-[var(--muted)]"> · vencimento </span>
+                        <span className="text-[var(--muted)]"> • vencimento </span>
                         <span>{formatDate(cobranca.vencimentoEm)}</span>
                       </li>
                     ))}

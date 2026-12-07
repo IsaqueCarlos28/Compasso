@@ -7,11 +7,14 @@ import java.util.UUID;
 import br.com.compasso.financeiro.entity.PlanoPagamento;
 import br.com.compasso.financeiro.entity.PeriodicidadePlano;
 
-/** Representação de plano conforme o schema {@code Plano} do contrato. */
+/** Representação de contratação/plano conforme contrato V8. */
 public record PlanoResponse(
         UUID id,
-        PeriodicidadePlano periodicidade,
+        UUID alunoId,
+        UUID modalidadeId,
+        PeriodicidadePlano frequenciaCobranca,
         BigDecimal valor,
+        Integer duracaoMinutos,
         LocalDate inicioEm,
         Integer diaVencimento,
         Integer prazoVencimentoDias,
@@ -21,8 +24,11 @@ public record PlanoResponse(
     public static PlanoResponse de(PlanoPagamento plano) {
         return new PlanoResponse(
                 plano.getId(),
-                plano.getPeriodicidade(),
+                plano.getAlunoId(),
+                plano.getModalidadeId(),
+                plano.getFrequenciaCobranca(),
                 plano.getValor(),
+                plano.getDuracaoMinutos(),
                 plano.getInicioEm(),
                 plano.getDiaVencimento(),
                 plano.getPrazoVencimentoDias(),

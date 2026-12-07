@@ -176,15 +176,15 @@ describe('AgendaPage - C1', () => {
     fireEvent.change(input, { target: { value: '2026-11-24' } })
 
     expect(input.value).toBe('2026-11-24')
-    expect(screen.getByText('Aluno Exemplo D')).toBeInTheDocument()
+    expect(screen.getAllByText('Aluno Exemplo D').length).toBeGreaterThanOrEqual(1)
   })
 
   it('exibe aulas com horário, aluno, modalidade e status', () => {
     renderAgenda({ initialView: 'day', initialDate: '2026-11-23' })
 
     expect(screen.getAllByText('09:00 - 10:00').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Aluno Exemplo A')).toBeInTheDocument()
-    expect(screen.getByText('Violão')).toBeInTheDocument()
+    expect(screen.getAllByText('Aluno Exemplo A').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Violão').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Agendada').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Dada').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Falta').length).toBeGreaterThanOrEqual(1)
@@ -193,8 +193,8 @@ describe('AgendaPage - C1', () => {
   it('exibe múltiplas aulas simultâneas no mesmo horário', () => {
     renderAgenda({ initialView: 'day', initialDate: '2026-11-23' })
 
-    expect(screen.getByText('Aluno Exemplo A')).toBeInTheDocument()
-    expect(screen.getByText('Aluno Exemplo B')).toBeInTheDocument()
+    expect(screen.getAllByText('Aluno Exemplo A').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Aluno Exemplo B').length).toBeGreaterThanOrEqual(1)
     const sameTime = screen.getAllByText('09:00 - 10:00')
     expect(sameTime.length).toBeGreaterThanOrEqual(2)
   })

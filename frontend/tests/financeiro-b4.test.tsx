@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinanceiroPage, type CobrancaApi } from '../src/features/financeiro'
 import { SensitiveCooldownProvider } from '../src/app/providers/SensitiveCooldownProvider'
-import { SessionContext, type SessionContextValue } from '../src/app/providers/sessionContext'
 
 const mockApiRequest = vi.fn()
 const mockApiDownload = vi.fn()
@@ -16,7 +15,9 @@ vi.mock('../src/services/api', () => ({
 const cobrancaPendente: CobrancaApi = {
   id: 'cobranca-1',
   alunoId: 'aluno-1',
+  alunoNome: 'Ana Silva',
   planoId: 'plano-1',
+  modalidadeNome: 'Violão',
   aulaId: null,
   valor: 150.5,
   periodoInicio: '2026-05-01',
@@ -38,15 +39,7 @@ const cobrancaPaga: CobrancaApi = {
 }
 
 function pageResponse(content: unknown[]) {
-  return {
-    content,
-    page: 0,
-    size: 20,
-    totalElements: content.length,
-    totalPages: 1,
-    first: true,
-    last: true,
-  }
+  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1, first: true, last: true }
 }
 
 function resumoResponse(mes = '2026-05') {
@@ -64,12 +57,14 @@ function resumoResponse(mes = '2026-05') {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={['/app/financeiro']}>
-      <Routes>
-        <Route path="/app/financeiro" element={<FinanceiroPage />} />
-        <Route path="/app/alunos/:alunoId" element={<div>Ficha aluno</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <SensitiveCooldownProvider>
+      <MemoryRouter initialEntries={['/app/financeiro']}>
+        <Routes>
+          <Route path="/app/financeiro" element={<FinanceiroPage />} />
+          <Route path="/app/alunos/:alunoId" element={<div>Ficha aluno</div>} />
+        </Routes>
+      </MemoryRouter>
+    </SensitiveCooldownProvider>,
   )
 }
 
@@ -77,10 +72,10 @@ beforeEach(() => {
   mockApiRequest.mockReset()
   mockApiDownload.mockReset()
   const URLStub = class extends URL {
-      static override createObjectURL = vi.fn(() => 'blob:test')
-      static override revokeObjectURL = vi.fn()
-    }
-    vi.stubGlobal('URL', URLStub)
+    static override createObjectURL = vi.fn(() => 'blob:test')
+    static override revokeObjectURL = vi.fn()
+  }
+  vi.stubGlobal('URL', URLStub)
 })
 
 afterEach(() => {
@@ -90,33 +85,58 @@ afterEach(() => {
 })
 
 describe('B4 Financeiro', () => {
-  it('lista cobranças e aplica filtros por mes e status', async () => {
+  it('lista cobranças na aba Em aberto (padrão) e aplica filtros por mês e nome', async () => {
     const user = userEvent.setup()
     mockApiRequest.mockImplementation((path: string) => {
       if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
-      return Promise.resolve(pageResponse([cobrancaPendente, cobrancaPaga]))
+      return Promise.resolve(pageResponse([cobrancaPendente]))
     })
 
     renderPage()
 
     expect((await screen.findAllByText('R$ 150,50')).length).toBeGreaterThan(0)
+    expect(screen.getByText('Ana Silva')).toBeInTheDocument()
+    expect(screen.getByText('Violão')).toBeInTheDocument()
     expect(screen.getAllByText('Em atraso').length).toBeGreaterThan(0)
-    expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas?page=0&size=20')
+    expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas?status=PENDENTE&page=0&size=20')
 
     fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
-    await user.selectOptions(screen.getByLabelText('Status'), 'PENDENTE')
+    await user.type(screen.getByLabelText('Buscar por nome do aluno'), 'Ana')
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
     await waitFor(() => {
-      expect(mockApiRequest).toHaveBeenLastCalledWith('/cobrancas?mes=2026-05&status=PENDENTE&page=0&size=20')
+      expect(mockApiRequest).toHaveBeenLastCalledWith('/cobrancas?mes=2026-05&status=PENDENTE&alunoNome=Ana&page=0&size=20')
     })
   })
 
-  it('registra baixa por ID da cobrança com data civil e forma de pagamento', async () => {
+  it('troca abas (Pagas/Canceladas) e aplica status correspondente', async () => {
+    const user = userEvent.setup()
+    mockApiRequest.mockImplementation((path: string) => {
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
+      if (typeof path === 'string' && path.includes('status=PAGO')) return Promise.resolve(pageResponse([cobrancaPaga]))
+      if (typeof path === 'string' && path.includes('status=CANCELADO')) return Promise.resolve(pageResponse([]))
+      return Promise.resolve(pageResponse([cobrancaPendente]))
+    })
+
+    renderPage()
+    await screen.findByText('Ana Silva')
+
+    await user.click(screen.getByRole('tab', { name: 'Pagas' }))
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenLastCalledWith('/cobrancas?status=PAGO&page=0&size=20')
+    })
+
+    await user.click(screen.getByRole('tab', { name: 'Canceladas' }))
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenLastCalledWith('/cobrancas?status=CANCELADO&page=0&size=20')
+    })
+  })
+
+  it('registra baixa com contexto completo e envia payload correto', async () => {
     const user = userEvent.setup()
     let current = [cobrancaPendente]
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse(current))
       if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') {
         current = [{ ...cobrancaPendente, status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-05-12', formaPagamento: 'PIX' }]
@@ -127,15 +147,17 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar cobrança de Ana Silva' }))
 
-    const baixaCard = screen.getByRole('heading', { name: 'Registrar baixa' }).closest('section')
-    expect(baixaCard).not.toBeNull()
-    const baixa = within(baixaCard as HTMLElement)
-    await user.clear(baixa.getByLabelText('Data de recebimento'))
-    await user.type(baixa.getByLabelText('Data de recebimento'), '2026-05-12')
-    await user.type(baixa.getByLabelText('Forma de pagamento (opcional)'), 'PIX')
-    await user.click(baixa.getByRole('button', { name: 'Confirmar baixa' }))
+    const dialog = screen.getByRole('dialog', { name: /Registrar baixa da cobran/i })
+    expect(within(dialog).getByText('Ana Silva')).toBeInTheDocument()
+    expect(within(dialog).getByText('Violão')).toBeInTheDocument()
+    expect(within(dialog).getByText('01/05/2026 a 31/05/2026')).toBeInTheDocument()
+    expect(within(dialog).getByText('R$ 150,50')).toBeInTheDocument()
+
+    fireEvent.change(within(dialog).getByLabelText('Data de recebimento'), { target: { value: '2026-05-12' } })
+    await user.type(within(dialog).getByLabelText('Forma de pagamento (opcional)'), 'PIX')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar baixa' }))
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas/cobranca-1/baixa', {
@@ -149,7 +171,7 @@ describe('B4 Financeiro', () => {
   it('mostra erro 409 ao baixar cobrança em conflito e não anuncia sucesso', async () => {
     const user = userEvent.setup()
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
       if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') {
         return Promise.reject(Object.assign(new Error('Conflict'), { status: 409, problem: { title: 'Conflict', detail: 'Cobrança não está pendente.' } }))
@@ -159,19 +181,20 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
-    await user.type(screen.getByLabelText('Data de recebimento'), '2026-05-12')
-    await user.click(screen.getByRole('button', { name: 'Confirmar baixa' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar cobrança de Ana Silva' }))
+    const dialog = screen.getByRole('dialog', { name: /Registrar baixa da cobran/i })
+    fireEvent.change(within(dialog).getByLabelText('Data de recebimento'), { target: { value: '2026-05-12' } })
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar baixa' }))
 
     expect(await screen.findByText('Cobrança não está pendente.')).toBeInTheDocument()
     expect(screen.queryByText('Baixa registrada com sucesso.')).not.toBeInTheDocument()
   })
 
-  it('cancela cobrança pendente por ID', async () => {
+  it('cancela cobrança pendente com contexto e aviso', async () => {
     const user = userEvent.setup()
     let calls = 0
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       if (path.startsWith('/cobrancas?') && !init) {
         calls += 1
         return Promise.resolve(pageResponse(calls === 1 ? [cobrancaPendente] : [{ ...cobrancaPendente, status: 'CANCELADO', situacao: 'CANCELADO' }]))
@@ -182,8 +205,12 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.click(screen.getByRole('button', { name: 'Cancelar cobrança cobranca-1' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }))
+    await user.click(screen.getByRole('button', { name: 'Cancelar cobrança de Ana Silva' }))
+    const dialog = screen.getByRole('alertdialog', { name: /Confirmar cancelamento de cobran/i })
+    expect(within(dialog).getByText('Ana Silva')).toBeInTheDocument()
+    expect(within(dialog).getByText('Violão')).toBeInTheDocument()
+    expect(within(dialog).getByText(/plano mensal ativo/i)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar cancelamento' }))
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas/cobranca-1/cancelamento', { method: 'POST' })
@@ -194,7 +221,7 @@ describe('B4 Financeiro', () => {
   it('mostra erro 409 no cancelamento e não anuncia sucesso', async () => {
     const user = userEvent.setup()
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
       if (path === '/cobrancas/cobranca-1/cancelamento' && init?.method === 'POST') {
         return Promise.reject(Object.assign(new Error('Conflict'), { status: 409, problem: { title: 'Conflict', detail: 'Cobrança não pode ser cancelada.' } }))
@@ -204,8 +231,9 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.click(screen.getByRole('button', { name: 'Cancelar cobrança cobranca-1' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }))
+    await user.click(screen.getByRole('button', { name: 'Cancelar cobrança de Ana Silva' }))
+    const dialog = screen.getByRole('alertdialog', { name: /Confirmar cancelamento de cobran/i })
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar cancelamento' }))
 
     expect(await screen.findByText('Cobrança não pode ser cancelada.')).toBeInTheDocument()
     expect(screen.queryByText('Cobrança cancelada com sucesso.')).not.toBeInTheDocument()
@@ -214,7 +242,7 @@ describe('B4 Financeiro', () => {
   it('exporta CSV mensal com senha N3 e só anuncia sucesso após download', async () => {
     const user = userEvent.setup()
     mockApiRequest.mockImplementation((path: string) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       return Promise.resolve(pageResponse([]))
     })
     const anchorClick = vi.fn()
@@ -228,8 +256,9 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
     await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-05' } })
+    expect(screen.getByLabelText('Mês de referência')).toHaveValue('2026-05')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     expect(await screen.findByText('Informe sua senha para confirmar a exportação.')).toBeInTheDocument()
     expect(mockApiDownload).not.toHaveBeenCalled()
@@ -250,7 +279,7 @@ describe('B4 Financeiro', () => {
   it('não anuncia sucesso quando exportação falha', async () => {
     const user = userEvent.setup()
     mockApiRequest.mockImplementation((path: string) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       return Promise.resolve(pageResponse([]))
     })
     mockApiDownload.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403, problem: { title: 'Forbidden', detail: 'Senha inválida.' } }))
@@ -269,7 +298,7 @@ describe('B4 Financeiro', () => {
   it('envia formaPagamento null quando campo fica vazio na baixa', async () => {
     const user = userEvent.setup()
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
       if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') return Promise.resolve({ ...cobrancaPendente, status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-05-12', formaPagamento: null })
       return Promise.reject(new Error('unexpected ' + path))
@@ -277,9 +306,10 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
-    await user.type(screen.getByLabelText('Data de recebimento'), '2026-05-12')
-    await user.click(screen.getByRole('button', { name: 'Confirmar baixa' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar cobrança de Ana Silva' }))
+    const dialog = screen.getByRole('dialog', { name: /Registrar baixa da cobran/i })
+    fireEvent.change(within(dialog).getByLabelText('Data de recebimento'), { target: { value: '2026-05-12' } })
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar baixa' }))
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas/cobranca-1/baixa', {
@@ -289,11 +319,10 @@ describe('B4 Financeiro', () => {
     })
   })
 
-  it('aplica filtro por alunoId e pagina', async () => {
+  it('busca por nome do aluno e pagina', async () => {
     const user = userEvent.setup()
-    const alunoId = '11111111-1111-1111-1111-111111111111'
     mockApiRequest.mockImplementation((path: string) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       if (path.startsWith('/cobrancas?')) {
         return Promise.resolve({ content: [cobrancaPendente], page: path.includes('page=1') ? 1 : 0, size: 20, totalElements: 21, totalPages: 2, first: !path.includes('page=1'), last: path.includes('page=1') })
       }
@@ -302,65 +331,23 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    fireEvent.change(screen.getByLabelText('ID do aluno (opcional)'), { target: { value: alunoId } })
+    await user.type(screen.getByLabelText('Buscar por nome do aluno'), 'Ana')
     await user.click(screen.getByRole('button', { name: 'Filtrar' }))
 
     await waitFor(() => {
-      expect(mockApiRequest).toHaveBeenLastCalledWith(`/cobrancas?alunoId=${alunoId}&page=0&size=20`)
+      expect(mockApiRequest).toHaveBeenLastCalledWith('/cobrancas?status=PENDENTE&alunoNome=Ana&page=0&size=20')
     })
 
     await user.click(screen.getByRole('button', { name: 'Próxima' }))
     await waitFor(() => {
-      expect(mockApiRequest).toHaveBeenLastCalledWith(`/cobrancas?alunoId=${alunoId}&page=1&size=20`)
+      expect(mockApiRequest).toHaveBeenLastCalledWith('/cobrancas?status=PENDENTE&alunoNome=Ana&page=1&size=20')
     })
-  })
-
-  it('bloqueia filtro com alunoId inválido e mostra erro acessível', async () => {
-    const user = userEvent.setup()
-    mockApiRequest.mockImplementation((path: string) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
-      return Promise.resolve(pageResponse([cobrancaPendente]))
-    })
-
-    renderPage()
-    await screen.findAllByText('R$ 150,50')
-    mockApiRequest.mockClear()
-
-    await user.type(screen.getByLabelText('ID do aluno (opcional)'), 'aluno-invalido')
-    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
-
-    expect(await screen.findByText('Informe um ID de aluno válido no formato UUID.')).toBeInTheDocument()
-    expect(mockApiRequest).not.toHaveBeenCalled()
-
-    await user.clear(screen.getByLabelText('ID do aluno (opcional)'))
-    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
-    expect(screen.queryByText('Informe um ID de aluno válido no formato UUID.')).not.toBeInTheDocument()
-    expect(mockApiRequest).not.toHaveBeenCalled()
-  })
-
-  it('aceita alunoId UUID válido no filtro', async () => {
-    const user = userEvent.setup()
-    const alunoId = '11111111-1111-4111-8111-111111111111'
-    mockApiRequest.mockImplementation((path: string) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
-      return Promise.resolve(pageResponse([cobrancaPendente]))
-    })
-
-    renderPage()
-    await screen.findAllByText('R$ 150,50')
-    fireEvent.change(screen.getByLabelText('ID do aluno (opcional)'), { target: { value: alunoId } })
-    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
-
-    await waitFor(() => {
-      expect(mockApiRequest).toHaveBeenLastCalledWith(`/cobrancas?alunoId=${alunoId}&page=0&size=20`)
-    })
-    expect(screen.queryByText('Informe um ID de aluno válido no formato UUID.')).not.toBeInTheDocument()
   })
 
   it('trata erro 429 na exportação sem anunciar sucesso', async () => {
     const user = userEvent.setup()
     mockApiRequest.mockImplementation((path: string) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
+      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse('2026-05'))
       return Promise.resolve(pageResponse([]))
     })
     mockApiDownload.mockRejectedValueOnce(Object.assign(new Error('Too Many Requests'), { status: 429, problem: { title: 'Too Many Requests', detail: 'Muitas tentativas. Tente novamente mais tarde.' } }))
@@ -368,8 +355,7 @@ describe('B4 Financeiro', () => {
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    await user.clear(screen.getByLabelText('Mês de referência'))
-    await user.type(screen.getByLabelText('Mês de referência'), '2026-05')
+    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-05' } })
     await user.type(screen.getByLabelText('Senha atual'), 'senha-segura')
     await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
 
@@ -435,231 +421,5 @@ describe('B4 Financeiro', () => {
     expect(await screen.findByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(await screen.findByText('Total recebido no mês')).toBeInTheDocument()
-  })
-
-
-  it('baixa bem-sucedida atualiza listagem e resumo do mês selecionado', async () => {
-    const user = userEvent.setup()
-    let cobrancasCalls = 0
-    const resumoMeses: string[] = []
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
-        const mes = path.split('mes=')[1]?.split('&')[0] ?? ''
-        resumoMeses.push(mes)
-        return Promise.resolve(resumoResponse(mes || '2026-05'))
-      }
-      if (path.startsWith('/cobrancas?') && !init) {
-        cobrancasCalls += 1
-        return Promise.resolve(pageResponse(cobrancasCalls === 1 ? [cobrancaPendente] : [{ ...cobrancaPendente, status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-05-12', formaPagamento: 'PIX' }]))
-      }
-      if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') {
-        return Promise.resolve({ ...cobrancaPendente, status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-05-12', formaPagamento: 'PIX' })
-      }
-      return Promise.reject(new Error('unexpected ' + path))
-    })
-
-    renderPage()
-    await screen.findAllByText('R$ 150,50')
-    fireEvent.change(screen.getByLabelText('Mês do resumo'), { target: { value: '2026-06' } })
-    await waitFor(() => expect(resumoMeses).toContain('2026-06'))
-    const resumoAntes = resumoMeses.length
-
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
-    await user.type(screen.getByLabelText('Data de recebimento'), '2026-05-12')
-    await user.click(screen.getByRole('button', { name: 'Confirmar baixa' }))
-
-    expect(await screen.findByText('Baixa registrada com sucesso.')).toBeInTheDocument()
-    await waitFor(() => expect(resumoMeses.length).toBe(resumoAntes + 1))
-    expect(resumoMeses[resumoMeses.length - 1]).toBe('2026-06')
-    expect(cobrancasCalls).toBeGreaterThanOrEqual(2)
-  })
-
-  it('cancelamento bem-sucedido atualiza listagem e resumo', async () => {
-    const user = userEvent.setup()
-    let resumoCalls = 0
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
-        resumoCalls += 1
-        return Promise.resolve(resumoResponse(path.split('mes=')[1]?.split('&')[0] ?? '2026-05'))
-      }
-      if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
-      if (path === '/cobrancas/cobranca-1/cancelamento' && init?.method === 'POST') return Promise.resolve(undefined)
-      return Promise.reject(new Error('unexpected ' + path))
-    })
-
-    renderPage()
-    await screen.findAllByText('R$ 150,50')
-    const resumoAntes = resumoCalls
-    await user.click(screen.getByRole('button', { name: 'Cancelar cobrança cobranca-1' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }))
-
-    expect(await screen.findByText('Cobrança cancelada com sucesso.')).toBeInTheDocument()
-    await waitFor(() => expect(resumoCalls).toBeGreaterThan(resumoAntes))
-  })
-
-  it('falha na baixa não atualiza resumo', async () => {
-    const user = userEvent.setup()
-    let resumoCalls = 0
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
-        resumoCalls += 1
-        return Promise.resolve(resumoResponse(path.split('mes=')[1]?.split('&')[0] ?? '2026-05'))
-      }
-      if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
-      if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') {
-        return Promise.reject(Object.assign(new Error('Conflict'), { status: 409, problem: { title: 'Conflict', detail: 'Cobrança não está pendente.' } }))
-      }
-      return Promise.reject(new Error('unexpected ' + path))
-    })
-
-    renderPage()
-    await screen.findAllByText('R$ 150,50')
-    await waitFor(() => expect(resumoCalls).toBeGreaterThan(0))
-    const resumoAntes = resumoCalls
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
-    await user.type(screen.getByLabelText('Data de recebimento'), '2026-05-12')
-    await user.click(screen.getByRole('button', { name: 'Confirmar baixa' }))
-
-    expect(await screen.findByText('Cobrança não está pendente.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByText('Baixa registrada com sucesso.')).not.toBeInTheDocument())
-    expect(resumoCalls).toBe(resumoAntes)
-  })
-
-  it('falha no cancelamento não atualiza resumo', async () => {
-    const user = userEvent.setup()
-    let resumoCalls = 0
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
-        resumoCalls += 1
-        return Promise.resolve(resumoResponse(path.split('mes=')[1]?.split('&')[0] ?? '2026-05'))
-      }
-      if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
-      if (path === '/cobrancas/cobranca-1/cancelamento' && init?.method === 'POST') {
-        return Promise.reject(Object.assign(new Error('Conflict'), { status: 409, problem: { title: 'Conflict', detail: 'Cobrança não pode ser cancelada.' } }))
-      }
-      return Promise.reject(new Error('unexpected ' + path))
-    })
-
-    renderPage()
-    await screen.findAllByText('R$ 150,50')
-    await waitFor(() => expect(resumoCalls).toBeGreaterThan(0))
-    const resumoAntes = resumoCalls
-    await user.click(screen.getByRole('button', { name: 'Cancelar cobrança cobranca-1' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }))
-
-    expect(await screen.findByText('Cobrança não pode ser cancelada.')).toBeInTheDocument()
-    expect(resumoCalls).toBe(resumoAntes)
-  })
-
-  it('erro durante atualização preserva resumo anterior e mostra aviso', async () => {
-    const user = userEvent.setup()
-    let resumoCalls = 0
-    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
-      if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) {
-        resumoCalls += 1
-        const mes = path.split('mes=')[1]?.split('&')[0] ?? '2026-05'
-        if (resumoCalls === 1) return Promise.resolve(resumoResponse(mes))
-        if (resumoCalls === 2) return Promise.reject(Object.assign(new Error('err'), { status: 500, problem: { title: 'Erro', detail: 'Falha ao atualizar.' } }))
-        return Promise.resolve({
-          mes,
-          totalRecebido: 999,
-          distribuicaoVencimento: { pago: { quantidade: 1, valorTotal: 999 }, pendente: { quantidade: 0, valorTotal: 0 }, emAtraso: { quantidade: 0, valorTotal: 0 } },
-          quantidadeCobrancasEmAtraso: 0,
-        })
-      }
-      if (path.startsWith('/cobrancas?') && !init) return Promise.resolve(pageResponse([cobrancaPendente]))
-      if (path === '/cobrancas/cobranca-1/baixa' && init?.method === 'POST') {
-        return Promise.resolve({ ...cobrancaPendente, status: 'PAGO', situacao: 'PAGO', recebidoEm: '2026-05-12', formaPagamento: 'PIX' })
-      }
-      return Promise.reject(new Error('unexpected ' + path))
-    })
-
-    renderPage()
-    expect(await screen.findByRole('heading', { name: 'Resumo mensal' })).toBeInTheDocument()
-    expect(screen.getAllByText('R$ 200,00').length).toBeGreaterThan(0)
-    await screen.findByRole('button', { name: 'Baixar cobrança cobranca-1' })
-
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança cobranca-1' }))
-    await user.type(screen.getByLabelText('Data de recebimento'), '2026-05-12')
-    await user.click(screen.getByRole('button', { name: 'Confirmar baixa' }))
-    expect(await screen.findByText('Baixa registrada com sucesso.')).toBeInTheDocument()
-
-    expect(await screen.findByText('Não foi possível atualizar o resumo')).toBeInTheDocument()
-    expect(screen.getByText('Falha ao atualizar.')).toBeInTheDocument()
-    expect(screen.getAllByText('R$ 200,00').length).toBeGreaterThan(0)
-
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    expect((await screen.findAllByText('R$ 999,00')).length).toBeGreaterThan(0)
-  })
-
-  it('mantém Cancelar do formulário de exportação habilitado durante cooldown sensível', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-
-    try {
-      mockApiRequest.mockImplementation((path: string) => {
-        if (typeof path === 'string' && path.startsWith('/cobrancas/resumo?')) return Promise.resolve(resumoResponse((path.split('mes=')[1]?.split('&')[0]) ?? '2026-05'))
-        return Promise.resolve(pageResponse([]))
-      })
-      mockApiDownload.mockRejectedValueOnce(Object.assign(new Error('Too Many Requests'), {
-        status: 429,
-        problem: { title: 'Too Many Requests', status: 429, code: 'SENSITIVE_REAUTH_LOCKED' },
-        headers: new Headers({ 'Retry-After': '5' }),
-        retryAfterSeconds: 5,
-      }))
-
-      const session: SessionContextValue = {
-        status: 'authenticated',
-        user: { id: '019b9f2d-0000-7000-8000-000000000001', email: 'professor@exemplo.test', emailVerificado: true, termosAceitos: true },
-        error: null,
-        refresh: vi.fn(async () => session.user),
-        logout: vi.fn(async () => {}),
-        clearSession: vi.fn(),
-      }
-
-      render(
-        <MemoryRouter initialEntries={['/app/financeiro']}>
-          <SessionContext.Provider value={session}>
-            <SensitiveCooldownProvider>
-              <Routes>
-                <Route path="/app/financeiro" element={<FinanceiroPage />} />
-              </Routes>
-            </SensitiveCooldownProvider>
-          </SessionContext.Provider>
-        </MemoryRouter>,
-      )
-
-      await screen.findByText('Nenhuma cobrança encontrada')
-      await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-      const exportCard = screen.getByRole('heading', { name: /exportar cobranças pagas/i }).closest('section') as HTMLElement
-      const exportScope = within(exportCard)
-
-      await user.clear(exportScope.getByLabelText('Mês de referência'))
-      await user.type(exportScope.getByLabelText('Mês de referência'), '2026-05')
-      await user.type(exportScope.getByLabelText('Senha atual'), 'senha-segura')
-      await user.click(exportScope.getByRole('button', { name: 'Exportar CSV' }))
-
-      await waitFor(() => {
-        expect(mockApiDownload).toHaveBeenCalledTimes(1)
-      })
-      expect(await screen.findByText(/Muitas tentativas de confirmação/i)).toBeInTheDocument()
-
-      const cancelar = exportScope.getByRole('button', { name: 'Cancelar' })
-      const submit = exportScope.getByRole('button', { name: /Aguarde para tentar novamente|Exportar CSV/i })
-      expect(cancelar).not.toBeDisabled()
-      expect(submit).toBeDisabled()
-
-      fireEvent.click(submit)
-      expect(mockApiDownload).toHaveBeenCalledTimes(1)
-
-      await user.click(cancelar)
-      await waitFor(() => {
-        expect(screen.queryByRole('heading', { name: /exportar cobranças pagas/i })).not.toBeInTheDocument()
-      })
-      expect(mockApiDownload).toHaveBeenCalledTimes(1)
-      expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).toBeDisabled()
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })

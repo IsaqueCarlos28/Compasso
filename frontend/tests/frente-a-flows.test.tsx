@@ -35,6 +35,17 @@ afterEach(() => {
 describe('Frente A flows', () => {
   it('faz logout e retorna para login', async () => {
     const user = userEvent.setup()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation(() => ({
+        matches: true,
+        media: '(min-width: 1024px)',
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
     let loggedIn = true
     mockFetch((url, init) => {
       const method = (init?.method ?? 'GET').toUpperCase()
@@ -52,7 +63,7 @@ describe('Frente A flows', () => {
     })
 
     renderAt('/app')
-    await screen.findByRole('heading', { name: /visão geral/i, level: 1 })
+    await screen.findByRole('heading', { name: /início/i, level: 1 })
     await user.click(screen.getByRole('button', { name: /sair/i }))
     await waitFor(() => expect(screen.getByRole('heading', { name: /entrar/i })).toBeInTheDocument())
   })

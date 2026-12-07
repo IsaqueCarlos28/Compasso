@@ -133,7 +133,7 @@ describe('Contrato de rota /agenda (Frente A)', () => {
     expect(screen.getByRole('heading', { name: /agenda/i, level: 1 })).toBeInTheDocument()
   })
 
-  it('D: sidebar aponta para /agenda, marca item ativo e navega por clique', async () => {
+  it('D: sidebar aponta para /app/agenda, marca item ativo e navega por clique', async () => {
     mockMatchMedia(true)
     const user = userEvent.setup()
     mockFetch((url) => {
@@ -150,7 +150,7 @@ describe('Contrato de rota /agenda (Frente A)', () => {
 
     const nav = await screen.findByRole('navigation', { name: /seções administrativas/i })
     const agendaLink = within(nav).getByRole('link', { name: 'Agenda' })
-    expect(agendaLink).toHaveAttribute('href', '/agenda')
+    expect(agendaLink).toHaveAttribute('href', '/app/agenda')
 
     await user.click(agendaLink)
 
@@ -161,7 +161,7 @@ describe('Contrato de rota /agenda (Frente A)', () => {
     )
   })
 
-  it('E: /app/agenda redireciona para /agenda preservando proteção', async () => {
+  it('E: /app/agenda permanece can?nica preservando proteção', async () => {
     mockFetch((url) => {
       if (url.endsWith('/auth/me')) {
         return new Response(JSON.stringify(AUTH_USER), {

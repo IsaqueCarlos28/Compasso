@@ -4,7 +4,6 @@ import type { PublicPage } from '../../types/public-page'
 import { BackToTopButton } from './BackToTopButton'
 import { PublicHeader, type PublicHeaderLink } from './PublicHeader'
 import { VLibrasWidget } from './VLibrasWidget'
-import type { PublicPageTheme } from './usePublicTheme'
 import {
   FORMATO_DESCRICAO,
   FORMATO_LABEL,
@@ -19,11 +18,14 @@ import {
   telefoneHref,
 } from './public-page-utils'
 
-interface PublicPageContentProps {
+interface PublicPageRendererProps {
   page: PublicPage
-  onWhatsAppClick: () => void
-  theme: PublicPageTheme
-  onToggleTheme: () => void
+  onWhatsAppClick?: () => void
+  /**
+   * A prévia é renderizada dentro do layout autenticado, que já possui skip
+   * link e `main` próprio. O conteúdo visual é o mesmo da página publicada.
+   */
+  preview?: boolean
 }
 
 interface AcaoTopico {
@@ -191,19 +193,20 @@ function ProfileAvatar({ nome }: { nome: string }) {
   )
 }
 
-export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme }: PublicPageContentProps) {
+export function PublicPageRenderer({ page, onWhatsAppClick, preview = false }: PublicPageRendererProps) {
   const nome = page.nome.trim()
   const titulo = page.titulo?.trim() || nome
   const apresentacao = page.apresentacao?.trim() ?? ''
   const razaoSocial = page.razaoSocial?.trim() ?? ''
   const mostrarRazaoSocial = Boolean(razaoSocial) && razaoSocial.toLowerCase() !== nome.toLowerCase()
   const whatsappUrl = buildWhatsAppUrl(page.whatsappNumero, page.whatsappMensagem)
-  const formatos = agruparPorFormato(page.modalidades)
+  const modalidades = page.modalidades ?? []
+  const formatos = agruparPorFormato(modalidades)
   const canais = montarCanais(page)
   const linksHeader: PublicHeaderLink[] = [
     { id: 'sobre', label: 'Sobre' },
     { id: 'modalidades', label: 'Modalidades' },
-    ...(page.modalidades.length > 0 ? [{ id: 'valores', label: 'Valores' }] : []),
+    ...(modalidades.length > 0 ? [{ id: 'valores', label: 'Valores' }] : []),
     ...(canais.length > 0 ? [{ id: 'contato', label: 'Contato' }] : []),
   ]
   const formatoPrincipal = formatos[0]
@@ -217,19 +220,25 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
         .filter(Boolean)
         .join(' · ')
     : null
+  const mainId = preview ? 'previa-conteudo' : 'conteudo-principal'
+  const shellClass = preview
+    ? 'public-page overflow-hidden rounded-2xl border border-[var(--border)]'
+    : 'public-page min-h-screen'
 
   return (
-    <div className="public-page min-h-screen" data-theme={theme}>
-      <a
-        href="#conteudo-principal"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-[var(--ink)]"
-      >
-        Pular para o conteúdo
-      </a>
+    <div className={shellClass}>
+      {!preview ? (
+        <a
+          href={`#${mainId}`}
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-[var(--ink)]"
+        >
+          Pular para o conteúdo
+        </a>
+      ) : null}
 
-      <PublicHeader links={linksHeader} theme={theme} onToggleTheme={onToggleTheme} />
+      <PublicHeader links={linksHeader} />
 
-      <main id="conteudo-principal" tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6">
+      <main id={mainId} tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6">
         <section id="sobre" className="pp-hero py-2 sm:py-4">
           <div className="grid items-center gap-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-8">
             <ProfileAvatar nome={nome} />
@@ -280,11 +289,11 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
           </div>
         </section>
 
-        {page.modalidades.length > 0 ? (
+        {modalidades.length > 0 ? (
           <section className="mt-14">
             <SectionHeading eyebrow="O que você vai aprender" title="Conteúdos" />
             <div className="grid gap-4 sm:grid-cols-2">
-              {page.modalidades.map((modalidade, index) => {
+              {modalidades.map((modalidade, index) => {
                 const acao = ACOES_TOPICO[index % ACOES_TOPICO.length] ?? ACAO_TOPICO_PADRAO
                 const Icone = resolverIconeTopico(modalidade.nome, index) ?? BookIcon
                 return (
@@ -349,7 +358,7 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
           )}
         </section>
 
-        {page.modalidades.length > 0 ? (
+        {modalidades.length > 0 ? (
           <section id="valores" className="mt-14">
             <SectionHeading eyebrow="Tabela transparente" title="Valores" />
             {!page.mostrarValores ? (
@@ -358,16 +367,16 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
               </Notice>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                {page.modalidades.map((modalidade, index) => (
+                {modalidades.map((modalidade, index) => (
                   <article
                     key={modalidade.id}
                     className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]"
                   >
                     <div
+                      aria-hidden="true"
                       className="relative h-24"
                       style={{ backgroundColor: CORES_VALORES[index % CORES_VALORES.length] ?? '#6b3a1f' }}
-                    >
-                    </div>
+                    />
                     <div className="p-6">
                       <h3 className="text-xl text-[var(--ink)]">{modalidade.nome}</h3>
                       {modalidade.descricao ? (
@@ -382,7 +391,7 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
                             : 'Duração não informada'}
                         </span>
                         <span className="pp-display text-2xl font-semibold text-[var(--ink)]">
-                          {modalidade.valor === null ? 'Sob consulta' : formatCurrency(modalidade.valor)}
+                          {modalidade.valorReferencia === null ? 'Sob consulta' : formatCurrency(modalidade.valorReferencia)}
                         </span>
                       </div>
                     </div>
@@ -445,28 +454,28 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
         ) : null}
       </main>
 
-      <footer className="pp-footer mt-16 bg-[var(--pp-footer)] text-[#f6ead9]">
+      <footer className="pp-footer mt-16 bg-[var(--pp-footer)] text-[var(--pp-footer-text)]">
         <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm font-semibold">
               Prof. {nome}
               {mostrarRazaoSocial ? (
-                <span className="font-normal text-[#d9c6b0]"> · {razaoSocial}</span>
+                <span className="font-normal opacity-80"> · {razaoSocial}</span>
               ) : null}
               {page.cnpj ? (
-                <span className="font-normal text-[#d9c6b0]"> · CNPJ {formatCnpj(page.cnpj)}</span>
+                <span className="font-normal opacity-80"> · CNPJ {formatCnpj(page.cnpj)}</span>
               ) : null}
             </p>
             <nav aria-label="Documentos legais" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              <Link className="text-[#f6ead9] underline-offset-4 hover:underline" to="/politica-privacidade">
+              <Link className="underline-offset-4 hover:underline" to="/politica-privacidade">
                 Política de Privacidade
               </Link>
-              <Link className="text-[#f6ead9] underline-offset-4 hover:underline" to="/termos">
+              <Link className="underline-offset-4 hover:underline" to="/termos">
                 Termos de Uso
               </Link>
             </nav>
           </div>
-          <div className="mt-6 flex flex-col gap-2 border-t border-white/15 pt-4 text-xs text-[#cbb8a3] sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-6 flex flex-col gap-2 border-t border-white/15 pt-4 text-xs opacity-80 sm:flex-row sm:items-center sm:justify-between">
             <p>Medimos visitas e cliques de forma anônima, sem cookies nem IP.</p>
             <p>Página criada com o Compasso</p>
           </div>

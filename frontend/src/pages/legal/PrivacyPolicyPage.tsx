@@ -1,4 +1,5 @@
 import { Notice } from '../../components/ui'
+import { ScrollableRegion } from '../../components/ui/ScrollableRegion'
 
 export function PrivacyPolicyPage() {
   return (
@@ -159,7 +160,7 @@ export function PrivacyPolicyPage() {
         <section className="space-y-3">
           <h2 className="text-xl">7. Por quanto tempo guardamos os dados (retenção)</h2>
           <p>Os prazos abaixo são política do produto nesta versão, e não prazos legais universais.</p>
-          <div className="table-wrap">
+          <ScrollableRegion className="table-wrap" label="Prazos de retenção de dados">
             <table className="data-table">
               <caption className="sr-only">Prazos de retenção de dados</caption>
               <thead>
@@ -208,7 +209,7 @@ export function PrivacyPolicyPage() {
                 </tr>
               </tbody>
             </table>
-          </div>
+          </ScrollableRegion>
           <p>
             A anonimização não pode ser desfeita. Ela remove nome, contatos, data de nascimento,
             observações, dados do responsável e textos livres, e mantém só registros históricos e
@@ -222,7 +223,7 @@ export function PrivacyPolicyPage() {
             O Compasso não vende dados nem os repassa a terceiros fora das finalidades acima. Para
             funcionar, usa fornecedores que tratam dados em nosso nome:
           </p>
-          <div className="table-wrap">
+          <ScrollableRegion className="table-wrap" label="Fornecedores e tratamento de dados">
             <table className="data-table">
               <caption className="sr-only">Fornecedores e tratamento de dados</caption>
               <thead>
@@ -250,7 +251,7 @@ export function PrivacyPolicyPage() {
                 </tr>
               </tbody>
             </table>
-          </div>
+          </ScrollableRegion>
           <p>
             [Preencher conforme os fornecedores efetivamente usados no lançamento.] Se algum tratar
             dados fora do Brasil, a transferência internacional seguirá uma das hipóteses do art. 33 da

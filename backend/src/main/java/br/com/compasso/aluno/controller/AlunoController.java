@@ -33,6 +33,7 @@ import br.com.compasso.aluno.dto.AlunoAnonimizacaoRequest;
 import br.com.compasso.aluno.dto.AlunoCreateRequest;
 import br.com.compasso.aluno.dto.AlunoCsv;
 import br.com.compasso.aluno.dto.AlunoExportacaoRequest;
+import br.com.compasso.aluno.dto.AlunoListItemResponse;
 import br.com.compasso.aluno.dto.AlunoPatchRequest;
 import br.com.compasso.aluno.dto.AlunoResponse;
 import br.com.compasso.aluno.entity.Aluno;
@@ -59,14 +60,14 @@ public class AlunoController {
     }
 
     @GetMapping
-    public PageResponse<AlunoResponse> listar(
+    public PageResponse<AlunoListItemResponse> listar(
             @AuthenticationPrincipal UsuarioAutenticado usuario,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable,
             @RequestParam(required = false) String nome,
             @RequestParam(required = false) Boolean ativo) {
 
-        Page<Aluno> pagina = alunoService.listar(usuario.id(), nome, ativo, paginacaoPermitida(pageable));
-        return PageResponse.de(pagina, AlunoResponse::de);
+        Page<AlunoListItemResponse> pagina = alunoService.listarComResumo(usuario.id(), nome, ativo, paginacaoPermitida(pageable));
+        return PageResponse.de(pagina, java.util.function.Function.identity());
     }
 
     @PostMapping

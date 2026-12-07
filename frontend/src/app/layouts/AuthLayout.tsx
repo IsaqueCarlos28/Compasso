@@ -4,10 +4,7 @@ import { VLibrasWidget } from '../../pages/public-page/VLibrasWidget'
 export function AuthLayout() {
   return (
     <div className="app-shell min-h-screen px-4 py-8 sm:px-6">
-      <a
-        href="#conteudo-principal"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-[var(--ink)]"
-      >
+      <a href="#conteudo-principal" className="skip-link">
         Pular para o conteúdo
       </a>
       <VLibrasWidget />

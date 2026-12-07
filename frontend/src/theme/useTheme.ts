@@ -1,44 +1,50 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState } from 'react'
+import {
+  THEME_STORAGE_KEY,
+  ThemeContext,
+  resolveInitialTheme,
+  type Theme,
+} from './ThemeContext'
 
-export type Theme = 'claro' | 'escuro'
-
-const STORAGE_KEY = 'compasso-theme'
-
-function getInitialTheme(): Theme {
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.dataset.theme
-    if (attr === 'claro' || attr === 'escuro') return attr
-  }
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY)
-      if (stored === 'claro' || stored === 'escuro') return stored
-    } catch {
-      // Ignora indisponibilidade de armazenamento.
-    }
-  }
-  return 'claro'
-}
+export type { Theme }
+export { ThemeProvider } from './ThemeProvider'
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme)
+  const context = useContext(ThemeContext)
+  const [localTheme, setLocalTheme] = useState<Theme>(resolveInitialTheme)
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    if (context) return
+    document.documentElement.dataset.theme = localTheme
     try {
-      window.localStorage.setItem(STORAGE_KEY, theme)
+      window.localStorage.setItem(THEME_STORAGE_KEY, localTheme)
     } catch {
       // Ignora indisponibilidade de armazenamento.
     }
-  }, [theme])
+  }, [context, localTheme])
 
   const setTheme = useCallback((next: Theme) => {
-    setThemeState(next)
-  }, [])
+    if (context) {
+      context.setTheme(next)
+      return
+    }
+    setLocalTheme(next)
+  }, [context])
 
   const toggleTheme = useCallback(() => {
-    setThemeState((current) => (current === 'claro' ? 'escuro' : 'claro'))
-  }, [])
+    if (context) {
+      context.toggleTheme()
+      return
+    }
+    setLocalTheme((current) => (current === 'claro' ? 'escuro' : 'claro'))
+  }, [context])
 
-  return { theme, setTheme, toggleTheme, isDark: theme === 'escuro' }
+  if (context) return context
+
+  return {
+    theme: localTheme,
+    setTheme,
+    toggleTheme,
+    isDark: localTheme === 'escuro',
+  }
 }

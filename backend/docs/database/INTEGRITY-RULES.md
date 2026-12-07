@@ -1,6 +1,6 @@
 ﻿# Regras de integridade de planos, aulas e cobranças
 
-As regras abaixo são aplicadas pelo PostgreSQL nas migrations Flyway. A aplicação continua responsável pelas operações de negócio; as triggers verificam se os dados persistidos respeitam as regras.
+As regras abaixo descrevem as garantias aplicadas pelo PostgreSQL nas migrations Flyway. A aplicação continua responsável pelas operações de negócio; as triggers verificam se os dados persistidos respeitam as regras. **Status:** V1–V7 são a baseline implementada; as regras identificadas como V8 são o modelo-alvo da migration criada, ainda pendente de validação e aplicação.
 
 ## Planos
 
@@ -9,7 +9,7 @@ As regras abaixo são aplicadas pelo PostgreSQL nas migrations Flyway. A aplica�
 - Um plano encerrado não pode ser reativado; a data de encerramento pode ser corrigida sem reabrir o plano.
 - Para mudar as condições financeiras, a aplicação encerra o plano anterior e cria outro. As cobranças existentes continuam vinculadas ao plano original.
 
-São configurações protegidas: periodicidade, valor, dia de vencimento, prazo de vencimento e data de início.
+São configurações protegidas no modelo atual: periodicidade, valor, dia de vencimento, prazo de vencimento e data de início. No modelo V8, passam a incluir frequência de cobrança, valor, duração, dia de vencimento, prazo e início; a modalidade da contratação é imutável desde sua criação.
 
 ## Exclusão de registros
 
@@ -28,6 +28,16 @@ São configurações protegidas: periodicidade, valor, dia de vencimento, prazo 
 - Cobranças pagas não acompanham remarcações posteriores.
 
 O banco não cria, cancela ou remarca cobranças automaticamente. Essas operações continuam sendo responsabilidade da aplicação.
+
+## Modelo-alvo V8 (pendente de validação/aplicação)
+
+- Um aluno pode manter planos ativos para modalidades diferentes, mas somente um plano ativo por combinação `(aluno_id, modalidade_id)`.
+- Cada plano referencia uma modalidade do mesmo professor e armazena frequência, valor e duração acordados. Alterações nos defaults da modalidade não propagam para o plano.
+- Cada aula exige `plano_id` e `modalidade_id`; uma FK composta garante que plano, aluno, professor e modalidade correspondam exatamente.
+- Uma cobrança vinculada a aula deve usar o mesmo plano referenciado pela aula. A FK composta de pagamento para aula e a trigger de validação reforçam essa regra.
+- A unicidade mensal passa a ser por plano e início do período (`uq_pagamento_plano_periodo_inicio_mensal`, V5). O índice antigo por aluno/período (`uq_pagamento_aluno_periodo_ativo`) é removido para permitir cobranças simultâneas de modalidades diferentes.
+- Cópias de serviços da Página pública pertencem somente a `perfil_publico`; não guardam ID/FK da modalidade interna. Os tipos `PARTICULAR`/`GRUPO` ficam em tabela filha e cada cópia deve possuir ao menos um tipo.
+- A V8 não altera nem recria os papéis/grants e não apaga `flyway_schema_history`.
 
 ## Triggers e garantias reais (V2 e V7)
 

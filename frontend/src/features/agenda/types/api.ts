@@ -3,7 +3,9 @@ import type { AgendaLessonStatus } from './agenda'
 export interface AulaApi {
   id: string
   alunoId: string
+  planoId: string
   modalidadeId: string
+  modalidadeNome: string
   inicioEm: string
   fimEm: string
   status: AgendaLessonStatus
@@ -42,7 +44,7 @@ export interface RepeticaoSemanalApi {
 
 export interface AulaCreateApi {
   alunoId: string
-  modalidadeId: string
+  planoId: string
   inicioEm: string
   fimEm: string
   observacoes?: string | null
@@ -68,7 +70,6 @@ export interface AulaCreationResultApi {
 }
 
 export interface AulaPatchApi {
-  modalidadeId?: string
   inicioEm?: string
   fimEm?: string
   observacoes?: string | null
@@ -77,10 +78,6 @@ export interface AulaPatchApi {
 export interface AulaRemarcacaoApi {
   inicioEm: string
   fimEm: string
-}
-
-export interface AulaStatusPatchApi {
-  status: 'AGENDADA' | 'DADA' | 'FALTA'
 }
 
 export interface CobrancaCancelamentoApi {
@@ -95,8 +92,17 @@ export interface AulaCancelamentoPreviewApi {
   cobranca: CobrancaCancelamentoApi | null
 }
 
+export interface AulaStatusPatchApi {
+  status: AgendaLessonStatus
+}
+
 export interface IndicadoresPublicosApi {
   totalVisitas: number
   totalCliques: number
   taxaConversao: number
+}
+
+export interface AlunoAgendaResumoApi {
+  id: string
+  nome: string
 }

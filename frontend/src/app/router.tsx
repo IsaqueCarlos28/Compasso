@@ -6,6 +6,8 @@ import { AppLayout } from './layouts/AppLayout'
 import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AgendaPage } from '../features/agenda'
+import { ModalidadesPage } from '../pages/app/ModalidadesPage'
+import { IndicadoresPage } from '../pages/indicadores/IndicadoresPage'
 import { AlunoCreatePage, AlunoDetailPage, AlunosPage } from '../features/alunos'
 import { FinanceiroPage } from '../features/financeiro'
 import { AccountPage } from '../pages/account/AccountPage'
@@ -21,6 +23,7 @@ import { TermsPage } from '../pages/legal/TermsPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ProfilePage } from '../pages/professor/ProfilePage'
 import { PublicEditorPage } from '../pages/public-page/PublicEditorPage'
+import { PublicPreviewPage } from '../pages/public-page/PublicPreviewPage'
 import { PublicPageBySlug } from '../pages/public-page/PublicPageBySlug'
 
 export const routes: RouteObject[] = [
@@ -66,13 +69,18 @@ export const routes: RouteObject[] = [
             element: <RequireLegalAcceptance />,
             children: [
               { index: true, element: <AppHomePage /> },
-              { path: 'agenda', element: <Navigate to="/agenda" replace /> },
+              { path: 'agenda', element: <AgendaPage /> },
+              { path: 'aulas/modalidades', element: <ModalidadesPage /> },
+              { path: 'aulas', element: <Navigate to="/app/agenda" replace /> },
               { path: 'alunos', element: <AlunosPage /> },
               { path: 'alunos/novo', element: <AlunoCreatePage /> },
               { path: 'alunos/:alunoId', element: <AlunoDetailPage /> },
               { path: 'financeiro', element: <FinanceiroPage /> },
-              { path: 'perfil', element: <ProfilePage /> },
+              { path: 'indicadores', element: <IndicadoresPage /> },
+              { path: 'meus-dados', element: <ProfilePage /> },
+              { path: 'perfil', element: <Navigate to="/app/meus-dados" replace /> },
               { path: 'pagina-publica', element: <PublicEditorPage /> },
+              { path: 'pagina-publica/previa', element: <PublicPreviewPage /> },
             ],
           },
           { path: 'aceite-legal', element: <LegalAcceptancePage /> },
@@ -82,13 +90,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: '/agenda',
-        element: <AppLayout />,
-        children: [
-          {
-            element: <RequireLegalAcceptance />,
-            children: [{ index: true, element: <AgendaPage /> }],
-          },
-        ],
+        element: <Navigate to="/app/agenda" replace />,
       },
     ],
   },

@@ -69,6 +69,7 @@ public class AgendaService {
     private final ProfessorService professorService;
     private final AlunoService alunoService;
     private final ModalidadeAulaService modalidadeAulaService;
+    private final AulaResponseMapper aulaResponseMapper;
     private final GeracaoCobrancaService geracaoCobrancaService;
     private final UsuarioService usuarioService;
     private final Clock clock;
@@ -78,6 +79,7 @@ public class AgendaService {
             ProfessorService professorService,
             AlunoService alunoService,
             ModalidadeAulaService modalidadeAulaService,
+            AulaResponseMapper aulaResponseMapper,
             GeracaoCobrancaService geracaoCobrancaService,
             UsuarioService usuarioService,
             Clock clock,
@@ -86,6 +88,7 @@ public class AgendaService {
         this.professorService = professorService;
         this.alunoService = alunoService;
         this.modalidadeAulaService = modalidadeAulaService;
+        this.aulaResponseMapper = aulaResponseMapper;
         this.geracaoCobrancaService = geracaoCobrancaService;
         this.usuarioService = usuarioService;
         this.clock = clock;
@@ -107,15 +110,34 @@ public class AgendaService {
     }
 
     @Transactional(readOnly = true)
+    public boolean existeAula(UUID usuarioId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        return aulaRepository.existsByProfessorId(professor.getId());
+    }
+
+    @Transactional(readOnly = true)
     public AulaCreationPreviewResponse previa(UUID usuarioId, AulaCreateRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obter(usuarioId, requisicao.alunoId());
-        validarModalidade(professor.getId(), requisicao.modalidadeId());
+        if (requisicao.planoId() == null) {
+            throw Exceptions.requisicaoInvalida("A contratação (planoId) é obrigatória.",
+                    List.of(new ValidationError("planoId", "REQUIRED", "A contratação (planoId) deve ser informada.")));
+        }
+        br.com.compasso.financeiro.entity.PlanoPagamento plano = entityManager.find(
+                br.com.compasso.financeiro.entity.PlanoPagamento.class, requisicao.planoId());
+        if (plano == null || !plano.getProfessorId().equals(professor.getId()) || !plano.getAlunoId().equals(aluno.getId())) {
+            throw Exceptions.naoEncontrado("Plano não encontrado.");
+        }
+        if (plano.getEncerradoEm() != null) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contratação informada está encerrada.");
+        }
+        validarModalidade(professor.getId(), plano.getModalidadeId());
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
+        validarSemSobreposicao(professor.getId(), null, ocorrencias);
         List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
         List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
-                professor.getId(), aluno.getId(), datas);
+                professor.getId(), aluno.getId(), plano.getId(), datas);
 
         List<AulaCreationPreviewResponse.CobrancaPrevista> cobrancas = new ArrayList<>();
         for (int indice = 0; indice < ocorrencias.size() && indice < previsoes.size(); indice++) {
@@ -134,30 +156,46 @@ public class AgendaService {
      */
     @Transactional
     public AulaCreationResult criar(UUID usuarioId, AulaCreateRequest requisicao) {
-        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, requisicao.alunoId());
         if (!aluno.isAtivo()) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "Aluno inativo não pode receber novas aulas.");
         }
-        validarModalidade(professor.getId(), requisicao.modalidadeId());
+        if (requisicao.planoId() == null) {
+            throw Exceptions.requisicaoInvalida("A contratação (planoId) é obrigatória.",
+                    List.of(new ValidationError("planoId", "REQUIRED", "A contratação (planoId) deve ser informada.")));
+        }
+        br.com.compasso.financeiro.entity.PlanoPagamento plano = entityManager.find(
+                br.com.compasso.financeiro.entity.PlanoPagamento.class, requisicao.planoId());
+        if (plano == null || !plano.getProfessorId().equals(professor.getId()) || !plano.getAlunoId().equals(aluno.getId())) {
+            throw Exceptions.naoEncontrado("Plano não encontrado.");
+        }
+        if (plano.getEncerradoEm() != null) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contratação informada está encerrada.");
+        }
+        UUID modalidadeId = plano.getModalidadeId();
+        validarModalidade(professor.getId(), modalidadeId);
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
+        bloquearProfessor(professor.getId());
+        validarSemSobreposicao(professor.getId(), null, ocorrencias);
         List<LocalDate> datas = ocorrencias.stream().map(ocorrencia -> dataLocal(ocorrencia.inicio())).toList();
 
-        geracaoCobrancaService.bloquearPlanoAtivoDoAluno(professor.getId(), aluno.getId());
+        geracaoCobrancaService.bloquearPlanoDoAluno(professor.getId(), aluno.getId(), plano.getId());
 
         // Recalcula as cobranças previstas com o plano bloqueado.
         List<PrevisaoCobrancaAula> previsoes = geracaoCobrancaService.preverCobrancasPorAula(
-                professor.getId(), aluno.getId(), datas);
+                professor.getId(), aluno.getId(), plano.getId(), datas);
 
         List<Aula> aulas = new ArrayList<>();
         for (Ocorrencia ocorrencia : ocorrencias) {
             aulas.add(new Aula(
                     professor.getId(),
                     aluno.getId(),
-                    requisicao.modalidadeId(),
+                    modalidadeId,
+                    plano.getId(),
                     ocorrencia.inicio().toInstant(),
                     ocorrencia.fim().toInstant(),
                     opcional(requisicao.observacoes())));
@@ -168,14 +206,13 @@ public class AgendaService {
 
         for (Aula aula : aulas) {
             geracaoCobrancaService.gerarCobrancaPorAula(
-                    professor.getId(), aluno.getId(), aula.getId(), dataLocal(aula.getInicioEm()));
+                    professor.getId(), aluno.getId(), plano.getId(), aula.getId(), dataLocal(aula.getInicioEm()));
         }
 
-        List<AulaResponse> respostas = aulas.stream().map(AulaResponse::de).toList();
+        List<AulaResponse> respostas = aulaResponseMapper.toResponses(aulas);
         return new AulaCreationResult(respostas, respostas.size(), previsoes.size());
     }
 
-    @Transactional(readOnly = true)
     public Aula obter(UUID usuarioId, UUID aulaId) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         return buscarDoProfessor(professor.getId(), aulaId);
@@ -190,10 +227,8 @@ public class AgendaService {
         recusarCancelada(atual);
 
         if (patch.possui("modalidadeId")) {
-            if (patch.getModalidadeId() == null) {
-                throw campoInvalido("modalidadeId", "A modalidade não pode ser nula.");
-            }
-            validarModalidade(professor.getId(), patch.getModalidadeId());
+            throw campoInvalido("modalidadeId",
+                    "A modalidade é derivada da contratação e não pode ser alterada.");
         }
 
         boolean alteraHorario = patch.possui("inicioEm") || patch.possui("fimEm");
@@ -209,8 +244,9 @@ public class AgendaService {
         recusarCancelada(aula);
 
         // O estado final é calculado sobre a linha bloqueada, evitando sobrescrever
-        // alterações concorrentes com valores lidos antes do lock.
-        UUID modalidadeFinal = patch.possui("modalidadeId") ? patch.getModalidadeId() : aula.getModalidadeId();
+        // alterações concorrentes com valores lidos antes do lock. A modalidade é
+        // imutável: sempre deriva da contratação já vinculada à aula.
+        UUID modalidadeFinal = aula.getModalidadeId();
         OffsetDateTime inicioFinal = patch.possui("inicioEm")
                 ? exigirData(patch.getInicioEm(), "inicioEm")
                 : aula.getInicioEm().atZone(ZONA_CALENDARIO).toOffsetDateTime();
@@ -218,6 +254,10 @@ public class AgendaService {
                 ? exigirData(patch.getFimEm(), "fimEm")
                 : aula.getFimEm().atZone(ZONA_CALENDARIO).toOffsetDateTime();
         validarPeriodo(inicioFinal, fimFinal);
+        if (alteraHorario) {
+            bloquearProfessor(professor.getId());
+            validarSemSobreposicao(professor.getId(), aulaId, inicioFinal.toInstant(), fimFinal.toInstant());
+        }
 
         String observacoesFinal = patch.possui("observacoes")
                 ? opcional(patch.getObservacoes())
@@ -242,13 +282,15 @@ public class AgendaService {
 
     @Transactional
     public Aula remarcar(UUID usuarioId, UUID aulaId, RemarcacaoRequest requisicao) {
-        // Ordem de bloqueios: conta → aluno → plano → aula → cobrança.
+        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         // Consulta apenas o aluno: não carregue Aula antes dos locks, pois outra
         // transação pode alterar/cancelar a linha enquanto esta aguarda o plano.
         UUID alunoId = buscarAlunoIdDoProfessor(professor.getId(), aulaId);
         validarPeriodo(requisicao.inicioEm(), requisicao.fimEm());
+        bloquearProfessor(professor.getId());
+        validarSemSobreposicao(professor.getId(), aulaId, requisicao.inicioEm().toInstant(), requisicao.fimEm().toInstant());
         alunoService.obterParaAtualizacaoDoProfessor(professor.getId(), alunoId);
         geracaoCobrancaService.bloquearPlanoRelacionadoAAula(professor.getId(), alunoId, aulaId);
 
@@ -395,6 +437,34 @@ public class AgendaService {
         }
     }
 
+    private void bloquearProfessor(UUID professorId) {
+        entityManager.find(Professor.class, professorId, LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    private void validarSemSobreposicao(UUID professorId, UUID excluirAulaId, Instant inicio, Instant fim) {
+        boolean sobrepoe = aulaRepository.existeSobreposicao(professorId, excluirAulaId, inicio, fim);
+        if (sobrepoe) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                    "O hor\u00e1rio informado sobrep\u00f5e outra aula n\u00e3o cancelada do professor.");
+        }
+    }
+
+    private void validarSemSobreposicao(UUID professorId, UUID excluirAulaId, List<Ocorrencia> ocorrencias) {
+        for (int i = 0; i < ocorrencias.size(); i++) {
+            Ocorrencia atual = ocorrencias.get(i);
+            Instant inicio = atual.inicio().toInstant();
+            Instant fim = atual.fim().toInstant();
+            validarSemSobreposicao(professorId, excluirAulaId, inicio, fim);
+            for (int j = i + 1; j < ocorrencias.size(); j++) {
+                Ocorrencia outra = ocorrencias.get(j);
+                if (inicio.isBefore(outra.fim().toInstant()) && fim.isAfter(outra.inicio().toInstant())) {
+                    throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                            "A s\u00e9rie informada cont\u00e9m ocorr\u00eancias com hor\u00e1rios sobrepostos.");
+                }
+            }
+        }
+    }
+
     private Specification<Aula> filtro(UUID professorId,
             Instant inicio,
             Instant fim,
@@ -478,7 +548,7 @@ public class AgendaService {
 
     private void validarModalidade(UUID professorId, UUID modalidadeId) {
         if (modalidadeId == null || !modalidadeAulaService.pertenceAoProfessor(modalidadeId, professorId)) {
-            throw Exceptions.naoEncontrado("Modalidade não encontrada.");
+            throw Exceptions.naoEncontrado("Modalidade não encontrada. modalidadeId=" + modalidadeId + " professorId=" + professorId);
         }
     }
 

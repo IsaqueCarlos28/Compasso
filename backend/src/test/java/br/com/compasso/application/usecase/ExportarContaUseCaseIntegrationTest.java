@@ -225,18 +225,18 @@ class ExportarContaUseCaseIntegrationTest extends AbstractApiIntegrationTest {
                 java.time.Instant.parse("2026-01-01T10:00:00Z")));
 
         ModalidadeAula modalidade = modalidadeAulaRepository.save(
-                new ModalidadeAula(professorId, "Piano", "individual", "Descricao", new BigDecimal("80.00"), null, 60, true));
+                new ModalidadeAula(professorId, "Piano", "Descricao", 60, null, true));
 
         PlanoPagamento planoAtivo = planoPagamentoRepository.save(new PlanoPagamento(professorId, alunoAtivo.getId(),
-                PeriodicidadePlano.MENSAL, new BigDecimal("100.00"), LocalDate.of(2026, 1, 1), 10, null));
+                modalidade.getId(), 60, PeriodicidadePlano.MENSAL, new BigDecimal("100.00"), LocalDate.of(2026, 1, 1), 10, null));
         PlanoPagamento planoEncerrado = planoPagamentoRepository.save(new PlanoPagamento(professorId, alunoInativo.getId(),
-                PeriodicidadePlano.POR_AULA, new BigDecimal("80.00"), LocalDate.of(2026, 1, 1), null, 5));
+                modalidade.getId(), 60, PeriodicidadePlano.POR_AULA, new BigDecimal("80.00"), LocalDate.of(2026, 1, 1), null, 5));
         planoEncerrado.encerrar(LocalDate.of(2026, 6, 30));
         planoEncerrado = planoPagamentoRepository.save(planoEncerrado);
         PlanoPagamento planoAnon = planoPagamentoRepository.save(new PlanoPagamento(professorId, alunoAnon.getId(),
-                PeriodicidadePlano.MENSAL, new BigDecimal("55.00"), LocalDate.of(2026, 1, 1), 10, null));
+                modalidade.getId(), 60, PeriodicidadePlano.MENSAL, new BigDecimal("55.00"), LocalDate.of(2026, 1, 1), 10, null));
 
-        Aula aula = aulaRepository.save(new Aula(professorId, alunoInativo.getId(), modalidade.getId(),
+        Aula aula = aulaRepository.save(new Aula(professorId, alunoInativo.getId(), modalidade.getId(), planoEncerrado.getId(),
                 java.time.Instant.parse("2026-07-10T13:00:00Z"), java.time.Instant.parse("2026-07-10T14:00:00Z"),
                 "observacao aula"));
 
@@ -360,8 +360,10 @@ class ExportarContaUseCaseIntegrationTest extends AbstractApiIntegrationTest {
 
         Aluno aluno = alunoRepository.save(new Aluno(professorId, "Aluno Original", "11999990000",
                 LocalDate.of(2000, 1, 1), "aluno@exemplo.test", "obs", null, null, null));
+        ModalidadeAula modalidade = modalidadeAulaRepository.save(
+                new ModalidadeAula(professorId, "Modalidade", null, 60, null, true));
         PlanoPagamento plano = planoPagamentoRepository.save(new PlanoPagamento(professorId, aluno.getId(),
-                PeriodicidadePlano.MENSAL, new BigDecimal("150.00"), LocalDate.of(2026, 1, 1), 10, null));
+                modalidade.getId(), 60, PeriodicidadePlano.MENSAL, new BigDecimal("150.00"), LocalDate.of(2026, 1, 1), 10, null));
         Cobranca cobranca = cobrancaRepository.save(new Cobranca(professorId, aluno.getId(), plano.getId(), null,
                 new BigDecimal("150.00"), LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 1),
                 LocalDate.of(2026, 1, 31), CobrancaStatus.PENDENTE));

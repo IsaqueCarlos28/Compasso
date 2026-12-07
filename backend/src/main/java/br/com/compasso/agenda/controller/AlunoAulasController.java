@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.compasso.agenda.dto.AulaResponse;
 import br.com.compasso.agenda.entity.Aula;
 import br.com.compasso.agenda.service.AgendaService;
+import br.com.compasso.agenda.service.AulaResponseMapper;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
 import br.com.compasso.shared.web.PageResponse;
@@ -31,9 +32,11 @@ public class AlunoAulasController {
     private static final Set<String> CAMPOS_ORDENACAO = Set.of("id", "inicioEm", "fimEm", "status");
 
     private final AgendaService agendaService;
+    private final AulaResponseMapper aulaResponseMapper;
 
-    public AlunoAulasController(AgendaService agendaService) {
+    public AlunoAulasController(AgendaService agendaService, AulaResponseMapper aulaResponseMapper) {
         this.agendaService = agendaService;
+        this.aulaResponseMapper = aulaResponseMapper;
     }
 
     @GetMapping("/historico-aulas")
@@ -44,7 +47,7 @@ public class AlunoAulasController {
 
         Pageable paginacao = paginacaoPermitida(pageable);
         Page<Aula> pagina = agendaService.listarHistoricoAluno(usuario.id(), alunoId, paginacao);
-        return PageResponse.de(pagina, AulaResponse::de);
+        return aulaResponseMapper.toPage(pagina);
     }
 
     private Pageable paginacaoPermitida(Pageable pageable) {

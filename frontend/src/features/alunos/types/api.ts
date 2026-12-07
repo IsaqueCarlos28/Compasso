@@ -1,4 +1,6 @@
-﻿export interface ResponsavelLegalApi {
+﻿import type { FrequenciaCobranca } from '../../../types/modalidade'
+
+export interface ResponsavelLegalApi {
   nome: string
   contato: string
 }
@@ -17,6 +19,26 @@ export interface AlunoApi {
   observacoes?: string | null
   responsavelLegal?: ResponsavelLegalApi | null
   ativo: boolean
+}
+
+export interface PlanoResumoApi {
+  planoId: string
+  modalidadeId: string
+  modalidadeNome: string
+  frequenciaCobranca: 'MENSAL' | 'POR_AULA' | string
+  valor: number
+  status: 'ATIVO' | 'ENCERRADO' | string
+  encerradoEm: string | null
+}
+
+export interface PendenciasResumoApi {
+  qtdEmAtraso: number
+  qtdPendentes: number
+}
+
+export interface AlunoListItemApi extends AlunoApi {
+  planosResumo: PlanoResumoApi[]
+  pendenciasResumo: PendenciasResumoApi
 }
 
 export interface AlunoCreateApi {
@@ -58,31 +80,36 @@ export interface AulaHistoricoApi {
   observacoes?: string | null
 }
 
-export type PeriodicidadePlano = 'MENSAL' | 'POR_AULA'
 export type StatusPlano = 'ATIVO' | 'ENCERRADO'
 
 export interface PlanoApi {
   id: string
-  periodicidade: PeriodicidadePlano
+  alunoId: string
+  modalidadeId: string
+  frequenciaCobranca: FrequenciaCobranca
   valor: number
+  duracaoMinutos: number
   inicioEm: string
-  diaVencimento?: number | null
-  prazoVencimentoDias?: number | null
+  diaVencimento: number | null
+  prazoVencimentoDias: number | null
   status: StatusPlano
-  encerradoEm?: string | null
+  encerradoEm: string | null
 }
 
 export interface PlanoCreateApi {
-  periodicidade: PeriodicidadePlano
+  modalidadeId: string
+  frequenciaCobranca: FrequenciaCobranca
   valor: number
+  duracaoMinutos: number
   inicioEm: string
   diaVencimento?: number | null
   prazoVencimentoDias?: number | null
 }
 
 export interface PlanoPatchApi {
-  periodicidade?: PeriodicidadePlano
+  frequenciaCobranca?: FrequenciaCobranca
   valor?: number
+  duracaoMinutos?: number
   inicioEm?: string
   diaVencimento?: number | null
   prazoVencimentoDias?: number | null

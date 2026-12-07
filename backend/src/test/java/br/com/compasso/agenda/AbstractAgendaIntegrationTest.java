@@ -145,17 +145,19 @@ abstract class AbstractAgendaIntegrationTest extends AbstractApiIntegrationTest 
         UUID modalidadeId = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO modalidade_aula
-                    (id_modalidade, professor_id, nome, formato, valor, duracao_minutos)
-                VALUES (?, ?, ?, 'individual', 100.00, 60)
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, NULL, 60, NULL, TRUE)
                 """, modalidadeId, professorId, nome);
         return modalidadeId;
     }
 
-    protected UUID criarPlanoPorAula(ContaTeste conta, UUID alunoId, String inicioEm, int prazoDias,
+    protected UUID criarPlanoPorAula(ContaTeste conta, UUID alunoId, UUID modalidadeId, String inicioEm, int prazoDias,
             BigDecimal valor) throws Exception {
         Map<String, Object> plano = new LinkedHashMap<>();
-        plano.put("periodicidade", "POR_AULA");
+        plano.put("modalidadeId", modalidadeId.toString());
+        plano.put("frequenciaCobranca", "POR_AULA");
         plano.put("valor", valor);
+        plano.put("duracaoMinutos", 60);
         plano.put("inicioEm", inicioEm);
         plano.put("diaVencimento", null);
         plano.put("prazoVencimentoDias", prazoDias);
@@ -163,11 +165,13 @@ abstract class AbstractAgendaIntegrationTest extends AbstractApiIntegrationTest 
         return criarPlano(conta, alunoId, plano);
     }
 
-    protected UUID criarPlanoMensal(ContaTeste conta, UUID alunoId, String inicioEm, int diaVencimento,
+    protected UUID criarPlanoMensal(ContaTeste conta, UUID alunoId, UUID modalidadeId, String inicioEm, int diaVencimento,
             BigDecimal valor) throws Exception {
         Map<String, Object> plano = new LinkedHashMap<>();
-        plano.put("periodicidade", "MENSAL");
+        plano.put("modalidadeId", modalidadeId.toString());
+        plano.put("frequenciaCobranca", "MENSAL");
         plano.put("valor", valor);
+        plano.put("duracaoMinutos", 60);
         plano.put("inicioEm", inicioEm);
         plano.put("diaVencimento", diaVencimento);
         plano.put("prazoVencimentoDias", null);
@@ -183,19 +187,19 @@ abstract class AbstractAgendaIntegrationTest extends AbstractApiIntegrationTest 
         return UUID.fromString(json(resultado).get("id").asText());
     }
 
-    protected Map<String, Object> aulaRequest(UUID alunoId, UUID modalidadeId, String inicioEm, String fimEm) {
+    protected Map<String, Object> aulaRequest(UUID alunoId, UUID planoId, String inicioEm, String fimEm) {
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("alunoId", alunoId.toString());
-        corpo.put("modalidadeId", modalidadeId.toString());
+        corpo.put("planoId", planoId.toString());
         corpo.put("inicioEm", inicioEm);
         corpo.put("fimEm", fimEm);
         corpo.put("observacoes", null);
         return corpo;
     }
 
-    protected Map<String, Object> aulaRequest(UUID alunoId, UUID modalidadeId, String inicioEm, String fimEm,
+    protected Map<String, Object> aulaRequest(UUID alunoId, UUID planoId, String inicioEm, String fimEm,
             LocalDate repetirAte) {
-        Map<String, Object> corpo = aulaRequest(alunoId, modalidadeId, inicioEm, fimEm);
+        Map<String, Object> corpo = aulaRequest(alunoId, planoId, inicioEm, fimEm);
         corpo.put("repetirSemanalmente", Map.of("ate", repetirAte.toString()));
         return corpo;
     }

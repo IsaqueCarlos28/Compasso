@@ -1,7 +1,9 @@
 ﻿import { apiDownload, apiRequest } from '../../../services/api'
+import type { ModalidadeGestaoApi } from '../../../types/modalidade'
 import type {
   AlunoApi,
   AlunoCreateApi,
+  AlunoListItemApi,
   AlunoPatchApi,
   AnonimizacaoPreviaApi,
   AulaHistoricoApi,
@@ -25,14 +27,14 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
   return query ? `?${query}` : ''
 }
 
-export async function listAlunos(params: ListAlunosParams = {}): Promise<PageResponse<AlunoApi>> {
+export async function listAlunos(params: ListAlunosParams = {}): Promise<PageResponse<AlunoListItemApi>> {
   const query = buildQuery({
     page: params.page,
     size: params.size,
     nome: params.nome,
     ativo: params.ativo,
   })
-  return apiRequest<PageResponse<AlunoApi>>(`/alunos${query}`)
+  return apiRequest<PageResponse<AlunoListItemApi>>(`/alunos${query}`)
 }
 
 export async function createAluno(payload: AlunoCreateApi): Promise<AlunoApi> {
@@ -66,6 +68,11 @@ export async function listHistoricoAulas(
 
 export async function listPlanosAluno(alunoId: string): Promise<PlanoApi[]> {
   return apiRequest<PlanoApi[]>(`/alunos/${encodeURIComponent(alunoId)}/planos`)
+}
+
+/** Lista o catálogo interno de modalidades do professor autenticado. */
+export async function listModalidadesCatalogo(): Promise<ModalidadeGestaoApi[]> {
+  return apiRequest<ModalidadeGestaoApi[]>('/professor/modalidades')
 }
 
 export async function createPlano(alunoId: string, payload: PlanoCreateApi): Promise<PlanoApi> {

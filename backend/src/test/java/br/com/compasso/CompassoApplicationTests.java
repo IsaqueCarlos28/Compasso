@@ -89,8 +89,7 @@ class CompassoApplicationTests {
                 FROM pg_indexes
                 WHERE schemaname = 'public'
                   AND indexname IN (
-                    'uq_plano_ativo_por_aluno',
-                    'uq_pagamento_aluno_periodo_ativo',
+                    'uq_plano_ativo_por_aluno_modalidade',
                     'uq_pagamento_aula_ativo',
                     'idx_sessao_usuario',
                     'idx_aceite_usuario',
@@ -99,25 +98,29 @@ class CompassoApplicationTests {
                     'idx_aula_professor_inicio',
                     'idx_aula_aluno_inicio',
                     'idx_plano_professor_aluno',
+                    'idx_plano_modalidade_professor',
+                    'idx_aula_plano',
                     'idx_pagamento_professor_status_vencimento',
                     'idx_pagamento_aluno_periodo',
-                    'idx_evento_professor_data_hora'
+                    'idx_evento_professor_data_hora',
+                    'idx_perfil_publico_modalidade_perfil_publicada'
                   )
                 """,
                 Integer.class
         );
 
-        assertThat(indexCount).isEqualTo(13);
+        assertThat(indexCount).isEqualTo(15);
     }
 
     @Test
     void migrationV2CreatesAulaAlunoProfessorUniqueConstraint() {
+        // V8: constraint inclui plano_id.
         String contype = jdbcTemplate.queryForObject(
                 """
                 SELECT c.contype::text
                 FROM pg_constraint c
                 WHERE c.conrelid = 'public.aula'::regclass
-                  AND c.conname = 'uq_aula_id_aluno_professor'
+                  AND c.conname = 'uq_aula_id_aluno_professor_plano'
                 """,
                 String.class
         );
@@ -131,13 +134,13 @@ class CompassoApplicationTests {
                 JOIN unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord) ON true
                 JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
                 WHERE c.conrelid = 'public.aula'::regclass
-                  AND c.conname = 'uq_aula_id_aluno_professor'
+                  AND c.conname = 'uq_aula_id_aluno_professor_plano'
                 ORDER BY k.ord
                 """,
                 String.class
         );
 
-        assertThat(columns).containsExactly("id_aula", "aluno_id", "professor_id");
+        assertThat(columns).containsExactly("id_aula", "aluno_id", "professor_id", "plano_id");
     }
 
     @Test
@@ -278,14 +281,19 @@ class CompassoApplicationTests {
         insertProfessor(userA, professorA, "prof-a@example.test", "00000000000001");
         insertProfessor(userB, professorB, "prof-b@example.test", "00000000000002");
         insertStudent(studentA, professorA);
+        insertStudent(uuid(7), professorB);
+        UUID planB = uuid(8);
+        insertMonthlyPlan(planB, professorB, uuid(7));
+        UUID modalidadeB = jdbcTemplate.queryForObject("SELECT modalidade_id FROM plano_pagamento WHERE id_plano = ?", UUID.class, planB);
 
         assertThatThrownBy(() -> jdbcTemplate.update(
                 """
-                INSERT INTO aula (id_aula, professor_id, aluno_id, inicio_em, status)
-                VALUES (?, ?, ?, ?, 'agendada')
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, fim_em, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'agendada')
                 """,
-                uuid(6), professorB, studentA,
-                Timestamp.from(Instant.parse("2026-11-12T12:00:00Z"))
+                uuid(6), professorB, studentA, modalidadeB, planB,
+                Timestamp.from(Instant.parse("2026-11-12T12:00:00Z")),
+                Timestamp.from(Instant.parse("2026-11-12T13:00:00Z"))
         )).isInstanceOf(DataAccessException.class);
     }
 
@@ -345,14 +353,18 @@ class CompassoApplicationTests {
 
         insertProfessor(user, professor, "prof-cancel@example.test", "00000000000003");
         insertStudent(student, professor);
+        UUID plan = uuid(14);
+        insertMonthlyPlan(plan, professor, student);
+        UUID modalidadeId = jdbcTemplate.queryForObject("SELECT modalidade_id FROM plano_pagamento WHERE id_plano = ?", UUID.class, plan);
 
         jdbcTemplate.update(
                 """
-                INSERT INTO aula (id_aula, professor_id, aluno_id, inicio_em, status)
-                VALUES (?, ?, ?, ?, 'cancelada')
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, fim_em, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'cancelada')
                 """,
-                lesson, professor, student,
-                Timestamp.from(Instant.parse("2026-11-12T12:00:00Z"))
+                lesson, professor, student, modalidadeId, plan,
+                Timestamp.from(Instant.parse("2026-11-12T12:00:00Z")),
+                Timestamp.from(Instant.parse("2026-11-12T13:00:00Z"))
         );
 
         assertThatThrownBy(() -> jdbcTemplate.update(
@@ -363,15 +375,17 @@ class CompassoApplicationTests {
 
     @Test
     void studentCannotHaveTwoActivePaymentPlans() {
+        // V8: unicidade ? por aluno+modalidade (n?o por aluno). Mesmo modalidade => conflito.
         UUID user = uuid(20);
         UUID professor = uuid(21);
         UUID student = uuid(22);
 
         insertProfessor(user, professor, "prof-plan@example.test", "00000000000004");
         insertStudent(student, professor);
-        insertMonthlyPlan(uuid(23), professor, student);
+        UUID modalidade = insertModalidade(professor, "Piano");
+        insertMonthlyPlanForModalidade(uuid(23), professor, student, modalidade);
 
-        assertThatThrownBy(() -> insertMonthlyPlan(uuid(24), professor, student))
+        assertThatThrownBy(() -> insertMonthlyPlanForModalidade(uuid(24), professor, student, modalidade))
                 .isInstanceOf(DataAccessException.class);
     }
 
@@ -477,12 +491,12 @@ class CompassoApplicationTests {
         insertProfessor(user, professor, "prof-per-lesson@example.test", "00000000000010");
         insertStudent(student, professor);
         insertPerLessonPlan(plan, professor, student, 120.00, 3);
-        insertLesson(lesson, professor, student, "2026-03-10T13:00:00Z");
+        insertLesson(lesson, professor, student, plan, "2026-03-10T13:00:00Z");
         insertPerLessonPayment(uuid(115), professor, student, plan, lesson,
                 120.00, "2026-03-10", "2026-03-13");
 
         UUID otherLesson = uuid(116);
-        insertLesson(otherLesson, professor, student, "2026-03-11T13:00:00Z");
+        insertLesson(otherLesson, professor, student, plan, "2026-03-11T13:00:00Z");
 
         assertThatThrownBy(() -> insertPerLessonPayment(uuid(117), professor, student,
                 plan, otherLesson, 100.00, "2026-03-11", "2026-03-14"))
@@ -495,14 +509,16 @@ class CompassoApplicationTests {
         UUID professor = uuid(121);
         UUID studentA = uuid(122);
         UUID studentB = uuid(123);
+        UUID planA = uuid(1240);
         UUID planB = uuid(124);
         UUID lessonA = uuid(125);
 
         insertProfessor(user, professor, "prof-cross-student@example.test", "00000000000011");
         insertStudent(studentA, professor);
         insertStudent(studentB, professor);
+        insertPerLessonPlan(planA, professor, studentA, 100.00, 2);
         insertPerLessonPlan(planB, professor, studentB, 100.00, 2);
-        insertLesson(lessonA, professor, studentA, "2026-03-10T13:00:00Z");
+        insertLesson(lessonA, professor, studentA, planA, "2026-03-10T13:00:00Z");
 
         assertThatThrownBy(() -> insertPerLessonPayment(uuid(126), professor, studentB,
                 planB, lessonA, 100.00, "2026-03-10", "2026-03-12"))
@@ -521,7 +537,7 @@ class CompassoApplicationTests {
         insertProfessor(user, professor, "prof-reschedule@example.test", "00000000000012");
         insertStudent(student, professor);
         insertPerLessonPlan(plan, professor, student, 100.00, 3);
-        insertLesson(lesson, professor, student, "2026-03-10T13:00:00Z");
+        insertLesson(lesson, professor, student, plan, "2026-03-10T13:00:00Z");
         insertPerLessonPayment(payment, professor, student, plan, lesson,
                 100.00, "2026-03-10", "2026-03-13");
 
@@ -535,8 +551,9 @@ class CompassoApplicationTests {
                     UUID.class, lesson
             );
             jdbcTemplate.update(
-                    "UPDATE aula SET inicio_em = ? WHERE id_aula = ?",
-                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")), lesson
+                    "UPDATE aula SET inicio_em = ?, fim_em = ? WHERE id_aula = ?",
+                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")),
+                    Timestamp.from(Instant.parse("2026-03-17T14:00:00Z")), lesson
             );
             jdbcTemplate.update(
                     """
@@ -568,7 +585,7 @@ class CompassoApplicationTests {
         insertProfessor(user, professor, "prof-reschedule-invalid@example.test", "00000000000013");
         insertStudent(student, professor);
         insertPerLessonPlan(plan, professor, student, 100.00, 3);
-        insertLesson(lesson, professor, student, "2026-03-10T13:00:00Z");
+        insertLesson(lesson, professor, student, plan, "2026-03-10T13:00:00Z");
         insertPerLessonPayment(uuid(145), professor, student, plan, lesson,
                 100.00, "2026-03-10", "2026-03-13");
 
@@ -582,8 +599,9 @@ class CompassoApplicationTests {
                     UUID.class, lesson
             );
             jdbcTemplate.update(
-                    "UPDATE aula SET inicio_em = ? WHERE id_aula = ?",
-                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")), lesson
+                    "UPDATE aula SET inicio_em = ?, fim_em = ? WHERE id_aula = ?",
+                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")),
+                    Timestamp.from(Instant.parse("2026-03-17T14:00:00Z")), lesson
             );
             return null;
         })).isInstanceOf(RuntimeException.class);
@@ -712,7 +730,7 @@ class CompassoApplicationTests {
         insertProfessor(user, professor, "prof-cancel-lesson@example.test", "00000000000017");
         insertStudent(student, professor);
         insertPerLessonPlan(plan, professor, student, 100.00, 3);
-        insertLesson(lesson, professor, student, "2026-03-10T13:00:00Z");
+        insertLesson(lesson, professor, student, plan, "2026-03-10T13:00:00Z");
         insertPerLessonPayment(payment, professor, student, plan, lesson,
                 100.00, "2026-03-10", "2026-03-13");
 
@@ -753,7 +771,7 @@ class CompassoApplicationTests {
         insertProfessor(user, professor, "prof-no-charge-canceled@example.test", "00000000000018");
         insertStudent(student, professor);
         insertPerLessonPlan(plan, professor, student, 100.00, 3);
-        insertLesson(lesson, professor, student, "2026-03-10T13:00:00Z");
+        insertLesson(lesson, professor, student, plan, "2026-03-10T13:00:00Z");
         jdbcTemplate.update("UPDATE aula SET status = 'cancelada' WHERE id_aula = ?", lesson);
 
         assertThatThrownBy(() -> insertPerLessonPayment(uuid(195), professor, student,
@@ -774,7 +792,7 @@ class CompassoApplicationTests {
         insertProfessor(user, professor, "prof-paid-reschedule@example.test", "00000000000019");
         insertStudent(student, professor);
         insertPerLessonPlan(plan, professor, student, 100.00, 3);
-        insertLesson(lesson, professor, student, "2026-03-10T13:00:00Z");
+        insertLesson(lesson, professor, student, plan, "2026-03-10T13:00:00Z");
         insertPerLessonPayment(payment, professor, student, plan, lesson,
                 100.00, "2026-03-10", "2026-03-13");
         jdbcTemplate.update(
@@ -796,8 +814,9 @@ class CompassoApplicationTests {
                     UUID.class, lesson
             );
             jdbcTemplate.update(
-                    "UPDATE aula SET inicio_em = ? WHERE id_aula = ?",
-                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")), lesson
+                    "UPDATE aula SET inicio_em = ?, fim_em = ? WHERE id_aula = ?",
+                    Timestamp.from(Instant.parse("2026-03-17T13:00:00Z")),
+                    Timestamp.from(Instant.parse("2026-03-17T14:00:00Z")), lesson
             );
             return null;
         });
@@ -962,42 +981,66 @@ class CompassoApplicationTests {
         );
     }
 
+    private UUID insertModalidade(UUID professorId, String suffix) {
+        UUID modalidadeId = UUID.nameUUIDFromBytes(("mod-" + suffix).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        jdbcTemplate.update(
+                """
+                INSERT INTO modalidade_aula
+                    (id_modalidade, professor_id, nome, descricao, duracao_minutos, frequencia_cobranca_padrao, ativa)
+                VALUES (?, ?, ?, NULL, 60, NULL, TRUE)
+                ON CONFLICT (id_modalidade) DO NOTHING
+                """,
+                modalidadeId, professorId, "Modalidade " + suffix
+        );
+        return modalidadeId;
+    }
+
     private void insertMonthlyPlan(UUID planId, UUID professorId, UUID studentId) {
+        UUID modalidadeId = insertModalidade(professorId, planId.toString());
+        insertMonthlyPlanForModalidade(planId, professorId, studentId, modalidadeId);
+    }
+
+    private void insertMonthlyPlanForModalidade(UUID planId, UUID professorId, UUID studentId, UUID modalidadeId) {
         jdbcTemplate.update(
                 """
                 INSERT INTO plano_pagamento (
-                    id_plano, professor_id, aluno_id, periodicidade, valor,
-                    dia_vencimento, inicio_em
+                    id_plano, professor_id, aluno_id, modalidade_id, duracao_minutos,
+                    frequencia_cobranca, valor, dia_vencimento, inicio_em
                 )
-                VALUES (?, ?, ?, 'mensal', 100.00, 10, DATE '2026-01-01')
+                VALUES (?, ?, ?, ?, 60, 'mensal', 100.00, 10, DATE '2026-01-01')
                 """,
-                planId, professorId, studentId
+                planId, professorId, studentId, modalidadeId
         );
     }
 
 
     private void insertPerLessonPlan(
             UUID planId, UUID professorId, UUID studentId, double value, int dueDays) {
+        UUID modalidadeId = insertModalidade(professorId, planId.toString());
         jdbcTemplate.update(
                 """
                 INSERT INTO plano_pagamento (
-                    id_plano, professor_id, aluno_id, periodicidade, valor,
-                    prazo_vencimento_dias, inicio_em
+                    id_plano, professor_id, aluno_id, modalidade_id, duracao_minutos,
+                    frequencia_cobranca, valor, prazo_vencimento_dias, inicio_em
                 )
-                VALUES (?, ?, ?, 'por_aula', ?, ?, DATE '2026-01-01')
+                VALUES (?, ?, ?, ?, 60, 'por_aula', ?, ?, DATE '2026-01-01')
                 """,
-                planId, professorId, studentId, value, dueDays
+                planId, professorId, studentId, modalidadeId, value, dueDays
         );
     }
 
     private void insertLesson(
-            UUID lessonId, UUID professorId, UUID studentId, String startInstant) {
+            UUID lessonId, UUID professorId, UUID studentId, UUID planId, String startInstant) {
+        UUID modalidadeId = jdbcTemplate.queryForObject("SELECT modalidade_id FROM plano_pagamento WHERE id_plano = ?",
+                UUID.class, planId);
+        Instant inicio = Instant.parse(startInstant);
         jdbcTemplate.update(
                 """
-                INSERT INTO aula (id_aula, professor_id, aluno_id, inicio_em, status)
-                VALUES (?, ?, ?, ?, 'agendada')
+                INSERT INTO aula (id_aula, professor_id, aluno_id, modalidade_id, plano_id, inicio_em, fim_em, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'agendada')
                 """,
-                lessonId, professorId, studentId, Timestamp.from(Instant.parse(startInstant))
+                lessonId, professorId, studentId, modalidadeId, planId,
+                Timestamp.from(inicio), Timestamp.from(inicio.plusSeconds(3600))
         );
     }
 

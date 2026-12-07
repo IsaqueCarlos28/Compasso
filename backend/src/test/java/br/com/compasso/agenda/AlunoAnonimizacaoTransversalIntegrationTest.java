@@ -74,14 +74,14 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         JsonNode aluno = criarAluno(conta, "Aluno Anon");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
 
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        UUID aulaAgendadaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs agendada");
-        UUID aulaDadaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 5), 10, "Obs dada");
+        UUID aulaAgendadaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 20), 10, "Obs agendada");
+        UUID aulaDadaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 5), 10, "Obs dada");
         registrarStatus(conta, aulaDadaId, "DADA", "2026-03-05T13:30:00Z");
-        UUID aulaFaltaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 6), 10, "Obs falta");
+        UUID aulaFaltaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 6), 10, "Obs falta");
         registrarStatus(conta, aulaFaltaId, "FALTA", "2026-03-06T13:30:00Z");
-        UUID aulaCanceladaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 21), 10, "Obs cancelada");
+        UUID aulaCanceladaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 21), 10, "Obs cancelada");
         UUID cobrancaCanceladaId = cobrancaDaAula(aulaCanceladaId).orElseThrow().id();
         definirDescricaoCobranca(cobrancaCanceladaId, "Descricao cancelada sensivel");
         postSemCorpo("/api/v1/aulas/" + aulaCanceladaId + "/cancelamento", conta.csrf(), conta.sessao())
@@ -93,10 +93,6 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID cobrancaPagaId = cobrancaDaAula(aulaDadaId).orElseThrow().id();
         baixarCobranca(conta, cobrancaPagaId, LocalDate.of(2026, 3, 10));
         definirDescricaoCobranca(cobrancaPagaId, "Descricao paga");
-
-        UUID planoId = jdbcTemplate.queryForObject(
-                "SELECT id_plano FROM plano_pagamento WHERE aluno_id = ? AND professor_id = ? LIMIT 1",
-                UUID.class, alunoId, professorId);
 
         getJson("/api/v1/alunos/" + alunoId + "/anonimizacao/previa", conta.sessao())
                 .andExpect(status().isOk())
@@ -135,6 +131,15 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         assertThat(statusCobranca(cobrancaPagaId)).isEqualTo("pago");
         assertThat(statusCobranca(cobrancaCanceladaId)).isEqualTo("cancelado");
 
+        // A resposta da aula preserva o vínculo com a contratação e o nome da
+        // modalidade após a anonimização, que só remove dados pessoais.
+        getJson("/api/v1/aulas/" + aulaAgendadaId, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planoId").value(planoId.toString()))
+                .andExpect(jsonPath("$.modalidadeId").value(modalidadeId.toString()))
+                .andExpect(jsonPath("$.modalidadeNome").value("Piano"))
+                .andExpect(jsonPath("$.observacoes").doesNotExist());
+
         Map<String, Object> canceladaDepois = snapshotCobranca(cobrancaCanceladaId);
         assertThat(canceladaDepois.get("descricao")).isNull();
         assertThat(canceladaDepois)
@@ -150,7 +155,8 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID modalidadeId = criarModalidade(professorId, "Violao");
         JsonNode aluno = criarAluno(conta, "Aluno Seguro");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs sensivel");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID aulaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 20), 10, "Obs sensivel");
 
         postJson("/api/v1/alunos/" + alunoId + "/anonimizacao", Map.of("senha", "errada", "confirmar", true),
                 conta.csrf(), conta.sessao()).andExpect(status().isForbidden());
@@ -188,7 +194,8 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID modalidadeId = criarModalidade(professorId, "Bateria");
         JsonNode aluno = criarAluno(conta, "Aluno Rollback Aula");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs original");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID aulaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 20), 10, "Obs original");
 
         doThrow(new RuntimeException("falha aulas")).when(agendaServiceSpy).limparObservacoesParaAnonimizacao(any(), any());
 
@@ -209,8 +216,8 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID modalidadeId = criarModalidade(professorId, "Canto");
         JsonNode aluno = criarAluno(conta, "Aluno Rollback Cob");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
-        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs aula");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID aulaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 20), 10, "Obs aula");
         UUID cobrancaId = cobrancaDaAula(aulaId).orElseThrow().id();
         definirDescricaoCobranca(cobrancaId, "Desc cobranca");
 
@@ -235,8 +242,8 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID modalidadeId = criarModalidade(professorId, "Teclado");
         JsonNode aluno = criarAluno(conta, "Aluno Rollback Final");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
-        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs aula");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID aulaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 20), 10, "Obs aula");
         UUID cobrancaId = cobrancaDaAula(aulaId).orElseThrow().id();
         definirDescricaoCobranca(cobrancaId, "Desc rollback");
 
@@ -262,6 +269,7 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID modalidadeId = criarModalidade(professorId, "Guitarra");
         JsonNode aluno = criarAluno(conta, "Aluno Concorrente");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
         CountDownLatch anonimNoMeio = new CountDownLatch(1);
         CountDownLatch liberarAnonim = new CountDownLatch(1);
@@ -285,7 +293,7 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
             assertThat(anonimNoMeio.await(10, TimeUnit.SECONDS)).isTrue();
             Future<?> f2 = executor.submit(() -> {
                 try {
-                    statusCriacao.set(postJson("/api/v1/aulas", aulaRequest(alunoId, modalidadeId,
+                    statusCriacao.set(postJson("/api/v1/aulas", aulaRequest(alunoId, planoId,
                             emSaoPaulo(LocalDate.of(2026, 3, 20), 10, 0),
                             emSaoPaulo(LocalDate.of(2026, 3, 20), 11, 0)), conta.csrf(), conta.sessao())
                             .andReturn().getResponse().getStatus());
@@ -315,9 +323,9 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID modalidadeId = criarModalidade(professorId, "Baixo");
         JsonNode aluno = criarAluno(conta, "Aluno Cancelada");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs aula");
+        UUID aulaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 20), 10, "Obs aula");
         UUID cobrancaId = cobrancaDaAula(aulaId).orElseThrow().id();
         definirDescricaoCobranca(cobrancaId, "Descricao sensivel");
         postSemCorpo("/api/v1/aulas/" + aulaId + "/cancelamento", conta.csrf(), conta.sessao())
@@ -388,11 +396,11 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID modalidadeId = criarModalidade(professorId, "Violino");
         JsonNode aluno = criarAluno(conta, "Aluno Regressao");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
 
-        UUID aulaPendenteId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs pendente");
+        UUID aulaPendenteId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 20), 10, "Obs pendente");
         UUID cobrancaPendenteId = cobrancaDaAula(aulaPendenteId).orElseThrow().id();
-        UUID aulaPagaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 5), 10, "Obs paga");
+        UUID aulaPagaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 5), 10, "Obs paga");
         registrarStatus(conta, aulaPagaId, "DADA", "2026-03-05T13:30:00Z");
         UUID cobrancaPagaId = cobrancaDaAula(aulaPagaId).orElseThrow().id();
         baixarCobranca(conta, cobrancaPagaId, LocalDate.of(2026, 3, 10));
@@ -411,8 +419,8 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         UUID modalidadeId = criarModalidade(professorId, "Trigger");
         JsonNode aluno = criarAluno(conta, "Aluno Trigger");
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
-        criarPlanoPorAula(conta, alunoId, "2026-03-01", 0, new BigDecimal("50.00"));
-        UUID aulaId = criarAula(conta, alunoId, modalidadeId, LocalDate.of(2026, 3, 20), 10, "Obs trigger");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-03-01", 0, new BigDecimal("50.00"));
+        UUID aulaId = criarAula(conta, alunoId, planoId, LocalDate.of(2026, 3, 20), 10, "Obs trigger");
         UUID cobrancaId = cobrancaDaAula(aulaId).orElseThrow().id();
         definirDescricaoCobranca(cobrancaId, descricao);
         postSemCorpo("/api/v1/aulas/" + aulaId + "/cancelamento", conta.csrf(), conta.sessao())
@@ -441,10 +449,10 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
                 cobrancaId);
     }
 
-    private UUID criarAula(ContaTeste conta, UUID alunoId, UUID modalidadeId, LocalDate data, int hora, String observacoes) throws Exception {
+    private UUID criarAula(ContaTeste conta, UUID alunoId, UUID planoId, LocalDate data, int hora, String observacoes) throws Exception {
         Map<String, Object> corpo = new java.util.LinkedHashMap<>();
         corpo.put("alunoId", alunoId.toString());
-        corpo.put("modalidadeId", modalidadeId.toString());
+        corpo.put("planoId", planoId.toString());
         corpo.put("inicioEm", emSaoPaulo(data, hora, 0));
         corpo.put("fimEm", emSaoPaulo(data, hora + 1, 0));
         corpo.put("observacoes", observacoes);

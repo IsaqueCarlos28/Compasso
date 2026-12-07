@@ -1,12 +1,11 @@
-export type ModalidadeFormato = 'INDIVIDUAL' | 'GRUPO' | 'PERSONALIZADO'
+export type FormatoDivulgacao = 'PARTICULAR' | 'GRUPO'
 
 export interface ModalidadeAdministrativa {
   id: string
   nome: string
-  formato: ModalidadeFormato
   descricao: string | null
-  valor: number | null
-  valorAtualizadoEm: string | null
+  valorReferencia: number | null
+  formatosPublicos: FormatoDivulgacao[]
   duracaoMinutos: number | null
   publicada: boolean
 }
@@ -14,12 +13,13 @@ export interface ModalidadeAdministrativa {
 export interface ModalidadePublicada {
   id: string
   nome: string
-  formato: ModalidadeFormato
   descricao: string | null
-  valor: number | null
-  valorAtualizadoEm: string | null
+  valorReferencia: number | null
+  formatosPublicos: FormatoDivulgacao[]
   duracaoMinutos: number | null
   publicada: true
+  /** Compatibilidade defensiva: presente apenas em payloads legados. */
+  valorAtualizadoEm?: string | null
 }
 
 export interface PublicProfile {
@@ -41,9 +41,9 @@ export interface PublicProfile {
 export interface ModalidadePublicacao {
   id?: string
   nome: string
-  formato: ModalidadeFormato
   descricao: string | null
-  valor: number | null
+  valorReferencia: number | null
+  formatosPublicos: FormatoDivulgacao[]
   duracaoMinutos: number | null
   publicada: boolean
 }

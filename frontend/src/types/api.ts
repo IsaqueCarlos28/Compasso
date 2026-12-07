@@ -39,7 +39,9 @@ export type SituacaoCobranca = 'PENDENTE' | 'EM_ATRASO' | 'PAGO' | 'CANCELADO'
 export interface CobrancaApi {
   id: string
   alunoId: string
+  alunoNome: string
   planoId: string
+  modalidadeNome: string
   aulaId: string | null
   valor: number
   periodoInicio: string | null

@@ -3,11 +3,13 @@ import { Button, Notice } from '../../components/ui'
 import { getRateLimitMessage } from '../../services/api/errors'
 import type { ApiError } from '../../types/api'
 import { AgendaIndicators } from './components/AgendaIndicators'
+import { AgendaLessonList } from './components/AgendaLessonList'
 import { AgendaToolbar } from './components/AgendaToolbar'
 import { DayView } from './components/DayView'
 import { LessonCreatePanel } from './components/LessonCreatePanel'
 import { LessonDetailsPanel } from './components/LessonDetailsPanel'
 import { WeekView } from './components/WeekView'
+import { useAgendaCalendarLessons } from './hooks/useAgendaCalendarLessons'
 import { useAgendaLessons } from './hooks/useAgendaLessons'
 import { usePublicIndicators } from './hooks/usePublicIndicators'
 import { listAlunos } from './services/agendaApi'
@@ -120,7 +122,7 @@ export function AgendaPage({
   const [reposicaoContext, setReposicaoContext] = useState<{
     alunoId: string
     alunoNome: string
-    modalidadeId?: string | null
+    planoId?: string | null
   } | null>(null)
   const layoutRef = useRef<HTMLDivElement | null>(null)
   const detailsTriggerRef = useRef<HTMLElement | null>(null)
@@ -131,7 +133,7 @@ export function AgendaPage({
   const [alunoFilterLabel, setAlunoFilterLabel] = useState('')
   const [statusFilter, setStatusFilter] = useState<AgendaLessonStatus | ''>('')
   const [sort, setSort] = useState(DEFAULT_SORT)
-  const [page, setPage] = useState(0)
+  const [listPage, setListPage] = useState(0)
 
   // Student filter search (incremental, active+inactive, no bulk load on init)
   const [alunoSearchInput, setAlunoSearchInput] = useState('')
@@ -323,39 +325,60 @@ export function AgendaPage({
     setAlunoFilterLabel('')
   }
 
-  // Reset page on period/filter/sort changes
+  // Reset list page on period/filter/sort changes
   useEffect(() => {
-    setPage(0)
+    setListPage(0)
   }, [selectedDate, view, alunoFilter, statusFilter, sort])
 
   const {
-    lessons: sourceLessons,
+    lessons: calendarLessons,
+    isLoading: calendarLoading,
+    isRefreshing: calendarRefreshing,
+    error: calendarError,
+    lookupError: calendarLookupError,
+    truncated: calendarTruncated,
+    refetch: refetchCalendar,
+  } = useAgendaCalendarLessons({
+    date: selectedDate,
+    view,
+    alunoId: alunoFilter || undefined,
+    status: statusFilter || undefined,
+    sort: DEFAULT_SORT,
+    staticLessons: lessons,
+  })
+
+  const {
+    lessons: listLessons,
     page: pageMeta,
-    isLoading,
-    isRefreshing,
-    error,
-    lookupError,
-    refetch,
+    isLoading: listLoading,
+    isRefreshing: listRefreshing,
+    error: listError,
+    lookupError: listLookupError,
+    refetch: refetchList,
   } = useAgendaLessons({
     date: selectedDate,
     view,
     filters: {
       alunoId: alunoFilter || undefined,
       status: statusFilter || undefined,
-      page,
+      page: listPage,
       size: DEFAULT_PAGE_SIZE,
       sort,
     },
     staticLessons: lessons,
   })
 
-  // Clamp page if current page is out of range after data changes
+  const sourceLessons = calendarLessons
+  const lookupError = calendarLookupError ?? listLookupError
+  const refetch = useCallback(() => { refetchCalendar(); refetchList() }, [refetchCalendar, refetchList])
+
+  // Clamp list page if current page is out of range after data changes
   useEffect(() => {
     if (!pageMeta) return
-    if (pageMeta.totalPages > 0 && page >= pageMeta.totalPages) {
-      setPage(Math.max(0, pageMeta.totalPages - 1))
+    if (pageMeta.totalPages > 0 && listPage >= pageMeta.totalPages) {
+      setListPage(Math.max(0, pageMeta.totalPages - 1))
     }
-  }, [page, pageMeta])
+  }, [listPage, pageMeta])
 
   const selectedLesson = sourceLessons.find((lesson) => lesson.id === selectedLessonId) ?? null
   const weekDays = getWeekDays(selectedDate)
@@ -411,7 +434,7 @@ export function AgendaPage({
     setReposicaoContext({
       alunoId: lesson.alunoId,
       alunoNome: lesson.alunoNome,
-      modalidadeId: lesson.modalidadeId ?? null,
+      planoId: lesson.planoId ?? null,
     })
     setSelectedLessonId(null)
     setCreateOpen(true)
@@ -422,10 +445,6 @@ export function AgendaPage({
 
   return (
     <div className="space-y-6" ref={layoutRef} data-testid="agenda-page">
-      <a href="#agenda-calendario" className="skip-link">
-        Ir para calendário
-      </a>
-
       <AgendaToolbar
         view={view}
         selectedDate={selectedDate}
@@ -456,7 +475,7 @@ export function AgendaPage({
               <div className="flex gap-2">
                 <input
                   id="agenda-filtro-aluno-busca"
-                  className="field-input"
+                  className="input"
                   type="search"
                   value={alunoSearchInput}
                   onChange={(e) => handleAlunoSearchChange(e.target.value)}
@@ -541,7 +560,7 @@ export function AgendaPage({
               </label>
               <select
                 id="agenda-filtro-status"
-                className="field-input"
+                className="input"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as AgendaLessonStatus | '')}
                 disabled={!!lessons}
@@ -560,7 +579,7 @@ export function AgendaPage({
               </label>
               <select
                 id="agenda-ordenacao"
-                className="field-input"
+                className="input"
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
                 disabled={!!lessons}
@@ -626,132 +645,91 @@ export function AgendaPage({
             : 'space-y-6'
         }
       >
-        <div className="space-y-3">
-          {isLoading ? (
-            <output
-              aria-live="polite"
-              className="block rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--muted)]"
-            >
+        <div className="space-y-4">
+          {calendarLoading ? (
+            <output aria-live="polite" className="block rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--muted)]">
               Carregando aulas da agenda...
             </output>
           ) : null}
 
-          {isRefreshing && !isLoading ? (
-            <output
-              aria-live="polite"
-              className="block rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--muted)]"
-            >
+          {calendarRefreshing && !calendarLoading ? (
+            <output aria-live="polite" className="block rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--muted)]">
               Atualizando agenda...
             </output>
           ) : null}
 
-          {error ? (
-            (() => {
-              const loadError = getAgendaLoadError(error)
-              return (
-                <Notice variant="error" title={loadError.title}>
-                  <p>{loadError.message}</p>
-                  <div className="mt-3">
-                    <Button variant="secondary" onClick={() => refetch()}>
-                      Tentar novamente
-                    </Button>
-                  </div>
-                </Notice>
-              )
-            })()
-          ) : !isLoading ? (
-            <div id="agenda-calendario" tabIndex={-1} className="focus:outline-none">
+          {calendarError ? (() => {
+            const loadError = getAgendaLoadError(calendarError)
+            return (
+              <Notice variant="error" title={loadError.title}>
+                <p>{loadError.message}</p>
+                <div className="mt-3"><Button variant="secondary" onClick={() => refetch()}>Tentar novamente</Button></div>
+              </Notice>
+            )
+          })() : !calendarLoading ? (
+            <div id="agenda-calendario" tabIndex={-1}>
               {view === 'day' ? (
-                <DayView
-                  selectedDate={selectedDate}
-                  lessons={sourceLessons}
-                  onSelectLesson={(lesson) => handleOpenDetails(lesson.id)}
-                  selectedLessonId={selectedLessonId}
-                />
+                <DayView selectedDate={selectedDate} lessons={calendarLessons} onSelectLesson={(lesson) => handleOpenDetails(lesson.id)} selectedLessonId={selectedLessonId} />
               ) : (
-                <WeekView
-                  selectedDate={selectedDate}
-                  lessons={sourceLessons}
-                  onSelectLesson={(lesson) => handleOpenDetails(lesson.id)}
-                  selectedLessonId={selectedLessonId}
-                />
+                <WeekView selectedDate={selectedDate} lessons={calendarLessons} onSelectLesson={(lesson) => handleOpenDetails(lesson.id)} selectedLessonId={selectedLessonId} />
               )}
             </div>
           ) : null}
 
-          {!isLoading && !error && pageMeta ? (
-            <nav
-              aria-label="Paginação da agenda"
-              className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <p className="text-sm text-[var(--muted)]" aria-live="polite">
-                Página {pageMeta.totalPages === 0 ? 0 : pageMeta.page + 1} de {pageMeta.totalPages}
-                {' · '}
-                {pageMeta.totalElements}{' '}
-                {pageMeta.totalElements === 1 ? 'aula encontrada' : 'aulas encontradas'}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => setPage(0)}
-                  disabled={pageMeta.first || pageMeta.totalPages === 0}
-                >
-                  Primeira
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  disabled={pageMeta.first || pageMeta.totalPages === 0}
-                >
-                  Anterior
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={pageMeta.last || pageMeta.totalPages === 0}
-                >
-                  Próxima
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setPage(Math.max(0, pageMeta.totalPages - 1))}
-                  disabled={pageMeta.last || pageMeta.totalPages === 0}
-                >
-                  Última
-                </Button>
-              </div>
-            </nav>
+          {calendarTruncated && !calendarLoading && !calendarError ? (
+            <Notice variant="warning" title="Período com muitas aulas">
+              O calendário mostra parte das aulas do período devido ao limite de carregamento. Use a lista paginada abaixo para navegar por todas as aulas.
+            </Notice>
           ) : null}
+
+          <AgendaLessonList
+            lessons={listLessons}
+            pageMeta={pageMeta}
+            isLoading={listLoading}
+            isRefreshing={listRefreshing}
+            error={listError}
+            onRetry={() => refetch()}
+            onPageChange={setListPage}
+            onSelectLesson={(lesson) => handleOpenDetails(lesson.id)}
+            selectedLessonId={selectedLessonId}
+            getErrorMessage={getAgendaLoadError}
+          />
         </div>
 
-        {createOpen ? (
-          <LessonCreatePanel
-            initialDate={selectedDate}
-            onClose={handleCloseCreate}
-            onCreated={() => {
-              refetch()
-            }}
-            initialAluno={
-              reposicaoContext
-                ? { id: reposicaoContext.alunoId, nome: reposicaoContext.alunoNome }
-                : null
-            }
-            initialModalidadeId={reposicaoContext?.modalidadeId ?? null}
-            title={reposicaoContext ? 'Criar reposição' : undefined}
-            description={
-              reposicaoContext
-                ? `Reposição para ${reposicaoContext.alunoNome}. Esta será uma nova aula e não terá vínculo com a aula original.`
-                : undefined
-            }
-          />
-        ) : selectedLesson ? (
-          <LessonDetailsPanel
-            lessonId={selectedLesson.id}
-            staticLesson={lessons ? selectedLesson : undefined}
-            onClose={handleCloseDetails}
-            onLessonMutated={handleLessonMutated}
-            onRequestReposicao={handleRequestReposicao}
-          />
+        {createOpen || selectedLesson ? (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 xl:static xl:inset-auto xl:z-auto xl:overflow-visible xl:bg-transparent xl:p-0" >
+            <div className="mx-auto max-w-2xl xl:mx-0 xl:max-w-none">
+              {createOpen ? (
+                <LessonCreatePanel
+                  initialDate={selectedDate}
+                  onClose={handleCloseCreate}
+                  onCreated={() => {
+                    refetch()
+                  }}
+                  initialAluno={
+                    reposicaoContext
+                      ? { id: reposicaoContext.alunoId, nome: reposicaoContext.alunoNome }
+                      : null
+                  }
+                  initialPlanoId={reposicaoContext?.planoId ?? null}
+                  title={reposicaoContext ? 'Criar reposição' : undefined}
+                  description={
+                    reposicaoContext
+                      ? `Reposição para ${reposicaoContext.alunoNome}. Esta será uma nova aula e não terá vínculo com a aula original.`
+                      : undefined
+                  }
+                />
+              ) : selectedLesson ? (
+                <LessonDetailsPanel
+                  lessonId={selectedLesson.id}
+                  staticLesson={lessons ? selectedLesson : undefined}
+                  onClose={handleCloseDetails}
+                  onLessonMutated={handleLessonMutated}
+                  onRequestReposicao={handleRequestReposicao}
+                />
+              ) : null}
+            </div>
+          </div>
         ) : null}
       </div>
 

@@ -12,15 +12,17 @@ export function mapAulaToLesson(
   alunos: Map<string, string>,
   modalidades: Map<string, string>,
 ): AgendaLesson {
+  const modalidadeNome =
+    aula.modalidadeNome ?? modalidades.get(aula.modalidadeId) ?? `Modalidade (${aula.modalidadeId.slice(0, 8)})`
   return {
     id: aula.id,
     inicioEm: aula.inicioEm,
     fimEm: aula.fimEm,
     alunoNome: alunos.get(aula.alunoId) ?? `Aluno (${aula.alunoId.slice(0, 8)})`,
-    modalidade:
-      modalidades.get(aula.modalidadeId) ?? `Modalidade (${aula.modalidadeId.slice(0, 8)})`,
+    modalidade: modalidadeNome,
     status: aula.status,
     alunoId: aula.alunoId,
+    planoId: aula.planoId,
     modalidadeId: aula.modalidadeId,
     observacoes: aula.observacoes ?? null,
   }

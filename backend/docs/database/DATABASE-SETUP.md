@@ -45,7 +45,7 @@ O Spring Boot carrega o arquivo `.env` local quando presente. Variáveis do ambi
 
 Flyway é a única fonte de verdade do schema. As migrations versionadas ficam em `backend/src/main/resources/db/migration`. Não manter nem aplicar snapshots SQL paralelos para instalar, atualizar, validar ou reconstruir o banco; use a cadeia Flyway em um banco vazio ou já existente conforme o procedimento documentado.
 
-### Cadeia versionada (V1–V7)
+### Cadeia versionada (V1–V10)
 
 - **V1** — schema inicial.
 - **V2** — integridade de planos, aulas e cobranças; remove `DELETE` de `plano_pagamento` e `pagamento` do runtime.
@@ -54,12 +54,18 @@ Flyway é a única fonte de verdade do schema. As migrations versionadas ficam e
 - **V5** — unicidade de cobrança mensal por plano e início de período.
 - **V6** — backfill de perfis públicos para professores existentes.
 - **V7** — ajuste para anonimização de descrição de pagamento cancelado.
+- **V8** — coluna histórica `foto_url` em `perfil_publico`. O upload de foto foi removido do produto; a coluna não é usada pela aplicação e permanece apenas por compatibilidade de histórico.
+- **V8.1** — reinicialização explícita dos dados descartáveis, catálogo interno de modalidades, contratação aluno–modalidade, vínculo obrigatório aula–plano, unicidade ativa por aluno/modalidade, cópias independentes da Página pública e recriação das versões legais. Esta é a transformação estrutural originalmente numerada como V8 na branch `feature/ui-restructuring`; na convergência com a `main` ela foi re-versionada para V8.1 porque a V8 histórica da `main` já existe e as migrations V9/V10 dependem do schema estrutural (a V10 valida `aula.fim_em` depois do truncamento da V8.1).
+- **V9** — valor de referência no catálogo interno de modalidades.
+- **V10** — `aula.fim_em NOT NULL`, com teste de rollback preservado.
+
+A V8.1 é intencionalmente destrutiva para os dados das 13 tabelas de aplicação listadas no próprio SQL. Preserva `flyway_schema_history`, os papéis `compasso_runtime`/`compasso_migrator`, seus grants, schema e objetos estruturais.
 
 A V1 configura privilégios padrão para tabelas futuras criadas pelo papel que executa migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` devem existir antes da execução; criação/credenciais são responsabilidade administrativa do ambiente.
 
 ### Estado do Supabase compartilhado (evidência histórica)
 
-A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. **Esta é evidência histórica:** não foi realizada nova auditoria nesta rodada. Não deduza estado atual do banco compartilhado apenas pela presença de migrations no Git.
+A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. **Esta é evidência histórica:** não foi realizada nova auditoria nesta rodada. Não deduza estado atual do banco compartilhado apenas pela presença de migrations no Git. Em particular, não há confirmação neste documento de que a V8 histórica da `main` (foto) ou a V8.1 estrutural tenham sido aplicadas no Supabase compartilhado.
 
 ### Aplicação controlada
 
@@ -78,6 +84,10 @@ SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
 ```
 
 O profile `migration` usa conexão própria para Flyway; a API mantém `DB_*` para runtime. Após executar, confira `flyway_schema_history` e não mantenha o profile ativo no uso diário.
+
+Não executar a V8.1 no Supabase antes da validação integral em PostgreSQL 17.11/Testcontainers (já coberta pela suíte atual) e de uma autorização operacional específica para a aplicação.
+
+Ambientes que já aplicaram a V8 histórica da `main` (foto) recebem a V8.1 em seguida. Ambientes que tenham aplicado a V8 estrutural da branch antiga de reestruturação precisam de intervenção manual documentada: o checksum da V8 não coincide com a V8 histórica e não se deve executar `repair`, `baseline` ou `clean` sem autorização explícita.
 
 Antes de aplicar migration no banco compartilhado:
 

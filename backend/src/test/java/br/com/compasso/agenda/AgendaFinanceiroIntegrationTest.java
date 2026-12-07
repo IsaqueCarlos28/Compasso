@@ -41,9 +41,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 2, new BigDecimal("90.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 2, new BigDecimal("90.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         UUID aulaId = UUID.fromString(criacao.get("aulas").get(0).get("id").asText());
 
@@ -62,9 +62,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
         CobrancaAula cobrancaAntes = cobrancaDaAula(UUID.fromString(aulaId)).orElseThrow();
@@ -96,9 +96,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
         CobrancaAula antes = cobrancaDaAula(UUID.fromString(aulaId)).orElseThrow();
@@ -122,9 +122,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 1, new BigDecimal("70.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 1, new BigDecimal("70.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
 
@@ -150,9 +150,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2020-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2020-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2020-02-10T10:00:00-03:00", "2020-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
         CobrancaAula pendente = cobrancaDaAula(UUID.fromString(aulaId)).orElseThrow();
@@ -181,9 +181,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
         CobrancaAula pendente = cobrancaDaAula(UUID.fromString(aulaId)).orElseThrow();
@@ -224,9 +224,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2020-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2020-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2020-02-10T10:00:00-03:00", "2020-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
         CobrancaAula pendente = cobrancaDaAula(UUID.fromString(aulaId)).orElseThrow();
@@ -248,9 +248,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        UUID planoId = criarPlanoMensal(conta, alunoId, "2026-01-10", 10, new BigDecimal("150.00"));
+        UUID planoId = criarPlanoMensal(conta, alunoId, modalidadeId, "2026-01-10", 10, new BigDecimal("150.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
         assertSemCobrancaDaAula(UUID.fromString(aulaId));
@@ -279,9 +279,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         UUID aulaId = UUID.fromString(criacao.get("aulas").get(0).get("id").asText());
 
@@ -340,10 +340,10 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2026-01-01", 0, new BigDecimal("100.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 0, new BigDecimal("100.00"));
 
         MvcResult resultado = postJson(CAMINHO_AULAS,
-                aulaRequest(alunoId, modalidadeId, "2026-02-10T10:00:00-03:00",
+                aulaRequest(alunoId, planoId, "2026-02-10T10:00:00-03:00",
                         "2026-02-10T11:00:00-03:00", LocalDate.of(2026, 2, 24)),
                 conta.csrf(), conta.sessao())
                 .andExpect(status().isCreated())
@@ -369,9 +369,9 @@ class AgendaFinanceiroIntegrationTest extends AbstractAgendaIntegrationTest {
         UUID professorId = professorIdDaConta(conta);
         UUID alunoId = UUID.fromString(aluno.get("id").asText());
         UUID modalidadeId = criarModalidade(professorId, "Pilates");
-        criarPlanoPorAula(conta, alunoId, "2020-01-01", 3, new BigDecimal("80.00"));
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2020-01-01", 3, new BigDecimal("80.00"));
 
-        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, modalidadeId,
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
                 "2020-02-10T10:00:00-03:00", "2020-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
         CobrancaAula antes = cobrancaDaAula(UUID.fromString(aulaId)).orElseThrow();
