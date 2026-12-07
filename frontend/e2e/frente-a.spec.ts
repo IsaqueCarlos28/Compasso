@@ -254,7 +254,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
     })
     await page.goto('/p/maria-silva')
     await expect(page.getByRole('heading', { name: 'Aulas de Música' })).toBeVisible()
-    await expect(page.getByRole('link', { name: /Conversar no WhatsApp/i })).toHaveAttribute('href', /wa\.me\/5511999990000/)
+    await expect(page.getByRole('link', { name: /Falar no WhatsApp/i })).toHaveAttribute('href', /wa\.me\/5511999990000/)
     await expect.poll(() => events.length).toBeGreaterThan(0)
   })
 
