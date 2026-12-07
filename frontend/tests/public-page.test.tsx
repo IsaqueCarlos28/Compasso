@@ -168,8 +168,7 @@ describe('Public page editor', () => {
       await user.clear(slugInput)
       await user.type(slugInput, reserved)
       await user.click(screen.getByRole('button', { name: /^publicar$/i }))
-      const expected = reserved.trim()
-      expect(await screen.findByText(`O slug "${expected}" é reservado.`)).toBeInTheDocument()
+      expect(await screen.findByText('Esse nome é reservado pelo sistema. Escolha outro identificador.')).toBeInTheDocument()
     }
 
     await user.clear(slugInput)
@@ -178,7 +177,7 @@ describe('Public page editor', () => {
     await waitFor(() => {
       expect(calls.some((c) => c.url.endsWith('/publico/perfil/publicacao') && c.method === 'POST')).toBe(true)
     })
-    expect(screen.queryByText(/é reservado\./i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/reservado pelo sistema/i)).not.toBeInTheDocument()
   })
 })
 

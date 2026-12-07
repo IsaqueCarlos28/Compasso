@@ -120,7 +120,7 @@ function validate(state: EditorState) {
   const errors: Record<string, string> = {}
   const slug = state.slug.trim()
   if (!slug) errors.slug = 'Informe o slug.'
-  else if (RESERVED_PUBLIC_SLUGS.has(slug)) errors.slug = `O slug "${slug}" é reservado.`
+  else if (RESERVED_PUBLIC_SLUGS.has(slug)) errors.slug = 'Esse nome é reservado pelo sistema. Escolha outro identificador.'
   if (state.whatsappNumero.trim() && !/^\d+$/.test(state.whatsappNumero.trim())) {
     errors.whatsappNumero = 'Use apenas dígitos no número do WhatsApp.'
   }
@@ -170,11 +170,14 @@ export function PublicEditorPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [professor, setProfessor] = useState<ProfessorProfile | null>(null)
   const [editor, setEditor] = useState<EditorState | null>(null)
+  const [lastSaved, setLastSaved] = useState<EditorState | null>(null)
+  const [isPublished, setIsPublished] = useState(false)
   const [preview, setPreview] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [copyFeedback, setCopyFeedback] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -184,8 +187,11 @@ export function PublicEditorPage() {
       try {
         const [profile, prof] = await Promise.all([getPublicProfile(), getProfessorProfile()])
         if (!active) return
+        const next = profileToEditor(profile)
         setProfessor(prof)
-        setEditor(profileToEditor(profile))
+        setEditor(next)
+        setLastSaved(next)
+        setIsPublished(profile.publicado)
       } catch (err) {
         if (!active) return
         const apiError = err as ApiError
@@ -207,6 +213,31 @@ export function PublicEditorPage() {
       duracaoMinutos: parseOptionalInt(m.duracaoMinutos),
     }))
   }, [editor])
+
+  const isDirty = useMemo(
+    () => JSON.stringify(editor) !== JSON.stringify(lastSaved),
+    [editor, lastSaved],
+  )
+
+  const publicUrl = editor?.slug.trim()
+    ? `${window.location.origin}/p/${editor.slug.trim()}`
+    : ''
+
+  async function handleCopyLink() {
+    if (!publicUrl) return
+    try {
+      await navigator.clipboard.writeText(publicUrl)
+      setCopyFeedback(true)
+      window.setTimeout(() => setCopyFeedback(false), 2000)
+    } catch {
+      setCopyFeedback(false)
+    }
+  }
+
+  function handleOpenPublicPage() {
+    if (!publicUrl) return
+    window.open(publicUrl, '_blank', 'noopener,noreferrer')
+  }
 
   function updateField<K extends keyof EditorState>(field: K, value: EditorState[K]) {
     setEditor((current) => (current ? { ...current, [field]: value } : current))
@@ -244,7 +275,10 @@ export function PublicEditorPage() {
     setSaving(true)
     try {
       const updated = await publishPublicProfile(payload)
-      setEditor(profileToEditor(updated))
+      const next = profileToEditor(updated)
+      setEditor(next)
+      setLastSaved(next)
+      setIsPublished(updated.publicado)
       setPreview(false)
       setSaveSuccess(true)
     } catch (err) {
@@ -268,7 +302,53 @@ export function PublicEditorPage() {
       <Card title="Página pública" description="Edite, pré-visualize e publique sua página. A prévia é local e não altera o conteúdo publicado até você confirmar a publicação.">
         <form className="space-y-6" onSubmit={handlePublish} noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Slug público" value={editor.slug} onChange={(e) => updateField('slug', e.target.value)} error={fieldErrors.slug} required maxLength={120} helpText="Usado em /p/:slug. Os valores 'perfil' e 'indicadores' são reservados." />
+            <div className="block">
+              <label className="field-label" htmlFor="public-page-slug">Link da sua página</label>
+              <div
+                className={`flex items-stretch overflow-hidden rounded-xl border bg-[var(--surface)] ${
+                  fieldErrors.slug ? 'border-[var(--error)]' : 'border-[var(--border-strong)]'
+                }`}
+              >
+                <span className="inline-flex max-w-[55%] items-center border-r border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--muted)] sm:max-w-none sm:text-sm">
+                  <span className="truncate">{window.location.origin}/p/</span>
+                </span>
+                <input
+                  id="public-page-slug"
+                  className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-[var(--text)] outline-none"
+                  value={editor.slug}
+                  onChange={(e) => updateField('slug', e.target.value)}
+                  required
+                  maxLength={120}
+                  aria-invalid={Boolean(fieldErrors.slug)}
+                  aria-describedby={fieldErrors.slug ? 'public-page-slug-error' : 'public-page-slug-help'}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
+              {fieldErrors.slug ? (
+                <p id="public-page-slug-error" className="field-error" role="alert">{fieldErrors.slug}</p>
+              ) : null}
+              <p id="public-page-slug-help" className="field-help">
+                Este é o endereço que você vai compartilhar. Use apenas letras minúsculas, números e hífen.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button type="button" variant="secondary" onClick={() => void handleCopyLink()} disabled={!publicUrl}>
+                  {copyFeedback ? 'Link copiado!' : 'Copiar link'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={handleOpenPublicPage}
+                  disabled={!isPublished || isDirty || !editor.slug.trim()}
+                  title={!isPublished || isDirty ? 'Publique as alterações para abrir o link atualizado' : undefined}
+                >
+                  Abrir página
+                </Button>
+              </div>
+              {(!isPublished || isDirty) ? (
+                <p className="field-help">Publique as alterações para abrir o link atualizado.</p>
+              ) : null}
+            </div>
             <Input label="Título" value={editor.titulo} onChange={(e) => updateField('titulo', e.target.value)} maxLength={150} />
           </div>
           <label className="block">
