@@ -50,3 +50,7 @@ playwright-report/
 *.db
 *.dump
 *.sql.gz
+
+# local env files (non-standard names)
+backend/env.env
+backend/envv.env
