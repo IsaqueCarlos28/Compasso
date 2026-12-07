@@ -169,6 +169,14 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 - **Situação inicial confirmada:** o OpenAPI documentava `Location` no 201 e o controller não o enviava; não existe operação `GET` de detalhe da modalidade.
 - **Decisão:** implementar o header com a URI canônica do item (`/api/v1/professor/modalidades/{id}`), endereçável por `PATCH`/`DELETE`. O teste valida o header e executa o `PATCH` pela URI retornada. A ausência de `GET` de detalhe permanece característica do contrato atual (listagem + operações por id).
 
+### Adendo F-02 (2026-12-07) — composição do schema `Plano`
+
+- **Estado no HEAD `6b7aaa1`:** o schema `Plano` já é independente (solução 1), com as 11 propriedades de `PlanoResponse` (incluindo `alunoId`) e `additionalProperties: false`; o `allOf` inválido foi removido na rodada 5.
+- **Alternativa 2 avaliada (`allOf` + `unevaluatedProperties: false`):** não corrige a validação sozinha, porque o `additionalProperties: false` interno de `PlanoCreate` continua rejeitando `id`, `alunoId`, `status` e `encerradoEm` na avaliação daquele subschema. Exigiria remover a restrição de `PlanoCreate` (enfraquecendo o request) ou criar um schema base compartilhado com `unevaluatedProperties` nos dois usos. Sem validador JSON Schema 2020-12 no ambiente, essa reestruturação não pôde ser verificada e não foi adotada.
+- **Validação possível no ambiente:** `ajv@6.15` (transitivo, draft-07) aplicado ao schema standalone: resposta real válida; `campoDesconhecido` rejeitado por `additionalProperties`; ausência de `alunoId` rejeitada por `required`. Limitação: não é um validador OpenAPI 3.1/2020-12.
+- **Teste de contrato atualizado:** `FinanceiroApiTest.planoMensalRetorna201ComCamposDoContrato` verifica o conjunto exato de campos do `POST /alunos/{alunoId}/planos` e do `GET /planos/{planoId}`, além de `alunoId`, `modalidadeId` e `duracaoMinutos`.
+- **DTOs e comportamento do backend:** não alterados. **Tipos TS:** `PlanoApi` tem exatamente os 11 campos do schema.
+
 ## Validações executadas nesta rodada
 
 | Verificação | Resultado | Evidência |
