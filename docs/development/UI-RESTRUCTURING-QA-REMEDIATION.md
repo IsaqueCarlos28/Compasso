@@ -2,10 +2,10 @@
 
 ## Estado da rodada
 
-- Data: 2026-12-06 (rodada 1), 2026-12-07 (rodadas 2, 3 e 4)
+- Data: 2026-12-06 (rodada 1), 2026-12-07 (rodadas 2, 3, 4 e 5)
 - Branch: `feature/ui-restructuring`
-- SHA de referência da rodada 4: `2e07384c6ab979cdcfb5befede32e91bfb72048c` (informado na revisão); HEAD real no início da rodada: `5301152`, dois commits posterior (a própria correção `57b9c6c` e seu registro `5301152`)
-- SHA final da correção: `632b8a8` (commit local de testes, não publicado); este registro documental é commitado em seguida, também local
+- SHA de referência da rodada 5: `d51ddeaf9c030e5a255c7ddaaef49312e1686917` (HEAD confirmado; upstream sincronizado)
+- SHA final da rodada 5: `3d683bd` (commit local de código/testes/contrato, não publicado); este registro documental é commitado em seguida, também local
 - Status geral: **aprovado no escopo automatizável** (typecheck, lint com guarda anti-mojibake, build, Vitest, Playwright mockado com auditoria axe e suíte backend completa verdes). Itens que dependem de ambiente real/humano (E2E real, leitor de tela real e revisão visual manual) permanecem **PENDENTES** com justificativa.
 
 ## Escopo e método
@@ -24,7 +24,7 @@
 | QA-04 | **Concluído (documental)** | `docs/development/UI-RESTRUCTURING-PLAN.md` reconciliado (status e seção de estabilização) e SPECs `agenda.md`, `financeiro.md`, `pagina-publica.md` com status atualizado para o estado validado na branch. `aluno.md` já estava aderente. |
 | QA-05 | **Parcial (automatizável concluído; leitor de tela real pendente)** | **axe-core automatizado:** `@axe-core/playwright@4.14.1` (devDependency autorizada) + `frontend/e2e/a11y.spec.ts` auditando **11 rotas × 2 temas** (claro/escuro) e **5 estados interativos reais** (erros de validação no login, painel de criação da agenda, modais de baixa/cancelamento do financeiro, menu mobile e carregamento/conclusão da verificação de e-mail) com as tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`: **27/27 PASS, zero violações**. Cobertura adicional automatizada: navegação por teclado, foco, trap de foco, Escape, transição mobile↔desktop e ausência de overflow horizontal em 320/390/768/1280/1440 px (`e2e/admin-layout.spec.ts`, `e2e/r1-corrections.spec.ts`); landmarks `<main id="conteudo-principal">` e skip link em `AdminLayout`, `AppLayout`, `AuthLayout`, `PublicLayout`; `prefers-reduced-motion` respeitado; mensagens de estado com `role="status"`/`aria-live`; **proxy de leitor de tela** no próprio `a11y.spec.ts` (por rota/tema: exatamente um `<main id="conteudo-principal">`, exatamente um `h1`, `<main>` não vazio e com conteúdo textual > 20 caracteres). Contraste WCAG calculado para tokens claro/escuro: **todos os pares ≥ 4,5:1** (texto normal) e `border-strong` ≥ 4,9:1. Foco após fechar modais do financeiro e painel da agenda verificado e restaurado ao gatilho. **Pendente:** teste manual com NVDA/VoiceOver reais (exige ambiente com SO/leitor e inspeção humana; automação não substitui). |
 | QA-06 | **Concluído** | `frontend/src/features/agenda/AgendaPage.tsx`: calendário passou a usar `DEFAULT_SORT` fixo (`inicioEm,asc`), desacoplado da ordenação da lista. Regressão em `frontend/tests/AgendaPage.qa06.test.tsx` (PASS). |
-| QA-07 | **Concluído** | `npm run typecheck` OK; `npm run lint` OK (ESLint + guarda anti-mojibake); `npm run build` OK (warning pré-existente de chunk > 500 kB); `npm run test:run` = **38 arquivos, 347 testes, 0 falhas**. |
+| QA-07 | **Concluído** | `npm run typecheck` OK; `npm run lint` OK (ESLint + guarda anti-mojibake); `npm run build` OK (warning pré-existente de chunk > 500 kB); `npm run test:run` = **38 arquivos, 351 testes, 0 falhas**. |
 | QA-08 | **Concluído** | Suíte backend completa com Testcontainers/PostgreSQL: `cd backend; .\mvnw.cmd -o test` ⇒ **BUILD SUCCESS, Tests run: 540, Failures: 0, Errors: 0, Skipped: 0**. |
 | QA-09 | **Parcial (mock concluído; real pendente)** | Playwright mockado (`npm run test:e2e`): **55 testes PASS** = 28 de fluxos A–F (auth, aceite legal, sessão expirada, perfil, alunos, financeiro, página pública, encerramento de conta, 404 e navegação) + 27 de acessibilidade (axe: 22 de rotas/temas + 5 de estados interativos). **Pendente:** `npm run test:e2e:real` exige frontend `dev` + backend + PostgreSQL isolados e credenciais; não executado neste ambiente. |
 | QA-10 | **Parcial (automatizável concluído; manual pendente)** | Cobertura automatizada de responsividade/overflow (5 breakpoints em rotas-chave), contraste de tokens e agora análise axe de estrutura/contraste real renderizada nos dois temas. **Pendente:** revisão visual manual completa contra HTML/Pen.dev em todas as áreas e temas claro/escuro; requer inspeção humana. |
@@ -139,6 +139,36 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 - **Passagem A (funcionalidade e contrato):** criação, listagem, detalhe, Merge Patch, imutabilidade de modalidade, vínculo por `planoId`, isolamento por professor, anonimização, serialização e compatibilidade com o frontend revisados; `AulaResponseMapper` é o único ponto de montagem.
 - **Passagem B (regressão e consistência):** nomes resolvidos em lote (sem N+1), `modalidadeNome` nunca nulo, mapeamentos completos nos dois controllers e na criação. Consumidores do frontend confrontados com o contrato: encontrados fora do escopo desta correção `GET /professor/pagina-publica` chamado por `AppHomePage` (rota inexistente no backend) e `PlanoCreateApi`/`PlanoPatchApi` desatualizados em relação ao V8 (`periodicidade` em vez de `frequenciaCobranca`, sem `modalidadeId`/`duracaoMinutos`). Ambos são pré-existentes, não foram alterados aqui e devem ser tratados em tarefa própria.
 
+## Rodada 5 (2026-12-07) — correção das divergências de integração
+
+**Base:** `d51ddeaf9c030e5a255c7ddaaef49312e1686917` (branch `feature/ui-restructuring`, upstream sincronizado, 146 commits à frente de `origin/main`, untracked preservados). A referência histórica de "dois commits locais não publicados" foi superada: ambos já estão na origin.
+
+### INT-01 — endpoint da página pública
+
+- **Situação inicial confirmada:** `AppHomePage.tsx` chamava `GET /professor/pagina-publica`; nenhum controller mapeia essa rota (`ProfessorController` só tem `GET`/`PATCH /professor`).
+- **Causa raiz:** chamada criada contra um desenho anterior; o tipo de resposta era uma interface mínima duplicada no próprio arquivo.
+- **Decisão:** usar `GET /publico/perfil` (`PerfilPublicoController`), autenticado, que retorna o `PublicProfileResponse` completo. Sem sessão → 401 (redireciona ao login); aceite legal pendente → 403; perfil ausente é invariante de integridade (erro interno). O tipo compartilhado `PublicProfile` passou a ser usado em vez da interface local.
+- **Comportamento final:** perfil publicado → "Publicada" e slug; não publicado → "Não publicada"; erro HTTP → mensagem de erro; sem sessão → login e nenhuma chamada a `/publico/perfil`.
+
+### INT-02 — contratos de criação e atualização de planos
+
+- **Situação inicial confirmada:** `PlanoCreateApi`/`PlanoPatchApi` usavam `periodicidade` e não tinham `modalidadeId` nem `duracaoMinutos`; `PlanoApi` misturava campos legados (`periodicidade`, `modalidadeNome`) e omitia `alunoId`; o formulário não pedia modalidade nem duração; a exibição lia `periodicidade`, inexistente na resposta V8.
+- **Contrato esperado:** `PlanoResponse` (11 campos) e `PlanoCreateRequest`/`PlanoPatchRequest` do V8; defaults da modalidade são sugestões editáveis antes da confirmação.
+- **Decisão:** alinhar tipos, serviços, formulário e exibição ao V8. Modalidade é obrigatória na criação e imutável na edição (o backend não aceita `modalidadeId` no PATCH). Selecionar a modalidade preenche duração e frequência (e valor apenas se vazio). O schema `Plano` do OpenAPI foi corrigido para o DTO real: `allOf` inválido (com `additionalProperties: false` no base) removido e `alunoId` incluído.
+- **Payload final:** criação `{ modalidadeId, frequenciaCobranca, valor, duracaoMinutos, inicioEm, diaVencimento, prazoVencimentoDias }`; edição sem `modalidadeId`.
+- **Arquivos:** `features/alunos/types/api.ts`, `types/modalidade.ts` (novo), `features/alunos/services/alunosApi.ts`, `AlunoPlanosSection.tsx`, `LessonCreatePanel.tsx`, `ModalidadesPage.tsx` (tipo compartilhado), `docs/api/openapi.yaml` e testes.
+
+### INT-03 — `Aula.fimEm`
+
+- **Investigação:** a V1 cria `fim_em TIMESTAMPTZ` anulável com `CHECK (fim_em IS NULL OR fim_em > inicio_em)`; nenhuma migration posterior altera a coluna; a entidade não declara `nullable = false`; o DTO tem ramo defensivo para nulo; o OpenAPI exige `fimEm` não nulo; o tipo TS exige `string`. Todos os fluxos de escrita (criação, edição e remarcação) validam `fimEm`, a V8 truncou os dados de negócio e nenhum teste persiste nulo.
+- **Conclusão:** o domínio exige `fimEm` (toda aula tem início e fim). A alternativa B (contrato anulável) representaria mal o domínio. A alternativa A exige migration estrutural `ALTER TABLE aula ALTER COLUMN fim_em SET NOT NULL` e análise de dados dos ambientes; **não executada sem aprovação**.
+- **Ação nesta rodada:** teste de contrato `criacaoSemFimEmRetorna400`; pendência de decisão registrada.
+
+### INT-04 — `Location` na criação de modalidade
+
+- **Situação inicial confirmada:** o OpenAPI documentava `Location` no 201 e o controller não o enviava; não existe operação `GET` de detalhe da modalidade.
+- **Decisão:** implementar o header com a URI canônica do item (`/api/v1/professor/modalidades/{id}`), endereçável por `PATCH`/`DELETE`. O teste valida o header e executa o `PATCH` pela URI retornada. A ausência de `GET` de detalhe permanece característica do contrato atual (listagem + operações por id).
+
 ## Validações executadas nesta rodada
 
 | Verificação | Resultado | Evidência |
@@ -146,10 +176,10 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 | Typecheck (frontend) | PASS | `npm run typecheck` (exit 0) |
 | Lint + guarda anti-mojibake | PASS | `npm run lint` (exit 0) e `node scripts/check-mojibake.mjs` OK |
 | Build (frontend) | PASS com warning pré-existente | `npm run build` (exit 0; chunk > 500 kB) |
-| Vitest frontend completo | PASS | 38 arquivos, 347 testes, 0 falhas |
+| Vitest frontend completo | PASS | 38 arquivos, 351 testes, 0 falhas |
 | Playwright mockado (fluxos) | PASS | 28 testes |
 | axe-core (11 rotas × 2 temas + 5 estados interativos) | PASS | 27 testes, zero violações (wcag2a/2aa/21a/21aa) |
-| Backend completo (Testcontainers/PostgreSQL) | PASS | 553 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
+| Backend completo (Testcontainers/PostgreSQL) | PASS | 554 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
 | Contraste WCAG (tokens claro/escuro) | PASS | todos os pares ≥ 4,5:1 |
 | E2E real | PENDENTE | requer stack frontend+backend+PostgreSQL isolado |
 | Leitor de tela real (NVDA/VoiceOver) | PENDENTE | requer SO com leitor e inspeção humana; proxy automatizado aprovado |
