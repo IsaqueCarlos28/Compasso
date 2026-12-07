@@ -234,7 +234,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
     await expect(page.getByText(/publicada com sucesso/i)).toBeVisible()
   })
 
-  test('página pública por slug renderiza, registra visita e CTA WhatsApp', async ({ page }) => {
+  test('página pública por slug renderiza, registra visita e botão do WhatsApp', async ({ page }) => {
     await page.unroute('**/api/v1/**')
     const events: string[] = []
     await page.route('**/api/v1/**', async (route) => {
