@@ -95,20 +95,45 @@ function SparkIcon() {
   )
 }
 
-const ICONES_TOPICO = [BookIcon, CodeIcon, MusicIcon, SparkIcon]
+const ICONES_FALLBACK = [BookIcon, CodeIcon, SparkIcon]
+
+const ALIASES_ICONE_TOPICO = [
+  {
+    Icone: CodeIcon,
+    tokens: ['js', 'ts', 'html', 'css', 'react', 'next', 'node', 'nodejs', 'api', 'web'],
+    termos: ['javascript', 'typescript', 'programacao', 'codigo', 'logica', 'frontend', 'backend', 'desenvolvimento'],
+  },
+  {
+    Icone: MusicIcon,
+    tokens: ['som'],
+    termos: ['musica', 'violao', 'guitarra', 'canto', 'piano', 'teclado', 'bateria', 'ukulele', 'baixo', 'violino', 'instrumento', 'partitura', 'harmonia', 'percussao', 'cifra'],
+  },
+  {
+    Icone: SparkIcon,
+    termos: ['maquiagem', 'beleza', 'estetica', 'skincare', 'cabelo', 'penteado', 'design', 'arte', 'criatividade'],
+  },
+]
 
 function normalizarNomeIcone(nome: string): string {
   return nome
     .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase()
 }
 
 function resolverIconeTopico(nome: string, index: number) {
   const chave = normalizarNomeIcone(nome)
-  if (chave === 'js' || chave === 'javascript') return CodeIcon
-  return ICONES_TOPICO[index % ICONES_TOPICO.length]
+  if (!chave) return ICONES_FALLBACK[index % ICONES_FALLBACK.length] ?? BookIcon
+
+  const tokens = new Set(chave.split(/[^a-z0-9]+/).filter(Boolean))
+
+  for (const regra of ALIASES_ICONE_TOPICO) {
+    if (regra.tokens?.some((token) => tokens.has(token))) return regra.Icone
+    if (regra.termos.some((termo) => chave.includes(termo))) return regra.Icone
+  }
+
+  return ICONES_FALLBACK[index % ICONES_FALLBACK.length] ?? BookIcon
 }
 
 function WhatsAppIcon() {
