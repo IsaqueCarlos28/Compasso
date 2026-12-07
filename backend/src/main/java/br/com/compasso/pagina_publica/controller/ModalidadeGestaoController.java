@@ -1,9 +1,9 @@
 package br.com.compasso.pagina_publica.controller;
 
+import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import br.com.compasso.pagina_publica.dto.ModalidadeCreateRequest;
 import br.com.compasso.pagina_publica.dto.ModalidadeGestaoResponse;
@@ -43,7 +44,11 @@ public class ModalidadeGestaoController {
     public ResponseEntity<ModalidadeGestaoResponse> criar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @Valid @RequestBody ModalidadeCreateRequest body) {
         ModalidadeGestaoResponse resp = service.criar(usuario.id(), body);
-        return ResponseEntity.status(HttpStatus.CREATED).body(resp);
+        URI localizacao = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{modalidadeId}")
+                .buildAndExpand(resp.id())
+                .toUri();
+        return ResponseEntity.created(localizacao).body(resp);
     }
 
     @PatchMapping(value = "/{modalidadeId}", consumes = "application/merge-patch+json")

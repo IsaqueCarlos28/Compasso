@@ -73,6 +73,8 @@ interface StubOptions {
   aulas: CenarioAulas
   alunosComRegistro?: boolean
   modalidadesComRegistro?: boolean
+  publicProfile?: 'publicado' | 'nao-publicado' | 'falha'
+  autenticado?: boolean
 }
 
 function json(body: unknown) {
@@ -86,6 +88,8 @@ function stubApi({
   aulas,
   alunosComRegistro = true,
   modalidadesComRegistro = true,
+  publicProfile = 'publicado',
+  autenticado = true,
 }: StubOptions) {
   const chamadas: string[] = []
 
@@ -93,9 +97,31 @@ function stubApi({
     const url = String(input)
     chamadas.push(url)
 
-    if (url.includes('/auth/me')) return Promise.resolve(json(AUTH_USER))
+    if (url.includes('/auth/me')) {
+      if (!autenticado) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ title: 'Não autenticado', status: 401, code: 'UNAUTHORIZED' }),
+            { status: 401, headers: { 'Content-Type': 'application/problem+json' } },
+          ),
+        )
+      }
+      return Promise.resolve(json(AUTH_USER))
+    }
     if (url.includes('/cobrancas/resumo')) return Promise.resolve(json(RESUMO))
-    if (url.includes('/professor/pagina-publica')) return Promise.resolve(json(PUBLIC_PROFILE))
+    if (url.includes('/publico/perfil')) {
+      if (publicProfile === 'falha') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ title: 'Erro interno', status: 500, code: 'INTERNAL_ERROR' }),
+            { status: 500, headers: { 'Content-Type': 'application/problem+json' } },
+          ),
+        )
+      }
+      return Promise.resolve(
+        json({ ...PUBLIC_PROFILE, publicado: publicProfile === 'publicado' }),
+      )
+    }
     if (url.includes('/publico/indicadores')) return Promise.resolve(json(INDICADORES))
     if (url.includes('/professor/modalidades')) {
       return Promise.resolve(json(modalidadesComRegistro ? [{ id: 'm1' }] : []))
@@ -195,5 +221,39 @@ describe('AppHomePage — onboarding de aulas', () => {
     const termo = await screen.findByText('Cobranças em atraso')
     expect(termo.parentElement?.querySelector('dd')?.textContent).toBe('3')
     expect(screen.queryByText(/unexpected application error/i)).not.toBeInTheDocument()
+  })
+
+  it('carrega a prévia da página pública pela rota real /publico/perfil', async () => {
+    const { chamadas } = stubApi({ aulas: 'existem' })
+    renderAt('/app')
+
+    expect(await screen.findByText('Publicada')).toBeInTheDocument()
+    expect(screen.getByText(/\/p\/maria-silva/)).toBeInTheDocument()
+    expect(chamadas).toContainEqual(expect.stringContaining('/publico/perfil'))
+    expect(chamadas).not.toContainEqual(expect.stringContaining('/professor/pagina-publica'))
+  })
+
+  it('exibe "Não publicada" quando o perfil existe sem publicação', async () => {
+    stubApi({ aulas: 'existem', publicProfile: 'nao-publicado' })
+    renderAt('/app')
+
+    expect(await screen.findByText('Não publicada')).toBeInTheDocument()
+  })
+
+  it('exibe erro quando a consulta do perfil público falha', async () => {
+    stubApi({ aulas: 'existem', publicProfile: 'falha' })
+    renderAt('/app')
+
+    expect(
+      await screen.findByText('Não foi possível carregar a prévia da página pública.'),
+    ).toBeInTheDocument()
+  })
+
+  it('não consulta o perfil público sem sessão autenticada', async () => {
+    const { chamadas } = stubApi({ aulas: 'existem', autenticado: false })
+    renderAt('/app')
+
+    expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
+    expect(chamadas).not.toContainEqual(expect.stringContaining('/publico/perfil'))
   })
 })

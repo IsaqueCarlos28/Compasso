@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,9 +39,15 @@ class ModalidadeGestaoApiTest extends AbstractApiIntegrationTest {
         assertThat(body.get("ativa").asBoolean()).isTrue();
         UUID id = UUID.fromString(body.get("id").asText());
 
+        String location = criado.getResponse().getHeader("Location");
+        assertThat(location).isNotNull();
+        URI locationUri = URI.create(location);
+        assertThat(locationUri.getPath()).isEqualTo("/api/v1/professor/modalidades/" + id);
+
         getJson("/api/v1/professor/modalidades", conta.sessao()).andExpect(status().isOk());
 
-        mockMvc.perform(patch("/api/v1/professor/modalidades/" + id)
+        // A URI do Location identifica o recurso criado e aceita operações sobre ele.
+        mockMvc.perform(patch(locationUri.getPath())
                         .contentType(MERGE_PATCH)
                         .content(objectMapper.writeValueAsString(Map.of("nome", "Piano Premium")))
                         .session(conta.sessao())

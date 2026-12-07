@@ -3,18 +3,10 @@ import { Button, Input, Notice } from '../../components/ui'
 import { apiRequest } from '../../services/api'
 import { getRateLimitMessage } from '../../services/api/errors'
 import type { ApiError } from '../../types/api'
+import type { FrequenciaCobranca, ModalidadeGestaoApi } from '../../types/modalidade'
 
-type Frequencia = 'MENSAL' | 'POR_AULA'
-
-interface ModalidadeGestao {
-  id: string
-  nome: string
-  descricao: string | null
-  valorReferencia: number | null
-  frequenciaCobrancaPadrao: Frequencia | null
-  duracaoMinutos: number | null
-  ativa: boolean
-}
+type Frequencia = FrequenciaCobranca
+type ModalidadeGestao = ModalidadeGestaoApi
 
 type ModalidadeForm = {
   nome: string

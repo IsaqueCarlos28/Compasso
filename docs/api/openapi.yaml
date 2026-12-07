@@ -1665,14 +1665,21 @@ components:
         diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
         prazoVencimentoDias: { type: [integer, 'null'], minimum: 0 }
     Plano:
-      allOf:
-        - $ref: '#/components/schemas/PlanoCreate'
-        - type: object
-          required: [id, status]
-          properties:
-            id: { type: string, format: uuid }
-            status: { type: string, enum: [ATIVO, ENCERRADO] }
-            encerradoEm: { type: [string, 'null'], format: date }
+      type: object
+      additionalProperties: false
+      required: [id, alunoId, modalidadeId, frequenciaCobranca, valor, duracaoMinutos, inicioEm, diaVencimento, prazoVencimentoDias, status, encerradoEm]
+      properties:
+        id: { type: string, format: uuid }
+        alunoId: { type: string, format: uuid, description: Aluno da contratação. }
+        modalidadeId: { type: string, format: uuid }
+        frequenciaCobranca: { $ref: '#/components/schemas/FrequenciaCobranca' }
+        valor: { type: number, minimum: 0 }
+        duracaoMinutos: { type: integer, minimum: 1, maximum: 32767 }
+        inicioEm: { type: string, format: date }
+        diaVencimento: { type: [integer, 'null'], minimum: 1, maximum: 28 }
+        prazoVencimentoDias: { type: [integer, 'null'], minimum: 0 }
+        status: { type: string, enum: [ATIVO, ENCERRADO] }
+        encerradoEm: { type: [string, 'null'], format: date }
     PlanoPatch:
       type: object
       description: >

@@ -5,11 +5,7 @@ import { apiRequest } from '../../services/api'
 import type { PageResponse } from '../../features/alunos/types/api'
 import { usePublicIndicators } from '../../features/agenda/hooks/usePublicIndicators'
 import type { IndicadoresPublicosApi } from '../../features/agenda/types/api'
-
-interface PublicProfile {
-  publicado: boolean
-  slug?: string | null
-}
+import type { PublicProfile } from '../../types/public-page'
 
 interface FinanceiroResumo {
   totalRecebido: number
@@ -61,7 +57,7 @@ export function AppHomePage() {
       .catch(() => setFinanceiroError(true))
       .finally(() => setFinanceiroLoading(false))
 
-    void apiRequest<PublicProfile>('/professor/pagina-publica')
+    void apiRequest<PublicProfile>('/publico/perfil')
       .then(setPublicProfile)
       .catch(() => setPublicError(true))
       .finally(() => setPublicLoading(false))

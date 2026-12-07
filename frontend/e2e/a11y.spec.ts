@@ -125,7 +125,6 @@ async function mockApi(page: Page, authenticated: boolean) {
     }
     if (path === '/professor') return json(PROFILE)
     if (path === '/professor/modalidades') return json([])
-    if (path === '/professor/pagina-publica') return json(PUBLIC_PROFILE)
     if (path === '/publico/perfil') return json(PUBLIC_PROFILE)
     if (path === '/publico/indicadores') return json(INDICADORES)
     if (path === '/publico/maria-silva') return json(PUBLIC_PAGE)

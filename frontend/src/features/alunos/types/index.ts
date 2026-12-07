@@ -10,7 +10,6 @@
   InativacaoResultadoApi,
   ListAlunosParams,
   PageResponse,
-  PeriodicidadePlano,
   PendenciasResumoApi,
   PlanoApi,
   PlanoCreateApi,

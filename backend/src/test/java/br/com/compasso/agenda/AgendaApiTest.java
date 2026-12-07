@@ -559,6 +559,25 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
     }
 
     @Test
+    void criacaoSemFimEmRetorna400() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, "Ana Souza");
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID modalidadeId = criarModalidade(professorId, "Pilates");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
+
+        Map<String, Object> corpo = aulaRequest(alunoId, planoId,
+                "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00");
+        corpo.remove("fimEm");
+
+        postJson(CAMINHO_AULAS, corpo, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("fimEm"));
+    }
+
+    @Test
     void reposicaoEhNovaAulaSemVinculoComACancelada() throws Exception {
         ContaTeste conta = contaComAceite();
         JsonNode aluno = criarAluno(conta, "Ana Souza");

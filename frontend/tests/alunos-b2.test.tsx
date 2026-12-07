@@ -57,7 +57,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     const inativo = { ...aluno, ativo: false }
     mockApiRequest.mockImplementation((path: string) => {
       if (path === `/alunos/${alunoId}`) return Promise.resolve(inativo)
-      if (path === `/alunos/${alunoId}/planos`) return Promise.resolve([{ id: 'p1', periodicidade: 'MENSAL', valor: 100, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ENCERRADO', encerradoEm: '2026-02-01' }])
+      if (path === `/alunos/${alunoId}/planos`) return Promise.resolve([{ id: 'p1', alunoId, modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 100, duracaoMinutos: 60, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ENCERRADO', encerradoEm: '2026-02-01' }])
       return Promise.reject(new Error('unexpected ' + path))
     })
 
@@ -74,10 +74,13 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     const planos: Array<Record<string, unknown>> = []
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
       if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
+      if (path === '/professor/modalidades') {
+        return Promise.resolve([{ id: 'm1', nome: 'Violão', descricao: null, valorReferencia: 80, frequenciaCobrancaPadrao: 'MENSAL', duracaoMinutos: 60, ativa: true }])
+      }
       if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve(planos)
       if (path === `/alunos/${alunoId}/planos` && init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
-        const created = { id: 'p1', ...body, status: 'ATIVO', encerradoEm: null }
+        const created = { id: 'p1', alunoId, ...body, status: 'ATIVO', encerradoEm: null }
         planos.push(created)
         return Promise.resolve(created)
       }
@@ -88,7 +91,10 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     await screen.findByText('Ana Souza')
     await user.click(screen.getByRole('tab', { name: 'Planos' }))
     await user.click(await screen.findByRole('button', { name: 'Criar plano' }))
-    await user.selectOptions(screen.getByLabelText('Periodicidade'), 'MENSAL')
+    await user.selectOptions(await screen.findByLabelText('Modalidade'), 'm1')
+    // Defaults da modalidade preenchem duração e frequência; valor permanece editável.
+    expect(screen.getByLabelText('Duração (minutos)')).toHaveValue('60')
+    await user.clear(screen.getByLabelText('Valor'))
     await user.type(screen.getByLabelText('Valor'), '150')
     await user.type(screen.getByLabelText('Início'), '2026-01-01')
     await user.type(screen.getByLabelText('Dia de vencimento (1-28)'), '10')
@@ -97,7 +103,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalledWith(`/alunos/${alunoId}/planos`, expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ periodicidade: 'MENSAL', valor: 150, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null }),
+        body: JSON.stringify({ modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 150, duracaoMinutos: 60, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null }),
       }))
     })
     expect(await screen.findByText('Plano criado com sucesso.')).toBeInTheDocument()
@@ -105,7 +111,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
 
   it('mostra erro 409 ao editar plano após primeira cobrança', async () => {
     const user = userEvent.setup()
-    const plano = { id: 'p1', periodicidade: 'MENSAL', valor: 100, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }
+    const plano = { id: 'p1', alunoId, modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 100, duracaoMinutos: 60, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
       if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
       if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve([plano])
@@ -128,7 +134,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
   it('encerra plano com confirmação acessível e gerencia foco', async () => {
     const user = userEvent.setup()
     let closed = false
-    const planos = [{ id: 'p1', periodicidade: 'MENSAL', valor: 100, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
+    const planos = [{ id: 'p1', alunoId, modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 100, duracaoMinutos: 60, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null, status: 'ATIVO', encerradoEm: null }]
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
       if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
       if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve(closed ? [{ ...planos[0], status: 'ENCERRADO', encerradoEm: '2026-05-20' }] : planos)

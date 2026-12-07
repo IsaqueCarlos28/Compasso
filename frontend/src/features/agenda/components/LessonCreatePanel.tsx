@@ -154,12 +154,10 @@ function validate(form: {
 }
 
 function planoLabel(plano: PlanoApi): string {
-  const modalidade = plano.modalidadeNome
-  const freqRaw = plano.frequenciaCobranca ?? plano.periodicidade
+  const freqRaw = plano.frequenciaCobranca
   const freq = freqRaw === 'MENSAL' ? 'Mensal' : freqRaw === 'POR_AULA' ? 'Por aula' : 'Frequência não informada'
   const status = plano.status === 'ATIVO' ? 'ativa' : 'encerrada'
-  const base = modalidade ? `${modalidade} • ${freq}` : `Contratação ${freq}`
-  return `${base} (${status})`
+  return `Contratação ${freq} (${status})`
 }
 
 export function LessonCreatePanel({
