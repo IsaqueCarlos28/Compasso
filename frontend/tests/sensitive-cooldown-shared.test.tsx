@@ -151,7 +151,7 @@ function accountExportButton() {
 }
 
 function alunoExportButton() {
-  return within(cardByHeading(/zona de risco e privacidade/i)).getByRole('button', { name: /exportar dados/i })
+  return within(cardByHeading(/privacidade e ações importantes/i)).getByRole('button', { name: /exportar dados/i })
 }
 
 async function expectMensagemCooldown(segundos: number) {
@@ -169,10 +169,10 @@ function expectCooldownGlobal(minimo = 2) {
   expectCooldownConta(minimo)
   // Operações cobertas pelo limitador sensível.
   expect(alunoExportButton()).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Baixar planilha do mês' })).toBeDisabled()
   const confirmarAnonimizacao = screen.queryByRole('button', { name: /confirmar anonimização/i })
   if (confirmarAnonimizacao) expect(confirmarAnonimizacao).toBeDisabled()
-  const exportarCsv = screen.queryByRole('button', { name: 'Exportar CSV' })
+  const exportarCsv = screen.queryByRole('button', { name: 'Baixar planilha (CSV)' })
   if (exportarCsv) expect(exportarCsv).toBeDisabled()
 
   // Operações não cobertas continuam disponíveis durante o cooldown.
@@ -188,7 +188,7 @@ async function submitAccountExport(user: ReturnType<typeof userEvent.setup>) {
 async function submitAlunoExport(user: ReturnType<typeof userEvent.setup>) {
   await user.click(alunoExportButton())
   await user.type(screen.getAllByLabelText(/senha atual/i)[2]!, 'SenhaCorreta1')
-  await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+  await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
 }
 
 async function abrirEEnviarAnonimizacao(user: ReturnType<typeof userEvent.setup>) {
@@ -239,7 +239,7 @@ describe('Cooldown sensível compartilhado entre conta, alunos e financeiro', ()
 
     fireEvent.click(accountExportButton())
     fireEvent.click(alunoExportButton())
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar planilha do mês' }))
     expect(callsTo('/account/exportacao')).toHaveLength(1)
     expect(callsTo(`/alunos/${ALUNO_ID}/exportacao`)).toHaveLength(0)
     expect(callsTo('/cobrancas/exportacao')).toHaveLength(0)
@@ -249,7 +249,7 @@ describe('Cooldown sensível compartilhado entre conta, alunos e financeiro', ()
     act(() => { vi.advanceTimersByTime(3000) })
     await waitFor(() => {
       expect(screen.queryAllByRole('button', { name: /aguarde para tentar novamente/i })).toHaveLength(0)
-      expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).not.toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Baixar planilha do mês' })).not.toBeDisabled()
       expect(screen.getByRole('button', { name: /inativar aluno/i })).not.toBeDisabled()
     })
   })
@@ -289,10 +289,10 @@ describe('Cooldown sensível compartilhado entre conta, alunos e financeiro', ()
 
     renderHarness()
     await screen.findByRole('heading', { name: /exportação de dados da conta/i })
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    const cardExportacao = screen.getByRole('heading', { name: /exportar cobranças pagas/i }).closest('section')!
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha do mês' }))
+    const cardExportacao = screen.getByRole('heading', { name: /planilha de cobranças pagas/i }).closest('section')!
     await user.type(within(cardExportacao).getByLabelText(/senha atual/i), 'SenhaCorreta1')
-    await user.click(within(cardExportacao).getByRole('button', { name: 'Exportar CSV' }))
+    await user.click(within(cardExportacao).getByRole('button', { name: 'Baixar planilha (CSV)' }))
 
     await expectMensagemCooldown(3)
     expectCooldownGlobal()
@@ -314,7 +314,7 @@ describe('Cooldown sensível compartilhado entre conta, alunos e financeiro', ()
     expect(screen.queryAllByRole('button', { name: /aguarde para tentar novamente/i })).toHaveLength(0)
     expect(screen.getByRole('button', { name: /inativar aluno/i })).not.toBeDisabled()
     expect(alunoExportButton()).not.toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Baixar planilha do mês' })).not.toBeDisabled()
   })
 
   it('D — prazo maior vence quando a segunda resposta 429 é mais longa', async () => {
@@ -441,7 +441,7 @@ describe('Cooldown sensível compartilhado entre conta, alunos e financeiro', ()
     resolveExport(rateLimitResponse('5'))
     await expectMensagemCooldown(5)
     expectCooldownConta()
-    expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Baixar planilha do mês' })).toBeDisabled()
     expect(screen.queryByText(/não foi possível exportar os dados do aluno/i)).not.toBeInTheDocument()
 
     // Ao retornar, o controle sensível já nasce bloqueado e os não cobertos seguem ativos.
@@ -472,7 +472,7 @@ describe('Cooldown sensível compartilhado entre conta, alunos e financeiro', ()
     resolveAnonimizacao(rateLimitResponse('4'))
     await expectMensagemCooldown(4)
     expectCooldownConta()
-    expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Baixar planilha do mês' })).toBeDisabled()
     expect(screen.queryByText(/não foi possível anonimizar o aluno/i)).not.toBeInTheDocument()
   })
 
@@ -516,7 +516,7 @@ describe('Cooldown sensível compartilhado entre conta, alunos e financeiro', ()
 
     // Operações cobertas bloqueadas nos três módulos.
     expect(within(grupoAtivo).getByRole('button', { name: /exportar dados/i })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Baixar planilha do mês' })).toBeDisabled()
     expect(within(form).getByRole('button', { name: /confirmar anonimização/i })).toBeDisabled()
 
     // O handler também respeita o escopo: submissão forçada não repete a anonimização.
@@ -545,7 +545,7 @@ describe('Cooldown sensível compartilhado entre conta, alunos e financeiro', ()
     act(() => { vi.advanceTimersByTime(6000) })
     await waitFor(() => {
       expect(screen.queryAllByRole('button', { name: /aguarde para tentar novamente/i })).toHaveLength(0)
-      expect(screen.getByRole('button', { name: 'Exportar CSV mensal' })).not.toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Baixar planilha do mês' })).not.toBeDisabled()
       expect(within(grupoAtivo).getByRole('button', { name: /exportar dados/i })).not.toBeDisabled()
     })
   })

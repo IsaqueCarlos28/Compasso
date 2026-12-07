@@ -48,12 +48,12 @@ export function CobrancaBaixaModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Registrar baixa da cobrança"
+        aria-label="Registrar pagamento da cobrança"
         className="w-full max-w-xl rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-lg"
       >
         <div className="mb-4 space-y-1">
-          <h2 className="text-xl font-semibold text-[var(--ink)]">Registrar baixa</h2>
-          <p className="text-sm text-[var(--muted)]">Confirme os dados antes de registrar o recebimento integral.</p>
+          <h2 className="text-xl font-semibold text-[var(--ink)]">Registrar pagamento</h2>
+          <p className="text-sm text-[var(--muted)]">Confirme os dados antes de registrar o pagamento do valor total.</p>
         </div>
 
         <dl className="mb-4 grid gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm sm:grid-cols-2">
@@ -62,7 +62,6 @@ export function CobrancaBaixaModal({
           <div><dt className="font-semibold text-[var(--muted)]">Valor</dt><dd className="text-[var(--ink)]">{formatCurrency(cobranca.valor)}</dd></div>
           <div><dt className="font-semibold text-[var(--muted)]">Vencimento</dt><dd className="text-[var(--ink)]">{formatDate(cobranca.vencimentoEm)}</dd></div>
           <div><dt className="font-semibold text-[var(--muted)]">Período</dt><dd className="text-[var(--ink)]">{cobranca.periodoInicio || cobranca.periodoFim ? `${formatDate(cobranca.periodoInicio)} a ${formatDate(cobranca.periodoFim)}` : '—'}</dd></div>
-          <div><dt className="font-semibold text-[var(--muted)]">Cobrança</dt><dd className="text-[var(--ink)] break-all text-xs">{cobranca.id}</dd></div>
         </dl>
 
         <form className="space-y-3" onSubmit={onSubmit} noValidate>
@@ -84,7 +83,7 @@ export function CobrancaBaixaModal({
             helpText="Máximo 30 caracteres."
           />
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="submit" loading={submitting} disabled={submitting}>Confirmar baixa</Button>
+            <Button type="submit" loading={submitting} disabled={submitting}>Confirmar pagamento</Button>
             <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>Cancelar</Button>
           </div>
         </form>

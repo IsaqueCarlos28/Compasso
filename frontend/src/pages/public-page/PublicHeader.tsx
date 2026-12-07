@@ -63,7 +63,7 @@ function SunIcon() {
 export function PublicHeader({ links = [] }: PublicHeaderProps) {
   const { theme, toggleTheme } = useTheme()
   const escuro = theme === 'escuro'
-  const rotuloTema = escuro ? 'Ativar modo claro' : 'Ativar modo noturno'
+  const rotuloTema = escuro ? 'Ativar tema claro' : 'Ativar tema escuro'
 
   return (
     <header className="pp-header w-full">

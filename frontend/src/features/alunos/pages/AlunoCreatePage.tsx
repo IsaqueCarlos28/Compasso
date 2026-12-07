@@ -55,7 +55,7 @@ export function AlunoCreatePage() {
           </div>
         </Card>
       ) : (
-        <Card title="Cadastrar aluno" description="Preencha os dados cadastrais do aluno. O cadastro pode ser salvo sem contratação; a contratação pode ser feita depois na ficha.">
+        <Card title="Cadastrar aluno" description="Preencha os dados do aluno. O cadastro pode ser salvo sem contratação; a contratação pode ser feita depois na ficha.">
           <AlunoForm
             mode="create"
             isSubmitting={isSubmitting}

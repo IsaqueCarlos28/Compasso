@@ -89,7 +89,7 @@ describe('Frente A flows', () => {
     })
 
     renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /termos e privacidade/i, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByLabelText(/li e aceito os termos de uso e a política de privacidade vigentes/i))
     await user.click(screen.getByRole('button', { name: /aceitar e continuar/i }))
 

@@ -10,7 +10,7 @@ function getErrorMessage(error: unknown) {
   const apiError = error as Partial<ApiError> | null
   const message = apiError?.problem?.detail ?? apiError?.problem?.title ?? apiError?.message
   if (typeof message === 'string' && message.trim()) return message
-  return 'Não foi possível encerrar a sessão. Tente novamente.'
+  return 'Não foi possível sair da sua conta. Tente novamente.'
 }
 
 const NAV_SECTIONS: AdminNavSection[] = [
@@ -49,15 +49,15 @@ const TITLES: Record<string, { title: string; subtitle?: string }> = {
   },
   '/agenda': {
     title: 'Agenda',
-    subtitle: 'Consulte e organize suas aulas e indicadores.',
+    subtitle: 'Consulte e organize suas aulas.',
   },
   '/app/agenda': {
     title: 'Agenda',
-    subtitle: 'Consulte e organize suas aulas e indicadores.',
+    subtitle: 'Consulte e organize suas aulas.',
   },
   '/app/aulas/modalidades': {
     title: 'Modalidades',
-    subtitle: 'Consulte e organize modalidades e contratações.',
+    subtitle: 'Cadastre e organize o que você ensina.',
   },
   '/app/alunos': {
     title: 'Alunos',
@@ -65,19 +65,19 @@ const TITLES: Record<string, { title: string; subtitle?: string }> = {
   },
   '/app/alunos/novo': {
     title: 'Cadastrar aluno',
-    subtitle: 'Registre os dados cadastrais do aluno.',
+    subtitle: 'Preencha os dados do aluno.',
   },
   '/app/financeiro': {
     title: 'Financeiro',
-    subtitle: 'Consulte cobranças, registre baixas, cancele pendências e exporte o CSV mensal.',
+    subtitle: 'Consulte cobranças, registre pagamentos, cancele cobranças pendentes e baixe a planilha do mês.',
   },
   '/app/perfil': {
     title: 'Perfil do professor',
-    subtitle: 'Consulte e atualize seus dados cadastrais.',
+    subtitle: 'Consulte e atualize seus dados.',
   },
   '/app/meus-dados': {
     title: 'Meus dados',
-    subtitle: 'Consulte e atualize seus dados cadastrais.',
+    subtitle: 'Consulte e atualize seus dados.',
   },
   '/app/pagina-publica': {
     title: 'Página pública',
@@ -92,8 +92,8 @@ const TITLES: Record<string, { title: string; subtitle?: string }> = {
     subtitle: 'Gerencie aparência, documentos e configurações da conta.',
   },
   '/app/aceite-legal': {
-    title: 'Aceite legal',
-    subtitle: 'Revise os documentos vigentes para continuar usando o Compasso.',
+    title: 'Termos e privacidade',
+    subtitle: 'Leia os documentos atuais para continuar usando o Compasso.',
   },
 }
 
@@ -104,7 +104,7 @@ function getHeader(pathname: string) {
       ? { title: 'Ficha do aluno', subtitle: 'Consulte e atualize os dados do aluno.' }
       : {
           title: 'Página não encontrada',
-          subtitle: 'A página solicitada não existe.',
+          subtitle: 'Esta página não existe.',
         })
   )
 }
@@ -154,7 +154,7 @@ export function AppLayout() {
               Tentar novamente
             </Button>
             <Button variant="ghost" onClick={() => void refresh()}>
-              Verificar sessão
+              Conferir acesso
             </Button>
           </div>
         </Notice>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Notice } from '../../components/ui'
 import { getRateLimitMessage } from '../../services/api/errors'
 import type { ApiError } from '../../types/api'
-import { AgendaIndicators } from './components/AgendaIndicators'
 import { AgendaLessonList } from './components/AgendaLessonList'
 import { AgendaToolbar } from './components/AgendaToolbar'
 import { DayView } from './components/DayView'
@@ -11,23 +10,21 @@ import { LessonDetailsPanel } from './components/LessonDetailsPanel'
 import { WeekView } from './components/WeekView'
 import { useAgendaCalendarLessons } from './hooks/useAgendaCalendarLessons'
 import { useAgendaLessons } from './hooks/useAgendaLessons'
-import { usePublicIndicators } from './hooks/usePublicIndicators'
 import { listAlunos } from './services/agendaApi'
-import type { AgendaIndicator, AgendaLesson, AgendaLessonStatus, AgendaViewMode } from './types'
+import type { AgendaLesson, AgendaLessonStatus, AgendaViewMode } from './types'
 import type { AlunoResumoApi } from './types/api'
 import { formatDayLabel, getTodayISODate, getWeekDays, isSameISODate, movePeriod } from './utils/date'
 import { getLessonDate } from './utils/lessons'
 
 export interface AgendaPageProps {
   lessons?: AgendaLesson[]
-  indicators?: AgendaIndicator[]
   initialDate?: string
   initialView?: AgendaViewMode
   today?: string
 }
 
 const AGENDA_STATUS_FILTERS: Array<{ value: AgendaLessonStatus | ''; label: string }> = [
-  { value: '', label: 'Todos os status' },
+  { value: '', label: 'Todas' },
   { value: 'AGENDADA', label: 'Agendada' },
   { value: 'DADA', label: 'Dada' },
   { value: 'FALTA', label: 'Falta' },
@@ -38,10 +35,10 @@ const AGENDA_SORT_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'inicioEm,desc', label: 'Início (mais tarde)' },
   { value: 'fimEm,asc', label: 'Fim (mais cedo)' },
   { value: 'fimEm,desc', label: 'Fim (mais tarde)' },
-  { value: 'status,asc', label: 'Status (A-Z)' },
-  { value: 'status,desc', label: 'Status (Z-A)' },
-  { value: 'id,asc', label: 'ID (crescente)' },
-  { value: 'id,desc', label: 'ID (decrescente)' },
+  { value: 'status,asc', label: 'Situação (A-Z)' },
+  { value: 'status,desc', label: 'Situação (Z-A)' },
+  { value: 'id,asc', label: 'Cadastro (mais antigas primeiro)' },
+  { value: 'id,desc', label: 'Cadastro (mais recentes primeiro)' },
 ]
 
 const DEFAULT_SORT = 'inicioEm,asc'
@@ -58,16 +55,16 @@ function getAgendaLoadError(error: unknown): { title: string; message: string } 
   const status = apiError?.status
   if (status === 401 || status === 403)
     return {
-      title: 'Sessão inválida ou sem permissão',
-      message: 'Sua sessão expirou ou você não tem permissão para acessar a agenda.',
+      title: 'Entre novamente',
+      message: 'Seu acesso expirou ou você não tem permissão para ver a agenda. Entre novamente.',
     }
   if (status === 409)
     return {
-      title: 'Conflito ao carregar agenda',
+      title: 'A agenda mudou',
       message:
         apiError?.problem?.detail ??
         apiError?.problem?.title ??
-        'Os dados da agenda foram alterados. Atualize e tente novamente.',
+        'As informações da agenda mudaram. Atualize a página e tente novamente.',
     }
   if (status === 422)
     return {
@@ -75,14 +72,14 @@ function getAgendaLoadError(error: unknown): { title: string; message: string } 
       message:
         apiError?.problem?.detail ??
         apiError?.problem?.title ??
-        'A solicitação não pôde ser processada. Revise os filtros e tente novamente.',
+        'Não foi possível mostrar as aulas. Confira os filtros e tente novamente.',
     }
   if (status === 429)
     return {
       title: 'Muitas tentativas',
       message: getRateLimitMessage(
         apiError,
-        'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
+        'Muitas tentativas em pouco tempo. Aguarde antes de tentar novamente.',
       ),
     }
   if (typeof status === 'number' && status >= 500)
@@ -108,7 +105,6 @@ function getResponsiveView(): AgendaViewMode {
 
 export function AgendaPage({
   lessons,
-  indicators,
   initialDate,
   initialView,
   today = getTodayISODate(),
@@ -387,8 +383,6 @@ export function AgendaPage({
     ? weekDays.findIndex((weekDay) => isSameISODate(weekDay, selectedLessonDay))
     : -1
 
-  const indicatorsQuery = usePublicIndicators({ enabled: !indicators })
-
   function handleViewChange(nextView: AgendaViewMode) {
     if (nextView === view) return
     setHasUserChangedView(true)
@@ -466,7 +460,7 @@ export function AgendaPage({
               </label>
               {alunoFilter ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm">
-                  <span>Aluno selecionado: <strong>{alunoFilterLabel || alunoFilter}</strong></span>
+                  <span>Aluno selecionado: <strong>{alunoFilterLabel || 'Aluno'}</strong></span>
                   <Button variant="secondary" onClick={handleClearAlunoFilter} disabled={!!lessons}>
                     Remover filtro
                   </Button>
@@ -556,7 +550,7 @@ export function AgendaPage({
 
             <div className="min-w-[180px]">
               <label className="field-label" htmlFor="agenda-filtro-status">
-                Status
+                Situação
               </label>
               <select
                 id="agenda-filtro-status"
@@ -611,14 +605,6 @@ export function AgendaPage({
         </div>
       </section>
 
-      <AgendaIndicators
-        indicators={indicators}
-        data={indicatorsQuery.data}
-        isLoading={indicatorsQuery.isLoading}
-        error={indicatorsQuery.error}
-        onRetry={indicatorsQuery.refetch}
-      />
-
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {viewNotice ?? ''}
         {hasUserChangedView && !viewNotice
@@ -629,9 +615,9 @@ export function AgendaPage({
       </p>
 
       {lookupError ? (
-        <Notice variant="warning" title="Alguns dados auxiliares não puderam ser atualizados">
-          Não foi possível atualizar nomes de alunos ou modalidades. Os dados exibidos podem estar
-          incompletos.{' '}
+        <Notice variant="warning" title="Alguns nomes não foram atualizados">
+          Não foi possível atualizar nomes de alunos ou modalidades. Algumas informações podem estar
+          faltando.{' '}
           <button type="button" className="link-inline font-semibold" onClick={() => refetch()}>
             Tentar novamente
           </button>
@@ -678,7 +664,7 @@ export function AgendaPage({
 
           {calendarTruncated && !calendarLoading && !calendarError ? (
             <Notice variant="warning" title="Período com muitas aulas">
-              O calendário mostra parte das aulas do período devido ao limite de carregamento. Use a lista paginada abaixo para navegar por todas as aulas.
+              O calendário mostra só uma parte das aulas deste período. Para ver todas, use a lista abaixo.
             </Notice>
           ) : null}
 
@@ -715,7 +701,7 @@ export function AgendaPage({
                   title={reposicaoContext ? 'Criar reposição' : undefined}
                   description={
                     reposicaoContext
-                      ? `Reposição para ${reposicaoContext.alunoNome}. Esta será uma nova aula e não terá vínculo com a aula original.`
+                      ? `Reposição para ${reposicaoContext.alunoNome}. Esta será uma nova aula, separada da aula original.`
                       : undefined
                   }
                 />

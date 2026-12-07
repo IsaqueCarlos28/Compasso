@@ -252,7 +252,7 @@ describe('UI-R1-04: estado de validação do VerifyEmail', () => {
     renderAt('/verificar-email')
     await screen.findByRole('heading', { name: /verificar e-mail/i, level: 1 })
     expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
-    expect(screen.getByLabelText(/token de verificação/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/código de verificação/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /confirmar e-mail/i })).toBeInTheDocument()
   })
 })
@@ -362,7 +362,7 @@ describe('UI-R1-04: VerifyEmail sob React.StrictMode', () => {
     expect(await screen.findByText(/verificação não concluída/i)).toBeInTheDocument()
     expect(calls).toHaveLength(1)
 
-    const tokenInput = screen.getByLabelText(/token de verificação/i)
+    const tokenInput = screen.getByLabelText(/código de verificação/i)
     await user.clear(tokenInput)
     await user.type(tokenInput, 'token-manual')
     await user.click(screen.getByRole('button', { name: /confirmar e-mail/i }))
@@ -538,7 +538,7 @@ describe('UI-R1-04: transição de token sem desmontagem', () => {
     await waitFor(() => {
       expect(screen.queryByText(/validando o link de verificação/i)).not.toBeInTheDocument()
     })
-    expect(screen.getByLabelText(/token de verificação/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/código de verificação/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /confirmar e-mail/i })).toBeEnabled()
     expect(calls).toHaveLength(1)
 
@@ -582,7 +582,7 @@ describe('UI-R1-04: transição de token sem desmontagem', () => {
     calls[0]!.deferred.resolve(new Response(null, { status: 204 }))
     await Promise.resolve()
 
-    const tokenInput = screen.getByLabelText(/token de verificação/i)
+    const tokenInput = screen.getByLabelText(/código de verificação/i)
     await user.clear(tokenInput)
     await user.type(tokenInput, 'manual-token')
     await user.click(screen.getByRole('button', { name: /confirmar e-mail/i }))

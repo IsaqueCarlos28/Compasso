@@ -99,11 +99,11 @@ test.describe('B4 Financeiro', () => {
     await expect(page.getByText('Cobranças em atraso (geral)')).toBeVisible()
     await expect(page.getByRole('cell', { name: 'R$ 150,50' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Baixar cobrança de aluno' }).click()
+    await page.getByRole('button', { name: 'Registrar pagamento da cobrança de aluno' }).click()
     await page.getByLabel('Data de recebimento').fill('2026-05-12')
     await page.getByLabel('Forma de pagamento (opcional)').fill('PIX')
-    await page.getByRole('button', { name: 'Confirmar baixa' }).click()
-    await expect(page.getByText('Baixa registrada com sucesso.')).toBeVisible()
+    await page.getByRole('button', { name: 'Confirmar pagamento' }).click()
+    await expect(page.getByText('Pagamento registrado.')).toBeVisible()
   })
 
   test('cancela cobrança pendente por ID', async ({ page }) => {
@@ -162,12 +162,12 @@ test.describe('B4 Financeiro', () => {
     })
 
     await page.goto('/app/financeiro')
-    await page.getByRole('button', { name: 'Exportar CSV mensal' }).click()
+    await page.getByRole('button', { name: 'Baixar planilha do mês' }).click()
     const exportForm = page.locator('form').filter({ has: page.getByLabel('Senha atual') })
-    await exportForm.getByLabel('Mês de referência').fill('2026-05')
+    await exportForm.getByLabel('Mês').fill('2026-05')
     await page.getByLabel('Senha atual').fill('senha-segura')
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Exportar CSV', exact: true }).click()
+    await page.getByRole('button', { name: 'Baixar planilha (CSV)', exact: true }).click()
     const download = await downloadPromise
     expect(download.suggestedFilename()).toContain('cobrancas-2026-05')
     await expect(page.getByText('Exportação concluída. Verifique o arquivo baixado.')).toBeVisible()

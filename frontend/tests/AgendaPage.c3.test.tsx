@@ -109,7 +109,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
   it('abre formulário de criação pela Agenda', async () => {
     await openCreateForm()
     expect(screen.getByLabelText('Aluno')).toBeInTheDocument()
-    expect(screen.getByLabelText(/Contrata.*\(plano\)/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Contratação/)).toBeInTheDocument()
     expect(screen.getByLabelText('Data')).toBeInTheDocument()
     expect(screen.getByLabelText('Início')).toBeInTheDocument()
     expect(screen.getByLabelText('Fim')).toBeInTheDocument()
@@ -124,7 +124,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
     await waitFor(() => expect(mockedAlunosApi.listPlanosAluno).toHaveBeenCalledWith('aluno-1'))
-    expect(screen.getByLabelText(/Contrata.*\(plano\)/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Contratação/)).toBeInTheDocument()
   })
 
   it('permite buscar alunos por nome e carregar mais páginas', async () => {
@@ -179,7 +179,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await waitFor(() =>
       expect(screen.getAllByText(/Erro ao carregar contratações|não puderam ser atualizados/i).length).toBeGreaterThanOrEqual(1),
     )
-    expect(screen.queryByText('Este aluno não possui contratação ativa. Crie uma contratação antes de agendar.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Este aluno não tem contratação ativa. Crie uma na ficha do aluno antes de agendar.')).not.toBeInTheDocument()
   })
 
   it('valida campos obrigatórios e intervalo de horário', async () => {
@@ -188,18 +188,18 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
 
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
     expect(await screen.findByText('Selecione um aluno ativo.')).toBeInTheDocument()
     expect(screen.getByText('Selecione uma contratação ativa.')).toBeInTheDocument()
     expect(mockedApi.previewAulaCreation).not.toHaveBeenCalled()
 
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
     await user.clear(screen.getByLabelText('Fim'))
     await user.type(screen.getByLabelText('Fim'), '08:00')
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
     expect(
-      await screen.findByText('O horário de fim deve ser posterior ao início.'),
+      await screen.findByText('O horário de fim deve ser depois do início.'),
     ).toBeInTheDocument()
   })
 
@@ -213,8 +213,8 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: /Contratação Mensal \(ativa\)/ }).length).toBeGreaterThan(0),
     )
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
 
     await waitFor(() => expect(mockedApi.previewAulaCreation).toHaveBeenCalled())
     expect(mockedApi.previewAulaCreation).toHaveBeenCalledWith(
@@ -226,9 +226,9 @@ describe('AgendaPage - C3 criação e recorrência', () => {
         repetirSemanalmente: null,
       }),
     )
-    expect(await screen.findByText('Prévia da criação')).toBeInTheDocument()
+    expect(await screen.findByText('Prévia das aulas')).toBeInTheDocument()
     const previewSection = screen
-      .getByRole('heading', { name: 'Prévia da criação' })
+      .getByRole('heading', { name: 'Prévia das aulas' })
       .closest('section')
     expect(previewSection).not.toBeNull()
     expect(within(previewSection as HTMLElement).getByText('Total de aulas')).toBeInTheDocument()
@@ -251,11 +251,11 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: /Contratação Mensal \(ativa\)/ }).length).toBeGreaterThan(0),
     )
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
     await user.click(screen.getByLabelText('Repetir semanalmente'))
     await user.clear(screen.getByLabelText('Repetir até'))
     await user.type(screen.getByLabelText('Repetir até'), '2026-12-14')
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
 
     await waitFor(() =>
       expect(mockedApi.previewAulaCreation).toHaveBeenCalledWith(
@@ -265,7 +265,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
       ),
     )
     expect(await screen.findByText('4')).toBeInTheDocument()
-    expect(screen.getByText('Nenhuma cobrança prevista para esta criação.')).toBeInTheDocument()
+    expect(screen.getByText('Nenhuma cobrança prevista.')).toBeInTheDocument()
   })
 
   it('invalida prévia quando dados mudam e exige nova prévia antes de confirmar', async () => {
@@ -278,9 +278,9 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: /Contratação Mensal \(ativa\)/ }).length).toBeGreaterThan(0),
     )
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
-    await screen.findByText('Prévia da criação')
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
+    await screen.findByText('Prévia das aulas')
 
     const confirm = screen.getByRole('button', { name: 'Confirmar criação' })
     expect(confirm).toBeEnabled()
@@ -309,9 +309,9 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: /Contratação Mensal \(ativa\)/ }).length).toBeGreaterThan(0),
     )
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
-    await screen.findByText('Prévia da criação')
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
+    await screen.findByText('Prévia das aulas')
 
     await user.click(screen.getByRole('button', { name: 'Confirmar criação' }))
     expect(mockedApi.createAulas).toHaveBeenCalledTimes(1)
@@ -346,9 +346,9 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: /Contratação Mensal \(ativa\)/ }).length).toBeGreaterThan(0),
     )
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
-    await screen.findByText('Prévia da criação')
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
+    await screen.findByText('Prévia das aulas')
     await user.click(screen.getByRole('button', { name: 'Confirmar criação' }))
 
     await waitFor(() => expect(mockedApi.createAulas).toHaveBeenCalled())
@@ -371,8 +371,8 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: /Contratação Mensal \(ativa\)/ }).length).toBeGreaterThan(0),
     )
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
 
     await waitFor(() => expect(mockedApi.previewAulaCreation).toHaveBeenCalled())
     expect(await screen.findByText(/poss.*vel gerar a pr/)).toBeInTheDocument()
@@ -386,7 +386,7 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     const user = await openCreateForm()
     await user.selectOptions(screen.getByLabelText('Aluno'), 'aluno-1')
     await waitFor(() =>
-      expect(screen.getByText('Este aluno não possui contratação ativa. Crie uma contratação antes de agendar.')).toBeInTheDocument(),
+      expect(screen.getByText('Este aluno não tem contratação ativa. Crie uma na ficha do aluno antes de agendar.')).toBeInTheDocument(),
     )
   })
 
@@ -400,10 +400,10 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: /Contratação Mensal \(ativa\)/ }).length).toBeGreaterThan(0),
     )
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
     await user.click(screen.getByLabelText('Repetir semanalmente'))
     await user.clear(screen.getByLabelText('Repetir até'))
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
     expect(await screen.findByText('Informe a data final da repetição.')).toBeInTheDocument()
   })
 

@@ -202,7 +202,7 @@ describe('AgendaPage - C2 integração', () => {
     renderApiAgenda()
 
     await waitFor(() =>
-      expect(screen.getByText('Sessão inválida ou sem permissão')).toBeInTheDocument(),
+      expect(screen.getByText('Entre novamente')).toBeInTheDocument(),
     )
   })
 
@@ -215,7 +215,7 @@ describe('AgendaPage - C2 integração', () => {
     await waitFor(() => expect(screen.getAllByText('Aluno Real A').length).toBeGreaterThanOrEqual(1))
 
     await user.click(screen.getByRole('button', { name: /Aluno Real A.*Abrir detalhes/i }))
-    await waitFor(() => expect(screen.getByText('Acesso não autorizado')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Sem permissão')).toBeInTheDocument())
   })
 
   it('não mistura fixtures com dados reais da API', async () => {

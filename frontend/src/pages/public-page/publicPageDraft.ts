@@ -75,14 +75,14 @@ export function loadPublicPageDraft(ownerId: string): { draft: PublicPageDraftDa
     const parsed = JSON.parse(raw) as unknown
     if (!isValidDraft(parsed) || parsed.ownerId !== ownerId) {
       localStorage.removeItem(keyFor(ownerId))
-      return { draft: null, usedMemory: false, error: 'O rascunho salvo estava inválido e foi descartado.' }
+      return { draft: null, usedMemory: false, error: 'Não foi possível abrir o rascunho salvo, e ele foi descartado.' }
     }
     memoryDrafts.set(ownerId, parsed)
     return { draft: parsed, usedMemory: false, error: null }
   } catch {
-    if (mem) return { draft: mem, usedMemory: true, error: 'Não foi possível acessar o armazenamento local. Usando rascunho temporário desta sessão.' }
+    if (mem) return { draft: mem, usedMemory: true, error: 'Seu navegador não deixou salvar o rascunho. Ele vale só enquanto esta aba estiver aberta.' }
     try { localStorage.removeItem(keyFor(ownerId)) } catch { /* ignore */ }
-    return { draft: null, usedMemory: false, error: 'Não foi possível acessar o armazenamento local.' }
+    return { draft: null, usedMemory: false, error: 'Seu navegador não deixou acessar o rascunho.' }
   }
 }
 
@@ -92,7 +92,7 @@ export function savePublicPageDraft(draft: PublicPageDraftData): { ok: boolean; 
     localStorage.setItem(keyFor(draft.ownerId), JSON.stringify(draft))
     return { ok: true, usedMemory: false, error: null }
   } catch {
-    return { ok: true, usedMemory: true, error: 'Não foi possível salvar no armazenamento local (indisponível ou sem espaço). O rascunho ficará disponível apenas nesta sessão.' }
+    return { ok: true, usedMemory: true, error: 'Não foi possível salvar o rascunho neste navegador. Ele vale só enquanto esta aba estiver aberta.' }
   }
 }
 

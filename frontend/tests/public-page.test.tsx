@@ -163,7 +163,7 @@ describe('Public page editor', () => {
 
     await user.click(screen.getByRole('button', { name: /pré-visualizar/i }))
     expect(await screen.findByRole('heading', { name: /prévia da página pública/i })).toBeInTheDocument()
-    expect(screen.getByText(/não publica nada automaticamente/i)).toBeInTheDocument()
+    expect(screen.getByText(/nada é publicado até você/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Aulas de Música' })).toBeInTheDocument()
     expect(
       calls.some((c) => c.url.endsWith('/publico/perfil/publicacao')),
@@ -205,7 +205,7 @@ describe('Public page editor', () => {
       await user.type(slugInput, reserved)
       await user.click(screen.getByRole('button', { name: /pré-visualizar/i }))
       const expected = reserved.trim()
-      expect(await screen.findByText(`O slug "${expected}" é reservado.`)).toBeInTheDocument()
+      expect(await screen.findByText(`O final "${expected}" é usado pelo Compasso. Escolha outro.`)).toBeInTheDocument()
     }
 
     await user.clear(slugInput)
@@ -448,8 +448,8 @@ describe('Public page by slug', () => {
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'claro')
 
-    const alternarParaEscuro = screen.getByRole('button', { name: /ativar modo noturno/i })
-    expect(alternarParaEscuro).toHaveAttribute('title', 'Ativar modo noturno')
+    const alternarParaEscuro = screen.getByRole('button', { name: /ativar tema escuro/i })
+    expect(alternarParaEscuro).toHaveAttribute('title', 'Ativar tema escuro')
     await user.click(alternarParaEscuro)
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'escuro')
@@ -457,7 +457,7 @@ describe('Public page by slug', () => {
       expect(window.localStorage.getItem('compasso-theme')).toBe('escuro')
     })
 
-    await user.click(screen.getByRole('button', { name: /ativar modo claro/i }))
+    await user.click(screen.getByRole('button', { name: /ativar tema claro/i }))
     expect(document.documentElement).toHaveAttribute('data-theme', 'claro')
     await waitFor(() => {
       expect(window.localStorage.getItem('compasso-theme')).toBe('claro')
@@ -472,7 +472,7 @@ describe('Public page by slug', () => {
     await screen.findByRole('heading', { name: /aulas de música/i })
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'escuro')
-    expect(screen.getByRole('button', { name: /ativar modo claro/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /ativar tema claro/i })).toBeInTheDocument()
   })
 
   it('mostra o botão de voltar ao topo após rolar e aciona o scroll suave', async () => {

@@ -144,11 +144,11 @@ describe('Agenda G2.4 - filtros, paginação, ordenação e erros', () => {
     const user = userEvent.setup()
     renderAgenda()
     await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalled())
-    await user.selectOptions(screen.getByLabelText('Status'), 'DADA')
+    await user.selectOptions(screen.getByLabelText('Situação'), 'DADA')
     await waitFor(() =>
       expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'DADA', page: 0 })),
     )
-    await user.selectOptions(screen.getByLabelText('Status'), '')
+    await user.selectOptions(screen.getByLabelText('Situação'), '')
     await waitFor(() =>
       expect(mockedApi.listAulas).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined })),
     )
@@ -205,7 +205,7 @@ describe('Agenda G2.4 follow-up - lookups e filtro alunos', () => {
     mockedApi.listAlunosResumo.mockRejectedValueOnce(Object.assign(new Error('rede'), { status: 0 }))
     mockedApi.getAlunoNome.mockRejectedValueOnce(Object.assign(new Error('rede'), { status: 0 }))
     renderAgenda()
-    expect(await screen.findByText('Alguns dados auxiliares não puderam ser atualizados')).toBeInTheDocument()
+    expect(await screen.findByText('Alguns nomes não foram atualizados')).toBeInTheDocument()
   })
 
   it('trata 404 de aluno como ausência contratual sem lookupError', async () => {
@@ -217,7 +217,7 @@ describe('Agenda G2.4 follow-up - lookups e filtro alunos', () => {
     await waitFor(() => expect(mockedApi.listAulas).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByText('Carregando aulas da agenda...')).not.toBeInTheDocument())
     // 404 é ausência contratual: não deve ser tratado como falha de dependência.
-    expect(screen.queryByText('Alguns dados auxiliares não puderam ser atualizados')).not.toBeInTheDocument()
+    expect(screen.queryByText('Alguns nomes não foram atualizados')).not.toBeInTheDocument()
     expect(screen.queryByText('Erro ao carregar agenda')).not.toBeInTheDocument()
   })
 
@@ -235,7 +235,7 @@ describe('Agenda G2.4 follow-up - lookups e filtro alunos', () => {
     mockedApi.getAula.mockResolvedValue(aulaDesconhecida)
     renderAgenda()
     await waitFor(() => expect(screen.queryByText('Carregando aulas da agenda...')).not.toBeInTheDocument())
-    expect(screen.queryByText('Alguns dados auxiliares não puderam ser atualizados')).not.toBeInTheDocument()
+    expect(screen.queryByText('Alguns nomes não foram atualizados')).not.toBeInTheDocument()
     const detailBtn = await screen.findByRole('button', { name: /Abrir detalhes/i })
     await user.click(detailBtn)
     expect(await screen.findByRole('heading', { name: 'Detalhes da aula' })).toBeInTheDocument()

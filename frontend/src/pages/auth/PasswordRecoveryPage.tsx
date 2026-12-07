@@ -27,7 +27,7 @@ export function PasswordRecoveryPage() {
     } catch (err) {
       const apiError = err as ApiError
       if (apiError?.status === 429) {
-        setError(getRateLimitMessage(apiError, 'Muitas solicitações. Aguarde antes de tentar novamente.'))
+        setError(getRateLimitMessage(apiError, 'Muitas tentativas. Aguarde antes de tentar novamente.'))
       } else {
         setError(apiError?.problem?.detail ?? 'Não foi possível solicitar a recuperação. Tente novamente.')
       }
@@ -40,12 +40,12 @@ export function PasswordRecoveryPage() {
     <Card title="Recuperar senha" titleAs="h1" description="Solicite um link para redefinir sua senha.">
       {success ? (
         <div className="space-y-4">
-          <Notice variant="success" title="Solicitação recebida">
+          <Notice variant="success" title="Pedido recebido">
             Se o endereço informado estiver cadastrado, enviaremos instruções para redefinição de
-            senha. Verifique também a caixa de spam.
+            senha. Verifique também a caixa de spam (lixo eletrônico).
           </Notice>
           <Link className="btn btn-primary" to="/login">
-            Voltar para login
+            Voltar para a entrada
           </Link>
         </div>
       ) : (
@@ -66,7 +66,7 @@ export function PasswordRecoveryPage() {
           </Button>
           <p className="text-sm text-[var(--muted)]">
             <Link className="font-bold text-[var(--link)] underline" to="/login">
-              Voltar para login
+              Voltar para a entrada
             </Link>
           </p>
         </form>

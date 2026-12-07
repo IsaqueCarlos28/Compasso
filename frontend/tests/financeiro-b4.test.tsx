@@ -147,9 +147,9 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança de Ana Silva' }))
+    await user.click(screen.getByRole('button', { name: 'Registrar pagamento da cobrança de Ana Silva' }))
 
-    const dialog = screen.getByRole('dialog', { name: /Registrar baixa da cobran/i })
+    const dialog = screen.getByRole('dialog', { name: /Registrar pagamento da cobran/i })
     expect(within(dialog).getByText('Ana Silva')).toBeInTheDocument()
     expect(within(dialog).getByText('Violão')).toBeInTheDocument()
     expect(within(dialog).getByText('01/05/2026 a 31/05/2026')).toBeInTheDocument()
@@ -157,7 +157,7 @@ describe('B4 Financeiro', () => {
 
     fireEvent.change(within(dialog).getByLabelText('Data de recebimento'), { target: { value: '2026-05-12' } })
     await user.type(within(dialog).getByLabelText('Forma de pagamento (opcional)'), 'PIX')
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmar baixa' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar pagamento' }))
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas/cobranca-1/baixa', {
@@ -165,7 +165,7 @@ describe('B4 Financeiro', () => {
         body: JSON.stringify({ recebidoEm: '2026-05-12', formaPagamento: 'PIX' }),
       })
     })
-    expect(await screen.findByText('Baixa registrada com sucesso.')).toBeInTheDocument()
+    expect(await screen.findByText('Pagamento registrado.')).toBeInTheDocument()
   })
 
   it('mostra erro 409 ao baixar cobrança em conflito e não anuncia sucesso', async () => {
@@ -181,13 +181,13 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança de Ana Silva' }))
-    const dialog = screen.getByRole('dialog', { name: /Registrar baixa da cobran/i })
+    await user.click(screen.getByRole('button', { name: 'Registrar pagamento da cobrança de Ana Silva' }))
+    const dialog = screen.getByRole('dialog', { name: /Registrar pagamento da cobran/i })
     fireEvent.change(within(dialog).getByLabelText('Data de recebimento'), { target: { value: '2026-05-12' } })
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmar baixa' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar pagamento' }))
 
     expect(await screen.findByText('Cobrança não está pendente.')).toBeInTheDocument()
-    expect(screen.queryByText('Baixa registrada com sucesso.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pagamento registrado.')).not.toBeInTheDocument()
   })
 
   it('cancela cobrança pendente com contexto e aviso', async () => {
@@ -209,7 +209,7 @@ describe('B4 Financeiro', () => {
     const dialog = screen.getByRole('alertdialog', { name: /Confirmar cancelamento de cobran/i })
     expect(within(dialog).getByText('Ana Silva')).toBeInTheDocument()
     expect(within(dialog).getByText('Violão')).toBeInTheDocument()
-    expect(within(dialog).getByText(/plano mensal ativo/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/contratação mensal ativa/i)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar cancelamento' }))
 
     await waitFor(() => {
@@ -257,14 +257,14 @@ describe('B4 Financeiro', () => {
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
     fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    expect(screen.getByLabelText('Mês de referência')).toHaveValue('2026-05')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha do mês' }))
+    expect(screen.getByLabelText('Mês')).toHaveValue('2026-05')
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
     expect(await screen.findByText('Informe sua senha para confirmar a exportação.')).toBeInTheDocument()
     expect(mockApiDownload).not.toHaveBeenCalled()
 
     await user.type(screen.getByLabelText('Senha atual'), 'senha-segura')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
 
     await waitFor(() => {
       expect(mockApiDownload).toHaveBeenCalledWith('/cobrancas/exportacao', {
@@ -286,10 +286,10 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-05' } })
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha do mês' }))
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
     await user.type(screen.getByLabelText('Senha atual'), 'errada')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
 
     expect(await screen.findByText('Senha inválida.')).toBeInTheDocument()
     expect(screen.queryByText('Exportação concluída. Verifique o arquivo baixado.')).not.toBeInTheDocument()
@@ -306,10 +306,10 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findAllByText('R$ 150,50')
-    await user.click(screen.getByRole('button', { name: 'Baixar cobrança de Ana Silva' }))
-    const dialog = screen.getByRole('dialog', { name: /Registrar baixa da cobran/i })
+    await user.click(screen.getByRole('button', { name: 'Registrar pagamento da cobrança de Ana Silva' }))
+    const dialog = screen.getByRole('dialog', { name: /Registrar pagamento da cobran/i })
     fireEvent.change(within(dialog).getByLabelText('Data de recebimento'), { target: { value: '2026-05-12' } })
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmar baixa' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar pagamento' }))
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas/cobranca-1/baixa', {
@@ -354,10 +354,10 @@ describe('B4 Financeiro', () => {
 
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV mensal' }))
-    fireEvent.change(screen.getByLabelText('Mês de referência'), { target: { value: '2026-05' } })
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha do mês' }))
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
     await user.type(screen.getByLabelText('Senha atual'), 'senha-segura')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
 
     expect(await screen.findByText('Muitas tentativas. Tente novamente mais tarde.')).toBeInTheDocument()
     expect(screen.queryByText('Exportação concluída. Verifique o arquivo baixado.')).not.toBeInTheDocument()
@@ -380,7 +380,7 @@ describe('B4 Financeiro', () => {
     expect(await screen.findByRole('heading', { name: 'Resumo mensal' })).toBeInTheDocument()
     expect(await screen.findByText('R$ 1.234,56')).toBeInTheDocument()
     expect(screen.getByText('9')).toBeInTheDocument()
-    expect(screen.getByText('Total atual do professor, sem limitar pelo mês selecionado.')).toBeInTheDocument()
+    expect(screen.getByText('Conta todos os meses, não só o escolhido.')).toBeInTheDocument()
   })
 
   it('troca mês do resumo e trata mês sem movimentação', async () => {
@@ -403,7 +403,7 @@ describe('B4 Financeiro', () => {
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalledWith('/cobrancas/resumo?mes=2026-06')
     })
-    expect((await screen.findAllByText('0 cobrança(s)')).length).toBeGreaterThanOrEqual(3)
+    expect((await screen.findAllByText('0 cobranças')).length).toBeGreaterThanOrEqual(3)
   })
 
   it('mostra erro no resumo e permite tentar novamente', async () => {

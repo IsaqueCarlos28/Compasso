@@ -32,7 +32,7 @@ function getErrorMessage(error: unknown) {
   return (
     apiError?.problem?.detail ??
     apiError?.problem?.title ??
-    'Não foi possível registrar o aceite. Tente novamente.'
+    'Não foi possível registrar o aceite dos documentos. Tente novamente.'
   )
 }
 
@@ -64,13 +64,13 @@ export function LegalAcceptancePage() {
       const currentUser = await refresh()
       if (!currentUser) {
         setError(
-          'Aceite registrado, mas não foi possível confirmar sua sessão. Tente novamente para continuar.',
+          'Aceite registrado, mas não foi possível confirmar seu acesso. Tente novamente para continuar.',
         )
         return
       }
       if (!currentUser.termosAceitos) {
         setError(
-          'Aceite registrado, mas o status da conta ainda não foi atualizado. Atualize a página ou tente novamente.',
+          'Aceite registrado, mas as informações da sua conta ainda não foram atualizadas. Atualize a página ou tente novamente.',
         )
         return
       }
@@ -78,7 +78,7 @@ export function LegalAcceptancePage() {
     } catch (err) {
       const apiError = err as ApiError
       if (apiError?.status === 401 && apiError.problem?.code === 'UNAUTHORIZED') {
-        setError('Sua sessão expirou. Entre novamente para continuar.')
+        setError('Seu acesso expirou. Entre novamente para continuar.')
       } else if (apiError?.status === 403) {
         setError(
           apiError.problem?.detail ??
@@ -87,7 +87,7 @@ export function LegalAcceptancePage() {
       } else if (apiError?.status === 404) {
         setError(
           apiError.problem?.code === 'LEGAL_VERSION_NOT_FOUND'
-            ? 'A versão dos documentos legais informada não está vigente. Atualize a página e tente novamente.'
+            ? 'Os documentos foram atualizados. Atualize a página e tente novamente.'
             : 'A versão dos documentos legais não foi encontrada. Atualize a página e tente novamente.',
         )
       } else {
@@ -100,11 +100,11 @@ export function LegalAcceptancePage() {
 
   return (
     <Card
-      title="Aceite legal"
-      description="Para continuar usando o Compasso, revise e aceite os documentos vigentes."
+      title="Termos e privacidade"
+      description="Para continuar usando o Compasso, leia e aceite os documentos atuais."
     >
       <div className="space-y-4">
-        <Notice variant="info" title="Documentos vigentes">
+        <Notice variant="info" title="Documentos atuais">
           Leia os documentos antes de aceitar. Você pode abrir cada documento em uma nova aba.
         </Notice>
 

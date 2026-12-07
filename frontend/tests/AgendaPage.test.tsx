@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AgendaPage } from '../src/features/agenda'
-import type { AgendaIndicator, AgendaLesson } from '../src/features/agenda/types'
+import type { AgendaLesson } from '../src/features/agenda/types'
 
 const BASE_LESSONS: AgendaLesson[] = [
   {
@@ -39,12 +39,6 @@ const BASE_LESSONS: AgendaLesson[] = [
   },
 ]
 
-const ANALYTICS_INDICATORS: AgendaIndicator[] = [
-  { id: 'visitas', label: 'Visitas à página pública', value: 'Indisponível', status: 'placeholder' },
-  { id: 'cliques', label: 'Cliques no CTA de WhatsApp', value: 'Indisponível', status: 'placeholder' },
-  { id: 'conversao', label: 'Taxa de conversão', value: 'Indisponível', status: 'placeholder' },
-]
-
 function mockMatchMedia(matches: boolean) {
   const listeners = new Set<(event: MediaQueryListEvent) => void>()
   const mql = {
@@ -75,14 +69,12 @@ function renderAgenda(options?: {
   initialView?: 'day' | 'week'
   today?: string
   lessons?: AgendaLesson[]
-  indicators?: AgendaIndicator[]
   matchDesktop?: boolean
 }) {
   mockMatchMedia(options?.matchDesktop ?? true)
   return render(
     <AgendaPage
       lessons={options?.lessons ?? BASE_LESSONS}
-      indicators={options?.indicators ?? ANALYTICS_INDICATORS}
       initialDate={options?.initialDate ?? '2026-11-23'}
       initialView={options?.initialView}
       today={options?.today ?? '2026-11-23'}
@@ -96,16 +88,11 @@ afterEach(() => {
 })
 
 describe('AgendaPage - C1', () => {
-  it('renderiza a página com indicadores, controles e agenda', () => {
+  it('renderiza a página com controles e agenda, sem indicadores', () => {
     renderAgenda()
 
-    expect(screen.getByRole('heading', { name: 'Indicadores' })).toBeInTheDocument()
-    expect(screen.getByText('Visitas à página pública')).toBeInTheDocument()
-    expect(screen.getByText('Cliques no CTA de WhatsApp')).toBeInTheDocument()
-    expect(screen.getByText('Taxa de conversão')).toBeInTheDocument()
-    expect(screen.queryByText('Total recebido no mês')).not.toBeInTheDocument()
-    expect(screen.queryByText('Cobranças em atraso')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Indisponível')).toHaveLength(3)
+    expect(screen.queryByRole('heading', { name: 'Indicadores' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Visitas à página pública')).not.toBeInTheDocument()
 
     expect(screen.getByRole('button', { name: 'Dia' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Semana' })).toBeInTheDocument()

@@ -139,7 +139,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
     try {
       await reativarAluno(actionAlunoId)
       if (isStale(actionAlunoId)) return
-      setNotice('Aluno reativado com sucesso. Aulas canceladas e plano encerrado não são recriados automaticamente.')
+      setNotice('Aluno reativado. As aulas canceladas e a contratação encerrada não voltam automaticamente.')
       onRefresh()
     } catch (err) {
       if (isStale(actionAlunoId)) return
@@ -234,7 +234,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
       setAnonimizacaoPrevia(null)
       setAnonSenha('')
       setAnonConfirmar(false)
-      setNotice('Aluno anonimizado com sucesso. Os dados pessoais foram removidos conforme o contrato.')
+      setNotice('Aluno anonimizado com sucesso. Os dados pessoais foram removidos.')
       onRefresh()
     } catch (err) {
       // O cooldown pertence ao usuário/sessão, não ao aluno selecionado. Uma
@@ -260,13 +260,13 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
   }
 
   return (
-    <Card title="Zona de risco e privacidade" description="Ações sensíveis do aluno. Operações só são concluídas após resposta válida da API.">
+    <Card title="Privacidade e ações importantes" description="Inative o aluno, baixe os dados dele ou apague as informações que o identificam.">
       <div className="space-y-4">
         {notice ? <Notice variant="success" live="polite">{notice}</Notice> : null}
         {bloqueado && mensagem ? (
-          <Notice variant="error" live="polite" title="Erro na operação">{mensagem}</Notice>
+          <Notice variant="error" live="polite" title="Não foi possível concluir">{mensagem}</Notice>
         ) : null}
-        {!bloqueado && actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
+        {!bloqueado && actionError ? <Notice variant="error" live="polite" title="Não foi possível concluir">{actionError}</Notice> : null}
 
         {anon && !notice ? (
           <Notice variant="info" title="Aluno anonimizado">
@@ -318,10 +318,10 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
             <p className="font-semibold text-[var(--ink)]">Prévia de inativação</p>
             <ul className="text-sm text-[var(--muted)] list-disc pl-5 space-y-1">
               <li>Aulas futuras a cancelar: <strong>{inativacaoPrevia.aulasFuturas}</strong></li>
-              <li>Cobranças pendentes canceláveis: <strong>{inativacaoPrevia.cobrancasPendentesCancelaveis}</strong></li>
+              <li>Cobranças pendentes que serão canceladas: <strong>{inativacaoPrevia.cobrancasPendentesCancelaveis}</strong></li>
               <li>Cobranças pagas relacionadas (não serão alteradas): <strong>{inativacaoPrevia.cobrancasPagasRelacionadas}</strong></li>
             </ul>
-            <p className="text-sm text-[var(--muted)]">A inativação encerrará o plano, cancelará aulas futuras e cobranças pendentes ligadas a essas aulas. Cobranças pagas relacionadas não serão alteradas.</p>
+            <p className="text-sm text-[var(--muted)]">A inativação encerrará a contratação, cancelará aulas futuras e cobranças pendentes ligadas a essas aulas. Cobranças pagas relacionadas não serão alteradas.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="danger" onClick={() => void handleInativar()} loading={busyAction === 'inativar'} disabled={busyAction !== null}>Confirmar inativação</Button>
               <Button variant="secondary" onClick={() => { setShowInativacao(false); setInativacaoPrevia(null); }} disabled={busyAction !== null}>Cancelar</Button>
@@ -332,10 +332,10 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
         {showExport ? (
           <form ref={exportRef} tabIndex={-1} className="rounded-lg border border-[var(--border)] p-4 space-y-3 focus:outline-none" onSubmit={handleExport} noValidate>
             <p className="font-semibold text-[var(--ink)]">Exportar dados do aluno</p>
-            <p className="text-sm text-[var(--muted)]">Confirme sua senha para baixar o CSV. O arquivo pode conter dados pessoais; armazene-o com cuidado.</p>
+            <p className="text-sm text-[var(--muted)]">Confirme sua senha para baixar a planilha (arquivo CSV). O arquivo pode conter dados pessoais; armazene-o com cuidado.</p>
             <Input label="Senha atual" type="password" name="senha-exportacao-aluno" autoComplete="current-password" value={exportSenha} onChange={(e) => setExportSenha(e.target.value)} required />
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" loading={busyAction === 'exportar'} disabled={busyAction !== null || bloqueado}>Exportar CSV</Button>
+              <Button type="submit" loading={busyAction === 'exportar'} disabled={busyAction !== null || bloqueado}>Baixar planilha (CSV)</Button>
               <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); }} disabled={busyAction !== null}>Cancelar</Button>
             </div>
           </form>
@@ -345,10 +345,10 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
           <form ref={anonimizacaoRef} tabIndex={-1} className="rounded-lg border border-[var(--danger,var(--border))] p-4 space-y-3 focus:outline-none" onSubmit={handleAnonimizar} noValidate aria-label="Confirmação de anonimização">
             <p className="font-semibold text-[var(--ink)]">Prévia de anonimização</p>
             <Notice variant="warning" title="Ação irreversível">
-              A anonimização remove dados pessoais e não pode ser desfeita. Registros financeiros e de aulas necessários serão preservados sem identificação, conforme retenção.
+              Anonimizar apaga os dados que identificam o aluno e não pode ser desfeito. Os registros de aulas e pagamentos que precisam ser guardados ficam sem identificação.
             </Notice>
             <div>
-              <p className="text-sm font-semibold text-[var(--ink)]">Dados pessoais que serão limpos/substituídos:</p>
+              <p className="text-sm font-semibold text-[var(--ink)]">Dados pessoais que serão apagados ou substituídos:</p>
               <ul className="text-sm text-[var(--muted)] list-disc pl-5">
                 {anonimizacaoPrevia.dadosPessoais.map((item) => <li key={item}>{item}</li>)}
               </ul>
@@ -359,7 +359,7 @@ export function AlunoLifecycleSection({ aluno, onRefresh }: Props) {
                 {anonimizacaoPrevia.registrosPreservados.map((item) => <li key={item}>{item}</li>)}
               </ul>
             </div>
-            <p className="text-sm text-[var(--muted)]">Aulas com observações limpas: <strong>{anonimizacaoPrevia.totalAulas}</strong>. Cobranças com descrições limpas: <strong>{anonimizacaoPrevia.totalCobrancas}</strong>.</p>
+            <p className="text-sm text-[var(--muted)]">Aulas que terão as observações apagadas: <strong>{anonimizacaoPrevia.totalAulas}</strong>. Cobranças que terão as descrições apagadas: <strong>{anonimizacaoPrevia.totalCobrancas}</strong>.</p>
             <Input label="Senha atual" type="password" name="senha-anonimizacao-aluno" autoComplete="current-password" value={anonSenha} onChange={(e) => setAnonSenha(e.target.value)} required />
             <label className="flex items-start gap-2 text-sm text-[var(--ink)]">
               <input type="checkbox" checked={anonConfirmar} onChange={(e) => setAnonConfirmar(e.target.checked)} />

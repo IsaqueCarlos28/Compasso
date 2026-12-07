@@ -166,7 +166,7 @@ export function PublicPreviewPage() {
         <Card title="Prévia da página pública" description="Nenhum rascunho encontrado.">
           {storageNotice ? <Notice variant="warning" className="mb-4">{storageNotice}</Notice> : null}
           <Notice variant="info" title="Sem rascunho para pré-visualizar">
-            Abra o editor da página pública, faça alterações e clique em "Pré-visualizar" para gerar um rascunho local.
+            Abra o editor da página pública, faça alterações e clique em "Pré-visualizar" para criar um rascunho.
           </Notice>
           <div className="mt-4"><Link className="link-inline font-bold" to="/app/pagina-publica">Ir para o editor da página pública</Link></div>
         </Card>
@@ -178,7 +178,7 @@ export function PublicPreviewPage() {
     <div className="space-y-4">
       <Card
         title="Prévia da página pública"
-        description="Esta prévia usa o rascunho local e a mesma composição da página publicada. Ela não publica nada automaticamente."
+        description="É assim que sua página vai ficar. Nada é publicado até você clicar em “Publicar”."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" onClick={handleBackToEdit}>Voltar a editar</Button>
@@ -190,7 +190,7 @@ export function PublicPreviewPage() {
         {storageNotice ? <Notice variant="warning" className="mb-3">{storageNotice}</Notice> : null}
         {invalidValues ? <Notice variant="warning" className="mb-3">Há valores ou durações inválidos no rascunho. Eles aparecem como não informados até serem corrigidos no editor.</Notice> : null}
         {error ? <Notice variant="error" title="Não foi possível publicar" className="mb-3">{error}{Object.keys(fieldErrors).length > 0 ? <ul className="mt-2 list-disc pl-5">{Object.entries(fieldErrors).map(([k, v]) => <li key={k}>{k}: {v}</li>)}</ul> : null}</Notice> : null}
-        <Notice variant="info">Rascunho salvo localmente ({new Date(draft.savedAt).toLocaleString('pt-BR')}). Atualizar/fechar a aba não publica.</Notice>
+        <Notice variant="info">Rascunho salvo só neste navegador ({new Date(draft.savedAt).toLocaleString('pt-BR')}). Atualizar ou fechar a página não publica nada.</Notice>
       </Card>
 
       <PublicPageRenderer page={previewPage} preview />

@@ -1,4 +1,4 @@
-export type { AgendaIndicator, AgendaLesson, AgendaLessonStatus, AgendaViewMode } from './agenda'
+export type { AgendaLesson, AgendaLessonStatus, AgendaViewMode } from './agenda'
 export type {
   AlunoResumoApi,
   AulaApi,

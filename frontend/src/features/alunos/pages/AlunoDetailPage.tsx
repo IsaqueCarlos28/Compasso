@@ -114,10 +114,10 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
   }
 
   const tabs: Array<{ id: TabId; label: string }> = [
-    { id: 'dados', label: 'Dados cadastrais' },
+    { id: 'dados', label: 'Dados do aluno' },
     { id: 'historico', label: 'Histórico de aulas' },
     { id: 'cobrancas', label: 'Cobranças' },
-    { id: 'planos', label: 'Planos' },
+    { id: 'planos', label: 'Contratações' },
   ]
 
   function handleTabChange(nextTab: TabId) {
@@ -153,8 +153,8 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
             {notice ? <Notice variant="success" live="polite" title="Sucesso">{notice}</Notice> : null}
       {isLoading && aluno ? <p className="text-sm text-[var(--muted)]" role="status">Atualizando dados do aluno...</p> : null}
       {isAlunoAnonimizado(aluno) ? (
-        <Notice variant="info" title="Registro histórico (somente leitura)">
-          Este aluno foi anonimizado. Os dados pessoais foram removidos e ações de edição/mutação não estão disponíveis. O histórico permitido permanece disponível para consulta.
+        <Notice variant="info" title="Somente para consulta">
+          Este aluno foi anonimizado. Os dados pessoais foram removidos e não é possível editar o cadastro. O histórico continua disponível para consulta.
         </Notice>
       ) : null}
 
@@ -162,7 +162,7 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
         <dl className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Nascimento</dt><dd className="mt-1 text-sm text-[var(--ink)]">{formatDate(aluno.dataNascimento)}</dd></div>
           <div><dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Responsável</dt><dd className="mt-1 text-sm text-[var(--ink)]">{aluno.responsavelLegal ? aluno.responsavelLegal.nome : 'Não informado'}</dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Status do cadastro</dt><dd className="mt-1 text-sm text-[var(--ink)]">{isAlunoAnonimizado(aluno) ? 'Anonimizado (somente leitura)' : aluno.ativo ? 'Ativo' : 'Inativo'}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Situação do cadastro</dt><dd className="mt-1 text-sm text-[var(--ink)]">{isAlunoAnonimizado(aluno) ? 'Anonimizado (somente consulta)' : aluno.ativo ? 'Ativo' : 'Inativo'}</dd></div>
         </dl>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Seções da ficha do aluno">
           {tabs.map((t, index) => (
@@ -194,8 +194,8 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
         {tab === 'dados' ? (
           <>
           <Card
-            title="Dados cadastrais"
-            description="Informações cadastrais do aluno."
+            title="Dados do aluno"
+            description="Informações do cadastro."
             actions={!isEditing && aluno.nome !== 'Aluno anonimizado' ? <Button variant="secondary" onClick={() => { setIsEditing(true); setNotice(null); setServerError(null); setServerFieldErrors({}) }}>Editar</Button> : undefined}
           >
             {isEditing ? (

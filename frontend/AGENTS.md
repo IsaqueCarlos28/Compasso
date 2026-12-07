@@ -35,3 +35,7 @@ Antes de alterar o frontend, leia o `AGENTS.md` da raiz do repositório, `.ai/PR
 - Não inclua dados reais, segredos ou arquivos `.env`.
 - Faça mudanças pequenas e relacionadas; siga Conventional Commits e GitHub Flow.
 - Não afirme que testes foram executados sem realmente executá-los.
+
+## Textos da interface
+
+Siga [a referência editorial](../docs/development/UI-LINGUAGEM.md) em todo texto visível ao usuário.

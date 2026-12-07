@@ -74,7 +74,7 @@ describe('Profile and account pages', () => {
     await user.type(screen.getByLabelText(/^nome$/i), 'Maria Souza')
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }))
 
-    expect(await screen.findByText(/dados cadastrais atualizados/i)).toBeInTheDocument()
+    expect(await screen.findByText(/alterações salvas/i)).toBeInTheDocument()
   })
 
   it('sends only changed fields in PATCH and preserves omitted fields', async () => {
@@ -99,7 +99,7 @@ describe('Profile and account pages', () => {
     await user.type(screen.getByLabelText(/razão social/i), 'Nova Razão ME')
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }))
 
-    expect(await screen.findByText(/dados cadastrais atualizados/i)).toBeInTheDocument()
+    expect(await screen.findByText(/alterações salvas/i)).toBeInTheDocument()
     expect(patchBodies).toHaveLength(1)
     expect(patchBodies[0]).toEqual({ razaoSocial: 'Nova Razão ME' })
   })
