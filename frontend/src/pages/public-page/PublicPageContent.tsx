@@ -290,12 +290,7 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
                   key={formato}
                   className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow)]"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <h3 className="text-xl text-[var(--ink)]">{FORMATO_LABEL[formato]}</h3>
-                    {duracoes.length > 0 ? (
-                      <span className="badge badge-neutral">{formatDuracoes(duracoes, true)}</span>
-                    ) : null}
-                  </div>
+                  <h3 className="text-xl text-[var(--ink)]">{FORMATO_LABEL[formato]}</h3>
                   <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
                     {FORMATO_DESCRICAO[formato]}
                   </p>
