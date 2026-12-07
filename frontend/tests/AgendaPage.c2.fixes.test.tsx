@@ -12,7 +12,9 @@ const mockedApi = vi.mocked(agendaApi)
 const AULA_1 = {
   id: 'aula-1',
   alunoId: 'aluno-1',
+  planoId: 'plano-1',
   modalidadeId: 'mod-1',
+  modalidadeNome: 'Violão',
   inicioEm: '2026-11-23T09:00:00',
   fimEm: '2026-11-23T10:00:00',
   status: 'AGENDADA' as const,

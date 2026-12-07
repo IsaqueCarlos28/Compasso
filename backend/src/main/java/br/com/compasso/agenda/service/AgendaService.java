@@ -69,6 +69,7 @@ public class AgendaService {
     private final ProfessorService professorService;
     private final AlunoService alunoService;
     private final ModalidadeAulaService modalidadeAulaService;
+    private final AulaResponseMapper aulaResponseMapper;
     private final GeracaoCobrancaService geracaoCobrancaService;
     private final UsuarioService usuarioService;
     private final Clock clock;
@@ -78,6 +79,7 @@ public class AgendaService {
             ProfessorService professorService,
             AlunoService alunoService,
             ModalidadeAulaService modalidadeAulaService,
+            AulaResponseMapper aulaResponseMapper,
             GeracaoCobrancaService geracaoCobrancaService,
             UsuarioService usuarioService,
             Clock clock,
@@ -86,6 +88,7 @@ public class AgendaService {
         this.professorService = professorService;
         this.alunoService = alunoService;
         this.modalidadeAulaService = modalidadeAulaService;
+        this.aulaResponseMapper = aulaResponseMapper;
         this.geracaoCobrancaService = geracaoCobrancaService;
         this.usuarioService = usuarioService;
         this.clock = clock;
@@ -206,7 +209,7 @@ public class AgendaService {
                     professor.getId(), aluno.getId(), plano.getId(), aula.getId(), dataLocal(aula.getInicioEm()));
         }
 
-        List<AulaResponse> respostas = aulas.stream().map(AulaResponse::de).toList();
+        List<AulaResponse> respostas = aulaResponseMapper.toResponses(aulas);
         return new AulaCreationResult(respostas, respostas.size(), previsoes.size());
     }
 

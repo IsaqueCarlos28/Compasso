@@ -3,9 +3,9 @@ import type { AgendaLessonStatus } from './agenda'
 export interface AulaApi {
   id: string
   alunoId: string
-  planoId?: string
+  planoId: string
   modalidadeId: string
-  modalidadeNome?: string
+  modalidadeNome: string
   inicioEm: string
   fimEm: string
   status: AgendaLessonStatus

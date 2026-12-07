@@ -131,6 +131,15 @@ class AlunoAnonimizacaoTransversalIntegrationTest extends AbstractAgendaIntegrat
         assertThat(statusCobranca(cobrancaPagaId)).isEqualTo("pago");
         assertThat(statusCobranca(cobrancaCanceladaId)).isEqualTo("cancelado");
 
+        // A resposta da aula preserva o vínculo com a contratação e o nome da
+        // modalidade após a anonimização, que só remove dados pessoais.
+        getJson("/api/v1/aulas/" + aulaAgendadaId, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planoId").value(planoId.toString()))
+                .andExpect(jsonPath("$.modalidadeId").value(modalidadeId.toString()))
+                .andExpect(jsonPath("$.modalidadeNome").value("Piano"))
+                .andExpect(jsonPath("$.observacoes").doesNotExist());
+
         Map<String, Object> canceladaDepois = snapshotCobranca(cobrancaCanceladaId);
         assertThat(canceladaDepois.get("descricao")).isNull();
         assertThat(canceladaDepois)

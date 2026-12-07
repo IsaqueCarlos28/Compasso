@@ -495,6 +495,70 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
     }
 
     @Test
+    void respostasDeAulaIncluemPlanoEModalidadeDerivada() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, "Ana Souza");
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID modalidadeId = criarModalidade(professorId, "Pilates");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
+
+        MvcResult criacao = postJson(CAMINHO_AULAS, aulaRequest(alunoId, planoId,
+                "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.aulas[0].planoId").value(planoId.toString()))
+                .andExpect(jsonPath("$.aulas[0].modalidadeId").value(modalidadeId.toString()))
+                .andExpect(jsonPath("$.aulas[0].modalidadeNome").value("Pilates"))
+                .andReturn();
+        String aulaId = json(criacao).get("aulas").get(0).get("id").asText();
+
+        getJson(CAMINHO_AULAS + "?inicio=2026-02-10T00:00:00-03:00&fim=2026-02-11T00:00:00-03:00",
+                conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].planoId").value(planoId.toString()))
+                .andExpect(jsonPath("$.content[0].modalidadeNome").value("Pilates"));
+
+        getJson(CAMINHO_AULAS + "/" + aulaId, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planoId").value(planoId.toString()))
+                .andExpect(jsonPath("$.modalidadeNome").value("Pilates"));
+
+        patchMerge(CAMINHO_AULAS + "/" + aulaId, Map.of("observacoes", "Sala 1"), conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planoId").value(planoId.toString()))
+                .andExpect(jsonPath("$.modalidadeNome").value("Pilates"));
+    }
+
+    @Test
+    void nomeDaModalidadeAcompanhaCatalogoEPermaneceAposDesativacao() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, "Ana Souza");
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID modalidadeId = criarModalidade(professorId, "Violão");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
+
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
+                "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
+        String aulaId = criacao.get("aulas").get(0).get("id").asText();
+
+        // O nome não é snapshot: acompanha a renomeação do catálogo, como em cobranças.
+        jdbcTemplate.update("UPDATE modalidade_aula SET nome = ? WHERE id_modalidade = ?",
+                "Violão Clássico", modalidadeId);
+        getJson(CAMINHO_AULAS + "/" + aulaId, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.modalidadeNome").value("Violão Clássico"));
+
+        // Desativar a modalidade não apaga o histórico da aula nem seu nome.
+        jdbcTemplate.update("UPDATE modalidade_aula SET ativa = FALSE WHERE id_modalidade = ?",
+                modalidadeId);
+        getJson(CAMINHO_AULAS + "/" + aulaId, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.modalidadeNome").value("Violão Clássico"))
+                .andExpect(jsonPath("$.planoId").value(planoId.toString()));
+    }
+
+    @Test
     void reposicaoEhNovaAulaSemVinculoComACancelada() throws Exception {
         ContaTeste conta = contaComAceite();
         JsonNode aluno = criarAluno(conta, "Ana Souza");

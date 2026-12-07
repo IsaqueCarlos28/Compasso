@@ -35,6 +35,7 @@ import br.com.compasso.agenda.dto.RemarcacaoRequest;
 import br.com.compasso.agenda.entity.Aula;
 import br.com.compasso.agenda.entity.StatusAula;
 import br.com.compasso.agenda.service.AgendaService;
+import br.com.compasso.agenda.service.AulaResponseMapper;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
 import br.com.compasso.shared.web.PageResponse;
@@ -49,9 +50,11 @@ public class AgendaController {
     private static final Set<String> CAMPOS_ORDENACAO = Set.of("inicioEm", "fimEm", "status", "id");
 
     private final AgendaService agendaService;
+    private final AulaResponseMapper aulaResponseMapper;
 
-    public AgendaController(AgendaService agendaService) {
+    public AgendaController(AgendaService agendaService, AulaResponseMapper aulaResponseMapper) {
         this.agendaService = agendaService;
+        this.aulaResponseMapper = aulaResponseMapper;
     }
 
     @GetMapping
@@ -65,7 +68,7 @@ public class AgendaController {
 
         Page<Aula> pagina = agendaService.listar(usuario.id(), inicio, fim, alunoId, status,
                 paginacaoPermitida(pageable));
-        return PageResponse.de(pagina, AulaResponse::de);
+        return aulaResponseMapper.toPage(pagina);
     }
 
     @GetMapping("/existencia")
@@ -94,7 +97,7 @@ public class AgendaController {
             @AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable UUID aulaId) {
 
-        return AulaResponse.de(agendaService.obter(usuario.id(), aulaId));
+        return aulaResponseMapper.toResponse(agendaService.obter(usuario.id(), aulaId));
     }
 
     @PatchMapping(value = "/{aulaId}", consumes = "application/merge-patch+json")
@@ -103,7 +106,7 @@ public class AgendaController {
             @PathVariable UUID aulaId,
             @Valid @RequestBody AulaPatchRequest patch) {
 
-        return AulaResponse.de(agendaService.editar(usuario.id(), aulaId, patch));
+        return aulaResponseMapper.toResponse(agendaService.editar(usuario.id(), aulaId, patch));
     }
 
     @PostMapping("/{aulaId}/remarcacao")
@@ -112,7 +115,7 @@ public class AgendaController {
             @PathVariable UUID aulaId,
             @Valid @RequestBody RemarcacaoRequest requisicao) {
 
-        return AulaResponse.de(agendaService.remarcar(usuario.id(), aulaId, requisicao));
+        return aulaResponseMapper.toResponse(agendaService.remarcar(usuario.id(), aulaId, requisicao));
     }
 
     @GetMapping("/{aulaId}/cancelamento/previa")
@@ -138,7 +141,7 @@ public class AgendaController {
             @PathVariable UUID aulaId,
             @Valid @RequestBody AulaStatusPatchRequest requisicao) {
 
-        return AulaResponse.de(agendaService.registrarStatus(usuario.id(), aulaId, requisicao));
+        return aulaResponseMapper.toResponse(agendaService.registrarStatus(usuario.id(), aulaId, requisicao));
     }
 
     /**

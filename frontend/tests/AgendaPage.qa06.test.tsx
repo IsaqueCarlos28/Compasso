@@ -17,6 +17,7 @@ const AULA_1 = {
   id: 'aula-1',
   alunoId: 'aluno-1',
   modalidadeId: 'mod-1',
+  modalidadeNome: 'Violão',
   planoId: 'plano-1',
   inicioEm: '2026-11-23T09:00:00-03:00',
   fimEm: '2026-11-23T10:00:00-03:00',

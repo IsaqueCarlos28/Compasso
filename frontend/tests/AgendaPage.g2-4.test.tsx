@@ -8,12 +8,12 @@ vi.mock('../src/features/agenda/services/agendaApi')
 const mockedApi = vi.mocked(agendaApi)
 
 const AULA_1 = {
-  id: 'aula-1', alunoId: 'aluno-1', modalidadeId: 'mod-1',
+  id: 'aula-1', alunoId: 'aluno-1', planoId: 'plano-1', modalidadeId: 'mod-1', modalidadeNome: 'Violão',
   inicioEm: '2026-11-23T09:00:00-03:00', fimEm: '2026-11-23T10:00:00-03:00',
   status: 'AGENDADA' as const, observacoes: null,
 }
 const AULA_2 = {
-  id: 'aula-2', alunoId: 'aluno-2', modalidadeId: 'mod-2',
+  id: 'aula-2', alunoId: 'aluno-2', planoId: 'plano-2', modalidadeId: 'mod-2', modalidadeNome: 'Piano',
   inicioEm: '2026-11-23T11:00:00-03:00', fimEm: '2026-11-23T12:00:00-03:00',
   status: 'DADA' as const, observacoes: null,
 }
