@@ -33,6 +33,10 @@ import tools.jackson.databind.JsonNode;
 class FinanceiroApiTest extends AbstractApiIntegrationTest {
 
     private static final String CAMINHO_PLANOS = "/api/v1/alunos/{alunoId}/planos";
+    private static final String[] CAMPOS_PLANO_RESPOSTA = {
+            "id", "alunoId", "modalidadeId", "frequenciaCobranca", "valor", "duracaoMinutos",
+            "inicioEm", "diaVencimento", "prazoVencimentoDias", "status", "encerradoEm"
+    };
     private static final MediaType MERGE_PATCH = MediaType.valueOf("application/merge-patch+json");
 
     @Test
@@ -82,6 +86,26 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
 
         JsonNode plano = json(resultado);
         org.assertj.core.api.Assertions.assertThat(plano.get("id").asText()).isNotBlank();
+        org.assertj.core.api.Assertions.assertThat(plano.get("alunoId").asText())
+                .isEqualTo(aluno.get("id").asText());
+        org.assertj.core.api.Assertions.assertThat(plano.get("modalidadeId").asText())
+                .isEqualTo(modalidadeId.toString());
+        org.assertj.core.api.Assertions.assertThat(plano.get("duracaoMinutos").asInt()).isEqualTo(60);
+        org.assertj.core.api.Assertions.assertThat(campos(plano))
+                .containsExactlyInAnyOrder(CAMPOS_PLANO_RESPOSTA);
+
+        // GET /planos/{planoId} devolve exatamente a mesma estrutura do schema Plano.
+        MvcResult detalhe = getJson("/api/v1/planos/" + plano.get("id").asText(), conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+        org.assertj.core.api.Assertions.assertThat(campos(json(detalhe)))
+                .containsExactlyInAnyOrder(CAMPOS_PLANO_RESPOSTA);
+    }
+
+    private static java.util.List<String> campos(JsonNode node) {
+        java.util.List<String> nomes = new java.util.ArrayList<>();
+        node.properties().forEach(entry -> nomes.add(entry.getKey()));
+        return nomes;
     }
 
     @Test
