@@ -2,10 +2,10 @@
 
 ## Estado da rodada
 
-- Data: 2026-12-06 (rodada 1), 2026-12-07 (rodada 2 corretiva) e 2026-12-07 (rodada 3 final de contrato)
+- Data: 2026-12-06 (rodada 1), 2026-12-07 (rodadas 2, 3 e 4)
 - Branch: `feature/ui-restructuring`
-- SHA de referência da rodada 3: `2e07384c6ab979cdcfb5befede32e91bfb72048c`
-- SHA final da correção: `57b9c6c` (commit local de código/testes, não publicado); este registro documental é commitado em seguida, também local
+- SHA de referência da rodada 4: `2e07384c6ab979cdcfb5befede32e91bfb72048c` (informado na revisão); HEAD real no início da rodada: `5301152`, dois commits posterior (a própria correção `57b9c6c` e seu registro `5301152`)
+- SHA final da correção: `632b8a8` (commit local de testes, não publicado); este registro documental é commitado em seguida, também local
 - Status geral: **aprovado no escopo automatizável** (typecheck, lint com guarda anti-mojibake, build, Vitest, Playwright mockado com auditoria axe e suíte backend completa verdes). Itens que dependem de ambiente real/humano (E2E real, leitor de tela real e revisão visual manual) permanecem **PENDENTES** com justificativa.
 
 ## Escopo e método
@@ -117,6 +117,28 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 - **Passagem A (funcionalidade e contrato):** criação, listagem, detalhe, Merge Patch, imutabilidade de modalidade, vínculo por `planoId`, isolamento por professor, anonimização, serialização e tipos do frontend revisados; cobertos pelos testes citados. OpenAPI validado (YAML, 45 paths; `Aula` e `AulaCreate` conferem campo a campo com os DTOs).
 - **Passagem B (regressão e consistência):** nenhuma consulta N+1 introduzida; `modalidadeNome` nunca é nulo; todos os pontos de mapeamento usam o mapper; nenhuma alteração fora da Agenda/frontend de tipos/documentação. Achado residual menor documentado: `fim_em` é anulável no banco e o DTO tem ramo defensivo para nulo, enquanto o OpenAPI o declara obrigatório e não anulável; os dados atuais sempre têm valor (a criação/edição o exige), então não foi alterado nesta rodada.
 
+## Rodada 4 (2026-12-07) — auditoria final de contrato
+
+**Base informada na revisão:** `2e07384c6ab979cdcfb5befede32e91bfb72048c`. **HEAD real no início:** `5301152`, dois commits depois. Investigação: os commits posteriores são exatamente a correção de `AulaResponse` (`57b9c6c`) e seu registro documental (`5301152`); portanto o item já estava resolvido e nenhum código de produção precisou ser alterado nesta rodada. Branch `feature/ui-restructuring`, upstream sincronizado (0/0), 144 commits à frente de `origin/main`, working tree limpa exceto untracked preservados.
+
+### QA-FINAL-01 — `AulaResponse` × OpenAPI (verificado)
+
+- `AulaResponse` tem exatamente 9 componentes (`id`, `alunoId`, `planoId`, `modalidadeId`, `modalidadeNome`, `inicioEm`, `fimEm`, `status`, `observacoes`); o schema `Aula` do OpenAPI lista os mesmos 9, com 8 obrigatórios e `observacoes` opcional e anulável.
+- `AulaCreateRequest` (6 componentes) coincide com `AulaCreate`; `AulaApi` (TS) marca `planoId` e `modalidadeNome` como obrigatórios.
+- Cobertura adicionada nesta rodada: `AulaResponseMapperTest` (**3 testes**: uma única consulta por página com ids distintos, fallback `"Modalidade"` quando o nome não resolve e página vazia sem ids) e asserções de `planoId`/`modalidadeNome` no histórico de aulas (`AlunoInativacaoIntegrationTest`).
+- **Reavaliação obrigatória de `Aula.fimEm`:** permanece **não resolvida estruturalmente**. `fim_em` é anulável no banco (V1), o DTO tem ramo defensivo para nulo e o OpenAPI o declara obrigatório e não anulável. A obrigatoriedade é garantida apenas pelas validações de escrita (criação, edição e remarcação) e pelo truncamento da V8; uma resposta histórica nula só seria possível por escrita direta no banco. Recomendação mínima para decisão futura: nova migration `ALTER TABLE aula ALTER COLUMN fim_em SET NOT NULL` (após análise de impacto) **ou** declarar `fimEm` anulável no OpenAPI. Não alterado nesta rodada por ser mudança estrutural fora do escopo aprovado.
+- Divergência adicional registrada (não corrigida): `POST /professor/modalidades` documenta o header `Location` no 201, mas o controller não o envia (o 201 e o corpo estão corretos).
+
+### QA-FINAL-02 — Contagens reais
+
+- Divergência 540 × 548 explicada: 540 era o total da rodada 1; a rodada 2 adicionou 8 testes (7 de `AgendaExistenciaApiTest` + 1 de `AgendaApiTest`) = 548; a rodada 3 adicionou 2 = 550; esta rodada adicionou 3 de `AulaResponseMapperTest` = **553**.
+- Todos os números abaixo vêm de execuções desta rodada.
+
+### QA-FINAL-03 — Revisão de regressão
+
+- **Passagem A (funcionalidade e contrato):** criação, listagem, detalhe, Merge Patch, imutabilidade de modalidade, vínculo por `planoId`, isolamento por professor, anonimização, serialização e compatibilidade com o frontend revisados; `AulaResponseMapper` é o único ponto de montagem.
+- **Passagem B (regressão e consistência):** nomes resolvidos em lote (sem N+1), `modalidadeNome` nunca nulo, mapeamentos completos nos dois controllers e na criação. Consumidores do frontend confrontados com o contrato: encontrados fora do escopo desta correção `GET /professor/pagina-publica` chamado por `AppHomePage` (rota inexistente no backend) e `PlanoCreateApi`/`PlanoPatchApi` desatualizados em relação ao V8 (`periodicidade` em vez de `frequenciaCobranca`, sem `modalidadeId`/`duracaoMinutos`). Ambos são pré-existentes, não foram alterados aqui e devem ser tratados em tarefa própria.
+
 ## Validações executadas nesta rodada
 
 | Verificação | Resultado | Evidência |
@@ -127,7 +149,7 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 | Vitest frontend completo | PASS | 38 arquivos, 347 testes, 0 falhas |
 | Playwright mockado (fluxos) | PASS | 28 testes |
 | axe-core (11 rotas × 2 temas + 5 estados interativos) | PASS | 27 testes, zero violações (wcag2a/2aa/21a/21aa) |
-| Backend completo (Testcontainers/PostgreSQL) | PASS | 550 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
+| Backend completo (Testcontainers/PostgreSQL) | PASS | 553 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
 | Contraste WCAG (tokens claro/escuro) | PASS | todos os pares ≥ 4,5:1 |
 | E2E real | PENDENTE | requer stack frontend+backend+PostgreSQL isolado |
 | Leitor de tela real (NVDA/VoiceOver) | PENDENTE | requer SO com leitor e inspeção humana; proxy automatizado aprovado |
