@@ -97,6 +97,20 @@ function SparkIcon() {
 
 const ICONES_TOPICO = [BookIcon, CodeIcon, MusicIcon, SparkIcon]
 
+function normalizarNomeIcone(nome: string): string {
+  return nome
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+    .toLowerCase()
+}
+
+function resolverIconeTopico(nome: string, index: number) {
+  const chave = normalizarNomeIcone(nome)
+  if (chave === 'js' || chave === 'javascript') return CodeIcon
+  return ICONES_TOPICO[index % ICONES_TOPICO.length]
+}
+
 function WhatsAppIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
@@ -247,7 +261,7 @@ export function PublicPageContent({ page, onWhatsAppClick, theme, onToggleTheme 
             <div className="grid gap-4 sm:grid-cols-2">
               {page.modalidades.map((modalidade, index) => {
                 const acao = ACOES_TOPICO[index % ACOES_TOPICO.length] ?? ACAO_TOPICO_PADRAO
-                const Icone = ICONES_TOPICO[index % ICONES_TOPICO.length] ?? BookIcon
+                const Icone = resolverIconeTopico(modalidade.nome, index) ?? BookIcon
                 return (
                   <article
                     key={modalidade.id}
