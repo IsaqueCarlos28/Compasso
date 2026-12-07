@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.compasso.agenda.dto.AulaCreateRequest;
 import br.com.compasso.agenda.dto.AulaCreationPreviewResponse;
 import br.com.compasso.agenda.dto.AulaCreationResult;
+import br.com.compasso.agenda.dto.AulaExistenciaResponse;
 import br.com.compasso.agenda.dto.AulaPatchRequest;
 import br.com.compasso.agenda.dto.AulaResponse;
 import br.com.compasso.agenda.dto.AulaStatusPatchRequest;
@@ -65,6 +66,11 @@ public class AgendaController {
         Page<Aula> pagina = agendaService.listar(usuario.id(), inicio, fim, alunoId, status,
                 paginacaoPermitida(pageable));
         return PageResponse.de(pagina, AulaResponse::de);
+    }
+
+    @GetMapping("/existencia")
+    public AulaExistenciaResponse existencia(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return new AulaExistenciaResponse(agendaService.existeAula(usuario.id()));
     }
 
     @PostMapping("/previa")

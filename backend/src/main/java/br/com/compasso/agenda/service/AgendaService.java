@@ -107,6 +107,12 @@ public class AgendaService {
     }
 
     @Transactional(readOnly = true)
+    public boolean existeAula(UUID usuarioId) {
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        return aulaRepository.existsByProfessorId(professor.getId());
+    }
+
+    @Transactional(readOnly = true)
     public AulaCreationPreviewResponse previa(UUID usuarioId, AulaCreateRequest requisicao) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obter(usuarioId, requisicao.alunoId());
@@ -218,10 +224,8 @@ public class AgendaService {
         recusarCancelada(atual);
 
         if (patch.possui("modalidadeId")) {
-            if (patch.getModalidadeId() == null) {
-                throw campoInvalido("modalidadeId", "A modalidade não pode ser nula.");
-            }
-            validarModalidade(professor.getId(), patch.getModalidadeId());
+            throw campoInvalido("modalidadeId",
+                    "A modalidade é derivada da contratação e não pode ser alterada.");
         }
 
         boolean alteraHorario = patch.possui("inicioEm") || patch.possui("fimEm");
@@ -237,8 +241,9 @@ public class AgendaService {
         recusarCancelada(aula);
 
         // O estado final é calculado sobre a linha bloqueada, evitando sobrescrever
-        // alterações concorrentes com valores lidos antes do lock.
-        UUID modalidadeFinal = patch.possui("modalidadeId") ? patch.getModalidadeId() : aula.getModalidadeId();
+        // alterações concorrentes com valores lidos antes do lock. A modalidade é
+        // imutável: sempre deriva da contratação já vinculada à aula.
+        UUID modalidadeFinal = aula.getModalidadeId();
         OffsetDateTime inicioFinal = patch.possui("inicioEm")
                 ? exigirData(patch.getInicioEm(), "inicioEm")
                 : aula.getInicioEm().atZone(ZONA_CALENDARIO).toOffsetDateTime();

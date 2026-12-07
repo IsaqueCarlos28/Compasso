@@ -26,21 +26,6 @@ function monthRef(date = new Date()): string {
   return `${y}-${m}`
 }
 
-function startOfWeekMondayISO(date = new Date()): string {
-  const d = new Date(date)
-  const day = d.getDay() // 0=Dom
-  const diff = (day === 0 ? -6 : 1) - day
-  d.setDate(d.getDate() + diff)
-  d.setHours(0, 0, 0, 0)
-  return d.toISOString().slice(0, 10)
-}
-
-function addDaysISO(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T00:00:00`)
-  d.setDate(d.getDate() + days)
-  return d.toISOString().slice(0, 10)
-}
-
 export function AppHomePage() {
   const indicators = usePublicIndicators()
   const [alunosTotal, setAlunosTotal] = useState<number | null>(null)
@@ -59,7 +44,7 @@ export function AppHomePage() {
   const [modalidadesLoading, setModalidadesLoading] = useState(true)
   const [modalidadesError, setModalidadesError] = useState(false)
 
-  const [aulasCount, setAulasCount] = useState<number | null>(null)
+  const [aulasExistem, setAulasExistem] = useState<boolean | null>(null)
   const [aulasLoading, setAulasLoading] = useState(true)
   const [aulasError, setAulasError] = useState(false)
 
@@ -88,12 +73,9 @@ export function AppHomePage() {
       .catch(() => setModalidadesError(true))
       .finally(() => setModalidadesLoading(false))
 
-    const inicio = startOfWeekMondayISO(new Date())
-    const fim = addDaysISO(inicio, 6)
-    void apiRequest<PageResponse<{ id: string }>>(`/aulas?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}&page=0&size=1&sort=inicioEm,asc`)
+    void apiRequest<{ existe: boolean }>('/aulas/existencia')
       .then((data) => {
-        const total = data.totalElements ?? data.content.length
-        setAulasCount(total)
+        setAulasExistem(data.existe)
       })
       .catch(() => setAulasError(true))
       .finally(() => setAulasLoading(false))
@@ -107,7 +89,7 @@ export function AppHomePage() {
   type StepStatus = 'loading' | 'done' | 'todo' | 'error'
   const alunoStep: StepStatus = alunosLoading ? 'loading' : alunosError ? 'error' : (alunosTotal ?? 0) > 0 ? 'done' : 'todo'
   const modalidadesStep: StepStatus = modalidadesLoading ? 'loading' : modalidadesError ? 'error' : (modalidadesCount ?? 0) > 0 ? 'done' : 'todo'
-  const aulasStep: StepStatus = aulasLoading ? 'loading' : aulasError ? 'error' : (aulasCount ?? 0) > 0 ? 'done' : 'todo'
+  const aulasStep: StepStatus = aulasLoading ? 'loading' : aulasError ? 'error' : aulasExistem ? 'done' : 'todo'
 
   const onboarding = [
     {
@@ -142,7 +124,7 @@ export function AppHomePage() {
       status: aulasStep,
       description:
         aulasStep === 'done'
-          ? `${aulasCount ?? 0} aula(s) cadastrada(s).`
+          ? 'Você já cadastrou aulas na agenda.'
           : aulasStep === 'error'
             ? 'Não foi possível verificar as aulas.'
             : 'Com modalidade e aluno com contratação ativa, agende a primeira aula.',

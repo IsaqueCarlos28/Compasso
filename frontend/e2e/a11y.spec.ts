@@ -93,6 +93,21 @@ const RESUMO = {
 
 const INDICADORES = { totalVisitas: 0, totalCliques: 0, taxaConversao: 0 }
 
+const COBRANCA_PENDENTE = {
+  id: '33333333-3333-3333-3333-333333333333',
+  alunoId: '11111111-1111-1111-1111-111111111111',
+  planoId: '22222222-2222-2222-2222-222222222222',
+  aulaId: null,
+  valor: 150.5,
+  periodoInicio: '2026-05-01',
+  periodoFim: '2026-05-31',
+  vencimentoEm: '2026-05-10',
+  status: 'PENDENTE',
+  situacao: 'EM_ATRASO',
+  recebidoEm: null,
+  formaPagamento: null,
+}
+
 async function mockApi(page: Page, authenticated: boolean) {
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request()
@@ -118,9 +133,27 @@ async function mockApi(page: Page, authenticated: boolean) {
       return route.fulfill({ status: 204 })
     }
     if (path === '/cobrancas/resumo') return json(RESUMO)
+    if (path === '/aulas/existencia') return json({ existe: true })
     if (method === 'GET') return json(EMPTY_PAGE)
     return route.fulfill({ status: 204 })
   })
+}
+
+async function violacoes(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+
+  return results.violations.map(
+    (v) =>
+      `${v.id} [${v.impact}] ${v.help} :: ${v.nodes
+        .map((n) => n.target.join(' '))
+        .join(' | ')}`,
+  )
+}
+
+function semViolacoes(atuais: string[], contexto: string) {
+  expect(atuais, `Violações em ${contexto}`).toEqual([])
 }
 
 const ROUTES: Array<{ name: string; path: string; authenticated: boolean }> = [
@@ -149,19 +182,9 @@ for (const theme of THEMES) {
         await mockApi(page, route.authenticated)
         await page.goto(route.path)
         await page.waitForLoadState('domcontentloaded')
-        await page.waitForTimeout(500)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
-        const results = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze()
-
-        const violations = results.violations.map(
-          (v) =>
-            `${v.id} [${v.impact}] ${v.help} :: ${v.nodes
-              .map((n) => n.target.join(' '))
-              .join(' | ')}`,
-        )
-        expect(violations, `Violações em ${theme}/${route.name} (${route.path})`).toEqual([])
+        semViolacoes(await violacoes(page), `${theme}/${route.name} (${route.path})`)
 
         // Proxy automatizável de leitor de tela: estrutura semântica navegável.
         const main = page.locator('main#conteudo-principal')
@@ -173,3 +196,124 @@ for (const theme of THEMES) {
     }
   })
 }
+
+test.describe('acessibilidade de estados interativos', () => {
+  test('login: formulário com erros de validação', async ({ page }) => {
+    await mockApi(page, false)
+    await page.goto('/login')
+    await page.getByRole('button', { name: 'Entrar' }).click()
+
+    await expect(page.getByText('Informe o e-mail.')).toBeVisible()
+    await expect(page.getByText('Informe a senha.')).toBeVisible()
+    await expect(page.getByLabel('E-mail')).toHaveAttribute('aria-invalid', 'true')
+
+    semViolacoes(await violacoes(page), 'login com erros de validação')
+  })
+
+  test('agenda: painel de criação aberto, erros de validação, foco e Escape', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockApi(page, true)
+    await page.goto('/app/agenda')
+
+    const gatilho = page.getByRole('button', { name: 'Nova aula' })
+    await gatilho.focus()
+    await gatilho.click()
+
+    await expect(page.getByRole('heading', { name: 'Criar aula ou série semanal' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Fechar', exact: true })).toBeFocused()
+    semViolacoes(await violacoes(page), 'agenda com painel de criação aberto')
+
+    await page.getByRole('button', { name: 'Gerar prévia' }).click()
+    await expect(page.getByText('Selecione um aluno ativo.')).toBeVisible()
+    await expect(page.getByText('Selecione uma contratação ativa.')).toBeVisible()
+    semViolacoes(await violacoes(page), 'agenda com erros de validação no painel')
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('heading', { name: 'Criar aula ou série semanal' })).toBeHidden()
+    await expect(gatilho).toBeFocused()
+  })
+
+  test('financeiro: modal de baixa e de cancelamento com axe, Escape e foco', async ({ page }) => {
+    await page.route('**/api/v1/**', async (route) => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const path = url.pathname.replace('/api/v1', '')
+      const method = req.method()
+      const json = (body: unknown, status = 200) =>
+        route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+      if (path === '/auth/me') return json(USER)
+      if (path === '/cobrancas/resumo') return json(RESUMO)
+      if (path === '/cobrancas' && method === 'GET') {
+        return json({ ...EMPTY_PAGE, content: [COBRANCA_PENDENTE], totalElements: 1, totalPages: 1 })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{}' })
+    })
+
+    await page.goto('/app/financeiro')
+    const baixar = page.getByRole('button', { name: /Baixar cobrança/ })
+    await expect(baixar).toBeVisible()
+    await baixar.click()
+
+    const dialogoBaixa = page.getByRole('dialog', { name: 'Registrar baixa da cobrança' })
+    await expect(dialogoBaixa).toBeVisible()
+    await expect(page.getByLabel('Data de recebimento')).toBeFocused()
+    semViolacoes(await violacoes(page), 'financeiro com modal de baixa aberto')
+
+    await page.keyboard.press('Escape')
+    await expect(dialogoBaixa).toBeHidden()
+    await expect(baixar).toBeFocused()
+
+    const cancelar = page.getByRole('button', { name: /Cancelar cobrança/ })
+    await cancelar.focus()
+    await cancelar.click()
+
+    const dialogoCancelamento = page.getByRole('alertdialog')
+    await expect(dialogoCancelamento).toBeVisible()
+    semViolacoes(await violacoes(page), 'financeiro com alertdialog de cancelamento aberto')
+
+    await page.keyboard.press('Escape')
+    await expect(dialogoCancelamento).toBeHidden()
+    await expect(cancelar).toBeFocused()
+  })
+
+  test('menu mobile: abertura, foco, axe e Escape', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await mockApi(page, true)
+    await page.goto('/app')
+
+    const abrir = page.getByRole('button', { name: 'Menu' })
+    await abrir.click()
+
+    const fechar = page.getByRole('button', { name: 'Fechar menu', exact: true })
+    await expect(fechar).toBeFocused()
+    await expect(page.locator('nav[aria-label="Seções administrativas"]')).toBeVisible()
+    semViolacoes(await violacoes(page), 'menu mobile aberto')
+
+    await page.keyboard.press('Escape')
+    await expect(fechar).toBeHidden()
+    await expect(abrir).toBeFocused()
+  })
+
+  test('verificação de e-mail: estado de carregamento e conclusão', async ({ page }) => {
+    await mockApi(page, false)
+
+    let liberar!: () => void
+    const aguardandoResposta = new Promise<void>((resolve) => {
+      liberar = resolve
+    })
+    await page.route('**/api/v1/auth/verify-email**', async (route) => {
+      await aguardandoResposta
+      await route.fulfill({ status: 204 })
+    })
+
+    await page.goto('/verificar-email?token=abc123')
+    await expect(page.getByText('Validando o link de verificação...')).toBeVisible()
+    semViolacoes(await violacoes(page), 'verificação de e-mail em carregamento')
+
+    liberar()
+    await expect(page.getByText('E-mail confirmado')).toBeVisible()
+    await expect(page.getByText('Validando o link de verificação...')).toBeHidden()
+    semViolacoes(await violacoes(page), 'verificação de e-mail concluída')
+  })
+})

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, Input, Notice, Table, TableBody, TableHead, TableRow, Td, Th } from '../../../components/ui'
 import { triggerDownload } from '../../../utils/download'
@@ -82,6 +82,10 @@ export function FinanceiroPage() {
   const [cancelTarget, setCancelTarget] = useState<CobrancaApi | null>(null)
   const [cancelSubmitting, setCancelSubmitting] = useState(false)
 
+  // Restaura o foco ao gatilho ao fechar os modais (WCAG 2.4.3).
+  const baixaTriggerRef = useRef<HTMLElement | null>(null)
+  const cancelTriggerRef = useRef<HTMLElement | null>(null)
+
   const [showExport, setShowExport] = useState(false)
   const [exportMes, setExportMes] = useState(currentMonth())
   const [exportSenha, setExportSenha] = useState('')
@@ -125,10 +129,16 @@ export function FinanceiroPage() {
     setAppliedFilters({ mes: mesFiltro || undefined, alunoNome: nome || undefined, status: next })
   }
 
+  function restaurarFoco(ref: { current: HTMLElement | null }) {
+    requestAnimationFrame(() => ref.current?.focus())
+  }
+
   function openBaixa(cobranca: CobrancaApi) {
     resetMessages()
     setCancelTarget(null)
     setShowExport(false)
+    baixaTriggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
     setBaixaTarget(cobranca)
     setBaixaRecebidoEm(cobranca.recebidoEm ?? '')
     setBaixaFormaPagamento(cobranca.formaPagamento ?? '')
@@ -141,6 +151,7 @@ export function FinanceiroPage() {
     setBaixaRecebidoEm('')
     setBaixaFormaPagamento('')
     setBaixaFieldErrors({})
+    restaurarFoco(baixaTriggerRef)
   }
 
   async function handleBaixa(event: FormEvent<HTMLFormElement>) {
@@ -165,6 +176,7 @@ export function FinanceiroPage() {
       setBaixaTarget(null)
       setBaixaRecebidoEm('')
       setBaixaFormaPagamento('')
+      restaurarFoco(baixaTriggerRef)
       refetch()
       refetchResumo()
     } catch (err) {
@@ -178,9 +190,19 @@ export function FinanceiroPage() {
 
   function openCancel(cobranca: CobrancaApi) {
     resetMessages()
+    // Troca de modal: não devolve o foco ao gatilho da baixa.
+    baixaTriggerRef.current = null
     setBaixaTarget(null)
     setShowExport(false)
+    cancelTriggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
     setCancelTarget(cobranca)
+  }
+
+  function closeCancel() {
+    if (cancelSubmitting) return
+    setCancelTarget(null)
+    restaurarFoco(cancelTriggerRef)
   }
 
   async function handleCancel() {
@@ -191,6 +213,7 @@ export function FinanceiroPage() {
       await cancelarCobranca(cancelTarget.id)
       setNotice('Cobrança cancelada com sucesso.')
       setCancelTarget(null)
+      restaurarFoco(cancelTriggerRef)
       refetch()
       refetchResumo()
     } catch (err) {
@@ -506,7 +529,7 @@ export function FinanceiroPage() {
           cobranca={cancelTarget}
           submitting={cancelSubmitting}
           onConfirm={() => void handleCancel()}
-          onClose={() => { if (!cancelSubmitting) setCancelTarget(null) }}
+          onClose={closeCancel}
         />
       ) : null}
     </div>

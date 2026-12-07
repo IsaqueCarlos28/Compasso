@@ -42,6 +42,13 @@ const EMPTY_PAGE = {
   last: true,
 }
 
+const PAGE_COM_UM_ALUNO = {
+  ...EMPTY_PAGE,
+  content: [{ id: 'a1' }],
+  totalElements: 1,
+  totalPages: 1,
+}
+
 const PUBLIC_PROFILE = {
   id: 'pub1',
   slug: 'maria-silva',
@@ -60,6 +67,14 @@ const PUBLIC_PROFILE = {
 
 const INDICADORES = { totalVisitas: 0, totalCliques: 0, taxaConversao: 0 }
 
+type CenarioAulas = 'existem' | 'nao-existem' | 'falha'
+
+interface StubOptions {
+  aulas: CenarioAulas
+  alunosComRegistro?: boolean
+  modalidadesComRegistro?: boolean
+}
+
 function json(body: unknown) {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -67,21 +82,44 @@ function json(body: unknown) {
   })
 }
 
-function stubApi() {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockImplementation((input: string | URL | Request) => {
-      const url = String(input)
-      if (url.includes('/auth/me')) return Promise.resolve(json(AUTH_USER))
-      if (url.includes('/cobrancas/resumo')) return Promise.resolve(json(RESUMO))
-      if (url.includes('/professor/pagina-publica')) return Promise.resolve(json(PUBLIC_PROFILE))
-      if (url.includes('/publico/indicadores')) return Promise.resolve(json(INDICADORES))
-      if (url.includes('/professor/modalidades')) return Promise.resolve(json([]))
-      if (url.includes('/professor')) return Promise.resolve(json(PROFILE))
-      if (url.includes('/alunos') || url.includes('/aulas')) return Promise.resolve(json(EMPTY_PAGE))
-      return Promise.resolve(new Response(null, { status: 404 }))
-    }),
-  )
+function stubApi({
+  aulas,
+  alunosComRegistro = true,
+  modalidadesComRegistro = true,
+}: StubOptions) {
+  const chamadas: string[] = []
+
+  const fetchMock = vi.fn().mockImplementation((input: string | URL | Request) => {
+    const url = String(input)
+    chamadas.push(url)
+
+    if (url.includes('/auth/me')) return Promise.resolve(json(AUTH_USER))
+    if (url.includes('/cobrancas/resumo')) return Promise.resolve(json(RESUMO))
+    if (url.includes('/professor/pagina-publica')) return Promise.resolve(json(PUBLIC_PROFILE))
+    if (url.includes('/publico/indicadores')) return Promise.resolve(json(INDICADORES))
+    if (url.includes('/professor/modalidades')) {
+      return Promise.resolve(json(modalidadesComRegistro ? [{ id: 'm1' }] : []))
+    }
+    if (url.includes('/professor')) return Promise.resolve(json(PROFILE))
+    if (url.includes('/aulas/existencia')) {
+      if (aulas === 'falha') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ title: 'Erro interno', status: 500, code: 'INTERNAL_ERROR' }),
+            { status: 500, headers: { 'Content-Type': 'application/problem+json' } },
+          ),
+        )
+      }
+      return Promise.resolve(json({ existe: aulas === 'existem' }))
+    }
+    if (url.includes('/alunos')) {
+      return Promise.resolve(json(alunosComRegistro ? PAGE_COM_UM_ALUNO : EMPTY_PAGE))
+    }
+    return Promise.resolve(new Response(null, { status: 404 }))
+  })
+
+  vi.stubGlobal('fetch', fetchMock)
+  return { chamadas }
 }
 
 function renderAt(path: string) {
@@ -89,14 +127,69 @@ function renderAt(path: string) {
   return render(<App router={router} />)
 }
 
-describe('AppHomePage', () => {
+describe('AppHomePage — onboarding de aulas', () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
   })
 
+  it('consulta a existência de aulas sem enviar janela de datas incompatível', async () => {
+    const { chamadas } = stubApi({ aulas: 'existem' })
+    renderAt('/app')
+
+    await screen.findByText('Você já cadastrou aulas na agenda.')
+
+    const chamadasAulas = chamadas.filter((url) => url.includes('/aulas'))
+    expect(chamadasAulas).toContainEqual(expect.stringContaining('/aulas/existencia'))
+    for (const url of chamadasAulas) {
+      expect(url).not.toMatch(/[?&](inicio|fim)=/)
+    }
+  })
+
+  it('reconhece aulas existentes sem depender da semana corrente', async () => {
+    stubApi({ aulas: 'existem' })
+    renderAt('/app')
+
+    // A existência é independente de data: o passo fica concluído sem consultar a semana.
+    expect(await screen.findByText('Você já cadastrou aulas na agenda.')).toBeInTheDocument()
+    expect(await screen.findByText('3/3 etapas concluídas.')).toBeInTheDocument()
+  })
+
+  it('mantém o passo pendente quando não há nenhuma aula cadastrada', async () => {
+    stubApi({ aulas: 'nao-existem' })
+    renderAt('/app')
+
+    expect(
+      await screen.findByText('Com modalidade e aluno com contratação ativa, agende a primeira aula.'),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('2/3 etapas concluídas.')).toBeInTheDocument()
+    expect(screen.queryByText('Você já cadastrou aulas na agenda.')).not.toBeInTheDocument()
+  })
+
+  it('não confunde falha HTTP com ausência de aulas', async () => {
+    stubApi({ aulas: 'falha' })
+    renderAt('/app')
+
+    expect(await screen.findByText('Não foi possível verificar as aulas.')).toBeInTheDocument()
+    expect(screen.queryByText(/agende a primeira aula/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Você já cadastrou aulas na agenda.')).not.toBeInTheDocument()
+    // Demais passos continuam contabilizados; a falha não vira "0 aulas".
+    expect(await screen.findByText('2/3 etapas concluídas.')).toBeInTheDocument()
+  })
+
+  it('recarregar a página mantém o passo concluído quando já existem aulas', async () => {
+    stubApi({ aulas: 'existem' })
+    const primeiraMontagem = renderAt('/app')
+    expect(await screen.findByText('3/3 etapas concluídas.')).toBeInTheDocument()
+    primeiraMontagem.unmount()
+
+    renderAt('/app')
+    expect(await screen.findByText('3/3 etapas concluídas.')).toBeInTheDocument()
+    expect(screen.queryByText(/agende a primeira aula/)).not.toBeInTheDocument()
+  })
+
   it('exibe a prévia financeira a partir de distribuicaoVencimento', async () => {
-    stubApi()
+    stubApi({ aulas: 'existem' })
     renderAt('/app')
 
     const termo = await screen.findByText('Cobranças em atraso')

@@ -15,9 +15,6 @@ public record AulaCreateRequest(
         /** Contratação ativa (modelo V8). */
         UUID planoId,
 
-        /** Legado; quando planoId for informado, a modalidade é derivada do plano. */
-        UUID modalidadeId,
-
         @NotNull(message = "O início da aula é obrigatório.")
         OffsetDateTime inicioEm,
 

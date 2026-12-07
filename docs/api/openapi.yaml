@@ -683,6 +683,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /aulas/existencia:
+    get:
+      tags: [Agenda]
+      summary: Verificar se o professor possui aulas cadastradas
+      description: >-
+        Consulta sem janela de datas que informa apenas se o professor autenticado possui alguma aula
+        registrada, em qualquer data e status (inclusive canceladas). Não retorna dados das aulas e não
+        aceita filtros. Complementa `GET /aulas`, que exige `inicio` e `fim` em `date-time`.
+      operationId: getAulasExistencia
+      responses:
+        '200':
+          description: Resultado da verificação, sempre com o campo `existe`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AulaExistencia' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /aulas/previa:
     post:
       tags: [Agenda]
@@ -1585,6 +1601,17 @@ components:
         fimEm: { type: string, format: date-time }
         status: { $ref: '#/components/schemas/StatusAula' }
         observacoes: { type: [string, 'null'] }
+    AulaExistencia:
+      type: object
+      additionalProperties: false
+      required: [existe]
+      properties:
+        existe:
+          type: boolean
+          description: >-
+            Indica se o professor autenticado possui alguma aula registrada, em qualquer data e status
+            (inclusive canceladas). Não expõe dados das aulas. Usado pelo onboarding para reconhecer
+            aulas passadas, atuais e futuras sem depender de janela de datas.
     AulaPatch:
       type: object
       description: >

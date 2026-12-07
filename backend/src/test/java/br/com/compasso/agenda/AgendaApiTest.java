@@ -471,6 +471,30 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
     }
 
     @Test
+    void modalidadeNaoPodeSerAlteradaPorPatch() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, "Ana Souza");
+        UUID professorId = professorIdDaConta(conta);
+        UUID alunoId = UUID.fromString(aluno.get("id").asText());
+        UUID modalidadeId = criarModalidade(professorId, "Pilates");
+        UUID outraModalidadeId = criarModalidade(professorId, "Violão");
+        UUID planoId = criarPlanoPorAula(conta, alunoId, modalidadeId, "2026-01-01", 3, new BigDecimal("80.00"));
+
+        JsonNode criacao = criarAula(conta, aulaRequest(alunoId, planoId,
+                "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
+        String aulaId = criacao.get("aulas").get(0).get("id").asText();
+
+        patchMerge(CAMINHO_AULAS + "/" + aulaId,
+                Map.of("modalidadeId", outraModalidadeId.toString()), conta)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        getJson(CAMINHO_AULAS + "/" + aulaId, conta.sessao())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.modalidadeId").value(modalidadeId.toString()));
+    }
+
+    @Test
     void reposicaoEhNovaAulaSemVinculoComACancelada() throws Exception {
         ContaTeste conta = contaComAceite();
         JsonNode aluno = criarAluno(conta, "Ana Souza");

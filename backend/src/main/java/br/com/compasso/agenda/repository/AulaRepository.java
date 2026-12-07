@@ -20,6 +20,13 @@ public interface AulaRepository extends JpaRepository<Aula, UUID>, JpaSpecificat
     Optional<Aula> findByIdAndProfessorId(UUID id, UUID professorId);
 
     /**
+     * Verifica se o professor possui alguma aula registrada, sem carregar
+     * entidades nem aplicar janela de datas. Usado pelo onboarding para
+     * reconhecer aulas passadas, atuais e futuras.
+     */
+    boolean existsByProfessorId(UUID professorId);
+
+    /**
      * Consulta somente o aluno vinculado, sem carregar a entidade Aula no contexto
      * de persistência antes da aquisição dos bloqueios. Usado para respeitar a
      * ordem plano → aula e evitar validar estado com uma entidade obsoleta.
