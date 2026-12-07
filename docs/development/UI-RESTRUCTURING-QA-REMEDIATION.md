@@ -177,6 +177,15 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 - **Teste de contrato atualizado:** `FinanceiroApiTest.planoMensalRetorna201ComCamposDoContrato` verifica o conjunto exato de campos do `POST /alunos/{alunoId}/planos` e do `GET /planos/{planoId}`, além de `alunoId`, `modalidadeId` e `duracaoMinutos`.
 - **DTOs e comportamento do backend:** não alterados. **Tipos TS:** `PlanoApi` tem exatamente os 11 campos do schema.
 
+### Correção F-05 (2026-12-07) — `Aula.fimEm` não nulo
+
+- **Diagnóstico:** `aula.fim_em TIMESTAMPTZ` era anulável desde a V1 (o `CHECK` permitia `NULL`); nenhuma migration posterior alterou a coluna; a entidade não declarava `nullable = false`; `AulaResponse` mapeava nulo; OpenAPI e TypeScript já exigiam string não nula. Todas as rotinas de escrita (criação, edição e remarcação) validam início e fim, e nenhum código de produção insere nulo. **Sem acesso ao banco de desenvolvimento real** (credenciais protegidas): a consulta `SELECT COUNT(*) FROM aula WHERE fim_em IS NULL` não foi executada; em banco de teste (Testcontainers) o schema é recriado pelas migrations e não há nulos.
+- **Decisão:** nova migration `V10__enforce_aula_fim_em_not_null.sql` com `ALTER TABLE aula ALTER COLUMN fim_em SET NOT NULL`. Sem bloco `DO` de verificação: o PostgreSQL valida a tabela e aborta a migration inteira de forma atômica, sem alterar dados, com a mensagem `column "fim_em" contains null values`. Nenhum dado foi preenchido, apagado ou transformado.
+- **Backend:** `Aula.fimEm` com `@Column(nullable = false)`; `AulaResponse` deixou de tratar `fimEm` nulo (`inicioEm` foi mantido, por estar fora do escopo).
+- **OpenAPI e frontend:** nenhuma alteração necessária. O schema `Aula` já tinha `fimEm` obrigatório, `date-time` e sem união com `null`; `AulaApi`/`AgendaLesson` já eram `string` e não há fixture com `fimEm: null`.
+- **Fixtures ajustadas (não enfraquecidas):** `CompassoApplicationTests.insertLesson` passou a gravar `fim_em` (início + 1 h) e os três `UPDATE` de remarcação passaram a atualizar `inicio_em` e `fim_em`, refletindo a operação real; antes dependiam do `NULL` permitido.
+- **Testes:** `MigrationV10Test` (banco vazio → V9 → V10, `is_nullable` YES→NO); `AulaFimEmIntegrityTest` (schema `NO`, `INSERT` direto com `NULL` rejeitado, aula válida persiste e a API retorna `fimEm`); 86 testes Vitest da Agenda verdes, typecheck/lint/build do frontend verdes (nenhum arquivo de frontend alterado).
+
 ## Validações executadas nesta rodada
 
 | Verificação | Resultado | Evidência |
@@ -187,7 +196,7 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 | Vitest frontend completo | PASS | 38 arquivos, 351 testes, 0 falhas |
 | Playwright mockado (fluxos) | PASS | 28 testes |
 | axe-core (11 rotas × 2 temas + 5 estados interativos) | PASS | 27 testes, zero violações (wcag2a/2aa/21a/21aa) |
-| Backend completo (Testcontainers/PostgreSQL) | PASS | 554 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
+| Backend completo (Testcontainers/PostgreSQL) | PASS | 558 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
 | Contraste WCAG (tokens claro/escuro) | PASS | todos os pares ≥ 4,5:1 |
 | E2E real | PENDENTE | requer stack frontend+backend+PostgreSQL isolado |
 | Leitor de tela real (NVDA/VoiceOver) | PENDENTE | requer SO com leitor e inspeção humana; proxy automatizado aprovado |
