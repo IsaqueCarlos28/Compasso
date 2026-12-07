@@ -184,7 +184,9 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 - **Backend:** `Aula.fimEm` com `@Column(nullable = false)`; `AulaResponse` deixou de tratar `fimEm` nulo (`inicioEm` foi mantido, por estar fora do escopo).
 - **OpenAPI e frontend:** nenhuma alteração necessária. O schema `Aula` já tinha `fimEm` obrigatório, `date-time` e sem união com `null`; `AulaApi`/`AgendaLesson` já eram `string` e não há fixture com `fimEm: null`.
 - **Fixtures ajustadas (não enfraquecidas):** `CompassoApplicationTests.insertLesson` passou a gravar `fim_em` (início + 1 h) e os três `UPDATE` de remarcação passaram a atualizar `inicio_em` e `fim_em`, refletindo a operação real; antes dependiam do `NULL` permitido.
-- **Testes:** `MigrationV10Test` (banco vazio → V9 → V10, `is_nullable` YES→NO); `AulaFimEmIntegrityTest` (schema `NO`, `INSERT` direto com `NULL` rejeitado, aula válida persiste e a API retorna `fimEm`); 86 testes Vitest da Agenda verdes, typecheck/lint/build do frontend verdes (nenhum arquivo de frontend alterado).
+- **Testes:** `MigrationV10Test` (2 testes: banco vazio → V9 → V10 com `is_nullable` YES→NO; e falha segura com dados nulos), `AulaFimEmIntegrityTest` (3 testes: schema `NO`, `INSERT` direto com `NULL` rejeitado, aula válida persiste e a API retorna `fimEm`), 86 testes Vitest da Agenda verdes, typecheck/lint/build do frontend verdes (nenhum arquivo de frontend alterado).
+- **Rollback com dados nulos preexistentes (novo, 2026-12-07):** o teste cria um banco isolado no mesmo container, migra até a V9, insere usuário/professor/aluno/modalidade/plano/aula válidos por SQL respeitando as FKs, anula `fim_em`, confirma que o registro nulo existe e tenta aplicar a V10. Comprova: `FlywayException` com `fim_em` na cadeia de causas; coluna continua anulável; o registro continua existindo com `fim_em` nulo; o histórico do Flyway permanece com a V9 bem-sucedida e sem V10 bem-sucedida (rollback transacional do PostgreSQL). O banco é removido em `finally`, inclusive em caso de falha.
+- **Limitação:** não há acesso ao banco de desenvolvimento/produção real para verificar se existem registros nulos; a migration falha de forma segura caso existam.
 
 ## Validações executadas nesta rodada
 
@@ -196,7 +198,7 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 | Vitest frontend completo | PASS | 38 arquivos, 351 testes, 0 falhas |
 | Playwright mockado (fluxos) | PASS | 28 testes |
 | axe-core (11 rotas × 2 temas + 5 estados interativos) | PASS | 27 testes, zero violações (wcag2a/2aa/21a/21aa) |
-| Backend completo (Testcontainers/PostgreSQL) | PASS | 558 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
+| Backend completo (Testcontainers/PostgreSQL) | PASS | 559 testes, 0 falhas, 0 erros, 0 ignorados, BUILD SUCCESS |
 | Contraste WCAG (tokens claro/escuro) | PASS | todos os pares ≥ 4,5:1 |
 | E2E real | PENDENTE | requer stack frontend+backend+PostgreSQL isolado |
 | Leitor de tela real (NVDA/VoiceOver) | PENDENTE | requer SO com leitor e inspeção humana; proxy automatizado aprovado |
