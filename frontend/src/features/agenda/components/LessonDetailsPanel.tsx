@@ -46,24 +46,24 @@ function getErrorMessage(error: unknown): { title: string; message: string } {
   }
   if (status === 401 || status === 403) {
     return {
-      title: 'Acesso não autorizado',
-      message: 'Você não tem permissão para acessar os detalhes desta aula ou sua sessão expirou.',
+      title: 'Sem permissão',
+      message: 'Seu acesso expirou ou você não tem permissão para ver esta aula. Entre novamente.',
     }
   }
   if (status === 409) {
     return {
-      title: 'Conflito ao atualizar aula',
+      title: 'A aula mudou',
       message:
         (apiError?.problem?.detail as string | undefined) ||
-        'O estado da aula mudou ou a operação não pôde ser concluída. Atualize e tente novamente.',
+        'Não foi possível concluir porque a aula pode ter mudado. Atualize e tente novamente.',
     }
   }
   if (status === 400) {
     return {
-      title: 'Não foi possível concluir a operação',
+      title: 'Não foi possível concluir',
       message:
         (apiError?.problem?.detail as string | undefined) ||
-        'Verifique os dados e tente novamente.',
+        'Confira as informações e tente novamente.',
     }
   }
   if (status === 422) {
@@ -71,7 +71,7 @@ function getErrorMessage(error: unknown): { title: string; message: string } {
       title: 'Não foi possível concluir',
       message:
         (apiError?.problem?.detail as string | undefined) ||
-        'A operação não pôde ser concluída. Revise os dados e tente novamente.',
+        'Não foi possível concluir. Confira as informações e tente novamente.',
     }
   }
   if (status === 429) {
@@ -79,7 +79,7 @@ function getErrorMessage(error: unknown): { title: string; message: string } {
       title: 'Muitas tentativas',
       message: getRateLimitMessage(
         apiError,
-        'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
+        'Muitas tentativas em pouco tempo. Aguarde antes de tentar novamente.',
       ),
     }
   }
@@ -108,18 +108,18 @@ function getActionError(error: unknown, fallback: string): string {
     return (
       (apiError?.problem?.detail as string | undefined) ??
       (apiError?.problem?.title as string | undefined) ??
-      'A aula foi alterada por outra operação. Atualize os detalhes e tente novamente.'
+      'A aula foi alterada enquanto você a editava. Atualize e tente novamente.'
     )
   if (status === 422)
     return (
       (apiError?.problem?.detail as string | undefined) ??
       (apiError?.problem?.title as string | undefined) ??
-      'A operação não pôde ser concluída. Revise os dados e tente novamente.'
+      'Não foi possível concluir. Confira as informações e tente novamente.'
     )
   if (status === 429)
     return getRateLimitMessage(
       apiError,
-      'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
+      'Muitas tentativas em pouco tempo. Aguarde antes de tentar novamente.',
     )
   if (typeof status === 'number' && status >= 500)
     return 'O serviço está temporariamente indisponível. Tente novamente em instantes.'
@@ -160,6 +160,12 @@ function toTimeInput(value: string): string {
   }
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const COBRANCA_LABELS: Record<string, string> = {
+  PENDENTE: 'Pendente',
+  PAGO: 'Pago',
+  CANCELADO: 'Cancelada',
 }
 
 function formatCurrency(value: number): string {
@@ -216,7 +222,7 @@ export function LessonDetailsPanel({
           rescheduleFim !== getLessonTime(lesson.fimEm))))
 
   function requestClose() {
-    if (isDirty && !window.confirm('Existem dados não salvos. Deseja descartar as alterações?')) {
+    if (isDirty && !window.confirm('Você tem alterações não salvas. Quer descartá-las?')) {
       return
     }
     onClose()
@@ -357,7 +363,7 @@ export function LessonDetailsPanel({
     const inicioEm = toLocalDateTimeRFC3339(rescheduleDate, rescheduleInicio)
     const fimEm = toLocalDateTimeRFC3339(rescheduleDate, rescheduleFim)
     if (!(new Date(inicioEm).getTime() < new Date(fimEm).getTime())) {
-      setActionError('O horário de fim deve ser posterior ao início.')
+      setActionError('O horário de fim deve ser depois do início.')
       return
     }
     setRescheduleLoading(true)
@@ -432,11 +438,11 @@ export function LessonDetailsPanel({
           ? { ...current, ...updated, alunoNome: current.alunoNome, modalidade: current.modalidade }
           : current,
       )
-      setActionMessage(`Status atualizado para ${LESSON_STATUS_LABELS[next]}.`)
+      setActionMessage(`Situação da aula alterada para ${LESSON_STATUS_LABELS[next]}.`)
       onLessonMutated?.()
       await loadDetails(undefined, true)
     } catch (err) {
-      setActionError(getActionError(err, 'Não foi possível alterar o status da aula.'))
+      setActionError(getActionError(err, 'Não foi possível mudar a situação da aula.'))
       await loadDetails(undefined, true)
     } finally {
       setStatusLoading(null)
@@ -520,7 +526,7 @@ export function LessonDetailsPanel({
               </div>
               <div>
                 <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
-                  Status
+                  Situação
                 </dt>
                 <dd className="mt-1">
                   <Badge variant={LESSON_STATUS_VARIANTS[lesson.status]}>
@@ -573,16 +579,16 @@ export function LessonDetailsPanel({
                   </div>
                   <p className="text-xs text-[var(--muted)]">
                     {lesson.status === 'AGENDADA'
-                      ? 'Editar altera modalidade/observações (PATCH). Remarcar altera data/horário e preserva a mesma aula (POST /remarcacao).'
+                      ? 'Editar muda as observações. Remarcar muda a data e o horário desta mesma aula.'
                       : lesson.status === 'CANCELADA'
                         ? 'Aula cancelada. Você pode criar uma nova aula de reposição sem vínculo com a original.'
-                        : 'Ações de edição, remarcação e cancelamento estão disponíveis apenas para aulas agendadas.'}
+                        : 'Só é possível editar, remarcar ou cancelar aulas agendadas.'}
                   </p>
                 </div>
 
                 {statusActions.length > 0 ? (
                   <div className="space-y-2">
-                    <p className="text-sm font-medium text-[var(--ink)]">Status</p>
+                    <p className="text-sm font-medium text-[var(--ink)]">Mudar situação</p>
                     <div className="flex flex-wrap gap-2">
                       {statusActions.map((next) => (
                         <Button
@@ -601,7 +607,7 @@ export function LessonDetailsPanel({
                       ))}
                     </div>
                     <p className="text-xs text-[var(--muted)]">
-                      O backend valida se a aula já começou e se a transição é permitida.
+                      Algumas mudanças só são possíveis depois que a aula começa.
                     </p>
                   </div>
                 ) : null}
@@ -613,9 +619,9 @@ export function LessonDetailsPanel({
                   >
                     <h4 className="text-base font-semibold">Editar aula</h4>
                     <p className="text-sm text-[var(--muted)]">
-                      Altera apenas modalidade e observações. O aluno não pode ser alterado.
+                      Aqui você muda apenas as observações.
                     </p>
-                    <p className="text-sm text-[var(--muted)]">Vínculo com contratação/modalidade é imutável.</p>
+                    <p className="text-sm text-[var(--muted)]">O aluno, a modalidade e a contratação desta aula não podem ser trocados.</p>
                     <label className="field-label" htmlFor="edit-obs">
                       Observações
                     </label>
@@ -648,8 +654,8 @@ export function LessonDetailsPanel({
                   >
                     <h4 className="text-base font-semibold">Remarcar aula</h4>
                     <p className="text-sm text-[var(--muted)]">
-                      Remarca a mesma aula. Cobrança pendente vinculada acompanha a nova data
-                      conforme regra do backend.
+                      A aula continua a mesma, em nova data. Se houver cobrança pendente ligada a
+                      ela, o vencimento também é ajustado.
                     </p>
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div>
@@ -709,12 +715,12 @@ export function LessonDetailsPanel({
                   <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border)] p-4">
                     <h4 className="text-base font-semibold">Prévia de cancelamento</h4>
                     <p className="text-sm text-[var(--muted)]">
-                      O cancelamento é definitivo. Confirme somente após revisar o impacto.
+                      O cancelamento é definitivo. Confira abaixo o que será afetado antes de confirmar.
                     </p>
                     <dl className="grid gap-3 sm:grid-cols-2">
                       <div>
                         <dt className="text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
-                          Status atual
+                          Situação atual
                         </dt>
                         <dd className="text-sm text-[var(--ink)]">
                           {LESSON_STATUS_LABELS[cancelPreview.status]}
@@ -726,7 +732,7 @@ export function LessonDetailsPanel({
                         </dt>
                         <dd className="text-sm text-[var(--ink)]">
                           {cancelPreview.cobranca
-                            ? `${cancelPreview.cobranca.status} - ${formatCurrency(cancelPreview.cobranca.valor)} - venc. ${formatCivilDate(cancelPreview.cobranca.vencimentoEm)}`
+                            ? `${COBRANCA_LABELS[cancelPreview.cobranca.status] ?? cancelPreview.cobranca.status} - ${formatCurrency(cancelPreview.cobranca.valor)} - vencimento ${formatCivilDate(cancelPreview.cobranca.vencimentoEm)}`
                             : 'Nenhuma cobrança vinculada'}
                         </dd>
                       </div>

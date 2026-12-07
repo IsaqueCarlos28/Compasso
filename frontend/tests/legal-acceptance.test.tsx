@@ -49,7 +49,7 @@ describe('G2.1 legal acceptance', () => {
     })
 
     renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /termos e privacidade/i, level: 1 })).toBeInTheDocument()
   })
 
   it('registers acceptance 204, refreshes and returns to original route', async () => {
@@ -84,7 +84,7 @@ describe('G2.1 legal acceptance', () => {
     })
 
     renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /termos e privacidade/i, level: 1 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /aceitar e continuar/i }))
@@ -115,11 +115,11 @@ describe('G2.1 legal acceptance', () => {
     })
 
     renderAt('/app/aceite-legal')
-    expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /termos e privacidade/i, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /aceitar e continuar/i }))
 
-    expect(await screen.findByText(/não está vigente/i)).toBeInTheDocument()
+    expect(await screen.findByText(/documentos foram atualizados/i)).toBeInTheDocument()
   })
   it('permite jornada completa de recusa do aceite até encerramento com 204', async () => {
     const user = userEvent.setup()
@@ -139,7 +139,7 @@ describe('G2.1 legal acceptance', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /termos e privacidade/i, level: 1 })).toBeInTheDocument()
 
     // Click "Não aceito: ver opções da conta"
     await user.click(screen.getByRole('link', { name: /não aceito/i }))
@@ -190,7 +190,7 @@ describe('G2.1 legal acceptance', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /aceite legal/i, level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /termos e privacidade/i, level: 1 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: /não aceito/i }))
     expect(await screen.findByRole('heading', { name: /encerramento de conta/i })).toBeInTheDocument()

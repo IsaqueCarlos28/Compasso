@@ -63,10 +63,10 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
 
     renderDetail()
     await screen.findByText('Ana Souza')
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
     expect(await screen.findByText(/Encerrado em/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reativar' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Criar plano' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Criar contratação' })).toBeDisabled()
   })
 
   it('cria plano mensal com campos condicionais', async () => {
@@ -89,8 +89,8 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
 
     renderDetail()
     await screen.findByText('Ana Souza')
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
-    await user.click(await screen.findByRole('button', { name: 'Criar plano' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
+    await user.click(await screen.findByRole('button', { name: 'Criar contratação' }))
     await user.selectOptions(await screen.findByLabelText('Modalidade'), 'm1')
     // Defaults da modalidade preenchem duração e frequência; valor permanece editável.
     expect(screen.getByLabelText('Duração (minutos)')).toHaveValue('60')
@@ -98,7 +98,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     await user.type(screen.getByLabelText('Valor'), '150')
     await user.type(screen.getByLabelText('Início'), '2026-01-01')
     await user.type(screen.getByLabelText('Dia de vencimento (1-28)'), '10')
-    await user.click(screen.getByRole('button', { name: 'Criar plano' }))
+    await user.click(screen.getByRole('button', { name: 'Criar contratação' }))
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalledWith(`/alunos/${alunoId}/planos`, expect.objectContaining({
@@ -106,7 +106,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
         body: JSON.stringify({ modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 150, duracaoMinutos: 60, inicioEm: '2026-01-01', diaVencimento: 10, prazoVencimentoDias: null }),
       }))
     })
-    expect(await screen.findByText('Plano criado com sucesso.')).toBeInTheDocument()
+    expect(await screen.findByText('Contratação criada.')).toBeInTheDocument()
   })
 
   it('mostra erro 409 ao editar plano após primeira cobrança', async () => {
@@ -123,11 +123,11 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
 
     renderDetail()
     await screen.findByText('Ana Souza')
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     await user.clear(screen.getByLabelText('Valor'))
     await user.type(screen.getByLabelText('Valor'), '120')
-    await user.click(screen.getByRole('button', { name: 'Salvar plano' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar contratação' }))
     expect(await screen.findByText('Plano não pode ser alterado após primeira cobrança.')).toBeInTheDocument()
   })
 
@@ -147,7 +147,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
 
     renderDetail()
     await screen.findByText('Ana Souza')
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
     const encerrarBtn = await screen.findByRole('button', { name: 'Encerrar' })
     await user.click(encerrarBtn)
 
@@ -164,7 +164,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     await screen.findByRole('alertdialog')
     await user.click(screen.getByRole('button', { name: 'Confirmar encerramento' }))
 
-    expect(await screen.findByText('Plano encerrado com sucesso.')).toBeInTheDocument()
+    expect(await screen.findByText('Contratação encerrada.')).toBeInTheDocument()
     expect(closed).toBe(true)
     expect(screen.queryByRole('button', { name: 'Encerrar' })).not.toBeInTheDocument()
     await waitFor(() => expect(document.getElementById('aluno-planos-section')).toHaveFocus())
@@ -201,7 +201,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
 
     renderDetail()
     await screen.findByText('Ana Souza')
-    const dadosTab = screen.getByRole('tab', { name: 'Dados cadastrais' })
+    const dadosTab = screen.getByRole('tab', { name: 'Dados do aluno' })
     expect(dadosTab).toHaveAttribute('aria-selected', 'true')
     expect(dadosTab).toHaveAttribute('aria-controls', 'aluno-panel-dados')
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'aluno-tab-dados')
@@ -211,7 +211,7 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Histórico de aulas' }))
     await screen.findByText('Sem histórico')
-    await user.click(screen.getByRole('tab', { name: 'Dados cadastrais' }))
+    await user.click(screen.getByRole('tab', { name: 'Dados do aluno' }))
     expect(screen.queryByRole('button', { name: 'Salvar alterações' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })

@@ -109,7 +109,7 @@ describe('ModalidadesPage', () => {
     await user.clear(editDesc)
     await user.type(editDesc, 'Aulas individuais e teoria')
 
-    const editValor = within(form).getByLabelText(/valor refer/i) as HTMLInputElement
+    const editValor = within(form).getByLabelText(/valor de refer/i) as HTMLInputElement
     await user.clear(editValor)
     await user.type(editValor, '200')
 
@@ -168,7 +168,7 @@ describe('ModalidadesPage', () => {
     renderAt('/app/aulas/modalidades')
     const form = await openEdit(user)
 
-    const editValor = within(form).getByLabelText(/valor refer/i) as HTMLInputElement
+    const editValor = within(form).getByLabelText(/valor de refer/i) as HTMLInputElement
     await user.clear(editValor)
     await user.type(editValor, '-5')
     await user.click(within(form).getByRole('button', { name: /salvar altera/i }))
@@ -215,7 +215,7 @@ describe('ModalidadesPage', () => {
     const form = await openEdit(user)
 
     await user.clear(within(form).getByLabelText(/descri/i))
-    await user.clear(within(form).getByLabelText(/valor refer/i))
+    await user.clear(within(form).getByLabelText(/valor de refer/i))
     await user.selectOptions(within(form).getByLabelText(/frequ.ncia padr/i), '')
     await user.clear(within(form).getByLabelText(/dura.*min.*opcional/i))
 
@@ -287,7 +287,7 @@ describe('ModalidadesPage', () => {
 
     await user.click(within(form).getByRole('button', { name: /salvar altera/i }))
 
-    expect(await screen.findByText(/muitas solicitações/i)).toBeInTheDocument()
+    expect(await screen.findByText(/muitas tentativas/i)).toBeInTheDocument()
     expect(screen.getByText(/2 minutos/i)).toBeInTheDocument()
   })
 

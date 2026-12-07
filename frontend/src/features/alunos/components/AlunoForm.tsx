@@ -83,7 +83,7 @@ export function AlunoForm(props: AlunoFormProps) {
     if (!dataNascimento) {
       errors.dataNascimento = 'Informe a data de nascimento.'
     } else if (!/^\d{4}-\d{2}-\d{2}$/.test(dataNascimento)) {
-      errors.dataNascimento = 'Use uma data válida no formato AAAA-MM-DD.'
+      errors.dataNascimento = 'Informe uma data válida (dia, mês e ano).'
     } else if (calculateAge(dataNascimento) === null) {
       errors.dataNascimento = 'Informe uma data de nascimento válida.'
     }

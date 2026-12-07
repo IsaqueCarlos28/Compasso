@@ -8,7 +8,7 @@ import type { ProfessorProfile } from '../../types/professor'
 
 function getErrorMessage(error: unknown) {
   const apiError = error as ApiError
-  return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível concluir a operação.'
+  return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível concluir. Tente novamente.'
 }
 
 function isUnauthorizedSession(error: unknown) {
@@ -124,15 +124,15 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4">
-      <Card title="Meus dados" description="Consulte e edite seus dados cadastrais.">
+      <Card title="Meus dados" description="Consulte e edite seus dados.">
         {loading ? (
           <p className="text-sm text-[var(--muted)]" role="status">Carregando perfil...</p>
         ) : loadError ? (
           <Notice variant="error" title="Não foi possível carregar o perfil">
             <p>{loadError}</p>
-            {loadError.includes('sessão') ? (
+            {/sess[ãa]o|acesso expirou/i.test(loadError) ? (
               <p className="mt-2">
-                <Link className="font-bold underline" to="/login">Ir para login</Link>
+                <Link className="font-bold underline" to="/login">Ir para a entrada</Link>
               </p>
             ) : null}
           </Notice>
@@ -167,8 +167,8 @@ export function ProfilePage() {
                 <div><dt className="inline font-semibold text-[var(--text)]">Instagram: </dt><dd className="inline">{profile.instagramUrl ?? 'Não informado'}</dd></div>
               </dl>
               <p className="mt-3 text-xs text-[var(--muted)]">
-                CNPJ e canais públicos de contato não são editados nesta tela. Para atualizar os canais
-                públicos, use a{' '}
+                O CNPJ não pode ser editado aqui. Para mudar os contatos que aparecem para o público,
+                use a{' '}
                 <Link className="link-inline font-bold" to="/app/pagina-publica">
                   Página pública
                 </Link>
@@ -176,7 +176,7 @@ export function ProfilePage() {
               </p>
             </div>
 
-            {saveSuccess ? <Notice variant="success">Dados cadastrais atualizados.</Notice> : null}
+            {saveSuccess ? <Notice variant="success">Alterações salvas.</Notice> : null}
             {saveError ? <Notice variant="error" title="Não foi possível salvar">{saveError}</Notice> : null}
 
             <Button type="submit" loading={saving}>Salvar alterações</Button>

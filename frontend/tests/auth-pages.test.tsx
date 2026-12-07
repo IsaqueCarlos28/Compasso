@@ -94,7 +94,7 @@ describe('Auth pages', () => {
     await user.type(screen.getByLabelText(/confirmar senha/i), 'Senha123')
     await user.click(screen.getByRole('button', { name: /criar conta/i }))
 
-    expect(await screen.findByText(/solicitação recebida/i)).toBeInTheDocument()
+    expect(await screen.findByText(/pedido recebido/i)).toBeInTheDocument()
     expect(screen.getByText(/se o endereço informado puder receber o cadastro/i)).toBeInTheDocument()
   })
 
@@ -114,7 +114,7 @@ describe('Auth pages', () => {
     await user.click(screen.getByRole('button', { name: /criar conta/i }))
 
     expect(
-      await screen.findByText(/a senha deve ter 8 a 72 bytes em utf-8/i),
+      await screen.findByText(/use de 8 a 72 caracteres/i),
     ).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/auth/register'))).toBe(false)
   })
@@ -149,7 +149,7 @@ describe('Login redirect', () => {
 
     renderAt('/app/perfil')
     expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
-    expect(screen.getByText(/faça login para continuar/i)).toBeInTheDocument()
+    expect(screen.getByText(/entre na sua conta para continuar/i)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText(/e-mail/i), 'professor@exemplo.test')
     await user.type(screen.getByLabelText(/^senha$/i), 'Senha123')
@@ -270,7 +270,7 @@ describe('G2.1 auth flows', () => {
 
     renderAt('/verificar-email')
     await screen.findByRole('heading', { name: /verificar e-mail/i, level: 1 })
-    await user.type(screen.getByLabelText(/token de verificação/i), 'token-valido')
+    await user.type(screen.getByLabelText(/código de verificação/i), 'token-valido')
     await user.click(screen.getByRole('button', { name: /confirmar e-mail/i }))
 
     expect(await screen.findByText(/sua conta foi verificada com sucesso/i)).toBeInTheDocument()
@@ -364,7 +364,7 @@ describe('G2.1 auth flows', () => {
               title: 'Bad Request',
               status: 400,
               code: 'INVALID_PASSWORD_POLICY',
-              errors: [{ field: 'novaSenha', code: 'INVALID_VALUE', message: 'A senha deve ter 8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito.' }],
+              errors: [{ field: 'novaSenha', code: 'INVALID_VALUE', message: 'Use de 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite.' }],
             }),
             { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
           )
@@ -385,13 +385,13 @@ describe('G2.1 auth flows', () => {
     await user.type(screen.getByLabelText(/^nova senha$/i), 'Senha123')
     await user.type(screen.getByLabelText(/confirmar nova senha/i), 'Senha123')
     await user.click(screen.getByRole('button', { name: /redefinir senha/i }))
-    expect(await screen.findByText(/8 a 72 bytes/i)).toBeInTheDocument()
+    expect(await screen.findByText(/de 8 a 72 caracteres/i)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /redefinir senha/i }))
     expect(await screen.findByText(/inválido, expirou ou já foi utilizado/i)).toBeInTheDocument()
 
-    await user.clear(screen.getByLabelText(/token de recuperação/i))
-    await user.type(screen.getByLabelText(/token de recuperação/i), 'token-valido')
+    await user.clear(screen.getByLabelText(/código de recuperação/i))
+    await user.type(screen.getByLabelText(/código de recuperação/i), 'token-valido')
     await user.click(screen.getByRole('button', { name: /redefinir senha/i }))
     expect(await screen.findByText(/senha foi alterada com sucesso/i)).toBeInTheDocument()
   })

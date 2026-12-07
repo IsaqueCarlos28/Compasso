@@ -40,7 +40,7 @@ export function AlunoHistoricoSection({ alunoId }: { alunoId: string }) {
           <TableRow>
             <Th>Início</Th>
             <Th>Fim</Th>
-            <Th>Status</Th>
+            <Th>Situação</Th>
             <Th>Observações</Th>
           </TableRow>
         </TableHead>

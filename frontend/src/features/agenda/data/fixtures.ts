@@ -1,4 +1,4 @@
-import type { AgendaIndicator, AgendaLesson } from '../types'
+import type { AgendaLesson } from '../types'
 
 /**
  * Dados fictícios isolados para demonstração da C1.
@@ -54,29 +54,5 @@ export const agendaLessonsFixture: AgendaLesson[] = [
     alunoNome: 'Aluno Exemplo F',
     modalidade: 'Bateria',
     status: 'DADA',
-  },
-]
-
-export const agendaIndicatorsFixture: AgendaIndicator[] = [
-  {
-    id: 'visitas',
-    label: 'Visitas à página pública',
-    value: '0',
-    status: 'placeholder',
-    note: 'Dado demonstrativo — integração real via GET /api/v1/publico/indicadores.',
-  },
-  {
-    id: 'cliques',
-    label: 'Cliques no CTA de WhatsApp',
-    value: '0',
-    status: 'placeholder',
-    note: 'Dado demonstrativo — integração real via GET /api/v1/publico/indicadores.',
-  },
-  {
-    id: 'conversao',
-    label: 'Taxa de conversão',
-    value: '0,00%',
-    status: 'placeholder',
-    note: 'Dado demonstrativo — integração real via GET /api/v1/publico/indicadores.',
   },
 ]

@@ -27,12 +27,12 @@ const emptyForm: ModalidadeForm = {
 function getErrorMessage(error: unknown): string {
   const apiError = error as Partial<ApiError> | null
   const status = apiError?.status
-  if (status === 409) return apiError?.problem?.detail ?? 'Conflito ao salvar modalidade.'
+  if (status === 409) return apiError?.problem?.detail ?? 'Não foi possível salvar a modalidade. Atualize a página e tente novamente.'
   if (status === 429)
-    return getRateLimitMessage(apiError, 'Muitas solicitações. Aguarde e tente novamente.')
+    return getRateLimitMessage(apiError, 'Muitas tentativas. Aguarde e tente novamente.')
   if (typeof status === 'number' && status >= 500) return 'Serviço indisponível. Tente novamente.'
-  if (error instanceof TypeError) return 'Falha de conexão. Verifique sua internet.'
-  return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível concluir a operação.'
+  if (error instanceof TypeError) return 'Falha de conexão. Verifique sua internet e tente novamente.'
+  return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível concluir. Tente novamente.'
 }
 
 function toForm(item: ModalidadeGestao): ModalidadeForm {
@@ -209,7 +209,7 @@ export function ModalidadesPage() {
         )
           return
         await desativarModalidade(item.id)
-        setNotice('Modalidade desativada. Cópias já publicadas permanecem inalteradas.')
+        setNotice('Modalidade desativada. O que já está na sua página pública não muda.')
       } else {
         await patchModalidade(item.id, { ativa: true })
         setNotice('Modalidade reativada.')
@@ -225,7 +225,7 @@ export function ModalidadesPage() {
       <div>
         <h2 className="text-xl font-semibold">Modalidades</h2>
         <p className="text-sm text-[var(--muted)]">
-          Catálogo interno do professor. Criar, editar ou desativar não altera a página pública; a publicação é uma ação separada.
+          Esta é a sua lista de modalidades, vista só por você. Mudanças aqui não alteram a página pública, que é publicada separadamente.
         </p>
       </div>
 
@@ -266,7 +266,7 @@ export function ModalidadesPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <Input
-              label="Valor referência (opcional)"
+              label="Valor de referência (opcional)"
               type="number"
               min="0"
               step="0.01"
@@ -293,7 +293,7 @@ export function ModalidadesPage() {
               </select>
             </div>
             <Input
-              label="Duração (min, opcional)"
+              label="Duração em minutos (opcional)"
               type="number"
               min="1"
               max="32767"
@@ -386,7 +386,7 @@ export function ModalidadesPage() {
                     </div>
                     <div className="grid gap-4 sm:grid-cols-3">
                       <Input
-                        label="Valor referência (opcional)"
+                        label="Valor de referência (opcional)"
                         type="number"
                         min="0"
                         step="0.01"
@@ -416,7 +416,7 @@ export function ModalidadesPage() {
                         </select>
                       </div>
                       <Input
-                        label="Duração (min, opcional)"
+                        label="Duração em minutos (opcional)"
                         type="number"
                         min="1"
                         max="32767"

@@ -44,8 +44,8 @@ export function RequireAnonymous() {
     return (
       <div className="app-shell min-h-screen px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-md">
-          <Notice variant="info" title="Carregando sessão">
-            Verificando sua autenticação...
+          <Notice variant="info" title="Abrindo o Compasso">
+            Estamos conferindo seu acesso...
           </Notice>
         </div>
       </div>

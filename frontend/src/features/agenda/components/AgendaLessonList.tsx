@@ -53,7 +53,7 @@ export function AgendaLessonList({
     <section aria-labelledby="agenda-lista-titulo" className="card p-5 sm:p-6">
       <div className="mb-4 space-y-1">
         <h3 id="agenda-lista-titulo" className="text-lg font-semibold">Lista de aulas</h3>
-        <p className="text-sm text-[var(--muted)]">Aulas do período selecionado, com navegação independente.</p>
+        <p className="text-sm text-[var(--muted)]">Todas as aulas do período escolhido.</p>
       </div>
 
       {isLoading ? (
@@ -93,7 +93,7 @@ export function AgendaLessonList({
                 <th className="py-2 pr-3 font-semibold">Horário</th>
                 <th className="py-2 pr-3 font-semibold">Aluno</th>
                 <th className="py-2 pr-3 font-semibold">Modalidade</th>
-                <th className="py-2 pr-3 font-semibold">Status</th>
+                <th className="py-2 pr-3 font-semibold">Situação</th>
                 <th className="py-2 font-semibold">Ação</th>
               </tr>
             </thead>

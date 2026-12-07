@@ -218,17 +218,17 @@ test.describe('acessibilidade de estados interativos', () => {
     await gatilho.focus()
     await gatilho.click()
 
-    await expect(page.getByRole('heading', { name: 'Criar aula ou série semanal' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Criar aula ou aulas semanais' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Fechar', exact: true })).toBeFocused()
     semViolacoes(await violacoes(page), 'agenda com painel de criação aberto')
 
-    await page.getByRole('button', { name: 'Gerar prévia' }).click()
+    await page.getByRole('button', { name: 'Ver prévia' }).click()
     await expect(page.getByText('Selecione um aluno ativo.')).toBeVisible()
     await expect(page.getByText('Selecione uma contratação ativa.')).toBeVisible()
     semViolacoes(await violacoes(page), 'agenda com erros de validação no painel')
 
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('heading', { name: 'Criar aula ou série semanal' })).toBeHidden()
+    await expect(page.getByRole('heading', { name: 'Criar aula ou aulas semanais' })).toBeHidden()
     await expect(gatilho).toBeFocused()
   })
 
@@ -250,11 +250,11 @@ test.describe('acessibilidade de estados interativos', () => {
     })
 
     await page.goto('/app/financeiro')
-    const baixar = page.getByRole('button', { name: /Baixar cobrança/ })
+    const baixar = page.getByRole('button', { name: /Registrar pagamento da cobrança de/ })
     await expect(baixar).toBeVisible()
     await baixar.click()
 
-    const dialogoBaixa = page.getByRole('dialog', { name: 'Registrar baixa da cobrança' })
+    const dialogoBaixa = page.getByRole('dialog', { name: 'Registrar pagamento da cobrança' })
     await expect(dialogoBaixa).toBeVisible()
     await expect(page.getByLabel('Data de recebimento')).toBeFocused()
     semViolacoes(await violacoes(page), 'financeiro com modal de baixa aberto')

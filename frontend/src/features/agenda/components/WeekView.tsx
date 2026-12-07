@@ -27,7 +27,7 @@ export function WeekView({
           Semana
         </h3>
         <p className="text-sm text-[var(--muted)]">
-          Exibição semanal com horários e aulas agendadas.
+          Suas aulas da semana, por dia e horário.
         </p>
       </div>
 

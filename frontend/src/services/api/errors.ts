@@ -15,6 +15,8 @@ export function getValidRetryAfterSeconds(error: unknown): number | null {
 }
 
 export function getApiErrorMessage(error: unknown, fallback: string): string {
+  // Falha de rede chega como TypeError do navegador, com mensagem em inglês.
+  if (error instanceof TypeError) return `${fallback} Verifique sua conexão e tente novamente.`
   const apiError = error as Partial<ApiError> | null
   const message = apiError?.problem?.detail ?? apiError?.problem?.title ?? apiError?.message
   if (typeof message === 'string' && message.trim()) return message

@@ -54,7 +54,7 @@ describe('Route guards', () => {
     mockMe(401)
     renderAt('/app')
     expect(await screen.findByRole('heading', { name: /entrar/i, level: 1 })).toBeInTheDocument()
-    expect(screen.getByText(/faça login para continuar/i)).toBeInTheDocument()
+    expect(screen.getByText(/entre na sua conta para continuar/i)).toBeInTheDocument()
   })
 
   it('redirects authenticated user away from /login to /app', async () => {
@@ -69,7 +69,7 @@ describe('Route guards', () => {
     mockMe(200, PENDING_USER)
     renderAt('/app')
     expect(
-      await screen.findByRole('heading', { name: /aceite legal/i, level: 1 }),
+      await screen.findByRole('heading', { name: /termos e privacidade/i, level: 1 }),
     ).toBeInTheDocument()
   })
 

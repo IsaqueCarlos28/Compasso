@@ -36,7 +36,7 @@ function validate(values: {
   if (!razaoSocial) errors.razaoSocial = 'Informe a razão social.'
   if (!cnpj) errors.cnpj = 'Informe o CNPJ.'
   else if (!/^[0-9A-Z]{12}[0-9]{2}$/.test(cnpj))
-    errors.cnpj = 'CNPJ deve ter 14 caracteres (12 alfanuméricos e 2 dígitos verificadores).'
+    errors.cnpj = 'O CNPJ deve ter 14 caracteres: 12 letras ou números e 2 números no final.'
 
   if (!email) errors.email = 'Informe o e-mail.'
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Informe um e-mail válido.'
@@ -45,7 +45,7 @@ function validate(values: {
   else {
     const bytes = new TextEncoder().encode(values.senha).length
     if (bytes < 8 || bytes > 72 || !/[A-Za-z]/.test(values.senha) || !/\d/.test(values.senha)) {
-      errors.senha = 'A senha deve ter 8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito.'
+      errors.senha = 'Use de 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite.'
     }
   }
 
@@ -120,7 +120,7 @@ export function RegisterPage() {
       if (apiError?.status === 429) {
         setError(getRateLimitMessage(apiError, 'Muitas tentativas. Aguarde antes de tentar novamente.'))
       } else if (apiError?.status === 400 && Object.keys(problemFieldErrors).length === 0) {
-        setError(apiError.problem?.detail ?? 'Verifique os dados informados.')
+        setError(apiError.problem?.detail ?? 'Confira as informações.')
       } else if (apiError?.status !== 400) {
         setError(apiError?.problem?.detail ?? 'Não foi possível concluir o cadastro. Tente novamente.')
       }
@@ -133,9 +133,9 @@ export function RegisterPage() {
     return (
       <Card title="Cadastro recebido" titleAs="h1" description="Verifique seu e-mail para continuar.">
         <div className="space-y-4">
-          <Notice variant="success" title="Solicitação recebida">
+          <Notice variant="success" title="Pedido recebido">
             Se o endereço informado puder receber o cadastro, enviaremos instruções para verificação
-            de e-mail. Verifique também a caixa de spam.
+            de e-mail. Verifique também a caixa de spam (lixo eletrônico).
           </Notice>
           <p className="text-sm text-[var(--muted)]">
             Já confirmou o e-mail?{' '}
@@ -176,7 +176,7 @@ export function RegisterPage() {
           value={values.cnpj}
           onChange={(e) => update('cnpj', e.target.value)}
           error={fieldErrors.cnpj}
-          helpText="14 caracteres, sem pontuação. Formato alfanumérico aceito."
+          helpText="14 caracteres, sem pontos ou traços. Pode ter letras."
           required
           maxLength={18}
         />
@@ -199,7 +199,7 @@ export function RegisterPage() {
           value={values.senha}
           onChange={(e) => update('senha', e.target.value)}
           error={fieldErrors.senha}
-          helpText="8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito."
+          helpText="De 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite."
           required
         />
         <Input

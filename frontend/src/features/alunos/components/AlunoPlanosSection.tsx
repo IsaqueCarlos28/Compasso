@@ -73,7 +73,7 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
     e.preventDefault()
     setLocalError(null)
     if (!alunoAtivo && !initial) {
-      setLocalError('Aluno inativo não pode receber novo plano.')
+      setLocalError('Reative o aluno para criar uma nova contratação.')
       return
     }
     if (!initial && !modalidadeId) {
@@ -92,7 +92,7 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
       duracao < 1 ||
       duracao > 32767
     ) {
-      setLocalError('Informe a duração em minutos (entre 1 e 32767).')
+      setLocalError('Informe a duração em minutos (de 1 a 32767).')
       return
     }
     if (!inicioEm) {
@@ -108,7 +108,7 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
     } else {
       const prazo = Number(prazoVencimentoDias)
       if (prazoVencimentoDias === '' || !Number.isInteger(prazo) || prazo < 0) {
-        setLocalError('Informe o prazo de vencimento em dias (0 ou maior).')
+        setLocalError('Informe em quantos dias a cobrança vence (0 ou mais).')
         return
       }
     }
@@ -201,11 +201,11 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
         {frequencia === 'MENSAL' ? (
           <Input label="Dia de vencimento (1-28)" value={diaVencimento} onChange={(e) => setDiaVencimento(e.target.value)} inputMode="numeric" required />
         ) : (
-          <Input label="Prazo de vencimento (dias)" value={prazoVencimentoDias} onChange={(e) => setPrazoVencimentoDias(e.target.value)} inputMode="numeric" required />
+          <Input label="Dias para vencer" value={prazoVencimentoDias} onChange={(e) => setPrazoVencimentoDias(e.target.value)} inputMode="numeric" required />
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" loading={isSubmitting}>{initial ? 'Salvar plano' : 'Criar plano'}</Button>
+        <Button type="submit" loading={isSubmitting}>{initial ? 'Salvar contratação' : 'Criar contratação'}</Button>
         <Button type="button" variant="secondary" onClick={onCancel} disabled={isSubmitting}>Cancelar</Button>
       </div>
     </form>
@@ -265,11 +265,11 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
       await createPlano(actionAlunoId, payload as PlanoCreateApi)
       if (isStale(actionAlunoId)) return
       setMode('idle')
-      setNotice('Plano criado com sucesso.')
+      setNotice('Contratação criada.')
       refetch()
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      setActionError(getApiErrorMessage(err, 'Não foi possível criar o plano.'))
+      setActionError(getApiErrorMessage(err, 'Não foi possível criar a contratação. Tente novamente.'))
     } finally {
       if (!isStale(actionAlunoId)) setIsSubmitting(false)
     }
@@ -285,11 +285,11 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
       if (isStale(actionAlunoId)) return
       setMode('idle')
       setEditing(null)
-      setNotice('Plano atualizado com sucesso.')
+      setNotice('Alterações salvas.')
       refetch()
     } catch (err) {
       if (isStale(actionAlunoId)) return
-      setActionError(getApiErrorMessage(err, 'Não foi possível atualizar o plano.'))
+      setActionError(getApiErrorMessage(err, 'Não foi possível salvar a contratação. Tente novamente.'))
     } finally {
       if (!isStale(actionAlunoId)) setIsSubmitting(false)
     }
@@ -303,12 +303,12 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
       await closePlano(plano.id)
       if (isStale(actionAlunoId)) return false
       setConfirmingCloseId(null)
-      setNotice('Plano encerrado com sucesso.')
+      setNotice('Contratação encerrada.')
       refetch()
       return true
     } catch (err) {
       if (isStale(actionAlunoId)) return false
-      setActionError(getApiErrorMessage(err, 'Não foi possível encerrar o plano.'))
+      setActionError(getApiErrorMessage(err, 'Não foi possível encerrar a contratação. Tente novamente.'))
       return false
     } finally {
       if (!isStale(actionAlunoId)) setIsSubmitting(false)
@@ -318,22 +318,22 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
   return (
     <div id="aluno-planos-section" tabIndex={-1} className="space-y-4 focus:outline-none">
       {notice ? <Notice variant="success" live="polite">{notice}</Notice> : null}
-      {actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
+      {actionError ? <Notice variant="error" live="polite" title="Não foi possível concluir">{actionError}</Notice> : null}
 
-      {isLoading ? <p className="text-sm text-[var(--muted)]">Carregando planos...</p> : null}
+      {isLoading ? <p className="text-sm text-[var(--muted)]">Carregando contratações...</p> : null}
       {error ? (
-        <Notice variant="error" live="polite" title="Erro ao carregar planos">
-          <p>Não foi possível carregar os planos.</p>
+        <Notice variant="error" live="polite" title="Erro ao carregar contratações">
+          <p>Não foi possível carregar as contratações.</p>
           <div className="mt-3"><Button variant="secondary" onClick={refetch}>Tentar novamente</Button></div>
         </Notice>
       ) : null}
 
       {!isLoading && !error && planos && planos.length === 0 && mode !== 'create' ? (
-        <Notice variant="info" title="Sem plano">Este aluno não possui plano cadastrado.</Notice>
+        <Notice variant="info" title="Sem contratação">Este aluno ainda não tem contratação.</Notice>
       ) : null}
 
       {!isLoading && !error && planos && planos.length > 0 ? (
-        <Card title="Planos" description="Histórico e situação dos planos do aluno.">
+        <Card title="Contratações" description="Contratações atuais e encerradas do aluno.">
           <div className="space-y-3">
             {planos.map((plano) => (
               <div key={plano.id} className="rounded-xl border border-[var(--border)] p-4">
@@ -343,10 +343,10 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
                       {plano.frequenciaCobranca === 'MENSAL' ? 'Mensal' : 'Por aula'} — {formatCurrency(plano.valor)}
                     </p>
                     <p className="text-sm text-[var(--muted)]">
-                      Início: {formatDate(plano.inicioEm)} | Duração: {plano.duracaoMinutos} min | {plano.frequenciaCobranca === 'MENSAL' ? `Dia venc.: ${plano.diaVencimento ?? '—'}` : `Prazo: ${plano.prazoVencimentoDias ?? 0} dia(s)`}
+                      Início: {formatDate(plano.inicioEm)} | Duração: {plano.duracaoMinutos} min | {plano.frequenciaCobranca === 'MENSAL' ? `Dia do vencimento: ${plano.diaVencimento ?? '—'}` : `Dias para vencer: ${plano.prazoVencimentoDias ?? 0}`}
                     </p>
                     <p className="text-sm text-[var(--muted)]">
-                      Status: {plano.status === 'ATIVO' ? 'Ativo' : `Encerrado em ${formatDate(plano.encerradoEm)}`}
+                      Situação: {plano.status === 'ATIVO' ? 'Ativo' : `Encerrado em ${formatDate(plano.encerradoEm)}`}
                     </p>
                   </div>
                   {plano.status === 'ATIVO' && mode === 'idle' ? (
@@ -378,7 +378,7 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
                     aria-describedby={`confirm-close-desc-${plano.id}`}
                   >
                     <p id={`confirm-close-title-${plano.id}`} className="font-semibold text-[var(--ink)]">Confirmar encerramento</p>
-                    <p id={`confirm-close-desc-${plano.id}`} className="mt-1 text-sm text-[var(--muted)]">Encerrar este plano? O plano encerrado será mantido no histórico.</p>
+                    <p id={`confirm-close-desc-${plano.id}`} className="mt-1 text-sm text-[var(--muted)]">Encerrar esta contratação? Ela continuará no histórico.</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button
                         variant="danger"
@@ -421,7 +421,7 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
       ) : null}
 
       {mode === 'create' ? (
-        <Card title="Novo plano" description="Cadastre um novo plano para o aluno.">
+        <Card title="Nova contratação" description="Cadastre uma nova contratação para o aluno.">
           <PlanoForm alunoAtivo={alunoAtivo} isSubmitting={isSubmitting} onCancel={() => setMode('idle')} onSubmit={handleCreate} />
         </Card>
       ) : null}
@@ -429,9 +429,9 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
       {!isLoading && !error && mode === 'idle' && !activePlano ? (
         <div>
           <Button onClick={() => { setMode('create'); setActionError(null); setNotice(null) }} disabled={!alunoAtivo}>
-            Criar plano
+            Criar contratação
           </Button>
-          {!alunoAtivo ? <p className="mt-2 text-sm text-[var(--muted)]">Aluno inativo não pode receber novo plano.</p> : null}
+          {!alunoAtivo ? <p className="mt-2 text-sm text-[var(--muted)]">Reative o aluno para criar uma nova contratação.</p> : null}
         </div>
       ) : null}
     </div>

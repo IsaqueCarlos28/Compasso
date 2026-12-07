@@ -42,7 +42,7 @@ export function parseRetryAfterSeconds(value: string | null): number | null {
 }
 
 function createApiError(status: number, problem: ProblemDetails | null, headers: Headers | null): ApiError {
-  const message = problem?.detail ?? problem?.title ?? `A API respondeu com HTTP ${status}.`
+  const message = problem?.detail ?? problem?.title ?? 'Não foi possível concluir. Tente novamente.'
   return Object.assign(new Error(message), {
     status,
     problem,

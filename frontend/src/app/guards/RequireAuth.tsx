@@ -11,8 +11,8 @@ export function RequireAuth() {
     return (
       <div className="app-shell min-h-screen px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-md">
-          <Notice variant="info" title="Carregando sessão">
-            Verificando sua autenticação...
+          <Notice variant="info" title="Abrindo o Compasso">
+            Estamos conferindo seu acesso...
           </Notice>
         </div>
       </div>
@@ -24,7 +24,7 @@ export function RequireAuth() {
       <div className="app-shell min-h-screen px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-md space-y-4">
           <Notice variant="error" title="Indisponível">
-            {error ?? 'Não foi possível verificar sua sessão. Tente novamente.'}
+            {error ?? 'Não foi possível conferir seu acesso. Tente novamente.'}
           </Notice>
           <Button onClick={() => void refresh()}>Tentar novamente</Button>
         </div>

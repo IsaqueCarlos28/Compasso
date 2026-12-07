@@ -32,7 +32,7 @@ export function LessonCard({ lesson, onSelect, isSelected = false }: LessonCardP
         type="button"
         className={className}
         onClick={() => onSelect(lesson)}
-        aria-label={`${formatLessonTimeRange(lesson)}, ${lesson.alunoNome}, ${lesson.modalidade}, status ${LESSON_STATUS_LABELS[lesson.status]}. Abrir detalhes.`}
+        aria-label={`${formatLessonTimeRange(lesson)}, ${lesson.alunoNome}, ${lesson.modalidade}, situação: ${LESSON_STATUS_LABELS[lesson.status]}. Abrir detalhes.`}
         aria-pressed={isSelected}
       >
         {content}
@@ -43,7 +43,7 @@ export function LessonCard({ lesson, onSelect, isSelected = false }: LessonCardP
   return (
     <article
       className={className}
-      aria-label={`${formatLessonTimeRange(lesson)}, ${lesson.alunoNome}, ${lesson.modalidade}, status ${LESSON_STATUS_LABELS[lesson.status]}`}
+      aria-label={`${formatLessonTimeRange(lesson)}, ${lesson.alunoNome}, ${lesson.modalidade}, situação: ${LESSON_STATUS_LABELS[lesson.status]}`}
     >
       {content}
     </article>

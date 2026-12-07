@@ -1,9 +1,7 @@
 import { Card, Notice } from '../../../components/ui'
-import type { AgendaIndicator } from '../types'
 import type { IndicadoresPublicosApi } from '../types/api'
 
 interface AgendaIndicatorsProps {
-  indicators?: AgendaIndicator[]
   data?: IndicadoresPublicosApi | null
   isLoading?: boolean
   error?: unknown
@@ -24,25 +22,23 @@ function formatPercent(value: number) {
 function getErrorMessage(error: unknown) {
   const status = (error as { status?: number } | null)?.status
   if (status === 401 || status === 403) {
-    return 'Não foi possível carregar os indicadores. Verifique sua sessão e tente novamente.'
+    return 'Seu acesso pode ter expirado. Entre novamente para ver os indicadores.'
   }
   if (error instanceof Error && error.message.trim()) {
     return error.message
   }
-  return 'Não foi possível carregar os indicadores de analytics. Tente novamente.'
+  return 'Não foi possível carregar os indicadores. Tente novamente.'
 }
 
 export function AgendaIndicators({
-  indicators,
   data = null,
   isLoading = false,
   error = null,
   onRetry,
 }: AgendaIndicatorsProps) {
-  const hasOverride = indicators !== undefined
-  const showError = !hasOverride && !isLoading && !!error
-  const showData = !hasOverride && !isLoading && !error && !!data
-  const showEmpty = !hasOverride && !isLoading && !error && !data
+  const showError = !isLoading && !!error
+  const showData = !isLoading && !error && !!data
+  const showEmpty = !isLoading && !error && !data
 
   const analyticsCards = showData
     ? [
@@ -50,19 +46,19 @@ export function AgendaIndicators({
           id: 'visitas',
           label: 'Visitas à página pública',
           value: formatInteger(data.totalVisitas),
-          note: 'Total acumulado de visitas anônimas.',
+          note: 'Total de visitas desde o início, sem identificar quem visitou.',
         },
         {
           id: 'cliques',
-          label: 'Cliques no CTA de WhatsApp',
+          label: 'Cliques no botão do WhatsApp',
           value: formatInteger(data.totalCliques),
-          note: 'Total acumulado de cliques anônimos no CTA.',
+          note: 'Total de cliques desde o início, sem identificar quem clicou.',
         },
         {
           id: 'conversao',
-          label: 'Taxa de conversão',
+          label: 'Visitas que viraram clique',
           value: formatPercent(data.taxaConversao),
-          note: 'Cliques em relação às visitas, com duas casas decimais.',
+          note: 'Cliques no WhatsApp em comparação com o total de visitas.',
         },
       ]
     : []
@@ -74,26 +70,13 @@ export function AgendaIndicators({
           Indicadores
         </h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Indicadores de Analytics da página pública (totais acumulados, sem filtro por período).
+          Como as pessoas usam sua página pública. Os números somam todo o período.
         </p>
       </div>
 
-      {hasOverride ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {indicators.map((indicator) => (
-            <Card key={indicator.id} title={indicator.label} as="article" className="h-full">
-              <p className="text-2xl font-bold text-[var(--ink)]">{indicator.value}</p>
-              {indicator.note ? (
-                <p className="mt-2 text-sm text-[var(--muted)]">{indicator.note}</p>
-              ) : null}
-            </Card>
-          ))}
-        </div>
-      ) : null}
-
-      {!hasOverride && isLoading ? (
+      {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-live="polite">
-          {['Visitas à página pública', 'Cliques no CTA de WhatsApp', 'Taxa de conversão'].map(
+          {['Visitas à página pública', 'Cliques no botão do WhatsApp', 'Visitas que viraram clique'].map(
             (label) => (
               <Card key={label} title={label} as="article" className="h-full">
                 <p className="text-sm text-[var(--muted)]">Carregando indicador...</p>
@@ -118,7 +101,7 @@ export function AgendaIndicators({
 
       {showEmpty ? (
         <Notice variant="info" title="Indicadores indisponíveis" live="polite">
-          <p>Não há dados de indicadores disponíveis no momento.</p>
+          <p>Ainda não há números para mostrar.</p>
         </Notice>
       ) : null}
 

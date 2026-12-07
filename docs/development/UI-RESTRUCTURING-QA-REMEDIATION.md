@@ -237,3 +237,301 @@ Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de ace
 - `frontend/playwright.real.config.ts`
 - `screenshots/`
 - `.idea/`
+
+## Rodada de linguagem simples e Agenda sem indicadores (2026-12-07)
+
+Base: `674b0f1`. Branch: `feature/linguagem-simples-aulas`.
+
+**Validações feitas em ambiente provisório, sem as dependências do projeto (instalação bloqueada):**
+
+- Playwright: 55 de 55 aprovados (base original: 55 de 55). A aplicação foi montada com esbuild, React 19.2.8, Playwright 1.63 e um substituto do `react-router-dom`. Os 27 casos de `a11y.spec.ts` rodaram **sem a análise Axe**.
+- Varredura de 16 rotas, temas claro e escuro, 320/390/768/1280 px: nenhum problema automático novo em relação à base. Pendências já existentes: título "Cadastrar aluno" excede a largura em 320 px; um elemento de Financeiro sem foco visível detectável em 320 a 768 px.
+- TypeScript 6 sem os tipos das dependências: comparação com a base, não substitui o `typecheck`.
+- `check:mojibake`: aprovado.
+
+**Não executados:** `npm run typecheck`, ESLint, `npm run build`, Vitest (os testes foram atualizados, mas não rodados), Axe e testes manuais com leitor de tela.
+
+**Fora desta rodada:** mensagens enviadas pelo backend (`problem.detail`) e textos integrais de Termos e Política não foram reescritos.
+
+### Textos alterados
+
+| Área | Texto anterior | Texto novo | Justificativa |
+|---|---|---|---|
+| Aceite dos documentos | Não foi possível registrar o aceite. | Não foi possível registrar o aceite dos documentos. | "Vigentes" vira "atuais"; texto do consentimento preservado |
+| Aceite dos documentos | Aceite registrado, mas não foi possível confirmar sua sessão. | Aceite registrado, mas não foi possível confirmar seu acesso. | "Vigentes" vira "atuais"; texto do consentimento preservado |
+| Aceite dos documentos | o status da conta | sua conta | "Vigentes" vira "atuais"; texto do consentimento preservado |
+| Aceite dos documentos | Sua sessão expirou. | Seu acesso expirou. | "Vigentes" vira "atuais"; texto do consentimento preservado |
+| Aceite dos documentos | A versão dos documentos legais informada não está vigente. | Os documentos foram atualizados. | "Vigentes" vira "atuais"; texto do consentimento preservado |
+| Aceite dos documentos | "Aceite legal" | "Termos e privacidade" | "Vigentes" vira "atuais"; texto do consentimento preservado |
+| Aceite dos documentos | revise e aceite os documentos vigentes. | leia e aceite os documentos atuais. | "Vigentes" vira "atuais"; texto do consentimento preservado |
+| Aceite dos documentos | Documentos vigentes | Documentos atuais | "Vigentes" vira "atuais"; texto do consentimento preservado |
+| Acesso | Carregando sessão | Abrindo o Compasso | "Autenticação" e "sessão" são termos técnicos |
+| Acesso | Verificando sua autenticação... | Estamos conferindo seu acesso... | "Autenticação" e "sessão" são termos técnicos |
+| Acesso | Não foi possível verificar sua sessão. Tente novamente. | Não foi possível conferir seu acesso. Tente novamente. | "Autenticação" e "sessão" são termos técnicos |
+| Acesso | Não foi possível verificar a sessão. | Não foi possível conferir seu acesso. Tente novamente. | Sem "sessão" |
+| Aulas | Todos os status | Todas | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Status (A-Z) | Situação (A-Z) | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Status (Z-A) | Situação (Z-A) | Linguagem simples; "Status" vira "Situação" |
+| Aulas | 'ID (crescente)' | 'Cadastro (mais antigas primeiro)' | Linguagem simples; "Status" vira "Situação" |
+| Aulas | 'ID (decrescente)' | 'Cadastro (mais recentes primeiro)' | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Sessão inválida ou sem permissão | Entre novamente | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Sua sessão expirou ou você não tem permissão para acessar a agenda. | Seu acesso expirou ou você não tem permissão para ver a agenda. Entre novamente. | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Conflito ao carregar agenda | A agenda mudou | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Os dados da agenda foram alterados. Atualize e tente novamente. | As informações da agenda mudaram. Atualize a página e tente novamente. | Linguagem simples; "Status" vira "Situação" |
+| Aulas | A solicitação não pôde ser processada. Revise os filtros e tente novamente. | Não foi possível mostrar as aulas. Confira os filtros e tente novamente. | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Muitas solicitações em pouco tempo. | Muitas tentativas em pouco tempo. | Linguagem simples; "Status" vira "Situação" |
+| Aulas | {alunoFilterLabel \|\| alunoFilter} | {alunoFilterLabel \|\| 'Aluno'} | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Alguns dados auxiliares não puderam ser atualizados | Alguns nomes não foram atualizados | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Os dados exibidos podem estar incompletos. | Algumas informações podem estar faltando. | Linguagem simples; "Status" vira "Situação" |
+| Aulas | O calendário mostra parte das aulas do período devido ao limite de carregamento. Use a lista paginada abaixo para navegar por todas as aulas. | O calendário mostra só uma parte das aulas deste período. Para ver todas, use a lista abaixo. | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Esta será uma nova aula e não terá vínculo com a aula original. | Esta será uma nova aula, separada da aula original. | Linguagem simples; "Status" vira "Situação" |
+| Aulas | Aulas do período selecionado, com navegação independente. | Todas as aulas do período escolhido. | "Navegação independente" não explica nada |
+| Aulas | `Modalidade (${aula.modalidadeId.slice(0, 8)})` | 'Modalidade (nome indisponível)' | Não expor identificadores |
+| Aulas | `Aluno (${aula.alunoId.slice(0, 8)})` | 'Aluno (nome indisponível)' | Não expor identificadores |
+| Aulas | Exibição semanal com horários e aulas agendadas. | Suas aulas da semana, por dia e horário. | Texto direto |
+| Aulas | >Status</th> | >Situação</th> | Termo comum |
+| Aulas | Todas as situações (cortado na tela) | Todas | O campo já se chama "Situação"; o texto longo era cortado em 1280 px |
+| Aulas (nome acessível) | , status ${LESSON_STATUS_LABELS | , situação: ${LESSON_STATUS_LABELS | Mesmo termo da tela |
+| Aulas e detalhes | Status (rótulo de campo) | Situação | Termo comum |
+| Cadastro | CNPJ deve ter 14 caracteres (12 alfanuméricos e 2 dígitos verificadores). | O CNPJ deve ter 14 caracteres: 12 letras ou números e 2 números no final. | Regras de senha e CNPJ compreensíveis |
+| Cadastro | A senha deve ter 8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito. | Use de 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite. | Regras de senha e CNPJ compreensíveis |
+| Cadastro | 8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito. | De 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite. | Regras de senha e CNPJ compreensíveis |
+| Cadastro | 14 caracteres, sem pontuação. Formato alfanumérico aceito. | 14 caracteres, sem pontos ou traços. Pode ter letras. | Regras de senha e CNPJ compreensíveis |
+| Cadastro | Verifique os dados informados. | Confira as informações. | Regras de senha e CNPJ compreensíveis |
+| Cadastro | Solicitação recebida | Pedido recebido | Regras de senha e CNPJ compreensíveis |
+| Cadastro | caixa de spam. | caixa de spam (lixo eletrônico). | Regras de senha e CNPJ compreensíveis |
+| Cadastro de aluno | Use uma data válida no formato AAAA-MM-DD. | Informe uma data válida (dia, mês e ano). | Formato de data como o brasileiro lê |
+| Cadastro de aluno | Preencha os dados cadastrais do aluno. | Preencha os dados do aluno. | Linguagem simples |
+| Cobranças do aluno | Baixa registrada com sucesso. | Pagamento registrado. | "Baixa" é jargão financeiro |
+| Cobranças do aluno | Não foi possível registrar a baixa da cobrança. | Não foi possível registrar o pagamento. Tente novamente. | "Baixa" é jargão financeiro |
+| Cobranças do aluno | Erro na operação | Não foi possível concluir | "Baixa" é jargão financeiro |
+| Cobranças do aluno | `${data.totalElements} cobrança(s) encontrada(s).` | data.totalElements === 1 ? '1 cobrança encontrada.' : `${data.totalElements} cobranças encontradas.` | "Baixa" é jargão financeiro |
+| Cobranças do aluno | <Th>Status</Th> | <Th>Registro</Th> | "Baixa" é jargão financeiro |
+| Cobranças do aluno | >Baixar</Button> | >Registrar pagamento</Button> | "Baixa" é jargão financeiro |
+| Configurações e conta | Sessão expirada. Faça login novamente para continuar. | Seu acesso expirou. Entre novamente para continuar. | Consequências claras |
+| Configurações e conta | Senha inválida ou operação não permitida. | Senha incorreta ou ação não permitida. Confira a senha e tente novamente. | Consequências claras |
+| Configurações e conta | Verifique os dados informados. | Confira as informações. | Consequências claras |
+| Configurações e conta | no estado atual. | no momento. | Consequências claras |
+| Configurações e conta | Reautenticação temporariamente bloqueada | Confirmação de senha bloqueada por um tempo | Consequências claras |
+| Configurações e conta | Exporte os dados essenciais da sua conta em CSV. A exportação não encerra a conta nem invalida sua sessão. | Baixe os principais dados da sua conta em uma planilha (arquivo CSV). Isso não encerra a conta nem tira você do Compasso. | Consequências claras |
+| Configurações e conta | Fluxo sensível e irreversível. O encerramento anonimiza os dados da conta e invalida a sessão. | Não pode ser desfeito. Os dados que identificam você são apagados e você sai do Compasso. | Consequências claras |
+| Configurações e conta | Atenção: operação irreversível | Atenção: não é possível desfazer | Consequências claras |
+| Configurações e conta | pessoais e operacionais; | pessoais e informações do seu trabalho; | Consequências claras |
+| Configurações e conta | anonimiza alunos, despublica a página pública e invalida a sessão. | anonimiza seus alunos, tira sua página pública do ar e desconecta você. | Consequências claras |
+| Configurações e conta | A operação pode ter sido processada mesmo sem resposta. Não repita imediatamente a operação. | A conta pode ter sido encerrada mesmo sem a confirmação. Não repita agora. | Consequências claras |
+| Configurações e conta | Consulte os documentos vigentes do Compasso. | Consulte os documentos atuais do Compasso. | Palavra comum |
+| Contratações | Aluno inativo não pode receber novo plano. | Reative o aluno para criar uma nova contratação. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Informe a duração em minutos (entre 1 e 32767). | Informe a duração em minutos (de 1 a 32767). | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Informe o prazo de vencimento em dias (0 ou maior). | Informe em quantos dias a cobrança vence (0 ou mais). | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Prazo de vencimento (dias) | Dias para vencer | Um só nome ("contratação") em vez de "plano" |
+| Contratações | 'Salvar plano' | 'Salvar contratação' | Um só nome ("contratação") em vez de "plano" |
+| Contratações | 'Criar plano' | 'Criar contratação' | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Plano criado com sucesso. | Contratação criada. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Não foi possível criar o plano. | Não foi possível criar a contratação. Tente novamente. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Plano atualizado com sucesso. | Alterações salvas. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Não foi possível atualizar o plano. | Não foi possível salvar a contratação. Tente novamente. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Plano encerrado com sucesso. | Contratação encerrada. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Não foi possível encerrar o plano. | Não foi possível encerrar a contratação. Tente novamente. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Erro na operação | Não foi possível concluir | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Carregando planos... | Carregando contratações... | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Erro ao carregar planos | Erro ao carregar contratações | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Não foi possível carregar os planos. | Não foi possível carregar as contratações. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Sem plano | Sem contratação | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Este aluno não possui plano cadastrado. | Este aluno ainda não tem contratação. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | "Planos" | "Contratações" | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Histórico e situação dos planos do aluno. | Contratações atuais e encerradas do aluno. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Dia venc.: | Dia do vencimento: | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Prazo: ${plano.prazoVencimentoDias ?? 0} dia(s) | Dias para vencer: ${plano.prazoVencimentoDias ?? 0} | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Status: | Situação: | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Encerrar este plano? O plano encerrado será mantido no histórico. | Encerrar esta contratação? Ela continuará no histórico. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Novo plano | Nova contratação | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Cadastre um novo plano para o aluno. | Cadastre uma nova contratação para o aluno. | Um só nome ("contratação") em vez de "plano" |
+| Contratações | Criar plano | Criar contratação | Um só nome ("contratação") em vez de "plano" |
+| Detalhes da aula | Acesso não autorizado | Sem permissão | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Você não tem permissão para acessar os detalhes desta aula ou sua sessão expirou. | Seu acesso expirou ou você não tem permissão para ver esta aula. Entre novamente. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Conflito ao atualizar aula | A aula mudou | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | O estado da aula mudou ou a operação não pôde ser concluída. Atualize e tente novamente. | Não foi possível concluir porque a aula pode ter mudado. Atualize e tente novamente. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Não foi possível concluir a operação | Não foi possível concluir | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Verifique os dados e tente novamente. | Confira as informações e tente novamente. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | A operação não pôde ser concluída. Revise os dados e tente novamente. | Não foi possível concluir. Confira as informações e tente novamente. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Muitas solicitações em pouco tempo. | Muitas tentativas em pouco tempo. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | A aula foi alterada por outra operação. Atualize os detalhes e tente novamente. | A aula foi alterada enquanto você a editava. Atualize e tente novamente. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | O horário de fim deve ser posterior ao início. | O horário de fim deve ser depois do início. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Existem dados não salvos. Deseja descartar as alterações? | Você tem alterações não salvas. Quer descartá-las? | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Status atualizado para | Situação da aula alterada para | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Não foi possível alterar o status da aula. | Não foi possível mudar a situação da aula. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Editar altera modalidade/observações (PATCH). Remarcar altera data/horário e preserva a mesma aula (POST /remarcacao). | Editar muda as observações. Remarcar muda a data e o horário desta mesma aula. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Ações de edição, remarcação e cancelamento estão disponíveis apenas para aulas agendadas. | Só é possível editar, remarcar ou cancelar aulas agendadas. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | O backend valida se a aula já começou e se a transição é permitida. | Algumas mudanças só são possíveis depois que a aula começa. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Altera apenas modalidade e observações. O aluno não pode ser alterado. | Aqui você muda apenas as observações. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Vínculo com contratação/modalidade é imutável. | O aluno, a modalidade e a contratação desta aula não podem ser trocados. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Remarca a mesma aula. Cobrança pendente vinculada acompanha a nova data conforme regra do backend. | A aula continua a mesma, em nova data. Se houver cobrança pendente ligada a ela, o vencimento também é ajustado. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Confirme somente após revisar o impacto. | Confira abaixo o que será afetado antes de confirmar. | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | Status atual | Situação atual | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | ${cancelPreview.cobranca.status} - | ${COBRANCA_LABELS[cancelPreview.cobranca.status] ?? cancelPreview.cobranca.status} - | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | - venc. | - vencimento | Remove termos de programação e reflete o comportamento real |
+| Detalhes da aula | >Status</p> | >Mudar situação</p> | Diz o que os botões fazem |
+| Detalhes da aula | PENDENTE / PAGO / CANCELADO (valor interno exibido) | Pendente / Pago / Cancelada | Não mostrar códigos internos |
+| Editor da página pública | O slug é obrigatório. | Informe o final do link da sua página. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | O slug deve ter no máximo 120 caracteres. | O final do link deve ter no máximo 120 caracteres. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | O slug "${slug}" é reservado. | O final "${slug}" é usado pelo Compasso. Escolha outro. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Use apenas dígitos. | Use apenas números. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Valor inválido. Use número >= 0 com até 2 casas. | Informe um valor de zero ou mais, com até 2 casas depois da vírgula. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Duração inválida (1 a 32767). | Informe a duração em minutos, de 1 a 32767. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | O rascunho local foi limpo. | O rascunho foi apagado. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | (comparação normalizada). Deseja | (mesmo com diferença de maiúsculas ou espaços). Deseja | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | salve como rascunho local e pré-visualize | guarde um rascunho neste navegador e veja a prévia | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Descartar rascunho local? | Descartar o rascunho? | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Rascunho local descartado. | Rascunho descartado. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Rascunho local carregado. | Rascunho carregado. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Defina um slug para gerar o link público. | Preencha o final do link para criar o endereço da sua página. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Slug público | Final do link da página | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | "Usado em /p/:slug. Os valores 'perfil' e 'indicadores' são reservados." | "Aparece depois de /p/ no endereço. Não use 'perfil' nem 'indicadores'." | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Contatos e chamada para ação | Contatos | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Instagram (URL) | Instagram (link do perfil) | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | WhatsApp (somente dígitos) | WhatsApp (somente números) | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Editar ou remover aqui não altera o catálogo interno. | Editar ou remover aqui não altera sua lista de modalidades. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Existem itens com nome normalizado igual. Isso é permitido (cópias independentes), mas confira se não foi acidental. | Há serviços com o mesmo nome. Isso é permitido, mas confira se foi de propósito. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Rótulos de divulgação. Não habilitam agendamento em grupo na Agenda. | Servem só para divulgar. Não permitem agendar aulas em grupo na Agenda. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | Duração (min) | Duração (minutos) | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Editor da página pública | O catálogo interno não é alterado. | Sua lista de modalidades não muda. | "Slug", "CTA" e "normalizado" não são compreensíveis |
+| Erros gerais | `A API respondeu com HTTP ${status}.` | 'Não foi possível concluir. Tente novamente.' | Não expor "API" nem código HTTP |
+| Erros gerais | Failed to fetch (mensagem do navegador) | <o que falhou> Verifique sua conexão e tente novamente. | Mensagem acionável, em português |
+| Ficha do aluno | label: 'Planos' | label: 'Contratações' | Linguagem simples |
+| Ficha do aluno | Registro histórico (somente leitura) | Somente para consulta | Linguagem simples |
+| Ficha do aluno | ações de edição/mutação não estão disponíveis. O histórico permitido permanece disponível para consulta. | não é possível editar o cadastro. O histórico continua disponível para consulta. | Linguagem simples |
+| Ficha do aluno | Status do cadastro | Situação do cadastro | Linguagem simples |
+| Ficha do aluno | Anonimizado (somente leitura) | Anonimizado (somente consulta) | Linguagem simples |
+| Ficha do aluno | "Dados cadastrais" | "Dados do aluno" | Linguagem simples |
+| Ficha do aluno | 'Dados cadastrais' | 'Dados do aluno' | Linguagem simples |
+| Ficha do aluno | Informações cadastrais do aluno. | Informações do cadastro. | Linguagem simples |
+| Financeiro | Registrar baixa da cobrança | Registrar pagamento da cobrança | "Baixa" é jargão; identificador técnico removido |
+| Financeiro | >Registrar baixa< | >Registrar pagamento< | "Baixa" é jargão; identificador técnico removido |
+| Financeiro | recebimento integral. | pagamento do valor total. | "Baixa" é jargão; identificador técnico removido |
+| Financeiro | <div><dt className="font-semibold text-[var(--muted)]">Cobrança</dt><dd className="text-[var(--ink)] break-all text-xs">{cobranca.id}</dd></div> | (removido) | "Baixa" é jargão; identificador técnico removido |
+| Financeiro | Confirmar baixa | Confirmar pagamento | "Baixa" é jargão; identificador técnico removido |
+| Financeiro | Revise o contexto antes de confirmar. Esta ação é definitiva para cobranças pendentes elegíveis. | Confira os dados antes de confirmar. O cancelamento não pode ser desfeito. | Consequência explicada sem "elegíveis" e "contrato" |
+| Financeiro | o cancelamento não encerra o plano nem impede novas gerações conforme as regras do contrato. | cancelar não encerra a contratação nem impede novas cobranças. | Consequência explicada sem "elegíveis" e "contrato" |
+| Financeiro | Se esta cobrança pertencer a um plano mensal ativo, | Se esta cobrança for de uma contratação mensal ativa, | Consequência explicada sem "elegíveis" e "contrato" |
+| Financeiro | avalie o encerramento da contratação. | encerre a contratação. | Consequência explicada sem "elegíveis" e "contrato" |
+| Financeiro | Cobranças com baixa registrada. | Cobranças com pagamento registrado. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Cobranças canceladas (estado final). | Cobranças canceladas. Não podem ser reabertas. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Baixa registrada com sucesso. | Pagamento registrado. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Não foi possível registrar a baixa da cobrança. | Não foi possível registrar o pagamento. Tente novamente. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Indicadores agregados do mês de referência. Valores calculados pelo backend. | Totais do mês escolhido. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Total atual do professor, sem limitar pelo mês selecionado. | Conta todos os meses, não só o escolhido. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Distribuição por vencimento no mês | Cobranças que vencem no mês | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Consulte cobranças, registre baixa, cancele cobranças pendentes e exporte o CSV mensal. | Consulte cobranças, registre pagamentos, cancele cobranças pendentes e baixe a planilha do mês. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Exportar CSV mensal | Baixar planilha do mês | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Exportar cobranças pagas (N3) | Baixar planilha de cobranças pagas | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Confirme sua senha para baixar o CSV do mês selecionado. | Confirme sua senha para baixar a planilha (arquivo CSV) do mês escolhido. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Mês de referência | Mês | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Selecione o mês de referência. | Escolha o mês. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | 'Exportar CSV' | 'Baixar planilha (CSV)' | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Erro na operação | Não foi possível concluir | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | `${data.totalElements} cobrança(s) encontrada(s).` | data.totalElements === 1 ? '1 cobrança encontrada.' : `${data.totalElements} cobranças encontradas.` | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Consulta de cobranças por contrato. | Suas cobranças. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Ajuste os filtros ou verifique se há cobranças nesta visão. | Mude os filtros para ver outras cobranças. | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | Forma pgto. | Forma de pagamento | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | `Baixar cobrança de | `Registrar pagamento da cobrança de | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | >Baixar</Button> | >Registrar pagamento</Button> | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Financeiro | cobrança(s) | {'cobranças'} | Sem "baixa", "backend", "CSV" isolado e "N3" |
+| Histórico | <Th>Status</Th> | <Th>Situação</Th> | Consistência |
+| Inativação, exportação e anonimização | Aluno reativado com sucesso. Aulas canceladas e plano encerrado não são recriados automaticamente. | Aluno reativado. As aulas canceladas e a contratação encerrada não voltam automaticamente. | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | Os dados pessoais foram removidos conforme o contrato. | Os dados pessoais foram removidos. | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | Zona de risco e privacidade | Privacidade e ações importantes | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | Ações sensíveis do aluno. Operações só são concluídas após resposta válida da API. | Inative o aluno, baixe os dados dele ou apague as informações que o identificam. | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | Erro na operação | Não foi possível concluir | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | Cobranças pendentes canceláveis: | Cobranças pendentes que serão canceladas: | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | A inativação encerrará o plano, | A inativação encerrará a contratação, | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | Confirme sua senha para baixar o CSV. | Confirme sua senha para baixar a planilha (arquivo CSV). | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | >Exportar CSV< | >Baixar planilha (CSV)< | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | A anonimização remove dados pessoais e não pode ser desfeita. Registros financeiros e de aulas necessários serão preservados sem identificação, conforme retenção. | Anonimizar apaga os dados que identificam o aluno e não pode ser desfeito. Os registros de aulas e pagamentos que precisam ser guardados ficam sem identificação. | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | limpos/substituídos: | apagados ou substituídos: | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | Aulas com observações limpas: | Aulas que terão as observações apagadas: | Explica consequências sem jargão |
+| Inativação, exportação e anonimização | Cobranças com descrições limpas: | Cobranças que terão as descrições apagadas: | Explica consequências sem jargão |
+| Indicadores | Não foi possível carregar os indicadores. Verifique sua sessão e tente novamente. | Seu acesso pode ter expirado. Entre novamente para ver os indicadores. | Sem "analytics", "CTA" e "conversão" |
+| Indicadores | Não foi possível carregar os indicadores de analytics. Tente novamente. | Não foi possível carregar os indicadores. Tente novamente. | Sem "analytics", "CTA" e "conversão" |
+| Indicadores | Cliques no CTA de WhatsApp | Cliques no botão do WhatsApp | Sem "analytics", "CTA" e "conversão" |
+| Indicadores | Total acumulado de cliques anônimos no CTA. | Total de cliques desde o início, sem identificar quem clicou. | Sem "analytics", "CTA" e "conversão" |
+| Indicadores | Total acumulado de visitas anônimas. | Total de visitas desde o início, sem identificar quem visitou. | Sem "analytics", "CTA" e "conversão" |
+| Indicadores | Taxa de conversão | Visitas que viraram clique | Sem "analytics", "CTA" e "conversão" |
+| Indicadores | Cliques em relação às visitas, com duas casas decimais. | Cliques no WhatsApp em comparação com o total de visitas. | Sem "analytics", "CTA" e "conversão" |
+| Indicadores | Indicadores de Analytics da página pública (totais acumulados, sem filtro por período). | Como as pessoas usam sua página pública. Os números somam todo o período. | Sem "analytics", "CTA" e "conversão" |
+| Indicadores | Não há dados de indicadores disponíveis no momento. | Ainda não há números para mostrar. | Sem "analytics", "CTA" e "conversão" |
+| Início | Cadastre a primeira modalidade do seu catálogo interno. | Cadastre o primeiro instrumento ou curso que você ensina. | Linguagem simples |
+| Início | As prévias abaixo ajudam você a identificar o que precisa de atenção. | Veja abaixo um resumo do que precisa de atenção. | Linguagem simples |
+| Início | Progresso calculado a partir do seu estado real. Você pode concluir em qualquer ordem prática, mas a primeira aula depende de aluno e contratação. | O progresso atualiza conforme você usa o Compasso. Para agendar a primeira aula, você precisa de um aluno com contratação. | Linguagem simples |
+| Início | Prévias das áreas | Resumo das áreas | Linguagem simples |
+| Início | visita(s) registradas. | {visitas === 1 ? 'visita registrada.' : 'visitas registradas.'} | Linguagem simples |
+| Início | Status: | Situação: | Termo comum |
+| Login | Sua sessão expirou ou não pôde ser validada. Faça login novamente. | Seu acesso expirou. Entre novamente. | Sem "sessão" e "autenticação" |
+| Login | Faça login para continuar. | Entre na sua conta para continuar. | Sem "sessão" e "autenticação" |
+| Login | Sua autenticação foi aceita, mas a sessão está indisponível ou não pôde ser confirmada. Tente novamente. | Seus dados estão certos, mas não conseguimos abrir sua conta. Tente novamente. | Sem "sessão" e "autenticação" |
+| Login | Verificação de sessão | Confira seu acesso | Sem "sessão" e "autenticação" |
+| Menus e cabeçalhos | Não foi possível encerrar a sessão. Tente novamente. | Não foi possível sair da sua conta. Tente novamente. | Palavras comuns e ação real |
+| Menus e cabeçalhos | Consulte e organize suas aulas e indicadores. | Consulte e organize suas aulas. | Palavras comuns e ação real |
+| Menus e cabeçalhos | Consulte e organize modalidades e contratações. | Cadastre e organize o que você ensina. | Palavras comuns e ação real |
+| Menus e cabeçalhos | Registre os dados cadastrais do aluno. | Preencha os dados do aluno. | Palavras comuns e ação real |
+| Menus e cabeçalhos | Consulte cobranças, registre baixas, cancele pendências e exporte o CSV mensal. | Consulte cobranças, registre pagamentos, cancele cobranças pendentes e baixe a planilha do mês. | Palavras comuns e ação real |
+| Menus e cabeçalhos | Consulte e atualize seus dados cadastrais. | Consulte e atualize seus dados. | Palavras comuns e ação real |
+| Menus e cabeçalhos | Aceite legal | Termos e privacidade | Palavras comuns e ação real |
+| Menus e cabeçalhos | Revise os documentos vigentes para continuar usando o Compasso. | Leia os documentos atuais para continuar usando o Compasso. | Palavras comuns e ação real |
+| Menus e cabeçalhos | Verificar sessão | Conferir acesso | Palavras comuns e ação real |
+| Meus dados | Não foi possível concluir a operação. | Não foi possível concluir. Tente novamente. | Linguagem simples |
+| Meus dados | Consulte e edite seus dados cadastrais. | Consulte e edite seus dados. | Linguagem simples |
+| Meus dados | loadError.includes('sessão') | /sess[ãa]o\|acesso expirou/i.test(loadError) | Linguagem simples |
+| Meus dados | Ir para login | Ir para a entrada | Linguagem simples |
+| Meus dados | Dados cadastrais atualizados. | Alterações salvas. | Linguagem simples |
+| Meus dados | CNPJ e canais públicos de contato não são editados nesta tela. Para atualizar os canais públicos, use a | O CNPJ não pode ser editado aqui. Para mudar os contatos que aparecem para o público, use a | Frase direta |
+| Modalidades | Conflito ao salvar modalidade. | Não foi possível salvar a modalidade. Atualize a página e tente novamente. | "Catálogo interno" explicado como "sua lista" |
+| Modalidades | Muitas solicitações. Aguarde e tente novamente. | Muitas tentativas. Aguarde e tente novamente. | "Catálogo interno" explicado como "sua lista" |
+| Modalidades | Falha de conexão. Verifique sua internet. | Falha de conexão. Verifique sua internet e tente novamente. | "Catálogo interno" explicado como "sua lista" |
+| Modalidades | Não foi possível concluir a operação. | Não foi possível concluir. Tente novamente. | "Catálogo interno" explicado como "sua lista" |
+| Modalidades | Cópias já publicadas permanecem inalteradas. | O que já está na sua página pública não muda. | "Catálogo interno" explicado como "sua lista" |
+| Modalidades | Catálogo interno do professor. Criar, editar ou desativar não altera a página pública; a publicação é uma ação separada. | Esta é a sua lista de modalidades, vista só por você. Mudanças aqui não alteram a página pública, que é publicada separadamente. | "Catálogo interno" explicado como "sua lista" |
+| Modalidades | Valor referência (opcional) | Valor de referência (opcional) | "Catálogo interno" explicado como "sua lista" |
+| Modalidades | Duração (min, opcional) | Duração em minutos (opcional) | "Catálogo interno" explicado como "sua lista" |
+| Nova aula | Conflito ao processar a aula. Atualize os dados e tente novamente. | Não foi possível salvar a aula porque as informações mudaram. Atualize e tente novamente. | Linguagem simples e consistente |
+| Nova aula | A operação não pôde ser concluída. Revise os dados e tente novamente. | Não foi possível concluir. Confira as informações e tente novamente. | Linguagem simples e consistente |
+| Nova aula | Muitas solicitações em pouco tempo. | Muitas tentativas em pouco tempo. | Linguagem simples e consistente |
+| Nova aula | Não foi possível concluir a operação. Tente novamente. | Não foi possível concluir. Tente novamente. | Linguagem simples e consistente |
+| Nova aula | O horário de fim deve ser posterior ao início. | O horário de fim deve ser depois do início. | Linguagem simples e consistente |
+| Nova aula | Criar aula ou série semanal | Criar aula ou aulas semanais | Linguagem simples e consistente |
+| Nova aula | Preencha os dados, gere a prévia e confirme a criação. | Preencha os dados, veja a prévia e confirme. | Linguagem simples e consistente |
+| Nova aula | Existem dados não salvos. Deseja descartar as alterações? | Você tem alterações não salvas. Quer descartá-las? | Linguagem simples e consistente |
+| Nova aula | Nenhuma cobrança prevista foi gerada para esta criação. | Nenhuma cobrança foi prevista. | Linguagem simples e consistente |
+| Nova aula | `${result.totalCobrancasPrevistas} cobrança(s) prevista(s) foram associadas conforme retorno da API.` | result.totalCobrancasPrevistas === 1 ? '1 cobrança foi prevista.' : `${result.totalCobrancasPrevistas} cobranças foram previstas.` | Linguagem simples e consistente |
+| Nova aula | Contratação (plano) | Contratação | Linguagem simples e consistente |
+| Nova aula | Este aluno não possui contratação ativa. Crie uma contratação antes de agendar. | Este aluno não tem contratação ativa. Crie uma na ficha do aluno antes de agendar. | Linguagem simples e consistente |
+| Nova aula | Gerar prévia | Ver prévia | Linguagem simples e consistente |
+| Nova aula | Prévia da criação | Prévia das aulas | Linguagem simples e consistente |
+| Nova aula | Os dados do formulário foram alterados. Gere uma nova prévia antes de confirmar. | Você mudou alguma informação. Veja a prévia de novo antes de confirmar. | Linguagem simples e consistente |
+| Nova aula | Nenhuma cobrança prevista para esta criação. | Nenhuma cobrança prevista. | Linguagem simples e consistente |
+| Prévia | Esta prévia usa o rascunho local e a mesma composição da página publicada. Ela não publica nada automaticamente. | É assim que sua página vai ficar. Nada é publicado até você clicar em “Publicar”. | "Local" explicado como "neste navegador" |
+| Prévia | gerar um rascunho local. | criar um rascunho. | "Local" explicado como "neste navegador" |
+| Prévia | Rascunho salvo localmente ( | Rascunho salvo só neste navegador ( | "Local" explicado como "neste navegador" |
+| Prévia | Atualizar/fechar a aba não publica. | Atualizar ou fechar a página não publica nada. | "Local" explicado como "neste navegador" |
+| Página não encontrada | A página solicitada não existe. | Esta página não existe. | Frase direta |
+| Página pública | Ativar modo noturno | Ativar tema escuro | Mesmo nome de tema do restante |
+| Página pública | Ativar modo claro | Ativar tema claro | Mesmo nome de tema do restante |
+| Rascunho | O rascunho salvo estava inválido e foi descartado. | Não foi possível abrir o rascunho salvo, e ele foi descartado. | Sem "armazenamento local" e "sessão" |
+| Rascunho | Não foi possível acessar o armazenamento local. Usando rascunho temporário desta sessão. | Seu navegador não deixou salvar o rascunho. Ele vale só enquanto esta aba estiver aberta. | Sem "armazenamento local" e "sessão" |
+| Rascunho | Não foi possível acessar o armazenamento local. | Seu navegador não deixou acessar o rascunho. | Sem "armazenamento local" e "sessão" |
+| Rascunho | Não foi possível salvar no armazenamento local (indisponível ou sem espaço). O rascunho ficará disponível apenas nesta sessão. | Não foi possível salvar o rascunho neste navegador. Ele vale só enquanto esta aba estiver aberta. | Sem "armazenamento local" e "sessão" |
+| Recuperação de senha | Muitas solicitações. | Muitas tentativas. | Palavras comuns |
+| Recuperação de senha | Solicitação recebida | Pedido recebido | Palavras comuns |
+| Recuperação de senha | caixa de spam. | caixa de spam (lixo eletrônico). | Palavras comuns |
+| Recuperação de senha | Voltar para login | Voltar para a entrada | Palavras comuns |
+| Redefinição de senha | Informe o token de recuperação. | Informe o código recebido por e-mail. | "Token" vira "código" |
+| Redefinição de senha | Token de recuperação | Código de recuperação | "Token" vira "código" |
+| Redefinição de senha | Cole o token recebido por e-mail, caso necessário. | Se o campo estiver vazio, cole o código recebido por e-mail. | "Token" vira "código" |
+| Redefinição de senha | A senha deve ter 8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito. | Use de 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite. | "Token" vira "código" |
+| Redefinição de senha | 8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito. | De 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite. | "Token" vira "código" |
+| Redefinição de senha | Solicite uma nova recuperação. | Peça um novo link. | "Token" vira "código" |
+| Redefinição de senha | Ir para login | Ir para a entrada | "Token" vira "código" |
+| Verificação de e-mail | Token de verificação | Código de verificação | "Token" vira "código" |
+| Verificação de e-mail | Cole o token recebido por e-mail, caso necessário. | Se o campo estiver vazio, cole o código recebido por e-mail. | "Token" vira "código" |
+| Verificação de e-mail | quando aplicável. | caso ele ainda precise ser confirmado. | "Token" vira "código" |
+| Verificação de e-mail | Muitas solicitações. | Muitas tentativas. | "Token" vira "código" |
+| Verificação de e-mail | Ir para login | Ir para a entrada | "Token" vira "código" |

@@ -92,18 +92,18 @@ function normalizeDuration(value: string): number | null | 'invalid' {
 function validate(editor: EditorState): Record<string, string> {
   const errors: Record<string, string> = {}
   const slug = editor.slug.trim()
-  if (!slug) errors.slug = 'O slug é obrigatório.'
-  if (slug.length > 120) errors.slug = 'O slug deve ter no máximo 120 caracteres.'
-  if (slug && ['perfil', 'indicadores'].includes(slug)) errors.slug = `O slug "${slug}" é reservado.`
-  if (editor.whatsappNumero && !/^\d+$/.test(editor.whatsappNumero.trim())) errors.whatsappNumero = 'Use apenas dígitos.'
+  if (!slug) errors.slug = 'Informe o final do link da sua página.'
+  if (slug.length > 120) errors.slug = 'O final do link deve ter no máximo 120 caracteres.'
+  if (slug && ['perfil', 'indicadores'].includes(slug)) errors.slug = `O final "${slug}" é usado pelo Compasso. Escolha outro.`
+  if (editor.whatsappNumero && !/^\d+$/.test(editor.whatsappNumero.trim())) errors.whatsappNumero = 'Use apenas números.'
   if (editor.emailContato && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editor.emailContato.trim())) errors.emailContato = 'Informe um e-mail válido.'
   editor.modalidades.forEach((mod, index) => {
     if (!mod.nome.trim()) errors[`mod-${index}-nome`] = 'Nome obrigatório.'
     if (!mod.formatosPublicos || mod.formatosPublicos.length === 0) errors[`mod-${index}-formatos`] = 'Selecione ao menos um tipo (Particular e/ou Grupo).'
     const valor = normalizeMoney(mod.valorReferencia)
-    if (valor === 'invalid') errors[`mod-${index}-valor`] = 'Valor inválido. Use número >= 0 com até 2 casas.'
+    if (valor === 'invalid') errors[`mod-${index}-valor`] = 'Informe um valor de zero ou mais, com até 2 casas depois da vírgula.'
     const dur = normalizeDuration(mod.duracaoMinutos)
-    if (dur === 'invalid') errors[`mod-${index}-duracao`] = 'Duração inválida (1 a 32767).'
+    if (dur === 'invalid') errors[`mod-${index}-duracao`] = 'Informe a duração em minutos, de 1 a 32767.'
   })
   return errors
 }
@@ -146,7 +146,7 @@ export function PublicEditorPage() {
         if (local.error) setStorageNotice(local.error)
         if (local.draft) {
           setEditor(local.draft.editor)
-          setLocalNotice('Rascunho local carregado. Ele ainda não foi publicado.')
+          setLocalNotice('Rascunho carregado. Ele ainda não foi publicado.')
         } else {
           setEditor(published)
         }
@@ -165,7 +165,7 @@ export function PublicEditorPage() {
   useEffect(() => {
     const state = location.state as { published?: boolean; discarded?: boolean } | null
     if (state?.published) {
-      setLocalNotice('Página pública publicada com sucesso. O rascunho local foi limpo.')
+      setLocalNotice('Página pública publicada com sucesso. O rascunho foi apagado.')
       if (ownerId) void getPublicProfile().then((p) => {
         const next = fromProfile(p)
         setEditor(next)
@@ -256,7 +256,7 @@ export function PublicEditorPage() {
     const trimmed = name.trim()
     if (!trimmed) return
     if (editor && hasDuplicateName(editor.modalidades, trimmed)) {
-      const ok = window.confirm(`Já existe uma cópia com o nome "${trimmed}" (comparação normalizada). Deseja criar outra cópia mesmo assim?`)
+      const ok = window.confirm(`Já existe uma cópia com o nome "${trimmed}" (mesmo com diferença de maiúsculas ou espaços). Deseja criar outra cópia mesmo assim?`)
       if (!ok) return
     }
     const next = { ...emptyModality(), nome: trimmed }
@@ -308,18 +308,18 @@ export function PublicEditorPage() {
   }
   function handleDiscardLocal() {
     if (!ownerId) return
-    const ok = window.confirm('Descartar rascunho local? A versão pública atual será mantida.')
+    const ok = window.confirm('Descartar o rascunho? A versão pública atual será mantida.')
     if (!ok) return
     clearPublicPageDraft(ownerId)
     void getPublicProfile().then((p) => { setEditor(fromProfile(p)); setLocalNotice('Rascunho descartado. A versão pública atual foi mantida.'); }).catch(() => {
-      setLocalNotice('Rascunho local descartado.')
+      setLocalNotice('Rascunho descartado.')
       setEditor((curr) => curr)
     })
   }
 
   return (
     <div className="space-y-4">
-      <Card title="Página pública" description="Edite o conteúdo, salve como rascunho local e pré-visualize antes de publicar. A publicação só acontece quando você confirmar na prévia.">
+      <Card title="Página pública" description="Edite o conteúdo, guarde um rascunho neste navegador e veja a prévia antes de publicar. A publicação só acontece quando você confirmar na prévia.">
         {storageNotice ? <Notice variant="warning" className="mb-3">{storageNotice}</Notice> : null}
         {localNotice ? <Notice variant={localNotice.includes('sucesso') ? 'success' : 'info'} className="mb-3">{localNotice}</Notice> : null}
         {loadError ? <Notice variant="error" title="Erro ao carregar">{loadError}</Notice> : null}
@@ -327,7 +327,7 @@ export function PublicEditorPage() {
         <div className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
           <p className="field-label">Link da sua página</p>
           <p className="text-sm break-all text-[var(--text)]">
-            {publicUrl || 'Defina um slug para gerar o link público.'}
+            {publicUrl || 'Preencha o final do link para criar o endereço da sua página.'}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button type="button" variant="secondary" onClick={() => void handleCopyLink()} disabled={!publicUrl}>
@@ -356,7 +356,7 @@ export function PublicEditorPage() {
               <p className="text-sm text-[var(--muted)]">Defina como sua página será apresentada ao público.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Slug público" value={editor.slug} onChange={(e) => updateField('slug', e.target.value)} error={fieldErrors.slug} required maxLength={120} helpText="Usado em /p/:slug. Os valores 'perfil' e 'indicadores' são reservados." />
+              <Input label="Final do link da página" value={editor.slug} onChange={(e) => updateField('slug', e.target.value)} error={fieldErrors.slug} required maxLength={120} helpText="Aparece depois de /p/ no endereço. Não use 'perfil' nem 'indicadores'." />
               <Input label="Título" value={editor.titulo} onChange={(e) => updateField('titulo', e.target.value)} maxLength={150} />
             </div>
             <label className="block">
@@ -370,14 +370,14 @@ export function PublicEditorPage() {
           <section className="space-y-4" aria-labelledby="sec-contato">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Seção 2</p>
-              <h2 id="sec-contato" className="text-lg font-semibold text-[var(--text)]">Contatos e chamada para ação</h2>
+              <h2 id="sec-contato" className="text-lg font-semibold text-[var(--text)]">Contatos</h2>
               <p className="text-sm text-[var(--muted)]">Campos vazios não aparecem na página pública.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Input label="E-mail de contato público" type="email" value={editor.emailContato} onChange={(e) => updateField('emailContato', e.target.value)} error={fieldErrors.emailContato} maxLength={254} />
               <Input label="Telefone de contato público" value={editor.telefoneContato} onChange={(e) => updateField('telefoneContato', e.target.value)} maxLength={30} />
-              <Input label="Instagram (URL)" value={editor.instagramUrl} onChange={(e) => updateField('instagramUrl', e.target.value)} maxLength={500} placeholder="https://instagram.com/seu.perfil" />
-              <Input label="WhatsApp (somente dígitos)" value={editor.whatsappNumero} onChange={(e) => updateField('whatsappNumero', e.target.value)} error={fieldErrors.whatsappNumero} maxLength={20} placeholder="5511999999999" />
+              <Input label="Instagram (link do perfil)" value={editor.instagramUrl} onChange={(e) => updateField('instagramUrl', e.target.value)} maxLength={500} placeholder="https://instagram.com/seu.perfil" />
+              <Input label="WhatsApp (somente números)" value={editor.whatsappNumero} onChange={(e) => updateField('whatsappNumero', e.target.value)} error={fieldErrors.whatsappNumero} maxLength={20} placeholder="5511999999999" />
             </div>
             <Input label="Mensagem padrão do WhatsApp" value={editor.whatsappMensagem} onChange={(e) => updateField('whatsappMensagem', e.target.value)} maxLength={500} helpText="Opcional. Será preenchida no link do WhatsApp." />
             <label className="flex items-start gap-3 text-sm">
@@ -393,7 +393,7 @@ export function PublicEditorPage() {
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Seção 3</p>
                 <h2 id="sec-servicos" className="text-lg font-semibold text-[var(--text)]">Serviços publicados</h2>
-                <p className="text-sm text-[var(--muted)]">Cada item é uma cópia independente para divulgação. Editar ou remover aqui não altera o catálogo interno.</p>
+                <p className="text-sm text-[var(--muted)]">Cada item é uma cópia independente para divulgação. Editar ou remover aqui não altera sua lista de modalidades.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="secondary" onClick={addModalityCopy}>Incluir serviço (cópia)</Button>
@@ -403,7 +403,7 @@ export function PublicEditorPage() {
 
             {duplicateNames.size > 0 ? (
               <Notice variant="warning" title="Possível duplicidade de nome">
-                Existem itens com nome normalizado igual. Isso é permitido (cópias independentes), mas confira se não foi acidental.
+                Há serviços com o mesmo nome. Isso é permitido, mas confira se foi de propósito.
               </Notice>
             ) : null}
 
@@ -423,7 +423,7 @@ export function PublicEditorPage() {
                       <label className="inline-flex items-center gap-2"><input type="checkbox" checked={mod.formatosPublicos.includes('PARTICULAR')} onChange={(e) => toggleFormato(mod.key, 'PARTICULAR', e.target.checked)} /> Particular</label>
                       <label className="inline-flex items-center gap-2"><input type="checkbox" checked={mod.formatosPublicos.includes('GRUPO')} onChange={(e) => toggleFormato(mod.key, 'GRUPO', e.target.checked)} /> Grupo</label>
                     </div>
-                    <p className="text-xs text-[var(--muted)] mt-1">Rótulos de divulgação. Não habilitam agendamento em grupo na Agenda.</p>
+                    <p className="text-xs text-[var(--muted)] mt-1">Servem só para divulgar. Não permitem agendar aulas em grupo na Agenda.</p>
                     {fieldErrors[`mod-${index}-formatos`] ? <p className="field-error">{fieldErrors[`mod-${index}-formatos`]}</p> : null}
                   </div>
                 </div>
@@ -433,7 +433,7 @@ export function PublicEditorPage() {
                 </label>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Input label="Valor de referência (R$)" value={mod.valorReferencia} onChange={(e) => updateModality(mod.key, { valorReferencia: e.target.value })} error={fieldErrors[`mod-${index}-valor`]} inputMode="decimal" />
-                  <Input label="Duração (min)" value={mod.duracaoMinutos} onChange={(e) => updateModality(mod.key, { duracaoMinutos: e.target.value })} error={fieldErrors[`mod-${index}-duracao`]} inputMode="numeric" />
+                  <Input label="Duração (minutos)" value={mod.duracaoMinutos} onChange={(e) => updateModality(mod.key, { duracaoMinutos: e.target.value })} error={fieldErrors[`mod-${index}-duracao`]} inputMode="numeric" />
                   <label className="flex items-center gap-2 text-sm pt-7">
                     <input type="checkbox" checked={mod.publicada} onChange={(e) => updateModality(mod.key, { publicada: e.target.checked })} />
                     Publicado na página
@@ -442,7 +442,7 @@ export function PublicEditorPage() {
                 <div className="flex justify-end">
                   <Button type="button" variant="ghost" onClick={() => removeModality(mod.key)}>Remover cópia</Button>
                 </div>
-                <p className="text-xs text-[var(--muted)]">Remover a cópia afeta apenas a página pública. O catálogo interno não é alterado.</p>
+                <p className="text-xs text-[var(--muted)]">Remover a cópia afeta apenas a página pública. Sua lista de modalidades não muda.</p>
               </div>
             ))}
           </section>

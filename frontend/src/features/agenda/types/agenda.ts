@@ -14,11 +14,3 @@ export interface AgendaLesson {
   modalidadeId?: string
   observacoes?: string | null
 }
-
-export interface AgendaIndicator {
-  id: string
-  label: string
-  value: string
-  status: 'placeholder' | 'ready'
-  note?: string
-}

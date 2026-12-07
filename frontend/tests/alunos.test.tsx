@@ -624,14 +624,14 @@ describe('B1 Alunos', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
     expect(await screen.findByText(/R\$\s*111,00/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Ir para B' }))
     expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
 
-    expect(screen.getByText('Carregando planos...')).toBeInTheDocument()
+    expect(screen.getByText('Carregando contratações...')).toBeInTheDocument()
     expect(screen.queryByText(/R\$\s*111,00/)).not.toBeInTheDocument()
 
     resolvePlanosB(planosB)
@@ -812,17 +812,17 @@ describe('Frente B - StrictMode e lifecycle', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Ana Souza', level: 2 })).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
-    await user.click(await screen.findByRole('button', { name: 'Criar plano' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
+    await user.click(await screen.findByRole('button', { name: 'Criar contratação' }))
     await user.selectOptions(await screen.findByLabelText('Modalidade'), 'm1')
     await user.type(screen.getByLabelText('Valor'), '150')
     await user.type(screen.getByLabelText('Início'), '2026-01-01')
     await user.type(screen.getByLabelText('Dia de vencimento (1-28)'), '10')
-    await user.click(screen.getByRole('button', { name: 'Criar plano' }))
+    await user.click(screen.getByRole('button', { name: 'Criar contratação' }))
 
-    expect(await screen.findByText('Plano criado com sucesso.')).toBeInTheDocument()
+    expect(await screen.findByText('Contratação criada.')).toBeInTheDocument()
     expect(createBodies).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Salvar plano' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Salvar contratação' })).not.toBeInTheDocument()
   })
 
   it('proteção A→B preservada sob React.StrictMode', async () => {
@@ -973,7 +973,7 @@ describe('Frente B - StrictMode e lifecycle', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
     expect(await screen.findByText(/R\$\s*111,00/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Encerrar' }))
     await user.click(screen.getByRole('button', { name: 'Confirmar encerramento' }))
@@ -981,12 +981,12 @@ describe('Frente B - StrictMode e lifecycle', () => {
 
     await user.click(screen.getByRole('link', { name: 'Ir para B' }))
     expect(await screen.findByRole('heading', { name: 'Aluno B', level: 2 })).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Planos' }))
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
     expect(await screen.findByText(/R\$\s*222,00/)).toBeInTheDocument()
 
     resolveCloseA?.(undefined)
     await waitFor(() => {
-      expect(screen.queryByText('Plano encerrado com sucesso.')).not.toBeInTheDocument()
+      expect(screen.queryByText('Contratação encerrada.')).not.toBeInTheDocument()
       expect(screen.getByText(/R\$\s*222,00/)).toBeInTheDocument()
     })
     expect(screen.queryByText(/R\$\s*111,00/)).not.toBeInTheDocument()
@@ -1031,7 +1031,7 @@ describe('Frente B - StrictMode e lifecycle', () => {
       expect(await screen.findByRole('heading', { name: 'Aluno A', level: 2 })).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Exportar dados' }))
       await user.type(screen.getByLabelText('Senha atual'), 'senha123')
-      await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+      await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
       await waitFor(() => { expect(resolveExportA).toBeDefined() })
 
       await user.click(screen.getByRole('link', { name: 'Ir para B' }))

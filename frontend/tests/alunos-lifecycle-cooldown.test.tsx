@@ -59,7 +59,7 @@ function renderSection(alunoAtual: typeof aluno = aluno) {
 async function submitExport(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: /exportar dados/i }))
   await user.type(screen.getByLabelText(/senha atual/i), 'SenhaCorreta1')
-  await user.click(screen.getByRole('button', { name: /exportar csv/i }))
+  await user.click(screen.getByRole('button', { name: /baixar planilha \(csv\)/i }))
 }
 
 async function abrirAnonimizacao(user: ReturnType<typeof userEvent.setup>) {
@@ -104,7 +104,7 @@ describe('AlunoLifecycleSection cooldown compartilhado', () => {
       expect(screen.getByText(/muitas tentativas de confirmação/i)).toBeInTheDocument()
     })
     expect(screen.getByRole('button', { name: /exportar dados/i })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /exportar csv/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /baixar planilha \(csv\)/i })).toBeDisabled()
     // Inativação, reativação e prévia de anonimização não usam o limitador.
     expect(screen.getByRole('button', { name: /inativar aluno/i })).not.toBeDisabled()
     expect(screen.getByRole('button', { name: /anonimizar aluno/i })).not.toBeDisabled()
@@ -213,14 +213,14 @@ describe('AlunoLifecycleSection cooldown compartilhado', () => {
     })
 
     // Exportação coberta: formulário aberto com submit desabilitado; handler também bloqueia.
-    const exportForm = screen.getByRole('button', { name: /exportar csv/i }).closest('form')!
-    expect(screen.getByRole('button', { name: /exportar csv/i })).toBeDisabled()
+    const exportForm = screen.getByRole('button', { name: /baixar planilha \(csv\)/i }).closest('form')!
+    expect(screen.getByRole('button', { name: /baixar planilha \(csv\)/i })).toBeDisabled()
     fireEvent.submit(exportForm)
     expect(mockApiDownload).toHaveBeenCalledTimes(1)
 
     // Cancelar o formulário de exportação continua disponível.
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
-    expect(screen.queryByRole('button', { name: /exportar csv/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /baixar planilha \(csv\)/i })).not.toBeInTheDocument()
 
     // Prévia de anonimização disponível; submissão coberta permanece bloqueada.
     const anonForm = await abrirAnonimizacao(user)

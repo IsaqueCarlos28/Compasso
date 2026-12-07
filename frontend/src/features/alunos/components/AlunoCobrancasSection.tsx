@@ -78,13 +78,13 @@ export function AlunoCobrancasSection({ alunoId }: { alunoId: string }) {
         recebidoEm: baixaRecebidoEm,
         formaPagamento: baixaFormaPagamento.trim() ? baixaFormaPagamento.trim() : null,
       })
-      setNotice('Baixa registrada com sucesso.')
+      setNotice('Pagamento registrado.')
       setBaixaTarget(null)
       refetch()
     } catch (err) {
       const apiFieldErrors = getApiFieldErrors(err)
       if (Object.keys(apiFieldErrors).length > 0) setBaixaFieldErrors(apiFieldErrors)
-      setActionError(getApiErrorMessage(err, 'Não foi possível registrar a baixa da cobrança.'))
+      setActionError(getApiErrorMessage(err, 'Não foi possível registrar o pagamento. Tente novamente.'))
     } finally {
       setBaixaSubmitting(false)
     }
@@ -122,16 +122,16 @@ export function AlunoCobrancasSection({ alunoId }: { alunoId: string }) {
   return (
     <div className="space-y-3">
       {notice ? <Notice variant="success" live="polite" title="Sucesso">{notice}</Notice> : null}
-      {actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
+      {actionError ? <Notice variant="error" live="polite" title="Não foi possível concluir">{actionError}</Notice> : null}
 
-      <Card title="Cobranças" description={`${data.totalElements} cobrança(s) encontrada(s).`}>
+      <Card title="Cobranças" description={data.totalElements === 1 ? '1 cobrança encontrada.' : `${data.totalElements} cobranças encontradas.`}>
         <Table caption="Cobranças do aluno">
           <TableHead>
             <TableRow>
               <Th>Vencimento</Th>
               <Th>Modalidade</Th>
               <Th>Valor</Th>
-              <Th>Status</Th>
+              <Th>Registro</Th>
               <Th>Situação</Th>
               <Th>Recebimento</Th>
               <Th>Ações</Th>
@@ -151,7 +151,7 @@ export function AlunoCobrancasSection({ alunoId }: { alunoId: string }) {
                   <Td>
                     {isPendente ? (
                       <div className="flex flex-wrap gap-2">
-                        <Button variant="secondary" onClick={() => openBaixa(c)} disabled={baixaSubmitting || cancelSubmitting}>Baixar</Button>
+                        <Button variant="secondary" onClick={() => openBaixa(c)} disabled={baixaSubmitting || cancelSubmitting}>Registrar pagamento</Button>
                         <Button variant="danger" onClick={() => { resetMessages(); setBaixaTarget(null); setCancelTarget(c) }} disabled={baixaSubmitting || cancelSubmitting}>Cancelar</Button>
                       </div>
                     ) : (

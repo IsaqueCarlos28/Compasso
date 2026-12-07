@@ -96,7 +96,7 @@ describe('B3 Alunos - ciclo de vida e privacidade', () => {
     renderDetail()
     await screen.findByText('Ana Souza')
     await user.click(screen.getByRole('button', { name: 'Reativar aluno' }))
-    expect(await screen.findByText(/Aluno reativado com sucesso/)).toBeInTheDocument()
+    expect(await screen.findByText(/Aluno reativado/)).toBeInTheDocument()
   })
 
   it('exporta CSV apenas após senha e resposta válida', async () => {
@@ -114,12 +114,12 @@ describe('B3 Alunos - ciclo de vida e privacidade', () => {
     renderDetail()
     await screen.findByText('Ana Souza')
     await user.click(screen.getByRole('button', { name: 'Exportar dados' }))
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
     expect(await screen.findByText('Informe sua senha para confirmar a exportação.')).toBeInTheDocument()
     expect(mockApiDownload).not.toHaveBeenCalled()
 
     await user.type(screen.getByLabelText('Senha atual'), 'senha-segura')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
 
     await waitFor(() => {
       expect(mockApiDownload).toHaveBeenCalledWith(`/alunos/${alunoId}/exportacao`, {
@@ -140,7 +140,7 @@ describe('B3 Alunos - ciclo de vida e privacidade', () => {
     await screen.findByText('Ana Souza')
     await user.click(screen.getByRole('button', { name: 'Exportar dados' }))
     await user.type(screen.getByLabelText('Senha atual'), 'errada')
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
 
     expect(await screen.findByText('Senha inválida.')).toBeInTheDocument()
     expect(screen.queryByText(/Exportação concluída/)).not.toBeInTheDocument()
@@ -165,7 +165,7 @@ describe('B3 Alunos - ciclo de vida e privacidade', () => {
 
     expect(await screen.findByText('Prévia de anonimização')).toBeInTheDocument()
     expect(screen.getByText('nome')).toBeInTheDocument()
-    expect(screen.getByText(/Aulas com observações limpas/)).toBeInTheDocument()
+    expect(screen.getByText(/Aulas que terão as observações apagadas/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Senha atual'), 'senha-segura')
     await user.click(screen.getByRole('button', { name: 'Confirmar anonimização' }))

@@ -17,8 +17,8 @@ type TabStatus = 'PENDENTE' | 'PAGO' | 'CANCELADO'
 
 const TABS: Array<{ value: TabStatus; label: string; description: string }> = [
   { value: 'PENDENTE', label: 'Em aberto', description: 'Cobranças pendentes (inclui em atraso).' },
-  { value: 'PAGO', label: 'Pagas', description: 'Cobranças com baixa registrada.' },
-  { value: 'CANCELADO', label: 'Canceladas', description: 'Cobranças canceladas (estado final).' },
+  { value: 'PAGO', label: 'Pagas', description: 'Cobranças com pagamento registrado.' },
+  { value: 'CANCELADO', label: 'Canceladas', description: 'Cobranças canceladas. Não podem ser reabertas.' },
 ]
 
 const situacaoLabel: Record<string, string> = {
@@ -172,7 +172,7 @@ export function FinanceiroPage() {
         recebidoEm: baixaRecebidoEm,
         formaPagamento: baixaFormaPagamento.trim() ? baixaFormaPagamento.trim() : null,
       })
-      setNotice('Baixa registrada com sucesso.')
+      setNotice('Pagamento registrado.')
       setBaixaTarget(null)
       setBaixaRecebidoEm('')
       setBaixaFormaPagamento('')
@@ -182,7 +182,7 @@ export function FinanceiroPage() {
     } catch (err) {
       const apiFieldErrors = getApiFieldErrors(err)
       if (Object.keys(apiFieldErrors).length > 0) setBaixaFieldErrors(apiFieldErrors)
-      setActionError(getApiErrorMessage(err, 'Não foi possível registrar a baixa da cobrança.'))
+      setActionError(getApiErrorMessage(err, 'Não foi possível registrar o pagamento. Tente novamente.'))
     } finally {
       setBaixaSubmitting(false)
     }
@@ -228,7 +228,7 @@ export function FinanceiroPage() {
     if (bloqueado) return
     resetMessages()
     const fieldErrors: Record<string, string> = {}
-    if (!exportMes) fieldErrors.mes = 'Selecione o mês de referência.'
+    if (!exportMes) fieldErrors.mes = 'Escolha o mês.'
     if (!exportSenha) fieldErrors.senha = 'Informe sua senha para confirmar a exportação.'
     if (Object.keys(fieldErrors).length > 0) {
       setExportFieldErrors(fieldErrors)
@@ -261,7 +261,7 @@ export function FinanceiroPage() {
     return (
       <Card
         title="Resumo mensal"
-        description="Indicadores agregados do mês de referência. Valores calculados pelo backend."
+        description="Totais do mês escolhido."
         actions={isResumoRefreshing ? <span className="text-sm text-[var(--muted)]">Atualizando...</span> : null}
       >
         <div className="space-y-4">
@@ -301,12 +301,12 @@ export function FinanceiroPage() {
                 <div className="rounded-xl border border-[var(--border)] p-4">
                   <p className="text-sm font-semibold text-[var(--muted)]">Cobranças em atraso (geral)</p>
                   <p className="mt-1 text-2xl font-semibold text-[var(--ink)]">{resumo.quantidadeCobrancasEmAtraso}</p>
-                  <p className="mt-1 text-xs text-[var(--muted)]">Total atual do professor, sem limitar pelo mês selecionado.</p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">Conta todos os meses, não só o escolhido.</p>
                 </div>
               </div>
 
               <div>
-                <p className="text-sm font-semibold text-[var(--ink)]">Distribuição por vencimento no mês</p>
+                <p className="text-sm font-semibold text-[var(--ink)]">Cobranças que vencem no mês</p>
                 <p className="text-sm text-[var(--muted)]">Cobranças com vencimento no mês selecionado, por situação atual. Canceladas não entram na distribuição.</p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   {([
@@ -317,7 +317,7 @@ export function FinanceiroPage() {
                     <div key={key} className="rounded-xl border border-[var(--border)] p-4">
                       <p className="text-sm font-semibold text-[var(--muted)]">{label}</p>
                       <p className="mt-1 text-lg font-semibold text-[var(--ink)]">{formatCurrency(item.valorTotal)}</p>
-                      <p className="text-sm text-[var(--muted)]">{item.quantidade} cobrança(s)</p>
+                      <p className="text-sm text-[var(--muted)]">{item.quantidade} {item.quantidade === 1 ? 'cobrança' : 'cobranças'}</p>
                     </div>
                   ))}
                 </div>
@@ -335,7 +335,7 @@ export function FinanceiroPage() {
 
       <Card
         title="Financeiro"
-        description="Consulte cobranças, registre baixa, cancele cobranças pendentes e exporte o CSV mensal."
+        description="Consulte cobranças, registre pagamentos, cancele cobranças pendentes e baixe a planilha do mês."
         actions={
           <Button
             variant="secondary"
@@ -354,7 +354,7 @@ export function FinanceiroPage() {
               })
             }}
           >
-            Exportar CSV mensal
+            Baixar planilha do mês
           </Button>
         }
       >
@@ -398,10 +398,10 @@ export function FinanceiroPage() {
       </Card>
 
       {showExport ? (
-        <Card title="Exportar cobranças pagas (N3)" description="Confirme sua senha para baixar o CSV do mês selecionado. O arquivo pode conter dados pessoais.">
+        <Card title="Baixar planilha de cobranças pagas" description="Confirme sua senha para baixar a planilha (arquivo CSV) do mês escolhido. O arquivo pode conter dados pessoais.">
           <form className="space-y-3 max-w-md" onSubmit={handleExport} noValidate>
             <Input
-              label="Mês de referência"
+              label="Mês"
               type="month"
               value={exportMes}
               onChange={(e) => setExportMes(e.target.value)}
@@ -419,7 +419,7 @@ export function FinanceiroPage() {
             />
             <div className="flex flex-wrap gap-2">
               <Button type="submit" loading={exportSubmitting} disabled={exportSubmitting || bloqueado}>
-                {bloqueado ? 'Aguarde para tentar novamente' : 'Exportar CSV'}
+                {bloqueado ? 'Aguarde para tentar novamente' : 'Baixar planilha (CSV)'}
               </Button>
               <Button type="button" variant="secondary" onClick={() => { setShowExport(false); setExportSenha(''); setExportFieldErrors({}); }} disabled={exportSubmitting}>Cancelar</Button>
             </div>
@@ -429,11 +429,11 @@ export function FinanceiroPage() {
 
       {notice ? <Notice variant="success" live="polite" title="Sucesso">{notice}</Notice> : null}
       {bloqueado && mensagem ? (
-        <Notice variant="error" live="polite" title="Erro na operação">{mensagem}</Notice>
+        <Notice variant="error" live="polite" title="Não foi possível concluir">{mensagem}</Notice>
       ) : null}
-      {!bloqueado && actionError ? <Notice variant="error" live="polite" title="Erro na operação">{actionError}</Notice> : null}
+      {!bloqueado && actionError ? <Notice variant="error" live="polite" title="Não foi possível concluir">{actionError}</Notice> : null}
 
-      <Card title="Cobranças" description={data ? `${data.totalElements} cobrança(s) encontrada(s).` : 'Consulta de cobranças por contrato.'}>
+      <Card title="Cobranças" description={data ? data.totalElements === 1 ? '1 cobrança encontrada.' : `${data.totalElements} cobranças encontradas.` : 'Suas cobranças.'}>
         {isLoading && !data ? <p className="text-sm text-[var(--muted)]" role="status">Carregando cobranças...</p> : null}
         {error ? (
           <Notice variant="error" live="polite" title="Erro ao carregar cobranças">
@@ -442,7 +442,7 @@ export function FinanceiroPage() {
           </Notice>
         ) : null}
         {!error && data && data.content.length === 0 ? (
-          <Notice variant="info" title="Nenhuma cobrança encontrada">Ajuste os filtros ou verifique se há cobranças nesta visão.</Notice>
+          <Notice variant="info" title="Nenhuma cobrança encontrada">Mude os filtros para ver outras cobranças.</Notice>
         ) : null}
         {!error && data && data.content.length > 0 ? (
           <>
@@ -457,7 +457,7 @@ export function FinanceiroPage() {
                   <Th>Período</Th>
                   <Th>Situação</Th>
                   <Th>Recebido em</Th>
-                  <Th>Forma pgto.</Th>
+                  <Th>Forma de pagamento</Th>
                   <Th>Ações</Th>
                 </TableRow>
               </TableHead>
@@ -486,7 +486,7 @@ export function FinanceiroPage() {
                         <div className="flex flex-wrap gap-2">
                           {isPendente ? (
                             <>
-                              <Button variant="secondary" onClick={() => openBaixa(cobranca)} disabled={baixaSubmitting || cancelSubmitting} aria-label={`Baixar cobrança de ${cobranca.alunoNome || 'aluno'}`}>Baixar</Button>
+                              <Button variant="secondary" onClick={() => openBaixa(cobranca)} disabled={baixaSubmitting || cancelSubmitting} aria-label={`Registrar pagamento da cobrança de ${cobranca.alunoNome || 'aluno'}`}>Registrar pagamento</Button>
                               <Button variant="danger" onClick={() => openCancel(cobranca)} disabled={baixaSubmitting || cancelSubmitting} aria-label={`Cancelar cobrança de ${cobranca.alunoNome || 'aluno'}`}>Cancelar</Button>
                             </>
                           ) : (

@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgendaPage } from '../src/features/agenda'
+import { IndicadoresPage } from '../src/pages/indicadores/IndicadoresPage'
 import * as agendaApi from '../src/features/agenda/services/agendaApi'
 
 vi.mock('../src/features/agenda/services/agendaApi')
@@ -50,16 +51,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('AgendaPage - C5 indicadores de Analytics', () => {
+describe('Indicadores da página pública (antes exibidos também na Agenda)', () => {
   it('carrega indicadores reais da API e exibe visitas, cliques e taxa de conversão', async () => {
-    render(<AgendaPage initialDate="2026-11-23" initialView="week" />)
+    render(<IndicadoresPage />)
 
     expect(await screen.findByText('120')).toBeInTheDocument()
     expect(screen.getByText('15')).toBeInTheDocument()
     expect(screen.getByText('12,50%')).toBeInTheDocument()
     expect(screen.getByText('Visitas à página pública')).toBeInTheDocument()
-    expect(screen.getByText('Cliques no CTA de WhatsApp')).toBeInTheDocument()
-    expect(screen.getByText('Taxa de conversão')).toBeInTheDocument()
+    expect(screen.getByText('Cliques no botão do WhatsApp')).toBeInTheDocument()
+    expect(screen.getByText('Visitas que viraram clique')).toBeInTheDocument()
     expect(mockedApi.getIndicadoresPublicos).toHaveBeenCalledTimes(1)
   })
 
@@ -70,7 +71,7 @@ describe('AgendaPage - C5 indicadores de Analytics', () => {
       taxaConversao: 0,
     })
 
-    render(<AgendaPage initialDate="2026-11-23" initialView="week" />)
+    render(<IndicadoresPage />)
 
     expect(await screen.findByText('0,00%')).toBeInTheDocument()
     expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(2)
@@ -85,7 +86,7 @@ describe('AgendaPage - C5 indicadores de Analytics', () => {
         }),
     )
 
-    render(<AgendaPage initialDate="2026-11-23" initialView="week" />)
+    render(<IndicadoresPage />)
 
     expect(await screen.findAllByText('Carregando indicador...')).toHaveLength(3)
 
@@ -99,7 +100,7 @@ describe('AgendaPage - C5 indicadores de Analytics', () => {
       .mockRejectedValueOnce(Object.assign(new Error('Falha de rede'), { status: 500 }))
       .mockResolvedValueOnce({ totalVisitas: 10, totalCliques: 2, taxaConversao: 20 })
 
-    render(<AgendaPage initialDate="2026-11-23" initialView="week" />)
+    render(<IndicadoresPage />)
 
     expect(await screen.findByText('Erro ao carregar indicadores')).toBeInTheDocument()
     expect(screen.getByText('Falha de rede')).toBeInTheDocument()
@@ -113,7 +114,7 @@ describe('AgendaPage - C5 indicadores de Analytics', () => {
   })
 
   it('não exibe indicadores financeiros na integração de Analytics', async () => {
-    render(<AgendaPage initialDate="2026-11-23" initialView="week" />)
+    render(<IndicadoresPage />)
 
     await screen.findByText('12,50%')
     expect(screen.queryByText(/total recebido no mês/i)).not.toBeInTheDocument()
@@ -122,11 +123,19 @@ describe('AgendaPage - C5 indicadores de Analytics', () => {
   })
 
   it('não usa fixtures como fonte padrão dos indicadores reais', async () => {
-    render(<AgendaPage initialDate="2026-11-23" initialView="week" />)
+    render(<IndicadoresPage />)
 
     await screen.findByText('12,50%')
     expect(mockedApi.getIndicadoresPublicos).toHaveBeenCalled()
     expect(screen.queryByText(/dado demonstrativo/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/indisponível/i)).not.toBeInTheDocument()
+  })
+
+  it('a Agenda não exibe nem busca os indicadores', async () => {
+    render(<AgendaPage initialDate="2026-11-23" initialView="week" />)
+
+    expect(await screen.findByRole('table', { name: 'Agenda semanal' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Indicadores' })).not.toBeInTheDocument()
+    expect(mockedApi.getIndicadoresPublicos).not.toHaveBeenCalled()
   })
 })

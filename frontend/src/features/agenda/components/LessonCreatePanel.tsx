@@ -72,18 +72,18 @@ function getErrorMessage(error: unknown): string {
     return (
       apiError?.problem?.detail ??
       apiError?.problem?.title ??
-      'Conflito ao processar a aula. Atualize os dados e tente novamente.'
+      'Não foi possível salvar a aula porque as informações mudaram. Atualize e tente novamente.'
     )
   if (status === 422)
     return (
       apiError?.problem?.detail ??
       apiError?.problem?.title ??
-      'A operação não pôde ser concluída. Revise os dados e tente novamente.'
+      'Não foi possível concluir. Confira as informações e tente novamente.'
     )
   if (status === 429)
     return getRateLimitMessage(
       apiError,
-      'Muitas solicitações em pouco tempo. Aguarde antes de tentar novamente.',
+      'Muitas tentativas em pouco tempo. Aguarde antes de tentar novamente.',
     )
   if (typeof status === 'number' && status >= 500)
     return 'O serviço está temporariamente indisponível. Tente novamente em instantes.'
@@ -94,7 +94,7 @@ function getErrorMessage(error: unknown): string {
   const title = apiError?.problem?.title
   if (typeof title === 'string' && title.trim()) return title
   if (error instanceof Error && error.message.trim()) return error.message
-  return 'Não foi possível concluir a operação. Tente novamente.'
+  return 'Não foi possível concluir. Tente novamente.'
 }
 
 function buildPayload(form: {
@@ -140,7 +140,7 @@ function validate(form: {
     const inicio = toLocalDateTimeRFC3339(form.data, form.inicio)
     const fim = toLocalDateTimeRFC3339(form.data, form.fim)
     if (!(new Date(inicio).getTime() < new Date(fim).getTime())) {
-      errors.fim = 'O horário de fim deve ser posterior ao início.'
+      errors.fim = 'O horário de fim deve ser depois do início.'
     }
   }
   if (form.repetirSemanalmente) {
@@ -166,8 +166,8 @@ export function LessonCreatePanel({
   onCreated,
   initialAluno = null,
   initialPlanoId = null,
-  title = 'Criar aula ou série semanal',
-  description = 'Preencha os dados, gere a prévia e confirme a criação.',
+  title = 'Criar aula ou aulas semanais',
+  description = 'Preencha os dados, veja a prévia e confirme.',
 }: LessonCreatePanelProps) {
   const titleId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -227,7 +227,7 @@ export function LessonCreatePanel({
       !!preview)
 
   function requestClose() {
-    if (isDirty && !window.confirm('Existem dados não salvos. Deseja descartar as alterações?')) {
+    if (isDirty && !window.confirm('Você tem alterações não salvas. Quer descartá-las?')) {
       return
     }
     onClose()
@@ -436,8 +436,10 @@ export function LessonCreatePanel({
             </p>
             <p className="mt-1">
               {result.totalCobrancasPrevistas === 0
-                ? 'Nenhuma cobrança prevista foi gerada para esta criação.'
-                : `${result.totalCobrancasPrevistas} cobrança(s) prevista(s) foram associadas conforme retorno da API.`}
+                ? 'Nenhuma cobrança foi prevista.'
+                : result.totalCobrancasPrevistas === 1
+                  ? '1 cobrança foi prevista.'
+                  : `${result.totalCobrancasPrevistas} cobranças foram previstas.`}
             </p>
           </Notice>
           <div className="flex flex-wrap gap-2">
@@ -557,7 +559,7 @@ export function LessonCreatePanel({
 
             <div>
               <label className="field-label" htmlFor={`${titleId}-plano`}>
-                Contratação (plano)
+                Contratação
               </label>
               {!alunoId ? (
                 <p className="help-text">Selecione um aluno para carregar as contratações ativas.</p>
@@ -594,7 +596,7 @@ export function LessonCreatePanel({
               </select>
               {hasNoPlanos ? (
                 <p className="help-text" aria-live="polite">
-                  Este aluno não possui contratação ativa. Crie uma contratação antes de agendar.
+                  Este aluno não tem contratação ativa. Crie uma na ficha do aluno antes de agendar.
                 </p>
               ) : null}
               {errors.planoId ? (
@@ -683,7 +685,7 @@ export function LessonCreatePanel({
 
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="secondary" loading={previewLoading}>
-              Gerar prévia
+              Ver prévia
             </Button>
           </div>
 
@@ -699,7 +701,7 @@ export function LessonCreatePanel({
               aria-live="polite"
             >
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-base font-semibold">Prévia da criação</h4>
+                <h4 className="text-base font-semibold">Prévia das aulas</h4>
                 {!previewIsValid ? (
                   <span className="text-xs font-semibold text-[var(--warning)]">
                     Prévia desatualizada
@@ -708,7 +710,7 @@ export function LessonCreatePanel({
               </div>
               {!previewIsValid ? (
                 <Notice variant="warning" title="Dados alterados" live="polite">
-                  Os dados do formulário foram alterados. Gere uma nova prévia antes de confirmar.
+                  Você mudou alguma informação. Veja a prévia de novo antes de confirmar.
                 </Notice>
               ) : null}
               <dl className="grid gap-3 sm:grid-cols-2">
@@ -747,7 +749,7 @@ export function LessonCreatePanel({
                 </div>
               ) : (
                 <p className="text-sm text-[var(--muted)]">
-                  Nenhuma cobrança prevista para esta criação.
+                  Nenhuma cobrança prevista.
                 </p>
               )}
 

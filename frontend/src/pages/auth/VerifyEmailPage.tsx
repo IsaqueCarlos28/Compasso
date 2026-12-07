@@ -106,12 +106,12 @@ export function VerifyEmailPage() {
     try {
       await resendVerificationEmail(email)
       setResendMessage(
-        'Se o endereço informado estiver cadastrado, enviaremos um novo e-mail de verificação quando aplicável.',
+        'Se o endereço informado estiver cadastrado, enviaremos um novo e-mail de verificação caso ele ainda precise ser confirmado.',
       )
     } catch (err) {
       const apiError = err as ApiError
       if (apiError?.status === 429) {
-        setResendError(getRateLimitMessage(apiError, 'Muitas solicitações. Aguarde antes de tentar novamente.'))
+        setResendError(getRateLimitMessage(apiError, 'Muitas tentativas. Aguarde antes de tentar novamente.'))
       } else {
         setResendError(apiError?.problem?.detail ?? 'Não foi possível solicitar o reenvio.')
       }
@@ -129,18 +129,18 @@ export function VerifyEmailPage() {
               Sua conta foi verificada com sucesso. Você já pode entrar.
             </Notice>
             <Link className="btn btn-primary" to="/login">
-              Ir para login
+              Ir para a entrada
             </Link>
           </div>
         ) : (
           <form className="space-y-4" onSubmit={handleVerify} noValidate>
             {verifying ? <Notice variant="info">Validando o link de verificação...</Notice> : null}
             <Input
-              label="Token de verificação"
+              label="Código de verificação"
               name="token"
               value={token}
               onChange={(e) => setToken(e.target.value)}
-              helpText="Cole o token recebido por e-mail, caso necessário."
+              helpText="Se o campo estiver vazio, cole o código recebido por e-mail."
               required
             />
             {verifyError ? <Notice variant="error" title="Verificação não concluída">{verifyError}</Notice> : null}

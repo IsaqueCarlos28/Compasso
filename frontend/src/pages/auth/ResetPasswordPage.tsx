@@ -23,10 +23,10 @@ export function ResetPasswordPage() {
     event.preventDefault()
     setError(null)
     const nextErrors: typeof fieldErrors = {}
-    if (!token.trim()) nextErrors.token = 'Informe o token de recuperação.'
+    if (!token.trim()) nextErrors.token = 'Informe o código recebido por e-mail.'
     if (!novaSenha) nextErrors.novaSenha = 'Informe a nova senha.'
     else if (!validatePassword(novaSenha))
-      nextErrors.novaSenha = 'A senha deve ter 8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito.'
+      nextErrors.novaSenha = 'Use de 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite.'
     if (!confirmarSenha) nextErrors.confirmarSenha = 'Confirme a nova senha.'
     else if (confirmarSenha !== novaSenha) nextErrors.confirmarSenha = 'As senhas não coincidem.'
     setFieldErrors(nextErrors)
@@ -41,7 +41,7 @@ export function ResetPasswordPage() {
       if (apiError?.status === 409 || apiError?.status === 400) {
         setError(
           apiError.problem?.detail ??
-            'O link de recuperação é inválido, expirou ou já foi utilizado. Solicite uma nova recuperação.',
+            'O link de recuperação é inválido, expirou ou já foi utilizado. Peça um novo link.',
         )
       } else {
         setError(apiError?.problem?.detail ?? 'Não foi possível redefinir a senha. Tente novamente.')
@@ -59,18 +59,18 @@ export function ResetPasswordPage() {
             Sua senha foi alterada com sucesso. Você já pode entrar com a nova senha.
           </Notice>
           <Link className="btn btn-primary" to="/login">
-            Ir para login
+            Ir para a entrada
           </Link>
         </div>
       ) : (
         <form className="space-y-4" onSubmit={handleSubmit} noValidate>
           <Input
-            label="Token de recuperação"
+            label="Código de recuperação"
             name="token"
             value={token}
             onChange={(e) => setToken(e.target.value)}
             error={fieldErrors.token}
-            helpText="Cole o token recebido por e-mail, caso necessário."
+            helpText="Se o campo estiver vazio, cole o código recebido por e-mail."
             required
           />
           <Input
@@ -81,7 +81,7 @@ export function ResetPasswordPage() {
             value={novaSenha}
             onChange={(e) => setNovaSenha(e.target.value)}
             error={fieldErrors.novaSenha}
-            helpText="8 a 72 bytes em UTF-8, com ao menos uma letra e um dígito."
+            helpText="De 8 a 72 caracteres, com pelo menos uma letra e um número. Em senhas longas, acentos e emojis reduzem esse limite."
             required
           />
           <Input

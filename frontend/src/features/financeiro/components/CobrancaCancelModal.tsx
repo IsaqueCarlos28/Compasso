@@ -48,7 +48,7 @@ export function CobrancaCancelModal({ cobranca, submitting, onConfirm, onClose }
       >
         <div className="mb-4 space-y-1">
           <h2 className="text-xl font-semibold text-[var(--ink)]">Cancelar cobrança</h2>
-          <p className="text-sm text-[var(--muted)]">Revise o contexto antes de confirmar. Esta ação é definitiva para cobranças pendentes elegíveis.</p>
+          <p className="text-sm text-[var(--muted)]">Confira os dados antes de confirmar. O cancelamento não pode ser desfeito.</p>
         </div>
 
         <dl className="mb-4 grid gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm sm:grid-cols-2">
@@ -63,7 +63,7 @@ export function CobrancaCancelModal({ cobranca, submitting, onConfirm, onClose }
         <div className="space-y-3">
           <Notice variant="warning" title="Atenção">
             <p>O cancelamento é definitivo. Cobrança paga não pode ser cancelada.</p>
-            <p className="mt-1">Se esta cobrança pertencer a um plano mensal ativo, o cancelamento não encerra o plano nem impede novas gerações conforme as regras do contrato. Para interromper cobranças futuras, avalie o encerramento da contratação.</p>
+            <p className="mt-1">Se esta cobrança for de uma contratação mensal ativa, cancelar não encerra a contratação nem impede novas cobranças. Para interromper cobranças futuras, encerre a contratação.</p>
           </Notice>
 
           <div className="flex flex-wrap gap-2 pt-1">

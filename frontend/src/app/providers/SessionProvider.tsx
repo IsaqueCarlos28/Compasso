@@ -19,7 +19,7 @@ function getErrorMessage(error: unknown) {
     return apiError.problem?.detail ?? apiError.problem?.title ?? apiError.message
   }
   if (error instanceof Error) return error.message
-  return 'Não foi possível verificar a sessão.'
+  return 'Não foi possível conferir seu acesso. Tente novamente.'
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {

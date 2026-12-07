@@ -1147,3 +1147,14 @@ A sequência e as dependências aprovadas no planejamento permanecem inalteradas
 - T9.3 onboarding funcional (Início): passos derivados de estado real (modalidades/alunos/aulas) com links para continuar (criar modalidade, cadastrar aluno, abrir agenda). Não depende de publicação da página pública.
 - T9.4 (garantia): fluxo de modalidades não chama endpoints de publicação; backend de publicação continua copiando modalidades no perfil público (`PerfilPublicoService`), sem acoplamento ao CRUD do catálogo. Cópias publicadas permanecem independentes (contrato/arquitetura existentes).
 - Validação: `cd backend; .\mvnw.cmd -o -Dtest=ModalidadeGestaoApiTest test` (PASS). `cd backend; .\mvnw.cmd -o test` (Testcontainers/Flyway até V9) => **BUILD SUCCESS, Tests run: 537, Failures: 0, Errors: 0, Skipped: 0**. Frontend: `npm run typecheck` PASS, `npm run lint` PASS, `npm run build` PASS. `npm run test:run` executado: 32 arquivos passaram / 3 falharam (19 testes) em suites de Agenda C3/C4/C6 desatualizadas para o contrato V8 (modalidade->plano) — adaptação de testes de agenda antiga pendente; sem impacto na suíte backend.
+
+## 16. Simplificação da linguagem e Agenda sem indicadores (2026-12-07)
+
+Decisões de Isaque:
+
+- A Agenda deixa de exibir os indicadores da página pública (visitas, cliques e taxa). Eles continuam em `/app/indicadores` e no resumo do Início. Isso revisa o uso da Agenda registrado em D7 (§8.3).
+- A linguagem da interface segue [UI-LINGUAGEM.md](UI-LINGUAGEM.md) (complementa a §14.7 e a T4.5).
+
+Divergência a atualizar no Notion (fonte funcional): `F3_UX01_inventario-de-telas` e `F3_UX02_sitemap` ainda descrevem a Agenda com prévia de indicadores.
+
+Critérios de aceite da página de Aulas: sem cartões ou resumos numéricos de analytics; a página não chama `GET /publico/indicadores`; calendário, lista, filtros, ordenação, paginação e ações permanecem.

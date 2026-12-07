@@ -16,9 +16,9 @@ import { useSensitiveCooldown } from '../../app/providers/sensitiveCooldownConte
 
 function getExportError(error: unknown) {
   const apiError = error as ApiError
-  if (apiError?.status === 401) return 'Sessão expirada. Faça login novamente para continuar.'
-  if (apiError?.status === 403) return apiError.problem?.detail ?? 'Senha inválida ou operação não permitida.'
-  if (apiError?.status === 400) return apiError.problem?.detail ?? 'Verifique os dados informados.'
+  if (apiError?.status === 401) return 'Seu acesso expirou. Entre novamente para continuar.'
+  if (apiError?.status === 403) return apiError.problem?.detail ?? 'Senha incorreta ou ação não permitida. Confira a senha e tente novamente.'
+  if (apiError?.status === 400) return apiError.problem?.detail ?? 'Confira as informações.'
   if (apiError?.status === 429) return getRateLimitMessage(error, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.')
   return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível exportar os dados.'
 }
@@ -29,11 +29,11 @@ function isCommunicationFailure(error: unknown): boolean {
 
 function getCloseAccountError(error: unknown): string {
   const apiError = error as ApiError
-  if (apiError?.status === 401) return 'Sessão expirada. Faça login novamente para continuar.'
-  if (apiError?.status === 403) return apiError.problem?.detail ?? 'Senha inválida ou operação não permitida.'
-  if (apiError?.status === 409) return apiError.problem?.detail ?? 'A conta já foi encerrada ou não pode ser encerrada no estado atual.'
+  if (apiError?.status === 401) return 'Seu acesso expirou. Entre novamente para continuar.'
+  if (apiError?.status === 403) return apiError.problem?.detail ?? 'Senha incorreta ou ação não permitida. Confira a senha e tente novamente.'
+  if (apiError?.status === 409) return apiError.problem?.detail ?? 'A conta já foi encerrada ou não pode ser encerrada no momento.'
   if (apiError?.status === 429) return getRateLimitMessage(error, 'Muitas tentativas de confirmação. Aguarde antes de tentar novamente.')
-  if (apiError?.status === 400) return apiError.problem?.detail ?? 'Verifique os dados informados.'
+  if (apiError?.status === 400) return apiError.problem?.detail ?? 'Confira as informações.'
   return apiError?.problem?.detail ?? apiError?.problem?.title ?? 'Não foi possível encerrar a conta.'
 }
 
@@ -139,7 +139,7 @@ export function AccountPage() {
   return (
     <div className="space-y-4">
       {bloqueado && mensagem ? (
-        <Notice variant="error" title="Reautenticação temporariamente bloqueada">{mensagem}</Notice>
+        <Notice variant="error" title="Confirmação de senha bloqueada por um tempo">{mensagem}</Notice>
       ) : null}
 
       <Card title="Aparência" description="Escolha como o Compasso é exibido nesta conta.">
@@ -149,7 +149,7 @@ export function AccountPage() {
         </div>
       </Card>
 
-      <Card title="Documentos legais" description="Consulte os documentos vigentes do Compasso.">
+      <Card title="Documentos legais" description="Consulte os documentos atuais do Compasso.">
         <ul className="space-y-2 text-sm">
           <li><Link className="link-inline font-bold" to="/termos" target="_blank" rel="noreferrer">Termos de Uso</Link></li>
           <li><Link className="link-inline font-bold" to="/politica-privacidade" target="_blank" rel="noreferrer">Política de Privacidade</Link></li>
@@ -158,12 +158,12 @@ export function AccountPage() {
 
       <Card
         title="Exportação de dados da conta"
-        description="Exporte os dados essenciais da sua conta em CSV. A exportação não encerra a conta nem invalida sua sessão."
+        description="Baixe os principais dados da sua conta em uma planilha (arquivo CSV). Isso não encerra a conta nem tira você do Compasso."
       >
         <form className="space-y-4" onSubmit={handleExport} noValidate>
           <Notice variant="info">
             Para sua segurança, confirme sua senha antes de exportar. O arquivo pode conter dados
-            pessoais e operacionais; armazene-o com cuidado.
+            pessoais e informações do seu trabalho; armazene-o com cuidado.
           </Notice>
           <Input
             label="Senha atual"
@@ -188,12 +188,12 @@ export function AccountPage() {
 
       <Card
         title="Encerramento de conta"
-        description="Fluxo sensível e irreversível. O encerramento anonimiza os dados da conta e invalida a sessão."
+        description="Não pode ser desfeito. Os dados que identificam você são apagados e você sai do Compasso."
       >
         <div className="space-y-4">
-          <Notice variant="warning" title="Atenção: operação irreversível">
-            O encerramento remove dados pessoais da conta, anonimiza alunos, despublica a página pública
-            e invalida a sessão. Esta ação não pode ser desfeita. Recomenda-se exportar os dados antes.
+          <Notice variant="warning" title="Atenção: não é possível desfazer">
+            O encerramento remove dados pessoais da conta, anonimiza seus alunos, tira sua página pública do
+            ar e desconecta você. Esta ação não pode ser desfeita. Recomenda-se exportar os dados antes.
           </Notice>
 
           {encerramentoSucesso ? (
@@ -210,8 +210,8 @@ export function AccountPage() {
 
           {encerramentoInconclusivo ? (
             <Notice variant="warning" title="Resultado não confirmado">
-              Não foi possível confirmar se o encerramento foi concluído. A operação pode ter sido
-              processada mesmo sem resposta. Não repita imediatamente a operação. Verifique se consegue
+              Não foi possível confirmar se o encerramento foi concluído. A conta pode ter sido
+              encerrada mesmo sem a confirmação. Não repita agora. Verifique se consegue
               acessar sua conta em outra aba ou tente novamente mais tarde; se não conseguir acessar,
               o encerramento provavelmente foi concluído.
             </Notice>

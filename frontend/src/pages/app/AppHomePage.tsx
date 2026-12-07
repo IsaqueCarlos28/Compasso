@@ -97,7 +97,7 @@ export function AppHomePage() {
           ? `${modalidadesCount ?? 0} modalidade(s) cadastrada(s).`
           : modalidadesStep === 'error'
             ? 'Não foi possível verificar as modalidades.'
-            : 'Cadastre a primeira modalidade do seu catálogo interno.',
+            : 'Cadastre o primeiro instrumento ou curso que você ensina.',
       to: '/app/aulas/modalidades',
       cta: modalidadesStep === 'done' ? 'Ver modalidades' : 'Criar modalidade',
     },
@@ -134,13 +134,13 @@ export function AppHomePage() {
     <div className="space-y-6">
       <Card title="Início" description="Acompanhe o essencial da sua rotina e acesse as áreas do Compasso.">
         <p className="text-sm text-[var(--muted)]">
-          As prévias abaixo ajudam você a identificar o que precisa de atenção. Para detalhes e ações, acesse cada área.
+          Veja abaixo um resumo do que precisa de atenção. Para detalhes e ações, acesse cada área.
         </p>
       </Card>
 
       <Card
         title="Primeiros passos"
-        description="Progresso calculado a partir do seu estado real. Você pode concluir em qualquer ordem prática, mas a primeira aula depende de aluno e contratação."
+        description="O progresso atualiza conforme você usa o Compasso. Para agendar a primeira aula, você precisa de um aluno com contratação."
       >
         <p className="text-sm text-[var(--muted)]" aria-live="polite">
           {doneCount}/3 etapas concluídas.
@@ -174,7 +174,7 @@ export function AppHomePage() {
         </p>
       </Card>
 
-      <section aria-label="Prévias das áreas" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <section aria-label="Resumo das áreas" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <article className="card p-5">
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-lg font-semibold text-[var(--ink)]">Agenda</h2>
@@ -235,7 +235,7 @@ export function AppHomePage() {
             <p className="mt-2 text-sm text-[var(--error)]">Não foi possível carregar a prévia da página pública.</p>
           ) : publicProfile ? (
             <p className="mt-2 text-sm text-[var(--muted)]">
-              Status: <span className="font-semibold text-[var(--ink)]">{publicProfile.publicado ? 'Publicada' : 'Não publicada'}</span>
+              Situação: <span className="font-semibold text-[var(--ink)]">{publicProfile.publicado ? 'Publicada' : 'Não publicada'}</span>
               {publicProfile.slug ? ` • /p/${publicProfile.slug}` : ''}
             </p>
           ) : (
@@ -254,7 +254,7 @@ export function AppHomePage() {
             <p className="mt-2 text-sm text-[var(--error)]">Não foi possível carregar indicadores.</p>
           ) : indicators.data ? (
             <p className="mt-2 text-sm text-[var(--muted)]">
-              <span className="font-semibold text-[var(--ink)]">{visitas}</span> visita(s) registradas.
+              <span className="font-semibold text-[var(--ink)]">{visitas}</span> {visitas === 1 ? 'visita registrada.' : 'visitas registradas.'}
             </p>
           ) : (
             <p className="mt-2 text-sm text-[var(--muted)]">Sem indicadores disponíveis.</p>

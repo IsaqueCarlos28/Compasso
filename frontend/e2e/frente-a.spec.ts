@@ -200,7 +200,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
     await expect(page.getByText(/Informe o nome/i)).toBeVisible()
     await page.getByLabel(/^Nome$/).fill('Maria Souza')
     await page.getByRole('button', { name: /Salvar alterações/i }).click()
-    await expect(page.getByText(/Dados cadastrais atualizados/i)).toBeVisible()
+    await expect(page.getByText(/Alterações salvas/i)).toBeVisible()
   })
 
   test('página pública: editor prévia local e publicação simulada', async ({ page }) => {
@@ -225,11 +225,11 @@ test.describe('Frente A E2E (mocks locais)', () => {
       return route.fulfill({ status: 404, body: '{}' })
     })
     await page.goto('/app/pagina-publica')
-    await expect(page.getByLabel(/^Slug público$/i)).toHaveValue('maria-silva')
+    await expect(page.getByLabel(/^Final do link da página$/i)).toHaveValue('maria-silva')
     await expect(page.getByText(/\/p\/maria-silva/)).toBeVisible()
     await page.getByRole('button', { name: /Pré-visualizar/i }).click()
     await expect(page.getByRole('heading', { name: /Prévia da página pública/i })).toBeVisible()
-    await expect(page.getByText(/não publica nada automaticamente/i)).toBeVisible()
+    await expect(page.getByText(/nada é publicado até você/i)).toBeVisible()
     await page.getByRole('button', { name: /^Publicar$/i }).click()
     await expect(page.getByText(/publicada com sucesso/i)).toBeVisible()
   })

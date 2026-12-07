@@ -72,9 +72,9 @@ export function LoginPage() {
   const redirectPath = safeRedirect ? toRedirectPath(safeRedirect) : '/app'
   const sessionMessage =
     state?.reason === 'session-error'
-      ? 'Sua sessão expirou ou não pôde ser validada. Faça login novamente.'
+      ? 'Seu acesso expirou. Entre novamente.'
       : state?.reason === 'auth-required'
-        ? 'Faça login para continuar.'
+        ? 'Entre na sua conta para continuar.'
         : null
 
   const [email, setEmail] = useState('')
@@ -106,7 +106,7 @@ export function LoginPage() {
       if (!user) {
         setVerificationFailed(true)
         setError(
-          'Sua autenticação foi aceita, mas a sessão está indisponível ou não pôde ser confirmada. Tente novamente.',
+          'Seus dados estão certos, mas não conseguimos abrir sua conta. Tente novamente.',
         )
         return
       }
@@ -135,7 +135,7 @@ export function LoginPage() {
       if (!user) {
         setVerificationFailed(true)
         setError(
-          'Sua autenticação foi aceita, mas a sessão está indisponível ou não pôde ser confirmada. Tente novamente.',
+          'Seus dados estão certos, mas não conseguimos abrir sua conta. Tente novamente.',
         )
         return
       }
@@ -188,7 +188,7 @@ export function LoginPage() {
           />
 
           {error ? (
-            <Notice variant="error" title={verificationFailed ? 'Verificação de sessão' : 'Não foi possível entrar'}>
+            <Notice variant="error" title={verificationFailed ? 'Confira seu acesso' : 'Não foi possível entrar'}>
               <p>{error}</p>
               {unverified ? (
                 <p className="mt-2">

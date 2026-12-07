@@ -313,7 +313,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
     await user.click(screen.getByRole('button', { name: /Criar reposi/i }))
 
     await screen.findByRole('heading', { name: /Criar reposi/i })
-    expect(screen.getByText(/não terá vínculo com a aula original/i)).toBeInTheDocument()
+    expect(screen.getByText(/separada da aula original/i)).toBeInTheDocument()
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: 'Aluno Ativo' })[0]).toBeInTheDocument(),
     )
@@ -324,10 +324,10 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('option', { name: /Contratação Mensal \(ativa\)/ }).length).toBeGreaterThan(0),
     )
-    await user.selectOptions(screen.getByLabelText(/Contrata.*\(plano\)/), 'plano-1')
+    await user.selectOptions(screen.getByLabelText(/^Contratação/), 'plano-1')
 
-    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
-    await screen.findByText('Prévia da criação')
+    await user.click(screen.getByRole('button', { name: 'Ver prévia' }))
+    await screen.findByText('Prévia das aulas')
     await user.click(screen.getByRole('button', { name: 'Confirmar criação' }))
 
     await waitFor(() =>
@@ -436,7 +436,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
     resolveStatus?.({ ...AULA_AGENDADA, status: 'DADA' })
     await waitFor(() =>
-      expect(screen.getByText(/Status atualizado para Dada/i)).toBeInTheDocument(),
+      expect(screen.getByText(/Situação da aula alterada para Dada/i)).toBeInTheDocument(),
     )
   })
 })
