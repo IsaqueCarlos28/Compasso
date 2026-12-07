@@ -51,8 +51,8 @@ public class PublicProfilePublicationRequestDeserializer extends ValueDeserializ
         String instagramUrl = lerString(node.get("instagramUrl"), "instagramUrl", p, ctxt);
         List<ModalidadePublicacaoRequest> modalidades = lerModalidades(node.get("modalidades"), p, ctxt);
 
-        return new PublicProfilePublicationRequest(slug, titulo, apresentacao, whatsappNumero, whatsappMensagem,
-                mostrarValores, emailContato, telefoneContato, instagramUrl, modalidades);
+        return new PublicProfilePublicationRequest(slug, titulo, apresentacao, whatsappNumero,
+                whatsappMensagem, mostrarValores, emailContato, telefoneContato, instagramUrl, modalidades);
     }
 
     private List<ModalidadePublicacaoRequest> lerModalidades(JsonNode node, JsonParser p, DeserializationContext ctxt) {

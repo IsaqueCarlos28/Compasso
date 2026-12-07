@@ -47,11 +47,14 @@ export const routes: RouteObject[] = [
     ],
   },
   {
+    path: '/p/:slug',
+    element: <PublicPageBySlug />,
+  },
+  {
     element: <PublicLayout />,
     children: [
       { path: '/termos', element: <TermsPage /> },
       { path: '/politica-privacidade', element: <PrivacyPolicyPage /> },
-      { path: '/p/:slug', element: <PublicPageBySlug /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

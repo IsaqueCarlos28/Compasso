@@ -110,8 +110,9 @@ export async function sendApiRequest(path: string, init: ApiRequestInit = {}): P
   void skipSessionExpiredHandling
   const method = (requestInit.method ?? 'GET').toUpperCase()
   const headers = new Headers(requestInit.headers)
+  const isFormData = typeof FormData !== 'undefined' && requestInit.body instanceof FormData
 
-  if (requestInit.body && !headers.has('Content-Type')) {
+  if (requestInit.body && !headers.has('Content-Type') && !isFormData) {
     headers.set('Content-Type', 'application/json')
   }
 
