@@ -155,7 +155,8 @@ Evidência de histórico:
 | Frontend typecheck (`tsc -b`) | PASS |
 | Frontend lint (`eslint` + mojibake) | PASS |
 | Frontend build (`tsc -b && vite build`) | PASS |
-| Frontend Vitest completo | 38 arquivos, 360 testes, 0 falhas |
+| Frontend Vitest completo | 38 arquivos, 362 testes, 0 falhas |
+| Playwright E2E (mocks locais, inclui axe por página/tema) | 55 testes, 0 falhas |
 | Backend `test-compile` | PASS |
 | Backend testes de migração + página pública | 89 testes, 0 falhas |
 | Backend suíte completa | 559 testes, 0 falhas |
