@@ -70,7 +70,7 @@ export function LegalAcceptancePage() {
       }
       if (!currentUser.termosAceitos) {
         setError(
-          'Aceite registrado, mas sua conta ainda não foi atualizado. Atualize a página ou tente novamente.',
+          'Aceite registrado, mas as informações da sua conta ainda não foram atualizadas. Atualize a página ou tente novamente.',
         )
         return
       }
