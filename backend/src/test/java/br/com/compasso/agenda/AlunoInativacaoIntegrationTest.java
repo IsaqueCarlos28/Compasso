@@ -121,7 +121,9 @@ class AlunoInativacaoIntegrationTest extends AbstractAgendaIntegrationTest {
 
         getJson("/api/v1/alunos/" + alunoId + "/historico-aulas", conta.sessao())
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(3));
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].planoId").value(planoId.toString()))
+                .andExpect(jsonPath("$.content[0].modalidadeNome").value("Piano"));
     }
 
     @Test
