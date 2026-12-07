@@ -118,12 +118,16 @@ export function PublicEditorPage() {
   const location = useLocation()
   const ownerId = user?.id ?? ''
   const [editor, setEditor] = useState<EditorState | null>(null)
+  const [lastPublished, setLastPublished] = useState<EditorState | null>(null)
+  const [isPublished, setIsPublished] = useState(false)
   const [, setProfessor] = useState<ProfessorProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [storageNotice, setStorageNotice] = useState<string | null>(null)
   const [localNotice, setLocalNotice] = useState<string | null>(null)
+  const [copyFeedback, setCopyFeedback] = useState(false)
+  const [pendingFocusKey, setPendingFocusKey] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -135,13 +139,16 @@ export function PublicEditorPage() {
         const [profile, prof] = await Promise.all([getPublicProfile(), getProfessorProfile()])
         if (!active) return
         setProfessor(prof)
+        const published = fromProfile(profile)
+        setLastPublished(published)
+        setIsPublished(profile.publicado)
         const local = loadPublicPageDraft(ownerId)
         if (local.error) setStorageNotice(local.error)
         if (local.draft) {
           setEditor(local.draft.editor)
           setLocalNotice('Rascunho local carregado. Ele ainda não foi publicado.')
         } else {
-          setEditor(fromProfile(profile))
+          setEditor(published)
         }
       } catch (err) {
         if (!active) return
@@ -159,12 +166,22 @@ export function PublicEditorPage() {
     const state = location.state as { published?: boolean; discarded?: boolean } | null
     if (state?.published) {
       setLocalNotice('Página pública publicada com sucesso. O rascunho local foi limpo.')
-      if (ownerId) void getPublicProfile().then((p) => setEditor(fromProfile(p))).catch(() => {})
+      if (ownerId) void getPublicProfile().then((p) => {
+        const next = fromProfile(p)
+        setEditor(next)
+        setLastPublished(next)
+        setIsPublished(p.publicado)
+      }).catch(() => {})
       navigate(location.pathname, { replace: true, state: {} })
     } else if (state?.discarded) {
       setLocalNotice('Rascunho descartado. A versão pública atual foi mantida.')
       if (ownerId) {
-        void getPublicProfile().then((p) => setEditor(fromProfile(p))).catch(() => {})
+        void getPublicProfile().then((p) => {
+          const next = fromProfile(p)
+          setEditor(next)
+          setLastPublished(next)
+          setIsPublished(p.publicado)
+        }).catch(() => {})
         clearPublicPageDraft(ownerId)
       }
       navigate(location.pathname, { replace: true, state: {} })
@@ -177,6 +194,24 @@ export function PublicEditorPage() {
     if (result.error) setStorageNotice(result.error)
   }, [ownerId, editor, loading])
 
+  useEffect(() => {
+    if (!pendingFocusKey) return
+    const card = document.getElementById(`mod-card-${pendingFocusKey}`)
+    const input = document.getElementById(`mod-nome-${pendingFocusKey}`) as HTMLInputElement | null
+    if (!card && !input) return
+    try {
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } catch {
+      // jsdom/ambientes sem scrollIntoView completo: mantém o foco.
+    }
+    try {
+      input?.focus({ preventScroll: true })
+    } catch {
+      input?.focus()
+    }
+    setPendingFocusKey(null)
+  }, [pendingFocusKey, editor?.modalidades])
+
   const duplicateNames = useMemo(() => {
     if (!editor) return new Set<string>()
     const seen = new Map<string, string>()
@@ -188,6 +223,14 @@ export function PublicEditorPage() {
     }
     return dupKeys
   }, [editor])
+
+  const isDirty = useMemo(
+    () => !lastPublished || JSON.stringify(editor) !== JSON.stringify(lastPublished),
+    [editor, lastPublished],
+  )
+  const publicUrl = editor?.slug.trim()
+    ? `${window.location.origin}/p/${editor.slug.trim()}`
+    : ''
 
   if (loading || !editor) {
     return <Card title="Página pública"><p className="text-sm text-[var(--muted)]">{loadError ?? 'Carregando...'}</p></Card>
@@ -203,7 +246,9 @@ export function PublicEditorPage() {
     setEditor((current) => current ? { ...current, modalidades: current.modalidades.filter((m) => m.key !== key) } : current)
   }
   function addModality() {
-    setEditor((current) => current ? { ...current, modalidades: [...current.modalidades, emptyModality()] } : current)
+    const nova = emptyModality()
+    setPendingFocusKey(nova.key)
+    setEditor((current) => current ? { ...current, modalidades: [...current.modalidades, nova] } : current)
   }
   function addModalityCopy() {
     const name = window.prompt('Nome do serviço para incluir na página pública (cópia independente):')
@@ -215,7 +260,22 @@ export function PublicEditorPage() {
       if (!ok) return
     }
     const next = { ...emptyModality(), nome: trimmed }
+    setPendingFocusKey(next.key)
     setEditor((current) => current ? { ...current, modalidades: [...current.modalidades, next] } : current)
+  }
+  async function handleCopyLink() {
+    if (!publicUrl) return
+    try {
+      await navigator.clipboard.writeText(publicUrl)
+      setCopyFeedback(true)
+      window.setTimeout(() => setCopyFeedback(false), 2000)
+    } catch {
+      setCopyFeedback(false)
+    }
+  }
+  function handleOpenPublicPage() {
+    if (!publicUrl) return
+    window.open(publicUrl, '_blank', 'noopener,noreferrer')
   }
   function toggleFormato(key: string, formato: FormatoDivulgacao, checked: boolean) {
     setEditor((current) => {
@@ -263,6 +323,30 @@ export function PublicEditorPage() {
         {storageNotice ? <Notice variant="warning" className="mb-3">{storageNotice}</Notice> : null}
         {localNotice ? <Notice variant={localNotice.includes('sucesso') ? 'success' : 'info'} className="mb-3">{localNotice}</Notice> : null}
         {loadError ? <Notice variant="error" title="Erro ao carregar">{loadError}</Notice> : null}
+
+        <div className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+          <p className="field-label">Link da sua página</p>
+          <p className="text-sm break-all text-[var(--text)]">
+            {publicUrl || 'Defina um slug para gerar o link público.'}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button type="button" variant="secondary" onClick={() => void handleCopyLink()} disabled={!publicUrl}>
+              {copyFeedback ? 'Link copiado!' : 'Copiar link'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleOpenPublicPage}
+              disabled={!isPublished || isDirty || !editor.slug.trim()}
+              title={!isPublished || isDirty ? 'Publique as alterações para abrir o link atualizado' : undefined}
+            >
+              Abrir página
+            </Button>
+          </div>
+          {(!isPublished || isDirty) ? (
+            <p className="help-text">Publique as alterações para abrir o link atualizado.</p>
+          ) : null}
+        </div>
 
         <form className="space-y-6" onSubmit={handlePreview} noValidate>
           <section className="space-y-4" aria-labelledby="sec-conteudo">
@@ -326,13 +410,13 @@ export function PublicEditorPage() {
             {editor.modalidades.length === 0 ? <Notice variant="info">Nenhum serviço na página. Você pode publicar sem serviços.</Notice> : null}
 
             {editor.modalidades.map((mod, index) => (
-              <div key={mod.key} className="rounded-xl border border-[var(--border)] p-4 space-y-3">
+              <div key={mod.key} id={`mod-card-${mod.key}`} className="rounded-xl border border-[var(--border)] p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-semibold text-[var(--muted)]">Serviço {index + 1}{mod.nome.trim() ? ` — ${mod.nome.trim()}` : ''}</p>
                   {duplicateNames.has(mod.key) ? <span className="text-xs font-semibold text-amber-700">Nome duplicado</span> : null}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Input label="Nome do serviço" value={mod.nome} onChange={(e) => updateModality(mod.key, { nome: e.target.value })} error={fieldErrors[`mod-${index}-nome`]} maxLength={100} required />
+                  <Input id={`mod-nome-${mod.key}`} label="Nome do serviço" value={mod.nome} onChange={(e) => updateModality(mod.key, { nome: e.target.value })} error={fieldErrors[`mod-${index}-nome`]} maxLength={100} required />
                   <div>
                     <span className="field-label">Tipos de divulgação</span>
                     <div className="mt-2 flex flex-wrap gap-4 text-sm">

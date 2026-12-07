@@ -1,40 +1,23 @@
 import { useCallback, useContext, useEffect, useState } from 'react'
-import { ThemeContext, type Theme } from './ThemeContext'
+import {
+  THEME_STORAGE_KEY,
+  ThemeContext,
+  resolveInitialTheme,
+  type Theme,
+} from './ThemeContext'
 
 export type { Theme }
 export { ThemeProvider } from './ThemeProvider'
 
-const STORAGE_KEY = 'compasso-theme'
-
-function isTheme(value: string | null | undefined): value is Theme {
-  return value === 'claro' || value === 'escuro'
-}
-
-function getInitialTheme(): Theme {
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.dataset.theme
-    if (isTheme(attr)) return attr
-  }
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY)
-      if (isTheme(stored)) return stored
-    } catch {
-      // Ignora indisponibilidade de armazenamento.
-    }
-  }
-  return 'claro'
-}
-
 export function useTheme() {
   const context = useContext(ThemeContext)
-  const [localTheme, setLocalTheme] = useState<Theme>(getInitialTheme)
+  const [localTheme, setLocalTheme] = useState<Theme>(resolveInitialTheme)
 
   useEffect(() => {
     if (context) return
     document.documentElement.dataset.theme = localTheme
     try {
-      window.localStorage.setItem(STORAGE_KEY, localTheme)
+      window.localStorage.setItem(THEME_STORAGE_KEY, localTheme)
     } catch {
       // Ignora indisponibilidade de armazenamento.
     }

@@ -1,4 +1,4 @@
-import type { ModalidadeFormato, ModalidadePublicada } from '../../types/public-page'
+import type { FormatoDivulgacao, ModalidadePublicada } from '../../types/public-page'
 
 export function buildWhatsAppUrl(numero: string | null, mensagem: string | null) {
   const digits = (numero ?? '').replace(/\D/g, '')
@@ -66,30 +66,38 @@ export function telefoneHref(telefone: string) {
   return digits ? `tel:${digits}` : null
 }
 
-export const FORMATO_LABEL: Record<ModalidadeFormato, string> = {
-  INDIVIDUAL: 'Aula individual',
+export const ORDEM_FORMATOS: FormatoDivulgacao[] = ['PARTICULAR', 'GRUPO']
+
+export const FORMATO_LABEL: Record<FormatoDivulgacao, string> = {
+  PARTICULAR: 'Aula particular',
   GRUPO: 'Aula em grupo',
-  PERSONALIZADO: 'Formato personalizado',
 }
 
-export const FORMATO_DESCRICAO: Record<ModalidadeFormato, string> = {
-  INDIVIDUAL: 'Atenção total ao seu ritmo, com o conteúdo ajustado aos seus objetivos.',
+export const FORMATO_DESCRICAO: Record<FormatoDivulgacao, string> = {
+  PARTICULAR: 'Atenção total ao seu ritmo, com o conteúdo ajustado aos seus objetivos.',
   GRUPO: 'Aprenda junto com outras pessoas, compartilhando dúvidas e experiências.',
-  PERSONALIZADO: 'Formato combinado com o professor para atender objetivos específicos.',
+}
+
+export function formatFormatos(formatos: FormatoDivulgacao[] | null | undefined) {
+  if (!formatos || formatos.length === 0) return null
+  return ORDEM_FORMATOS.filter((formato) => formatos.includes(formato))
+    .map((formato) => (formato === 'PARTICULAR' ? 'Particular' : 'Grupo'))
+    .join(' / ')
 }
 
 export interface FormatoAgrupado {
-  formato: ModalidadeFormato
+  formato: FormatoDivulgacao
   duracoes: number[]
 }
 
-const ORDEM_FORMATOS: ModalidadeFormato[] = ['INDIVIDUAL', 'GRUPO', 'PERSONALIZADO']
-
 export function agruparPorFormato(modalidades: ModalidadePublicada[]): FormatoAgrupado[] {
-  const porFormato = new Map<ModalidadeFormato, Set<number>>()
+  const porFormato = new Map<FormatoDivulgacao, Set<number>>()
   for (const modalidade of modalidades) {
-    if (!porFormato.has(modalidade.formato)) porFormato.set(modalidade.formato, new Set())
-    if (modalidade.duracaoMinutos) porFormato.get(modalidade.formato)?.add(modalidade.duracaoMinutos)
+    for (const formato of modalidade.formatosPublicos ?? []) {
+      if (!ORDEM_FORMATOS.includes(formato)) continue
+      if (!porFormato.has(formato)) porFormato.set(formato, new Set())
+      if (modalidade.duracaoMinutos) porFormato.get(formato)?.add(modalidade.duracaoMinutos)
+    }
   }
   return ORDEM_FORMATOS.filter((formato) => porFormato.has(formato)).map((formato) => ({
     formato,

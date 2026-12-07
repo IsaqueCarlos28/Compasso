@@ -1,29 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ThemeContext, type Theme, type ThemeContextValue } from './ThemeContext'
-
-const STORAGE_KEY = 'compasso-theme'
+import {
+  THEME_STORAGE_KEY,
+  ThemeContext,
+  resolveInitialTheme,
+  type Theme,
+  type ThemeContextValue,
+} from './ThemeContext'
 
 export type { Theme, ThemeContextValue } from './ThemeContext'
-
-function isTheme(value: string | null | undefined): value is Theme {
-  return value === 'claro' || value === 'escuro'
-}
-
-function getInitialTheme(): Theme {
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.dataset.theme
-    if (isTheme(attr)) return attr
-  }
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY)
-      if (isTheme(stored)) return stored
-    } catch {
-      // Ignora indisponibilidade de armazenamento.
-    }
-  }
-  return 'claro'
-}
 
 interface ThemeProviderProps {
   children: ReactNode
@@ -31,12 +15,12 @@ interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<Theme>(() => initialTheme ?? getInitialTheme())
+  const [theme, setThemeState] = useState<Theme>(() => initialTheme ?? resolveInitialTheme())
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     try {
-      window.localStorage.setItem(STORAGE_KEY, theme)
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
     } catch {
       // Ignora indisponibilidade de armazenamento.
     }

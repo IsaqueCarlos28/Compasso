@@ -246,7 +246,7 @@ test.describe('Frente A E2E (mocks locais)', () => {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
           nome: 'Maria Silva', razaoSocial: 'Maria ME', cnpj: '12345678000195', titulo: 'Aulas de Música', apresentacao: 'Olá', mostrarValores: true, publicado: true,
           emailContato: null, telefoneContato: null, instagramUrl: null, whatsappNumero: '5511999990000', whatsappMensagem: 'Oi',
-          modalidades: [{ id: 'm1', nome: 'Violão', formato: 'INDIVIDUAL', descricao: null, valor: 120, valorAtualizadoEm: null, duracaoMinutos: 60, publicada: true }],
+          modalidades: [{ id: 'm1', nome: 'Violão', formatosPublicos: ['PARTICULAR'], descricao: null, valorReferencia: 120, duracaoMinutos: 60, publicada: true }],
         }) })
       }
       return route.fulfill({ status: 404, body: '{}' })
