@@ -223,17 +223,17 @@ Exemplos:
 
 ## 12. Evolução aprovada — cadastro independente de modalidades (01/12/2026)
 
-**Status:** decisão de produto aprovada; contrato e implementação ainda pendentes da entrega vertical PR 9 da reestruturação. Esta seção registra o destino aprovado, não afirma que os endpoints já existam.
+**Status:** decisão de produto aprovada e implementada na reestruturação (V8/V9 + `ModalidadeGestaoController` + `/app/aulas/modalidades`). Esta seção permanece como registro histórico do destino aprovado; o contrato vigente está em `docs/api/openapi.yaml`.
 
 - A entidade e a tabela `MODALIDADE_AULA` existentes serão reutilizadas. Não criar uma segunda entidade/tabela nem backfill duplicando os registros atuais.
 - A migração ajustará o catálogo interno para armazenar `ativa`, frequência padrão, valor de referência e duração padrão. A coluna legada `formato` deixa de ser usada e pode ser removida. A publicação terá tabela própria de cópias vinculadas somente a `PERFIL_PUBLICO` e tabela filha para os tipos; nenhuma terá FK para `MODALIDADE_AULA`. Como os registros atuais serão descartados, não haverá backfill.
 - `ativa` controla somente a disponibilidade interna para novas contratações/aulas. A existência/publicação da cópia pública é gerenciada exclusivamente pelas tabelas próprias da Página pública e não depende do estado `ativa` após a cópia.
 - Os formatos de divulgação permitidos são `PARTICULAR` e `GRUPO`, selecionáveis em cada cópia da Página pública. Não pertencem ao schema da modalidade interna nem implicam suporte a turmas.
 - A gestão ficará na seção Aulas do frontend, em `/app/aulas/modalidades`; a rota antiga proposta `/app/modalidades` será mantida apenas como redirect legado, se tiver sido publicada.
-- Endpoints administrativos planejados: `GET /professor/modalidades`, `POST /professor/modalidades`, `PATCH /professor/modalidades/{id}` e `DELETE /professor/modalidades/{id}`. DELETE desativa logicamente; não exclui fisicamente.
+- Endpoints administrativos implementados: `GET /professor/modalidades`, `POST /professor/modalidades`, `PATCH /professor/modalidades/{id}` e `DELETE /professor/modalidades/{id}`. DELETE desativa logicamente; não exclui fisicamente.
 - Criar, editar ou desativar modalidade não publica nem modifica a Página pública. Para incluir serviço, o editor copia os dados divulgáveis para um novo item independente e define seus tipos. Somente publicação explícita altera o conteúdo público vigente.
 - Desativar modalidade impede novas contratações/aulas, mas não afeta cópias públicas já existentes. Reativar não cria nem atualiza itens da Página pública.
-- A PR 6 implementa gestão das cópias independentes; a PR 9 implementa catálogo, defaults e contratação. OpenAPI e SPECs refletem a separação. Testar ausência de FK/ID de origem, independência transacional e que mudanças/desativação do catálogo não modificam itens publicados.
+- A gestão das cópias independentes e o catálogo com defaults/contratação foram implementados na reestruturação; OpenAPI e SPECs refletem a separação. Testar ausência de FK/ID de origem, independência transacional e que mudanças/desativação do catálogo não modificam itens publicados.
 - Como não há vínculo de origem, a duplicidade é tratada no editor por aviso e confirmação baseados no nome normalizado (seção 3, incluindo NFC e `Locale.ROOT`); não há constraint, FK ou regra de backend que impeça duplicatas. Duplicatas intencionais são permitidas e cada cópia mantém ID próprio.
 
 
@@ -248,7 +248,7 @@ Exemplos:
 
 ## 14. Decisão aprovada — normalização de nomes na Página pública (02/12/2026)
 
-**Status:** decisão de produto aprovada e normativa para o MVP. A implementação ocorre na PR 6; a regra é de interface e não altera o contrato OpenAPI.
+**Status:** decisão de produto aprovada, normativa para o MVP e implementada no editor (`PublicEditorPage`, normalização com NFC, trim, colapso de espaços e comparação sem diferenciar maiúsculas/minúsculas). A regra é de interface e não altera o contrato OpenAPI.
 
 A detecção de duplicidade no editor compara nomes normalizados com a seguinte regra:
 - Remover espaços em branco no início e no fim.

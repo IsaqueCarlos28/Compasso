@@ -112,9 +112,9 @@ A14 v3.5:
 
 ## Evolução aprovada — múltiplas modalidades por aluno (01/12/2026)
 
-**Status:** decisão de domínio aprovada; implementação ainda pendente.
+**Status:** decisão de domínio aprovada e implementada na V8/V9 (banco, backend, OpenAPI e frontend), com cobertura de testes. Registro histórico da decisão mantido abaixo.
 
 - Um aluno pode manter contratações de modalidades diferentes simultaneamente (por exemplo, Violão e Piano). A regra é uma contratação ativa por combinação aluno–modalidade; não pode haver duas contratações ativas da mesma modalidade para o mesmo aluno.
 - Cada contratação registra valor, duração e frequência efetivamente acordados; a modalidade oferece defaults editáveis antes da confirmação. Alterar defaults depois não modifica contratações existentes. Inativar o aluno encerra todas as contratações ativas e mantém as regras de cancelamento de aulas/cobranças e preservação do histórico criado após a migração.
 - A listagem de alunos passa a expor `planosResumo` como coleção (uma entrada por contratação, ativas e encerradas) em vez do resumo singular. Aluno sem contratação retorna `planosResumo: []`; a ficha usa `GET /alunos/{alunoId}/planos` para a visão completa. Contratações encerradas permanecem no histórico e não são reativadas.
-- A relação da contratação com a aula será implementada diretamente no novo modelo, com `plano_id` obrigatório e coerência com `modalidade_id` garantida no banco. A aula recebe apenas `planoId` na criação; a modalidade é derivada da contratação e o vínculo não pode ser trocado por edição ou remarcação. Não haverá backfill: todos os registros atuais de negócio, inclusive usuários, professores, alunos, planos, aulas e cobranças, serão descartados conforme autorização registrada no plano de reestruturação e recriados depois.
+- A relação da contratação com a aula foi implementada no novo modelo, com `plano_id` obrigatório e coerência com `modalidade_id` garantida no banco. A aula recebe apenas `planoId` na criação; a modalidade é derivada da contratação e o vínculo não pode ser trocado por edição ou remarcação. Não haverá backfill: todos os registros atuais de negócio, inclusive usuários, professores, alunos, planos, aulas e cobranças, serão descartados conforme autorização registrada no plano de reestruturação e recriados depois.

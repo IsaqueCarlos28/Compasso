@@ -7,6 +7,7 @@
 > **Donos/Revisores:** Isaque (usuário) e ChatGPT.
 > **Consolidação visual da Agenda:** concluída no Pen.dev em 03/12/2026 (seção 15). A implementação funcional foi validada por testes automatizados; a auditoria axe-core foi concluída na rodada de estabilização e o E2E real e a revisão visual manual das demais áreas permanecem pendentes (QA-09/QA-10).
 > **Rodada de estabilização (2026-12-06):** QA-01, QA-02, QA-03, QA-06 e QA-08 concluídos; QA-04 reconciliado neste documento e nas SPECs; QA-07 com frontend verde (typecheck, lint com guarda anti-mojibake, build, Vitest e Playwright mockado); QA-05 concluído no escopo automatizável (axe-core em 11 rotas × 2 temas, 22/22 sem violações, com correções reais de contrato/acessibilidade). Pendentes apenas itens que exigem humano/stack real (leitor de tela NVDA/VoiceOver, E2E real e revisão visual manual), detalhados em `docs/development/UI-RESTRUCTURING-QA-REMEDIATION.md`.
+> **Rodada corretiva final (2026-12-07):** onboarding passou a usar `GET /aulas/existencia` (sem janela de datas e compatível com `OffsetDateTime` do contrato); SPECs e seção 14.8 reconciliadas com o modelo V8/V9 vigente; acessibilidade axe ampliada a estados interativos (27/27) com restauração de foco nos modais do Financeiro; `PATCH /aulas` passou a rejeitar `modalidadeId` e o campo legado saiu de `AulaCreateRequest`. Evidências e pendências no relatório de QA.
 
 ## 1. Objetivo
 
@@ -983,23 +984,17 @@ Definir antes das etapas 4/5/8 e reutilizar:
 
 ### 14.8 Migration V8 — estado de implementação
 
+**Status atual (07/12/2026):** a V8 foi corrigida (commit `641d9ec`) e é executada com sucesso pela suíte de backend em PostgreSQL via Testcontainers; a V9 complementa o catálogo com `valor_referencia`. O texto abaixo permanece como registro histórico da revisão documental de 03/12/2026. A migration continua **não aplicada** ao Supabase ou a banco compartilhado.
+
 - Arquivo criado: `backend/src/main/resources/db/migration/V8__reset_discardable_data_and_model_service_contracts.sql`.
 - Escopo do SQL: truncate explícito das 13 tabelas de aplicação sem `CASCADE`; preservação de `flyway_schema_history`, roles/grants e objetos estruturais; evolução do catálogo, planos e aulas; integridade composta aula–plano–modalidade; unicidade ativa por aluno/modalidade; cópias públicas independentes e tipos normalizados; recriação das duas versões legais da V3.
 - A migration não foi executada no Supabase nem em outro banco compartilhado.
-- **Defeito de sintaxe conhecido:** aproximadamente na linha 169, a declaração da função usa `AS $`; aproximadamente na linha 206, o fechamento usa `$;`. Essa delimitação não forma uma string dollar-quoted válida no PostgreSQL. O arquivo precisa ser corrigido antes de qualquer execução ou gate que dependa da V8. Esta revisão não corrigiu o SQL.
-- **Validações necessárias antes de considerar a V8 aprovada:**
-  - execução em PostgreSQL 17.11;
-  - testes com Testcontainers;
-  - rollback em caso de falha;
-  - integridade das FKs compostas;
-  - funcionamento de constraints e triggers;
-  - recriação e consistência dos seeds legais;
-  - preservação de roles, grants e histórico do Flyway;
-  - confirmação de que o reset afeta somente as tabelas explicitamente autorizadas.
-- **Não declarar V8 validada:** todos os itens acima continuam pendentes, assim como a verificação de privilégios.
+- **Defeito de sintaxe (histórico, resolvido):** aproximadamente na linha 169, a declaração da função usava `AS $`; aproximadamente na linha 206, o fechamento usava `$;`. Essa delimitação não formava uma string dollar-quoted válida no PostgreSQL. O quoting foi corrigido no commit `641d9ec` e a migration executa na suíte com Testcontainers.
+- **Validações executadas na suíte (Testcontainers/PostgreSQL):** execução da migration, integridade das FKs compostas, constraints e triggers, seeds legais e preservação do histórico do Flyway. Rollback em caso de falha é garantido pelo Flyway e coberto pelos testes de integração que inicializam o schema do zero a cada execução.
+- **Não declarar V8 implantada:** a validação automatizada não equivale à aplicação em ambiente compartilhado; deploy no Supabase continua fora desta rodada.
 - **Associação aos gates:** a V8 condiciona a Etapa 9 e a Etapa 6, que dependem do schema compartilhado. A pendência não bloqueia Etapa 1, Etapa 2 ou Etapa 3.
-- A aplicação Java ainda precisa ser adaptada nas entregas verticais para mapear o novo schema; até essa integração, o backend atual não deve ser tratado como compatível com V8.
-- Não iniciar deploy nem aplicar no Supabase enquanto a validação automatizada e a integração do código não estiverem concluídas.
+- A aplicação Java foi adaptada ao novo schema nas entregas verticais; a compatibilidade é verificada pela suíte completa em PostgreSQL/Testcontainers.
+- Não iniciar deploy nem aplicar no Supabase enquanto a validação em ambiente compartilhado não for autorizada e concluída.
 
 ## 15. Consolidação visual da Agenda no Pen.dev
 

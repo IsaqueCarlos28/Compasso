@@ -2,10 +2,10 @@
 
 ## Estado da rodada
 
-- Data: 2026-12-06
+- Data: 2026-12-06 (rodada 1) e 2026-12-07 (rodada corretiva final)
 - Branch: `feature/ui-restructuring`
-- SHA de referência (HEAD, sem novo commit nesta rodada): `9eec4dda70d172c33179ba79ff5dfc6441b18c58`
-- SHA final: sem novo commit/push/merge/PR nesta rodada; alterações locais não commitadas
+- SHA de referência da rodada 2: `8d45992706a51b4dcd703d666f42d37d6c3579fa`
+- SHA final: sem commit/push/merge/PR nesta rodada corretiva; alterações locais não commitadas
 - Status geral: **aprovado no escopo automatizável** (typecheck, lint com guarda anti-mojibake, build, Vitest, Playwright mockado com auditoria axe e suíte backend completa verdes). Itens que dependem de ambiente real/humano (E2E real, leitor de tela real e revisão visual manual) permanecem **PENDENTES** com justificativa.
 
 ## Escopo e método
@@ -22,11 +22,11 @@
 | QA-02 | **Concluído** | Decisão mantida: `existsMensalCobradaNoPeriodo` **não filtra status**, pois `docs/specs/financeiro.md` exige que cobrança mensal cancelada conte como existente ("independentemente do status"), impedindo recriação/reemissão. Novos testes em `FinanceiroRegrasIntegrationTest`: bloqueio de nova contratação em período mensal já cobrado para CANCELADO/PAGO/PENDENTE e concorrência com 0 sucessos/2 conflitos. Classe: **22 testes PASS**. |
 | QA-03 | **Concluído** | 26 arquivos-fonte corrigidos (`frontend/src` + `backend/src/main/java`, 210 linhas) via mapa curado. Criada guarda `frontend/scripts/check-mojibake.mjs` (varre `frontend/src` e `backend/src/main/java`, calibrada sem falsos positivos) integrada ao `npm run lint` e ao script `check:mojibake`. Guarda retorna OK. |
 | QA-04 | **Concluído (documental)** | `docs/development/UI-RESTRUCTURING-PLAN.md` reconciliado (status e seção de estabilização) e SPECs `agenda.md`, `financeiro.md`, `pagina-publica.md` com status atualizado para o estado validado na branch. `aluno.md` já estava aderente. |
-| QA-05 | **Parcial (automatizável concluído; leitor de tela real pendente)** | **axe-core automatizado:** `@axe-core/playwright@4.14.1` (devDependency autorizada) + `frontend/e2e/a11y.spec.ts` auditando **11 rotas × 2 temas** (claro/escuro) com as tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`: **22/22 PASS, zero violações**. Cobertura adicional automatizada: navegação por teclado, foco, trap de foco, Escape, transição mobile↔desktop e ausência de overflow horizontal em 320/390/768/1280/1440 px (`e2e/admin-layout.spec.ts`, `e2e/r1-corrections.spec.ts`); landmarks `<main id="conteudo-principal">` e skip link em `AdminLayout`, `AppLayout`, `AuthLayout`, `PublicLayout`; `prefers-reduced-motion` respeitado; mensagens de estado com `role="status"`/`aria-live`; **proxy de leitor de tela** no próprio `a11y.spec.ts` (por rota/tema: exatamente um `<main id="conteudo-principal">`, exatamente um `h1`, `<main>` não vazio e com conteúdo textual > 20 caracteres). Contraste WCAG calculado para tokens claro/escuro: **todos os pares ≥ 4,5:1** (texto normal) e `border-strong` ≥ 4,9:1. **Pendente:** teste manual com NVDA/VoiceOver reais (exige ambiente com SO/leitor e inspeção humana; automação não substitui). |
+| QA-05 | **Parcial (automatizável concluído; leitor de tela real pendente)** | **axe-core automatizado:** `@axe-core/playwright@4.14.1` (devDependency autorizada) + `frontend/e2e/a11y.spec.ts` auditando **11 rotas × 2 temas** (claro/escuro) e **5 estados interativos reais** (erros de validação no login, painel de criação da agenda, modais de baixa/cancelamento do financeiro, menu mobile e carregamento/conclusão da verificação de e-mail) com as tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`: **27/27 PASS, zero violações**. Cobertura adicional automatizada: navegação por teclado, foco, trap de foco, Escape, transição mobile↔desktop e ausência de overflow horizontal em 320/390/768/1280/1440 px (`e2e/admin-layout.spec.ts`, `e2e/r1-corrections.spec.ts`); landmarks `<main id="conteudo-principal">` e skip link em `AdminLayout`, `AppLayout`, `AuthLayout`, `PublicLayout`; `prefers-reduced-motion` respeitado; mensagens de estado com `role="status"`/`aria-live`; **proxy de leitor de tela** no próprio `a11y.spec.ts` (por rota/tema: exatamente um `<main id="conteudo-principal">`, exatamente um `h1`, `<main>` não vazio e com conteúdo textual > 20 caracteres). Contraste WCAG calculado para tokens claro/escuro: **todos os pares ≥ 4,5:1** (texto normal) e `border-strong` ≥ 4,9:1. Foco após fechar modais do financeiro e painel da agenda verificado e restaurado ao gatilho. **Pendente:** teste manual com NVDA/VoiceOver reais (exige ambiente com SO/leitor e inspeção humana; automação não substitui). |
 | QA-06 | **Concluído** | `frontend/src/features/agenda/AgendaPage.tsx`: calendário passou a usar `DEFAULT_SORT` fixo (`inicioEm,asc`), desacoplado da ordenação da lista. Regressão em `frontend/tests/AgendaPage.qa06.test.tsx` (PASS). |
-| QA-07 | **Concluído** | `npm run typecheck` OK; `npm run lint` OK (ESLint + guarda anti-mojibake); `npm run build` OK (warning pré-existente de chunk > 500 kB); `npm run test:run` = **38 arquivos, 342 testes, 0 falhas**. |
+| QA-07 | **Concluído** | `npm run typecheck` OK; `npm run lint` OK (ESLint + guarda anti-mojibake); `npm run build` OK (warning pré-existente de chunk > 500 kB); `npm run test:run` = **38 arquivos, 347 testes, 0 falhas**. |
 | QA-08 | **Concluído** | Suíte backend completa com Testcontainers/PostgreSQL: `cd backend; .\mvnw.cmd -o test` ⇒ **BUILD SUCCESS, Tests run: 540, Failures: 0, Errors: 0, Skipped: 0**. |
-| QA-09 | **Parcial (mock concluído; real pendente)** | Playwright mockado (`npm run test:e2e`): **50 testes PASS** = 28 de fluxos A–F (auth, aceite legal, sessão expirada, perfil, alunos, financeiro, página pública, encerramento de conta, 404 e navegação) + 22 de acessibilidade (axe). **Pendente:** `npm run test:e2e:real` exige frontend `dev` + backend + PostgreSQL isolados e credenciais; não executado neste ambiente. |
+| QA-09 | **Parcial (mock concluído; real pendente)** | Playwright mockado (`npm run test:e2e`): **55 testes PASS** = 28 de fluxos A–F (auth, aceite legal, sessão expirada, perfil, alunos, financeiro, página pública, encerramento de conta, 404 e navegação) + 27 de acessibilidade (axe: 22 de rotas/temas + 5 de estados interativos). **Pendente:** `npm run test:e2e:real` exige frontend `dev` + backend + PostgreSQL isolados e credenciais; não executado neste ambiente. |
 | QA-10 | **Parcial (automatizável concluído; manual pendente)** | Cobertura automatizada de responsividade/overflow (5 breakpoints em rotas-chave), contraste de tokens e agora análise axe de estrutura/contraste real renderizada nos dois temas. **Pendente:** revisão visual manual completa contra HTML/Pen.dev em todas as áreas e temas claro/escuro; requer inspeção humana. |
 | QA-11 | **Concluído (revisão de código)** | Revisão crítica de `ModalidadesPage`, `AgendaPage`, `AppHomePage` e regra financeira QA-02. Achados corrigidos nesta rodada estão na seção "Achados reais da auditoria axe". Melhoria anterior mantida: nome acessível (`aria-label="Nova modalidade"`) no formulário de criação. |
 
@@ -47,13 +47,52 @@ Cinco asserções do Playwright mockado estavam desatualizadas em relação à U
 - `e2e/frente-a.spec.ts` (prévia): título atual "Prévia da página pública" e texto "não publica nada automaticamente"; fixture de modalidade alinhada ao contrato atual (`valorReferencia`, `formatosPublicos`).
 - `e2e/frente-a.spec.ts` (encerramento): a UX exige confirmação explícita final (P46/F12), exibindo "Conta encerrada" + botão "Ir para a tela inicial", em vez de redirecionar automaticamente.
 
-Após o alinhamento: **50/50 testes E2E mockados PASS** (28 de fluxo + 22 de acessibilidade).
+Após o alinhamento: **55/55 testes E2E mockados PASS** (28 de fluxo + 27 de acessibilidade).
 
 ## Observações menores (QA-11)
 
 - `formatValor`/`formatFrequencia` em `ModalidadesPage` montam a linha de resumo com separadores ` • `; não há bullet órfão quando o valor é nulo.
 - A desativação usa `window.confirm` (confirmação destrutiva), distinta da edição, que é inline (QA-01).
 - Regra de período mensal já cobrado é validada no backend e reforçada por teste de concorrência; o frontend não duplica a regra (apenas apresenta o 409).
+
+## Rodada corretiva final (2026-12-07) — segunda revisão independente
+
+**Base da revisão:** `8d45992706a51b4dcd703d666f42d37d6c3579fa`. Sem merge, PR, push ou encerramento de branch.
+
+### Achados, causa raiz e correções
+
+| ID | Achado | Causa raiz | Correção | Testes associados |
+|---|---|---|---|---|
+| QA-FIX-01 A | Onboarding consultava `GET /aulas` com `inicio=YYYY-MM-DD&fim=YYYY-MM-DD`; o backend recebe `OffsetDateTime`, podendo responder 400 e impedir o reconhecimento de aulas. | Parâmetros montados à mão no frontend, desalinhados do contrato `date-time`. | Novo `GET /aulas/existencia` → `{ "existe": boolean }`; onboarding passou a consumi-lo. `GET /aulas` permanece com `inicio`/`fim` obrigatórios em `date-time`. | `AgendaExistenciaApiTest` e `AppHomePage.test.tsx` |
+| QA-FIX-01 B | Consulta limitada à semana corrente: aula passada ou futura fazia o onboarding regredir para "primeira aula pendente". | Janela arbitrária usada como proxy de "já cadastrou aulas". | Verificação sem janela de datas, por existência booleana escopada ao professor. | Aula em semana anterior, aula futura e aula cancelada em `AgendaExistenciaApiTest` |
+| QA-FIX-01 C | Falha HTTP de `/aulas` era indistinguível de ausência de aulas na UI. | Estado de erro compartilhava o mesmo valor padrão de contagem. | Estado `error` separado de `existe: false`; descrição e status do passo permanecem explícitos. | `não confunde falha HTTP com ausência de aulas` em `AppHomePage.test.tsx` |
+| QA-FIX-02 | SPECs e plano ainda descreviam V1–V7 como modelo atual e PRs 4/6/9 como pendentes, apesar da V8/V9 implementada. | Textos de planejamento não reconciliados após a implementação. | Revisão integral de `financeiro.md`, `agenda.md`, `pagina-publica.md`, `aluno.md` e seção 14.8 do plano contra migrations, DTOs, serviços e OpenAPI; histórico preservado e rotulado como legado. | Suíte backend completa (migrations/constraints) |
+| QA-FIX-03 | Cobertura axe limitada a estados iniciais; foco não retornava ao gatilho após fechar modais do Financeiro. | Ausência de restauração de foco nos modais de baixa/cancelamento. | `a11y.spec.ts` ampliado para 5 estados interativos; `FinanceiroPage` restaura o foco ao gatilho ao fechar/concluir. | `a11y.spec.ts` (27 testes) |
+| QA-FIX-04 A | `PATCH /aulas/{aulaId}` aceitava `modalidadeId`, contradizendo o contrato de imutabilidade. | Campo legado de `AulaPatchRequest` ainda validado no serviço. | Campo rejeitado com 400 (`VALIDATION_ERROR`); modalidade sempre derivada da aula/contratação. | `AgendaApiTest.modalidadeNaoPodeSerAlteradaPorPatch` |
+| QA-FIX-04 B | `AulaCreateRequest` mantinha `modalidadeId` legado, embora o OpenAPI declare `additionalProperties: false`. | Transição V8 inacabada no DTO. | Campo removido; o JSON só aceita o contrato documentado. | `AgendaApiTest` (suíte completa) |
+
+### Justificativa do endpoint `GET /aulas/existencia`
+
+- `GET /aulas` exige `inicio`/`fim` e devolve aulas com dados; usar uma janela ampla (ex.: 1900–2100) seria uma janela arbitrária e carregaria conteúdo desnecessário.
+- Não havia endpoint que respondesse "existe alguma aula cadastrada" sem filtro. Um endpoint de contagem exporia um número que o onboarding não usa e que mudaria de significado conforme filtros futuros; um booleano é o mínimo necessário.
+- A consulta é escopada pelo professor da sessão (`existsByProfessorId`), não aceita filtros e não retorna dados das aulas. Teste de isolamento comprova que aulas de outro professor não afetam o resultado.
+- Considera qualquer status, inclusive cancelada, porque o passo do onboarding indica que o professor já cadastrou aulas; uma aula cancelada não deve fazer o passo regredir.
+
+### Divergência de contrato documentada (não corrigida nesta rodada)
+
+- O schema `Aula` do OpenAPI exige `planoId` e `modalidadeNome`, mas `AulaResponse` retorna apenas `id`, `alunoId`, `modalidadeId`, `inicioEm`, `fimEm`, `status` e `observacoes`. O frontend tolera a ausência com fallback. A correção exige enriquecer todas as respostas da Agenda com dados da contratação, ampliando o escopo além desta rodada; registrada em `docs/specs/agenda.md` (seção 10) como pendência técnica.
+
+### Arquivos alterados
+
+- Backend: `AgendaController.java`, `AgendaService.java`, `AulaRepository.java`, `AulaCreateRequest.java`, novo `AulaExistenciaResponse.java`; testes `AgendaExistenciaApiTest.java` (novo) e `AgendaApiTest.java`.
+- Frontend: `AppHomePage.tsx`, `FinanceiroPage.tsx`, `a11y.spec.ts`, `AppHomePage.test.tsx`.
+- Contrato: `docs/api/openapi.yaml` (`/aulas/existencia`, schema `AulaExistencia`) e `docs/api/README.md`.
+- Especificações/planos: `docs/specs/financeiro.md`, `agenda.md`, `pagina-publica.md`, `aluno.md`, `docs/development/UI-RESTRUCTURING-PLAN.md` e este relatório.
+
+### Duas passagens de revisão independente
+
+- **Passagem 1 (correção funcional):** revisão do diff de `AppHomePage`/`FinanceiroPage`/`AgendaService`; casos-limite cobertos: falha HTTP ≠ ausência, aula cancelada, aula fora da semana, isolamento entre professores, foco após fechar modal/painel, recarga da página. O teste de foco do modal falhou antes da correção e passou depois, comprovando que o teste detecta o defeito.
+- **Passagem 2 (consistência e qualidade):** conferência de OpenAPI (YAML válido, 45 paths, schema novo presente), DTOs (`AulaExistenciaResponse`), SPECs contra V8/V9, migrations e serviços. Achados: `AulaCreateRequest.modalidadeId` legado (corrigido), `AulaPatch.modalidadeId` aceito (corrigido) e `AulaResponse` divergente do schema `Aula` (documentado como pendência). `npm audit` mantém 2 vulnerabilidades dev transitivas pré-existentes, sem relação com as mudanças.
 
 ## Validações executadas nesta rodada
 
@@ -62,10 +101,10 @@ Após o alinhamento: **50/50 testes E2E mockados PASS** (28 de fluxo + 22 de ace
 | Typecheck (frontend) | PASS | `npm run typecheck` (exit 0) |
 | Lint + guarda anti-mojibake | PASS | `npm run lint` (exit 0) e `node scripts/check-mojibake.mjs` OK |
 | Build (frontend) | PASS com warning pré-existente | `npm run build` (exit 0; chunk > 500 kB) |
-| Vitest frontend completo | PASS | 38 arquivos, 342 testes, 0 falhas |
+| Vitest frontend completo | PASS | 38 arquivos, 347 testes, 0 falhas |
 | Playwright mockado (fluxos) | PASS | 28 testes |
-| axe-core (11 rotas × 2 temas) | PASS | 22 testes, zero violações (wcag2a/2aa/21a/21aa) |
-| Backend completo (Testcontainers/PostgreSQL) | PASS | 540 testes, 0 falhas, 0 erros, BUILD SUCCESS |
+| axe-core (11 rotas × 2 temas + 5 estados interativos) | PASS | 27 testes, zero violações (wcag2a/2aa/21a/21aa) |
+| Backend completo (Testcontainers/PostgreSQL) | PASS | 548 testes, 0 falhas, 0 erros, BUILD SUCCESS |
 | Contraste WCAG (tokens claro/escuro) | PASS | todos os pares ≥ 4,5:1 |
 | E2E real | PENDENTE | requer stack frontend+backend+PostgreSQL isolado |
 | Leitor de tela real (NVDA/VoiceOver) | PENDENTE | requer SO com leitor e inspeção humana; proxy automatizado aprovado |
@@ -73,13 +112,13 @@ Após o alinhamento: **50/50 testes E2E mockados PASS** (28 de fluxo + 22 de ace
 
 ## Pendências e limitações
 
-1. **QA-05 (manual):** executar roteiro com NVDA (Windows) e/ou VoiceOver (macOS) nas 11 rotas auditadas, em claro/escuro, validando leitura de landmarks, ordem de foco, anúncio de estados e nomes acessíveis. O proxy automatizado (árvore semântica no Playwright) não substitui essa etapa.
+1. **QA-05 (manual):** executar roteiro com NVDA (Windows) e/ou VoiceOver (macOS) nas 11 rotas auditadas e nos estados interativos (modais, erros de validação, menu mobile, carregamento), em claro/escuro, validando leitura de landmarks, ordem de foco, anúncio de estados e nomes acessíveis. O proxy automatizado (árvore semântica no Playwright) não substitui essa etapa.
 2. **QA-09 (real):** subir stack isolado (frontend `dev`, backend e PostgreSQL) e executar `npm run test:e2e:real`.
 3. **QA-10 (visual):** revisão visual humana de todas as áreas em claro/escuro e 320–1440 px contra as referências.
 4. **Dependência adicionada:** `@axe-core/playwright@4.14.1` como `devDependency` (justificativa: auditoria de acessibilidade automatizada solicitada em QA-05; não vai ao bundle de produção). `npm audit` segue com 2 vulnerabilidades dev transitivas pré-existentes (`cross-spawn` crítico, `minimatch` baixo), não introduzidas por esta dependência; correção não aplicada sem decisão.
 5. **Git:** nenhum commit, push, PR ou merge foi realizado; a publicação exige autorização explícita.
 
-## Arquivos alterados nesta rodada (não commitados)
+## Arquivos alterados na rodada 1 (não commitados)
 
 - `frontend/src/pages/app/ModalidadesPage.tsx` (QA-01, QA-03, QA-11)
 - `frontend/src/features/agenda/AgendaPage.tsx` (QA-06)
