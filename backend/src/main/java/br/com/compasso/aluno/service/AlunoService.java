@@ -34,6 +34,7 @@ import br.com.compasso.usuario.service.UsuarioService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import br.com.compasso.usuario.service.AutenticacaoService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -111,7 +112,7 @@ public class AlunoService {
     @Transactional(readOnly = true)
     public Page<Aluno> listar(UUID usuarioId, String nome, Boolean ativo, Pageable pageable) {
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        String filtroNome = opcional(nome);
+        String filtroNome = TextoNormalizer.opcional(nome);
         boolean somenteAtivos = ativo == null || ativo;
 
         if (filtroNome == null) {
