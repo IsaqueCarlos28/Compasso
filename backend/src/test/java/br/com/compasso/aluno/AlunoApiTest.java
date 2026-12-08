@@ -412,6 +412,27 @@ class AlunoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void cadastroEPatchNormalizamTelefoneEEmailSemAlterarObservacoes() throws Exception {
+        ContaTeste conta = contaComAceite();
+        Map<String, Object> corpo = alunoAdulto("  Ana Souza  ");
+        corpo.put("telefone", "(11) 98888-7777");
+        corpo.put("email", "  Ana@Exemplo.TEST  ");
+        corpo.put("observacoes", "  prefere   aulas à tarde  ");
+
+        JsonNode criado = criarAluno(conta, corpo);
+        assertThat(criado.get("nome").asText()).isEqualTo("Ana Souza");
+        assertThat(criado.get("telefone").asText()).isEqualTo("11988887777");
+        assertThat(criado.get("email").asText()).isEqualTo("ana@exemplo.test");
+        assertThat(criado.get("observacoes").asText()).isEqualTo("prefere   aulas à tarde");
+
+        patchJson(CAMINHO + "/" + criado.get("id").asText(),
+                Map.of("nome", "  Ana Lima  ", "telefone", "(21) 97777-6666"), conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Ana Lima"))
+                .andExpect(jsonPath("$.telefone").value("21977776666"));
+    }
+
+    @Test
     void alunoInexistenteOuCorpoIlegivelRetornaErroDoContrato() throws Exception {
         ContaTeste conta = contaComAceite();
         String inexistente = CAMINHO + "/" + UUID.randomUUID();

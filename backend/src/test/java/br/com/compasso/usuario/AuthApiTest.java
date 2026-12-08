@@ -86,6 +86,49 @@ class AuthApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void registroAceitaFormatacaoNormalizaCamposEPreservaSenha() throws Exception {
+        Csrf csrf = csrf();
+        String email = emailUnico();
+        String cnpj = cnpjUnico();
+        String cnpjFormatado = cnpj.substring(0, 2) + "." + cnpj.substring(2, 5) + "."
+                + cnpj.substring(5, 8) + "/" + cnpj.substring(8, 12) + "-" + cnpj.substring(12);
+
+        Map<String, Object> corpo = registro("  " + email.toUpperCase() + "  ", SENHA_PADRAO, cnpjFormatado);
+        corpo.put("nome", "  José  ");
+        corpo.put("razaoSocial", "  Estúdio Compasso  ");
+        corpo.put("emailContato", "  Contato@Exemplo.COM  ");
+        corpo.put("telefoneContato", "+55 (11) 99999-9999");
+
+        postJson("/api/v1/auth/register", corpo, csrf, null)
+                .andExpect(status().isAccepted());
+
+        Map<String, Object> usuario = jdbcTemplate.queryForMap(
+                "SELECT id_usuario, email, senha_hash FROM usuario WHERE email = ?", email);
+        assertThat(usuario.get("email")).isEqualTo(email);
+        assertThat((String) usuario.get("senha_hash")).startsWith("$2");
+
+        Map<String, Object> professor = jdbcTemplate.queryForMap(
+                "SELECT nome, razao_social, cnpj, email_contato, telefone_contato "
+                        + "FROM professor WHERE id_usuario = ?", usuario.get("id_usuario"));
+        assertThat(professor.get("nome")).isEqualTo("José");
+        assertThat(professor.get("razao_social")).isEqualTo("Estúdio Compasso");
+        assertThat(professor.get("cnpj")).isEqualTo(cnpj);
+        assertThat(professor.get("email_contato")).isEqualTo("contato@exemplo.com");
+        assertThat(professor.get("telefone_contato")).isEqualTo("+5511999999999");
+    }
+
+    @Test
+    void loginAceitaEmailComEspacosExternosEMaiusculas() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        Csrf csrf = csrf();
+
+        postJson(CAMINHO_LOGIN,
+                Map.of("email", "  " + conta.email().toUpperCase() + "  ", "senha", conta.senha()),
+                csrf, null)
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void registroDeEmailExistenteRespondeIgualEEnviaAvisoDeSeguranca() throws Exception {
         Csrf csrf = csrf();
         String email = emailUnico();
@@ -507,14 +550,23 @@ class AuthApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void registroComCnpjAlfanumericoEmMinusculasRetorna400DeFormato() throws Exception {
+    void registroComCnpjAlfanumericoEmMinusculasNormalizaParaMaiusculas() throws Exception {
         String minusculo = cnpjAlfanumericoUnico().toLowerCase();
+        String email = emailUnico();
 
-        postJson("/api/v1/auth/register", registro(emailUnico(), SENHA_PADRAO, minusculo), csrf(), null)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.errors[0].field").value("cnpj"))
-                .andExpect(jsonPath("$.errors[0].code").value("INVALID_FORMAT"));
+        // Mudança inevitável da PR 2: DocumentoNormalizer.cnpj converte a-z ASCII
+        // para maiúsculas antes da validação, então o CNPJ alfanumérico em
+        // minúsculas deixa de ser rejeitado por formato.
+        postJson("/api/v1/auth/register", registro(email, SENHA_PADRAO, minusculo), csrf(), null)
+                .andExpect(status().isAccepted());
+
+        String persistido = jdbcTemplate.queryForObject("""
+                SELECT p.cnpj
+                  FROM professor p
+                  JOIN usuario u ON u.id_usuario = p.id_usuario
+                 WHERE u.email = ?
+                """, String.class, email);
+        assertThat(persistido).isEqualTo(minusculo.toUpperCase());
     }
 
     @Test

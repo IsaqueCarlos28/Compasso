@@ -1,0 +1,106 @@
+package br.com.compasso.usuario.dto;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Normalização dos DTOs de autenticação antes do Bean Validation. */
+class AuthRequestNormalizationTest {
+
+    private static final Validator VALIDADOR = Validation.buildDefaultValidatorFactory().getValidator();
+    private static final JsonMapper MAPPER = JsonMapper.builder()
+            .findAndAddModules()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
+
+    @Test
+    void cadastroNormalizaCamposEPreservaSenha() throws Exception {
+        RegisterRequest requisicao = MAPPER.readValue("""
+                {
+                  "email": "  Usuario@Exemplo.COM  ",
+                  "senha": "  senha com espacos  ",
+                  "nome": "  José  ",
+                  "razaoSocial": "  Estúdio Compasso  ",
+                  "cnpj": "12.abc.345/01de-35",
+                  "emailContato": "  Contato@Exemplo.COM  ",
+                  "telefoneContato": "+55 (11) 99999-9999"
+                }
+                """, RegisterRequest.class);
+
+        assertThat(requisicao.email()).isEqualTo("usuario@exemplo.com");
+        assertThat(requisicao.nome()).isEqualTo("José");
+        assertThat(requisicao.razaoSocial()).isEqualTo("Estúdio Compasso");
+        assertThat(requisicao.cnpj()).isEqualTo("12ABC34501DE35");
+        assertThat(requisicao.emailContato()).isEqualTo("contato@exemplo.com");
+        assertThat(requisicao.telefoneContato()).isEqualTo("+5511999999999");
+        assertThat(requisicao.senha()).isEqualTo("  senha com espacos  ");
+        assertThat(VALIDADOR.validate(requisicao)).isEmpty();
+    }
+
+    @Test
+    void cnpjInvalidoNaoSeTransformaEmDocumentoValido() throws Exception {
+        RegisterRequest requisicao = MAPPER.readValue("""
+                {
+                  "email": "a@b.com",
+                  "senha": "senha123",
+                  "nome": "Ana",
+                  "razaoSocial": "Razão",
+                  "cnpj": "12.abc.345/01de-3!",
+                  "emailContato": null,
+                  "telefoneContato": null
+                }
+                """, RegisterRequest.class);
+
+        assertThat(requisicao.cnpj()).isEqualTo("12ABC34501DE3!");
+        assertThat(VALIDADOR.validate(requisicao))
+                .extracting(violacao -> violacao.getPropertyPath().toString())
+                .contains("cnpj");
+    }
+
+    @Test
+    void loginNormalizaEmailEPreservaSenha() throws Exception {
+        LoginRequest requisicao = MAPPER.readValue(
+                "{\"email\":\"  Usuario@Exemplo.COM \",\"senha\":\" Senha1 \"}", LoginRequest.class);
+
+        assertThat(requisicao.email()).isEqualTo("usuario@exemplo.com");
+        assertThat(requisicao.senha()).isEqualTo(" Senha1 ");
+        assertThat(VALIDADOR.validate(requisicao)).isEmpty();
+    }
+
+    @Test
+    void emailRequestNormalizaEmail() throws Exception {
+        EmailRequest requisicao = MAPPER.readValue(
+                "{\"email\":\"  Usuario@Exemplo.COM \"}", EmailRequest.class);
+
+        assertThat(requisicao.email()).isEqualTo("usuario@exemplo.com");
+        assertThat(VALIDADOR.validate(requisicao)).isEmpty();
+    }
+
+    @Test
+    void emailInvalidoContinuaSendoRejeitadoPelaValidacao() throws Exception {
+        EmailRequest requisicao = MAPPER.readValue("{\"email\":\"sem-arroba\"}", EmailRequest.class);
+
+        assertThat(requisicao.email()).isEqualTo("sem-arroba");
+        assertThat(VALIDADOR.validate(requisicao)).isNotEmpty();
+    }
+
+    @Test
+    void tokensESenhasNaoSaoNormalizados() throws Exception {
+        VerifyEmailRequest verificacao = MAPPER.readValue(
+                "{\"token\":\" abc def \"}", VerifyEmailRequest.class);
+        PasswordRecoveryConfirmRequest recuperacao = MAPPER.readValue(
+                "{\"token\":\" abc \",\"novaSenha\":\" Senha1 \"}", PasswordRecoveryConfirmRequest.class);
+        LegalAcceptanceRequest aceite = MAPPER.readValue(
+                "{\"termosVersao\":\" 1.0 \",\"politicaVersao\":\" 1.0 \"}", LegalAcceptanceRequest.class);
+
+        assertThat(verificacao.token()).isEqualTo(" abc def ");
+        assertThat(recuperacao.token()).isEqualTo(" abc ");
+        assertThat(recuperacao.novaSenha()).isEqualTo(" Senha1 ");
+        assertThat(aceite.termosVersao()).isEqualTo(" 1.0 ");
+    }
+}
