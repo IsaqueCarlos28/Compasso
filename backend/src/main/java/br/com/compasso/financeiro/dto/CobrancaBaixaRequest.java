@@ -1,5 +1,6 @@
 package br.com.compasso.financeiro.dto;
 
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
@@ -12,4 +13,9 @@ public record CobrancaBaixaRequest(
 
         @jakarta.validation.constraints.Size(max = 30, message = "A forma de pagamento deve ter no máximo 30 caracteres.")
         String formaPagamento) {
+
+    /** Apara a forma de pagamento antes do Bean Validation. */
+    public CobrancaBaixaRequest {
+        formaPagamento = TextoNormalizer.aparar(formaPagamento);
+    }
 }

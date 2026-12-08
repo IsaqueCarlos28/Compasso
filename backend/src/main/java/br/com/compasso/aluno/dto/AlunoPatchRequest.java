@@ -6,6 +6,9 @@ import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 
+import br.com.compasso.shared.normalization.EmailNormalizer;
+import br.com.compasso.shared.normalization.TelefoneNormalizer;
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.PastOrPresent;
@@ -50,13 +53,13 @@ public class AlunoPatchRequest {
 
     @JsonSetter("nome")
     public void setNome(String nome) {
-        this.nome = nome;
+        this.nome = TextoNormalizer.aparar(nome);
         camposPresentes.add("nome");
     }
 
     @JsonSetter("telefone")
     public void setTelefone(String telefone) {
-        this.telefone = telefone;
+        this.telefone = TelefoneNormalizer.normalizar(telefone);
         camposPresentes.add("telefone");
     }
 
@@ -68,7 +71,7 @@ public class AlunoPatchRequest {
 
     @JsonSetter("email")
     public void setEmail(String email) {
-        this.email = email;
+        this.email = EmailNormalizer.normalizar(email);
         camposPresentes.add("email");
     }
 

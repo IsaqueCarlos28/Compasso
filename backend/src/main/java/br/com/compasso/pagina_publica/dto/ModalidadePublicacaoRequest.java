@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -38,4 +39,13 @@ public record ModalidadePublicacaoRequest(
 
         @NotNull(message = "O estado de publicação da modalidade é obrigatório.")
         Boolean publicada) {
+
+    /**
+     * Aplica-se também ao caminho com deserializer próprio: o deserializer
+     * constrói o record pelo construtor canônico, que executa este bloco.
+     */
+    public ModalidadePublicacaoRequest {
+        nome = TextoNormalizer.aparar(nome);
+        descricao = TextoNormalizer.aparar(descricao);
+    }
 }

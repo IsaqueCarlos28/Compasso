@@ -6,6 +6,7 @@ import java.util.Set;
 import com.fasterxml.jackson.annotation.JsonSetter;
 
 import br.com.compasso.shared.jackson.StrictStringDeserializer;
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
@@ -30,13 +31,13 @@ public class ProfessorPatchRequest {
 
     @JsonSetter("nome")
     public void setNome(String nome) {
-        this.nome = nome;
+        this.nome = TextoNormalizer.aparar(nome);
         camposPresentes.add("nome");
     }
 
     @JsonSetter("razaoSocial")
     public void setRazaoSocial(String razaoSocial) {
-        this.razaoSocial = razaoSocial;
+        this.razaoSocial = TextoNormalizer.aparar(razaoSocial);
         camposPresentes.add("razaoSocial");
     }
 
