@@ -220,7 +220,7 @@ describe('AgendaPage - C4 operações sobre aulas existentes', () => {
 
     await waitFor(() => expect(mockedApi.previewAulaCancellation).toHaveBeenCalledWith('aula-1'))
     expect(await screen.findByText('Prévia de cancelamento')).toBeInTheDocument()
-    expect(screen.getByText(/PENDENTE/)).toBeInTheDocument()
+    expect(screen.getByText(/Pendente\s*-\s*R\$\s?80,00\s*-\s*vencimento\s*30\/11\/2026/)).toBeInTheDocument()
     expect(screen.getByText(/R\$\s?80,00/)).toBeInTheDocument()
     expect(mockedApi.cancelAula).not.toHaveBeenCalled()
 
