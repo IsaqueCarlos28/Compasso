@@ -1,12 +1,14 @@
 package br.com.compasso.aluno.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Normalização dos DTOs de aluno antes do Bean Validation. */
@@ -163,5 +165,64 @@ class AlunoRequestNormalizationTest {
                   "email": %s
                 }
                 """.formatted(emailJson), AlunoCreateRequest.class);
+    }
+
+    @Test
+    void cadastroRejeitaCoercaoDeEscalaresNosCamposTextuaisProtegidos() {
+        for (String escalar : new String[] { "123", "1.5", "true" }) {
+            assertThatThrownBy(() -> MAPPER.readValue("{\"nome\":" + escalar + "}", AlunoCreateRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue("{\"telefone\":" + escalar + "}", AlunoCreateRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue("{\"observacoes\":" + escalar + "}", AlunoCreateRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue(
+                    "{\"responsavelLegal\":{\"nome\":" + escalar + "}}", AlunoCreateRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue(
+                    "{\"responsavelLegal\":{\"contato\":" + escalar + "}}", AlunoCreateRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+        }
+    }
+
+    @Test
+    void cadastroRejeitaObjetoEArrayNosCamposProtegidos() {
+        for (String estrutural : new String[] { "{}", "[]" }) {
+            assertThatThrownBy(() -> MAPPER.readValue("{\"telefone\":" + estrutural + "}", AlunoCreateRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+        }
+    }
+
+    @Test
+    void patchRejeitaCoercaoEMantemDistincaoEntreAusenteENulo() throws Exception {
+        for (String escalar : new String[] { "123", "1.5", "true" }) {
+            assertThatThrownBy(() -> MAPPER.readValue("{\"nome\":" + escalar + "}", AlunoPatchRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue("{\"telefone\":" + escalar + "}", AlunoPatchRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue("{\"observacoes\":" + escalar + "}", AlunoPatchRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue(
+                    "{\"responsavelLegal\":{\"contato\":" + escalar + "}}", AlunoPatchRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+        }
+
+        AlunoPatchRequest nulo = MAPPER.readValue("{\"nome\":null}", AlunoPatchRequest.class);
+        AlunoPatchRequest ausente = MAPPER.readValue("{}", AlunoPatchRequest.class);
+
+        assertThat(nulo.possui("nome")).isTrue();
+        assertThat(nulo.getNome()).isNull();
+        assertThat(ausente.possui("nome")).isFalse();
+    }
+
+    @Test
+    void stringLegitimaComUnicodeEEmojiContinuaPreservada() throws Exception {
+        AlunoCreateRequest requisicao = MAPPER.readValue("""
+                { "nome": "  José D’Ávila 🎸  ", "telefone": "11999999999",
+                  "dataNascimento": "2000-01-01", "observacoes": "  café ☕  " }
+                """, AlunoCreateRequest.class);
+
+        assertThat(requisicao.nome()).isEqualTo("José D’Ávila 🎸");
+        assertThat(requisicao.observacoes()).isEqualTo("  café ☕  ");
     }
 }

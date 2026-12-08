@@ -528,6 +528,27 @@ class AlunoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void coercaoDeTiposEmCamposTextuaisDoCadastroEhRejeitadaComMalformedJson() throws Exception {
+        ContaTeste conta = contaComAceite();
+        Map<String, Object> corpo = alunoAdulto("Ana");
+        corpo.put("nome", 123);
+
+        postJson(CAMINHO, corpo, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+    }
+
+    @Test
+    void patchRejeitaCoercaoDeTiposEmCamposTextuais() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode criado = criarAluno(conta, alunoAdulto("Ana"));
+
+        patchJson(CAMINHO + "/" + criado.get("id").asText(), Map.of("telefone", 123), conta)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+    }
+
+    @Test
     void alunoInexistenteOuCorpoIlegivelRetornaErroDoContrato() throws Exception {
         ContaTeste conta = contaComAceite();
         String inexistente = CAMINHO + "/" + UUID.randomUUID();

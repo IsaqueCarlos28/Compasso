@@ -457,6 +457,10 @@ class AgendaApiTest extends AbstractAgendaIntegrationTest {
                 "2026-02-10T10:00:00-03:00", "2026-02-10T11:00:00-03:00"));
         String aulaId = criacao.get("aulas").get(0).get("id").asText();
 
+        patchMerge(CAMINHO_AULAS + "/" + aulaId, Map.of("observacoes", 123), conta)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+
         patchMerge(CAMINHO_AULAS + "/" + aulaId, Map.of("observacoes", "  Sala 2  "), conta)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.observacoes").value("Sala 2"))

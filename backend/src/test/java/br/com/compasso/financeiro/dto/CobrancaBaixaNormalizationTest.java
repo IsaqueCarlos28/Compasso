@@ -1,12 +1,14 @@
 package br.com.compasso.financeiro.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Normalização da baixa de cobrança antes do Bean Validation. */
@@ -60,5 +62,18 @@ class CobrancaBaixaNormalizationTest {
                 CobrancaBaixaRequest.class);
 
         assertThat(VALIDADOR.validate(requisicao)).isNotEmpty();
+    }
+
+    @Test
+    void rejeitaCoercaoDaFormaDePagamento() {
+        for (String escalar : new String[] { "123", "1.5", "true" }) {
+            assertThatThrownBy(() -> MAPPER.readValue(
+                    "{\"recebidoEm\":\"2026-01-10\",\"formaPagamento\":" + escalar + "}",
+                    CobrancaBaixaRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+        }
+        assertThatThrownBy(() -> MAPPER.readValue(
+                "{\"recebidoEm\":\"2026-01-10\",\"formaPagamento\":{}}", CobrancaBaixaRequest.class))
+                .isInstanceOf(MismatchedInputException.class);
     }
 }
