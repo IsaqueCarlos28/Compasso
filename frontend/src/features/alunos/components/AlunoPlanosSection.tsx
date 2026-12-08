@@ -80,9 +80,15 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
       setLocalError('Selecione uma modalidade.')
       return
     }
-    const valorNum = Number(valor.replace(',', '.'))
-    if (!valor || Number.isNaN(valorNum) || valorNum < 0) {
+    const valorNormalizado = valor.trim().replace(',', '.')
+    const valorNum = Number(valorNormalizado)
+    if (!valorNormalizado || Number.isNaN(valorNum) || valorNum < 0) {
       setLocalError('Informe um valor válido.')
+      return
+    }
+    // O backend aceita no máximo 8 dígitos inteiros e 2 casas decimais; fora disso responde 400.
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(valorNormalizado)) {
+      setLocalError('Informe o valor com no máximo 8 dígitos e 2 casas decimais.')
       return
     }
     const duracao = Number(duracaoMinutos)
@@ -97,6 +103,11 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
     }
     if (!inicioEm) {
       setLocalError('Informe a data de início.')
+      return
+    }
+    // O campo de data do navegador aceita anos com mais de 4 dígitos, que o backend não consegue ler (400).
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(inicioEm)) {
+      setLocalError('Informe uma data de início válida, com ano de 4 dígitos.')
       return
     }
     if (frequencia === 'MENSAL') {
