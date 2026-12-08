@@ -45,7 +45,7 @@ O Spring Boot carrega o arquivo `.env` local quando presente. Variáveis do ambi
 
 Flyway é a única fonte de verdade do schema. As migrations versionadas ficam em `backend/src/main/resources/db/migration`. Não manter nem aplicar snapshots SQL paralelos para instalar, atualizar, validar ou reconstruir o banco; use a cadeia Flyway em um banco vazio ou já existente conforme o procedimento documentado.
 
-### Cadeia versionada (V1–V10)
+### Cadeia versionada (V1–V11)
 
 - **V1** — schema inicial.
 - **V2** — integridade de planos, aulas e cobranças; remove `DELETE` de `plano_pagamento` e `pagamento` do runtime.
@@ -58,6 +58,7 @@ Flyway é a única fonte de verdade do schema. As migrations versionadas ficam e
 - **V8.1** — reinicialização explícita dos dados descartáveis, catálogo interno de modalidades, contratação aluno–modalidade, vínculo obrigatório aula–plano, unicidade ativa por aluno/modalidade, cópias independentes da Página pública e recriação das versões legais. Esta é a transformação estrutural originalmente numerada como V8 na branch `feature/ui-restructuring`; na convergência com a `main` ela foi re-versionada para V8.1 porque a V8 histórica da `main` já existe e as migrations V9/V10 dependem do schema estrutural (a V10 valida `aula.fim_em` depois do truncamento da V8.1).
 - **V9** — valor de referência no catálogo interno de modalidades.
 - **V10** — `aula.fim_em NOT NULL`, com teste de rollback preservado.
+- **V11** — alinha o gatilho `validar_e_proteger_pagamento()` à regra de vencimento mensal da aplicação: o vencimento é a primeira data com o dia configurado igual ou posterior ao início do ciclo, usando o mês seguinte quando o dia cair antes (com ajuste de fim de mês). Não é destrutiva: apenas redefine a função, mantendo as demais invariantes.
 
 A V8.1 é intencionalmente destrutiva para os dados das 13 tabelas de aplicação listadas no próprio SQL. Preserva `flyway_schema_history`, os papéis `compasso_runtime`/`compasso_migrator`, seus grants, schema e objetos estruturais.
 
