@@ -81,31 +81,40 @@ public void setCnpj(String cnpj) {
 
 ## 4. Formato canônico de telefone
 
-**Decisão desta versão:** dígitos ASCII, com um único `+` inicial quando o valor original o declarar.
+**Decisão desta versão:** para entradas válidas, dígitos ASCII com um único `+` inicial quando o valor original o declarar. A normalização remove **somente formatação visual reconhecida** (espaços Unicode, parênteses, hífen ASCII e ponto); todo o restante é preservado.
 
 Justificativa:
 
 - O contrato atual aceita até 30 caracteres, sem `pattern`, e o banco usa `VARCHAR(30)`. Não há formato canônico estabelecido.
 - Remover a formatação visual é seguro e reversível para exibição; preservar o `+` mantém a informação de código internacional sem inventá-la.
 - Não adicionar `+55` evita alterar números nacionais e internacionais de forma incorreta.
+- Letras, sinais de mais extras ou em posição inesperada e demais caracteres desconhecidos **não** são apagados: a entrada inválida permanece visível para que a validação a rejeite, em vez de se transformar em um telefone aparentemente válido.
+- Sinais `+` são tratados de forma conservadora: nenhum é removido. Um único `+` inicial é a forma canônica; `++5511...` e `11+999...` permanecem malformados.
+- Caracteres ambíguos entre formatação e conteúdo (por exemplo, en dash `–`) são preservados.
 - A exibição formatada (`(11) 99999-9999`) é responsabilidade do frontend.
 
 Exemplos:
 
-| Entrada | Saída |
-|---|---|
-| `(11) 99999-9999` | `11999999999` |
-| `+55 (11) 99999-9999` | `+5511999999999` |
-| `55 11 99999-9999` | `5511999999999` |
-| `+1 (415) 555-2671` | `+14155552671` |
-| `0055 11 99999-9999` | `005511999999999` |
-| `abc` | `` (vazio) |
+| Entrada | Saída | Comentário |
+|---|---|---|
+| `(11) 99999-9999` | `11999999999` | |
+| `+55 (11) 99999-9999` | `+5511999999999` | |
+| `55 11 99999-9999` | `5511999999999` | sem invenção de DDI |
+| `+1 (415) 555-2671` | `+14155552671` | |
+| `0055 11 99999-9999` | `005511999999999` | prefixo preservado |
+| `abc11999999999` | `abc11999999999` | letras preservadas |
+| `telefone: 11999999999` | `telefone:11999999999` | conteúdo inesperado preservado |
+| `ramal 22` | `ramal22` | não vira `22` |
+| `+` | `+` | não é telefone válido |
+| `++5511999999999` | `++5511999999999` | não corrigido silenciosamente |
+| `11+999999999` | `11+999999999` | não corrigido silenciosamente |
+| `()+()-.` | `` (vazio) | apenas formatação |
 
 Limitações conhecidas:
 
-- Ramais e anotações alfanuméricas são descartados junto com a formatação (ex.: `ramal 22` vira `22`). Se isso for relevante, o formato precisará de decisão específica.
+- Ramais não são interpretados: `ramal 22` vira `ramal22`, que a validação deve rejeitar. Suportar ramais exige decisão específica em outra etapa.
 - Sem validação de tamanho nacional/internacional nesta fase; a validação do campo decide o que aceitar.
-- O sinal `+` só é mantido se houver ao menos um dígito.
+- A normalização não transforma `abc11999999999` em `11999999999`; o consumidor precisa validar o formato.
 
 **Não aplicar** `TelefoneNormalizer` ao contato do responsável legal: esse campo é livre e pode conter telefone, WhatsApp ou outras informações.
 
@@ -133,7 +142,13 @@ Exemplo: `12.abc.345/01de-35` → `12ABC34501DE35`, aceito por `CnpjValidator`.
 - Não remove espaços internos nem valida o formato: `@Email` continua sendo a validação.
 - Campos de e-mail opcionais podem compor com `TextoNormalizer.opcional`.
 
-## 8. Checklist para a PR 2
+## 8. Testes da infraestrutura
+
+- Testes unitários dos quatro normalizadores em `backend/src/test/java/br/com/compasso/shared/normalization`, cobrindo nulos, vazios, espaços externos e repetidos, espaços Unicode, acentos, emojis, caracteres suplementares, documentos formatados, CNPJ alfanumérico, CPF, telefones nacionais e internacionais, entradas inválidas e idempotência.
+- `NormalizacaoAntesDaValidacaoTest` cobre dois níveis: construção direta do record e **desserialização JSON com Jackson seguida de Bean Validation**. O teste usa um `JsonMapper` de teste que espelha a única configuração relevante do projeto (`FAIL_ON_UNKNOWN_PROPERTIES`), pois obter o `ObjectMapper` real exigiria subir um contexto Spring.
+- O fluxo HTTP completo (controller, filtros, sessão, CSRF) **não** é exercitado por esses testes; isso permanece para a PR 2 e para os testes de integração por endpoint.
+
+## 9. Checklist para a PR 2
 
 - [ ] Definir, por DTO, quais campos recebem qual normalizador.
 - [ ] Aplicar normalização no construtor compacto (records) ou no setter (PATCHs).
