@@ -5,6 +5,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -36,7 +37,7 @@ public class ResponsavelLegalPatchRequest {
 
     @JsonSetter("nome")
     public void setNome(String nome) {
-        this.nome = nome;
+        this.nome = TextoNormalizer.aparar(nome);
         camposPresentes.add("nome");
     }
 

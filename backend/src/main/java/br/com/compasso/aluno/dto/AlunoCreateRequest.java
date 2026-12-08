@@ -1,5 +1,8 @@
 package br.com.compasso.aluno.dto;
 
+import br.com.compasso.shared.normalization.EmailNormalizer;
+import br.com.compasso.shared.normalization.TelefoneNormalizer;
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -31,4 +34,14 @@ public record AlunoCreateRequest(
 
         @Valid
         ResponsavelLegalRequest responsavelLegal) {
+
+    /**
+     * Normaliza antes do Bean Validation. Observações permanecem intactas por
+     * serem texto livre.
+     */
+    public AlunoCreateRequest {
+        nome = TextoNormalizer.aparar(nome);
+        telefone = TelefoneNormalizer.normalizar(telefone);
+        email = EmailNormalizer.normalizar(email);
+    }
 }

@@ -1,6 +1,6 @@
 # Estratégia de normalização de entradas no Backend
 
-**Status:** infraestrutura compartilhada implementada na PR 1; aplicação aos DTOs e endpoints prevista para a PR 2.
+**Status:** infraestrutura compartilhada implementada na PR 1 e aplicada aos DTOs de entrada na PR 2; o endpoint PATCH de modalidade com `JsonNode` é tratado no serviço.
 **Escopo:** Backend Java 21 / Spring Boot do Compasso.
 **Código:** `br.com.compasso.shared.normalization`.
 
@@ -147,15 +147,150 @@ Exemplo: `12.abc.345/01de-35` → `12ABC34501DE35`, aceito por `CnpjValidator`.
 - Testes unitários dos quatro normalizadores em `backend/src/test/java/br/com/compasso/shared/normalization`, cobrindo nulos, vazios, espaços externos e repetidos, espaços Unicode, acentos, emojis, caracteres suplementares, documentos formatados, CNPJ alfanumérico, CPF, telefones nacionais e internacionais, entradas inválidas e idempotência.
 - `NormalizacaoAntesDaValidacaoTest` cobre dois níveis: construção direta do record e **desserialização JSON com Jackson seguida de Bean Validation**. O teste usa um `JsonMapper` de teste que espelha a única configuração relevante do projeto (`FAIL_ON_UNKNOWN_PROPERTIES`), pois obter o `ObjectMapper` real exigiria subir um contexto Spring.
 - O fluxo HTTP completo (controller, filtros, sessão, CSRF) **não** é exercitado por esses testes; isso permanece para a PR 2 e para os testes de integração por endpoint.
+- Na PR 2 a aplicação aos DTOs foi coberta em dois níveis: testes de desserialização JSON + Bean Validation por DTO (`AuthRequestNormalizationTest`, `AlunoRequestNormalizationTest`, `ProfessorPatchNormalizationTest`, `CobrancaBaixaNormalizationTest`, `PublicacaoNormalizationTest`) e testes de integração HTTP nas classes `AuthApiTest`, `AlunoApiTest`, `PerfilPublicoPublicacaoApiTest`, `ModalidadeGestaoApiTest` e `FinanceiroApiTest`. A matriz da seção 10 indica o teste de cada campo.
 
-## 9. Checklist para a PR 2
+## 9. Checklist da PR 2
 
-- [ ] Definir, por DTO, quais campos recebem qual normalizador.
-- [ ] Aplicar normalização no construtor compacto (records) ou no setter (PATCHs).
-- [ ] Nunca aplicar a senhas e tokens.
-- [ ] Garantir `null`/ausente distinto de `null` explícito nos PATCHs.
-- [ ] Testar e-mail com espaços/maiúsculas, CNPJ pontuado/minúsculo, telefone formatado, WhatsApp formatado.
-- [ ] Testar Unicode, acentos, emojis e textos livres preservados.
-- [ ] Testar idempotência e entrada inválida (o valor inválido deve continuar sendo rejeitado).
-- [ ] Não alterar schema, migrations ou contrato OpenAPI.
-- [ ] Avaliar se `StrictStringDeserializer` deve cobrir mais DTOs em uma mudança específica e testada.
+- [x] Definir, por DTO, quais campos recebem qual normalizador (matriz da seção 10).
+- [x] Aplicar normalização no construtor compacto (records) ou no setter (PATCHs).
+- [x] Nunca aplicar a senhas e tokens.
+- [x] Garantir `null`/ausente distinto de `null` explícito nos PATCHs.
+- [x] Testar e-mail com espaços/maiúsculas, CNPJ pontuado/minúsculo, telefone formatado, WhatsApp formatado.
+- [x] Testar Unicode, acentos, emojis e textos livres preservados.
+- [x] Testar idempotência e entrada inválida (o valor inválido deve continuar sendo rejeitado).
+- [x] Não alterar schema, migrations ou contrato OpenAPI.
+- [ ] Avaliar se `StrictStringDeserializer` deve cobrir mais DTOs em uma mudança específica e testada. (Não ampliado na PR 2; permanece para etapa futura.)
+
+## 10. Aplicação aos DTOs (PR 2)
+
+### 10.1 Convenções da matriz
+
+- **Tipo:** texto, e-mail, documento, telefone, senha/token, data, valor, enum/token de contrato ou texto livre.
+- **Normalização:** “apenas bordas” = `TextoNormalizer.aparar`; “livre” = conteúdo interno preservado; “nenhuma” = excluído deliberadamente.
+- **Estratégia:** construtor compacto de record ou setter (`@JsonSetter`) para PATCHs. A normalização ocorre antes do Bean Validation.
+- **Teste:** `N/DTO` = teste de desserialização + Bean Validation; `API` = teste de integração HTTP.
+
+### 10.2 Conta e autenticação
+
+| Campo | DTO/endpoint | Tipo | Normalização | Estratégia | Teste |
+|---|---|---|---|---|---|
+| email | `RegisterRequest` / `POST /auth/register` | E-mail | `EmailNormalizer` (trim + minúsculas) | Construtor compacto | `N/DTO` + `API` |
+| nome | `RegisterRequest` | Texto | Apenas bordas | Construtor compacto | `N/DTO` + `API` |
+| razaoSocial | `RegisterRequest` | Texto | Apenas bordas | Construtor compacto | `N/DTO` + `API` |
+| cnpj | `RegisterRequest` | Documento | `DocumentoNormalizer.cnpj` (pontuação + maiúsculas) | Construtor compacto | `N/DTO` + `API` |
+| emailContato | `RegisterRequest` | E-mail opcional | `EmailNormalizer` | Construtor compacto | `N/DTO` + `API` |
+| telefoneContato | `RegisterRequest` | Telefone opcional | `TelefoneNormalizer` | Construtor compacto | `N/DTO` + `API` |
+| senha | `RegisterRequest` | Senha | **Nenhuma** | — | `N/DTO` (preservada) |
+| email | `LoginRequest` / `POST /auth/login` | E-mail | `EmailNormalizer` | Construtor compacto | `N/DTO` + `API` |
+| senha | `LoginRequest` | Senha | **Nenhuma** | — | `N/DTO` (preservada) |
+| email | `EmailRequest` / recuperação e reenvio | E-mail | `EmailNormalizer` | Construtor compacto | `N/DTO` |
+| token / novaSenha | `PasswordRecoveryConfirmRequest` | Token/senha | **Nenhuma** | — | `N/DTO` |
+| token | `VerifyEmailRequest` | Token | **Nenhuma** | — | `N/DTO` |
+| termosVersao / politicaVersao | `LegalAcceptanceRequest` | Versão | **Nenhuma** (identificador de versão) | — | `N/DTO` |
+| senha | `ExportacaoContaRequest`, `EncerramentoContaRequest` | Senha | **Nenhuma** | — | Suíte existente |
+
+### 10.3 Alunos e responsável legal
+
+| Campo | DTO/endpoint | Tipo | Normalização | Estratégia | Teste |
+|---|---|---|---|---|---|
+| nome | `AlunoCreateRequest` / `POST /alunos` | Texto | Apenas bordas | Construtor compacto | `N/DTO` + `API` |
+| telefone | `AlunoCreateRequest` | Telefone | `TelefoneNormalizer` | Construtor compacto | `N/DTO` + `API` |
+| email | `AlunoCreateRequest` | E-mail opcional | `EmailNormalizer` | Construtor compacto | `N/DTO` + `API` |
+| observacoes | `AlunoCreateRequest` | Texto livre | **Nenhuma no DTO** (serviço já apara bordas) | — | `N/DTO` (preservado) |
+| dataNascimento | `AlunoCreateRequest` | Data | **Nenhuma** | — | Suíte existente |
+| nome | `ResponsavelLegalRequest` | Texto | Apenas bordas | Construtor compacto | `N/DTO` + `API` |
+| contato | `ResponsavelLegalRequest` | Contato livre | **Nenhuma** (decisão aprovada) | — | `N/DTO` (preservado) |
+| nome / telefone / email | `AlunoPatchRequest` / `PATCH /alunos/{id}` | Texto/telefone/e-mail | Normalizadores correspondentes | `@JsonSetter` | `N/DTO` + `API` |
+| observacoes | `AlunoPatchRequest` | Texto livre | **Nenhuma** | — | `N/DTO` (preservado) |
+| nome | `ResponsavelLegalPatchRequest` | Texto | Apenas bordas | `@JsonSetter` | `N/DTO` |
+| contato | `ResponsavelLegalPatchRequest` | Contato livre | **Nenhuma** | — | `N/DTO` (preservado) |
+| senha | `AlunoExportacaoRequest`, `AlunoAnonimizacaoRequest` | Senha | **Nenhuma** | — | Suíte existente |
+
+### 10.4 Professor
+
+| Campo | DTO/endpoint | Tipo | Normalização | Estratégia | Teste |
+|---|---|---|---|---|---|
+| nome / razaoSocial | `ProfessorPatchRequest` / `PATCH /professor` | Texto | Apenas bordas | `@JsonSetter` | `N/DTO` |
+
+### 10.5 Agenda e aulas
+
+| Campo | DTO/endpoint | Tipo | Normalização | Estratégia | Teste |
+|---|---|---|---|---|---|
+| observacoes | `AulaCreateRequest` / `POST /aulas` e prévia | Texto livre | **Nenhuma no DTO** (serviço já apara bordas) | — | Suíte existente |
+| observacoes | `AulaPatchRequest` / `PATCH /aulas/{id}` | Texto livre | **Nenhuma no DTO** | — | Suíte existente |
+| inicioEm / fimEm / ate / status | `AulaCreateRequest`, `AulaPatchRequest`, `RemarcacaoRequest`, `AulaStatusPatchRequest` | Data/hora/enum | **Nenhuma** | — | Suíte existente |
+
+### 10.6 Financeiro
+
+| Campo | DTO/endpoint | Tipo | Normalização | Estratégia | Teste |
+|---|---|---|---|---|---|
+| formaPagamento | `CobrancaBaixaRequest` / `POST /cobrancas/{id}/baixa` | Texto curto | Apenas bordas | Construtor compacto | `N/DTO` + `API` |
+| frequenciaCobranca | `PlanoPatchRequest` | Enum/token | **Nenhuma** (contrato exige `MENSAL`/`POR_AULA`) | — | Suíte existente |
+| mes | `CobrancaExportacaoRequest` | Token `YYYY-MM` | **Nenhuma** (formato contratual) | — | Suíte existente |
+| senha | `CobrancaExportacaoRequest` | Senha | **Nenhuma** | — | Suíte existente |
+| valor / datas / vencimentos | `PlanoCreateRequest`, `PlanoPatchRequest`, `CobrancaBaixaRequest` | Monetário/data | **Nenhuma** | — | Suíte existente |
+
+### 10.7 Página pública
+
+| Campo | DTO/endpoint | Tipo | Normalização | Estratégia | Teste |
+|---|---|---|---|---|---|
+| nome / descricao | `ModalidadeCreateRequest` / `POST /professor/modalidades` | Texto | Apenas bordas | Construtor compacto | `API` |
+| frequenciaCobrancaPadrao | `ModalidadeCreateRequest` | Token | **Nenhuma** (serviço normaliza) | — | Suíte existente |
+| nome / descricao | `ModalidadePublicacaoRequest` | Texto | Apenas bordas | Construtor compacto (executa mesmo com deserializer próprio) | `N/DTO` |
+| formatosPublicos | `ModalidadePublicacaoRequest` | Lista de tokens | **Nenhuma** (serviço normaliza/valida) | — | Suíte existente |
+| slug / titulo | `PublicProfilePublicationRequest` / `POST /publico/perfil/publicacao` | Texto | Apenas bordas (sem reescrever slug) | Construtor compacto | `N/DTO` + `API` |
+| whatsappNumero / telefoneContato | `PublicProfilePublicationRequest` | Telefone | `TelefoneNormalizer` | Construtor compacto | `N/DTO` + `API` |
+| emailContato | `PublicProfilePublicationRequest` | E-mail | `EmailNormalizer` | Construtor compacto | `N/DTO` + `API` |
+| whatsappMensagem / instagramUrl | `PublicProfilePublicationRequest` | Texto/URL | Apenas bordas | Construtor compacto | `N/DTO` + `API` |
+| apresentacao | `PublicProfilePublicationRequest` | Texto livre | **Nenhuma no DTO** (serviço já apara bordas) | — | `N/DTO` (preservada) |
+| tipo | `RegistrarEventoRequest` | Enum | **Nenhuma** | — | Suíte existente |
+| nome / descricao | `PATCH /professor/modalidades/{id}` (`JsonNode`) | Texto | Apenas bordas no serviço | `ModalidadeGestaoService` | `API` |
+
+### 10.8 Resumo numérico
+
+| Métrica | Valor |
+|---|---|
+| Tipos de entrada analisados | 27 DTOs tipados + 1 endpoint com `JsonNode` |
+| Campos textuais identificados nos DTOs | 53 |
+| Campos normalizados no binding do DTO | 30 |
+| Campos excluídos no binding do DTO | 23 |
+| Campos adicionais tratados no serviço (`JsonNode`) | 2 (`nome` já aparado; `descricao` agora aparado) |
+| Domínios com normalização | conta/autenticação, aluno, professor, financeiro (baixa), página pública (catálogo e publicação) |
+| Domínios analisados sem campos normalizáveis | agenda (apenas texto livre e datas) |
+
+### 10.9 Campos excluídos e justificativa
+
+- **Senhas (8 campos):** nunca normalizadas; espaços podem ser legítimos. A política de senha valida o valor original.
+- **Tokens e versões legais (4 campos):** são identificadores opacos; qualquer transformação pode invalidar a verificação.
+- **Textos livres (5 campos):** `observacoes` de aluno e de aula e `apresentacao` pública; apenas os serviços existentes aparam bordas. Não se colapsam espaços nem quebras de linha.
+- **Contato do responsável legal (2 campos):** decisão aprovada de campo livre; pode conter telefone, WhatsApp ou outra informação.
+- **Tokens de contrato/enum (4 campos):** `frequenciaCobranca`, `frequenciaCobrancaPadrao`, `formatosPublicos` e `mes`; têm formato contratual e já são validados/normalizados nas camadas próprias.
+
+### 10.10 E-mails opcionais: vazio, espaços, `null` e omitido
+
+Comportamento comprovado por testes de desserialização + Bean Validation e por testes HTTP:
+
+| Campo | DTO | Obrigatoriedade | `""` | `"   "` | `null` | Omitido | Bean Validation | Serviço/API |
+|---|---|---|---|---|---|---|---|---|
+| `emailContato` | `RegisterRequest` | Opcional | `""` | `""` (após trim) | `null` | `null` | Válido nos quatro casos | `opcional()` → `null`; `202 Accepted` |
+| `email` | `AlunoCreateRequest` | Opcional | `""` | `""` (após trim) | `null` | `null` | Válido nos quatro casos | `opcional()` → `null`; `201 Created` |
+| `email` | `AlunoPatchRequest` | Opcional no PATCH | Presente, `""` | Presente, `""` | Presente, `null` | Ausente | Válido | Vazio/espaços/`null` limpam o campo; ausente preserva o valor atual |
+| `emailContato` | `PublicProfilePublicationRequest` | Propriedade obrigatória, valor anulável | `""` | `""` (após trim) | `null` | `400 MALFORMED_JSON` (deserializer do contrato) | Válido para `""`, `"   "` e `null` | `normalizarOpcional()` → `null`; `200 OK` |
+
+Observações:
+
+- O Hibernate Validator 9.1.5 considera `@Email` válido para string vazia; `"   "` seria inválido, mas o `EmailNormalizer` apara os espaços antes da validação, resultando em `""`.
+- E-mail válido com espaços externos e maiúsculas continua normalizado para minúsculas (`"  Usuario@Exemplo.COM  "` → `usuario@exemplo.com`).
+- E-mail inválido (`"endereco-invalido"`) continua rejeitado pelo Bean Validation em todos os campos.
+- Nenhum DTO converte string vazia em `null`: a conversão já existente ocorre nos serviços (`opcional`/`normalizarOpcional`), depois da validação. O PATCH mantém a distinção entre ausente, `null`, `""` e espaços por meio de `camposPresentes`.
+- Esses resultados são documentados como comportamento observado; nenhuma regra de negócio foi alterada nesta complementação.
+
+## 11. Limitações e etapas futuras
+
+- Máscaras e formatação visual no frontend permanecem fora do escopo.
+- Parâmetros de consulta (filtros, ordenação e paginação) não foram normalizados nesta PR.
+- `StrictStringDeserializer` continua aplicado apenas a `ProfessorPatchRequest`.
+- O endpoint `PATCH /professor/modalidades/{id}` usa `JsonNode`; a normalização textual é feita no serviço, sem Bean Validation.
+- Os `opcional()` privados dos serviços continuam existindo como defesa em profundidade; uma consolidação futura com `TextoNormalizer.opcional` deve ser feita em mudança própria e testada, pois `trim()` e a regra Unicode diferem.
+- Dados legados gravados com formatação variada não foram migrados.
+- Limites de tamanho para textos livres continuam ausentes; qualquer limite é mudança de contrato.

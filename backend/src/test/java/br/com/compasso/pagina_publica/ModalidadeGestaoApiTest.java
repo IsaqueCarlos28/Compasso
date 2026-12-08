@@ -28,8 +28,8 @@ class ModalidadeGestaoApiTest extends AbstractApiIntegrationTest {
         aceitarDocumentosLegais(conta);
 
         MvcResult criado = postJson("/api/v1/professor/modalidades", Map.of(
-                "nome", "Piano",
-                "descricao", "Aulas individuais",
+                "nome", "  Piano  ",
+                "descricao", "  Aulas individuais  ",
                 "valorReferencia", new BigDecimal("150.00"),
                 "frequenciaCobrancaPadrao", "mensal",
                 "duracaoMinutos", 60), conta.csrf(), conta.sessao())
@@ -49,13 +49,19 @@ class ModalidadeGestaoApiTest extends AbstractApiIntegrationTest {
         getJson("/api/v1/professor/modalidades", conta.sessao()).andExpect(status().isOk());
 
         // A URI do Location identifica o recurso criado e aceita operações sobre ele.
-        mockMvc.perform(patch(locationUri.getPath())
+        MvcResult atualizado = mockMvc.perform(patch(locationUri.getPath())
                         .contentType(MERGE_PATCH)
-                        .content(objectMapper.writeValueAsString(Map.of("nome", "Piano Premium")))
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "nome", "  Piano Premium  ",
+                                "descricao", "  Descrição editada  ")))
                         .session(conta.sessao())
                         .header("X-XSRF-TOKEN", conta.csrf().token())
                         .cookie(new Cookie("XSRF-TOKEN", conta.csrf().token())))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode atualizadoBody = json(atualizado);
+        assertThat(atualizadoBody.get("nome").asText()).isEqualTo("Piano Premium");
+        assertThat(atualizadoBody.get("descricao").asText()).isEqualTo("Descrição editada");
 
         mockMvc.perform(delete("/api/v1/professor/modalidades/" + id)
                         .session(conta.sessao())

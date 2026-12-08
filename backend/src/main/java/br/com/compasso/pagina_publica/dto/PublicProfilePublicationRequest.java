@@ -2,6 +2,9 @@ package br.com.compasso.pagina_publica.dto;
 
 import java.util.List;
 
+import br.com.compasso.shared.normalization.EmailNormalizer;
+import br.com.compasso.shared.normalization.TelefoneNormalizer;
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -44,4 +47,19 @@ public record PublicProfilePublicationRequest(
 
         @NotNull(message = "A lista de modalidades é obrigatória.")
         List<@Valid @NotNull(message = "A modalidade não pode ser nula.") ModalidadePublicacaoRequest> modalidades) {
+
+    /**
+     * Normaliza antes do Bean Validation. Apresentação é texto livre e não é
+     * alterada. O deserializer próprio constrói o record pelo construtor
+     * canônico, portanto este bloco também se aplica a ele.
+     */
+    public PublicProfilePublicationRequest {
+        slug = TextoNormalizer.aparar(slug);
+        titulo = TextoNormalizer.aparar(titulo);
+        whatsappNumero = TelefoneNormalizer.normalizar(whatsappNumero);
+        whatsappMensagem = TextoNormalizer.aparar(whatsappMensagem);
+        emailContato = EmailNormalizer.normalizar(emailContato);
+        telefoneContato = TelefoneNormalizer.normalizar(telefoneContato);
+        instagramUrl = TextoNormalizer.aparar(instagramUrl);
+    }
 }

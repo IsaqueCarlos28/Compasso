@@ -2,6 +2,7 @@ package br.com.compasso.pagina_publica.dto;
 
 import java.math.BigDecimal;
 
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -19,4 +20,11 @@ public record ModalidadeCreateRequest(
         String frequenciaCobrancaPadrao,
         @Min(value = 1, message = "A duração deve ser maior que zero.")
         @Max(value = 32767, message = "A duração deve ser no máximo 32767 minutos.")
-        Integer duracaoMinutos) {}
+        Integer duracaoMinutos) {
+
+    /** Apara nome e descrição antes do Bean Validation. */
+    public ModalidadeCreateRequest {
+        nome = TextoNormalizer.aparar(nome);
+        descricao = TextoNormalizer.aparar(descricao);
+    }
+}

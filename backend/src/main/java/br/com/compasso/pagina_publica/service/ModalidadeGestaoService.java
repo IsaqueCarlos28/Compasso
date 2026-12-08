@@ -16,6 +16,7 @@ import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import br.com.compasso.usuario.service.UsuarioService;
 import tools.jackson.databind.JsonNode;
 
@@ -117,7 +118,7 @@ public class ModalidadeGestaoService {
             throw Exceptions.requisicaoInvalida("Nome é obrigatório.",
                     List.of(new ValidationError("nome", "REQUIRED", "O nome é obrigatório.")));
         }
-        String n = nome.trim();
+        String n = TextoNormalizer.aparar(nome);
         if (n.length() > 100) {
             throw Exceptions.requisicaoInvalida("Nome inválido.",
                     List.of(new ValidationError("nome", "INVALID_VALUE", "O nome deve ter no máximo 100 caracteres.")));
@@ -126,12 +127,13 @@ public class ModalidadeGestaoService {
     }
 
     private String validarDescricao(String d) {
-        if (d == null) return null;
-        if (d.length() > 500) {
+        String descricao = TextoNormalizer.aparar(d);
+        if (descricao == null) return null;
+        if (descricao.length() > 500) {
             throw Exceptions.requisicaoInvalida("Descrição inválida.",
                     List.of(new ValidationError("descricao", "INVALID_VALUE", "A descrição deve ter no máximo 500 caracteres.")));
         }
-        return d;
+        return descricao;
     }
 
     private BigDecimal validarValor(BigDecimal v) {

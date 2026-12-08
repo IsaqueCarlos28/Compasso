@@ -567,7 +567,7 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
                 CobrancaStatus.PENDENTE, null, null);
 
         postJson("/api/v1/cobrancas/" + cobrancaId + "/baixa",
-                Map.of("recebidoEm", "2026-01-12", "formaPagamento", "PIX"), conta.csrf(), conta.sessao())
+                Map.of("recebidoEm", "2026-01-12", "formaPagamento", "  PIX  "), conta.csrf(), conta.sessao())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PAGO"))
                 .andExpect(jsonPath("$.recebidoEm").value("2026-01-12"))

@@ -120,6 +120,71 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void publicacaoNormalizaContatosFormatadosAntesDaValidacao() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        String slug = "slug-" + UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> request = requestValido(slug, List.of());
+        request.put("titulo", "  Título  ");
+        request.put("whatsappNumero", "(11) 98888-7777");
+        request.put("emailContato", "  Publico@Exemplo.COM  ");
+        request.put("telefoneContato", "(11) 91111-2222");
+        request.put("instagramUrl", "  https://instagram.com/prof  ");
+
+        postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isOk());
+
+        UUID professorId = idProfessorPorEmail(conta.email());
+        Map<String, Object> perfil = jdbcTemplate.queryForMap(
+                "SELECT slug, titulo, whatsapp_numero FROM perfil_publico WHERE professor_id = ?", professorId);
+        assertThat(perfil.get("slug")).isEqualTo(slug);
+        assertThat(perfil.get("titulo")).isEqualTo("Título");
+        assertThat(perfil.get("whatsapp_numero")).isEqualTo("11988887777");
+
+        Map<String, Object> professor = jdbcTemplate.queryForMap(
+                "SELECT email_contato, telefone_contato, instagram_url FROM professor WHERE id_professor = ?",
+                professorId);
+        assertThat(professor.get("email_contato")).isEqualTo("publico@exemplo.com");
+        assertThat(professor.get("telefone_contato")).isEqualTo("11911112222");
+        assertThat(professor.get("instagram_url")).isEqualTo("https://instagram.com/prof");
+    }
+
+    @Test
+    void emailContatoOpcionalVazioEspacosENuloEhAceitoEViraNuloNoBanco() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        for (Object valor : new Object[] { "", "   ", null }) {
+            Map<String, Object> request = requestValido(
+                    "slug-" + UUID.randomUUID().toString().substring(0, 8), List.of());
+            request.put("emailContato", valor);
+
+            postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                    .andExpect(status().isOk());
+
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT email_contato FROM professor WHERE id_professor = ?", String.class, professorId))
+                    .isNull();
+        }
+    }
+
+    @Test
+    void emailContatoOmitidoEhRejeitadoPeloContrato() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        Map<String, Object> request = requestValido(
+                "slug-" + UUID.randomUUID().toString().substring(0, 8), List.of());
+        request.remove("emailContato");
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        assertThat(json(resultado).get("code").asText()).isEqualTo("MALFORMED_JSON");
+    }
+
+    @Test
     void publicacaoNaoAlteraDadosDeOutroProfessor() throws Exception {
         ContaTeste contaA = contaAutenticada();
         ContaTeste contaB = contaAutenticada();

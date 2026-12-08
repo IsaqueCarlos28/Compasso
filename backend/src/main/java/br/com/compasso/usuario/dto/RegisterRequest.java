@@ -1,5 +1,9 @@
 package br.com.compasso.usuario.dto;
 
+import br.com.compasso.shared.normalization.DocumentoNormalizer;
+import br.com.compasso.shared.normalization.EmailNormalizer;
+import br.com.compasso.shared.normalization.TelefoneNormalizer;
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -33,4 +37,16 @@ public record RegisterRequest(
 
         @Size(max = 30, message = "O telefone de contato deve ter no máximo 30 caracteres.")
         String telefoneContato) {
+
+    /**
+     * Normaliza antes do Bean Validation. A senha não é alterada.
+     */
+    public RegisterRequest {
+        email = EmailNormalizer.normalizar(email);
+        nome = TextoNormalizer.aparar(nome);
+        razaoSocial = TextoNormalizer.aparar(razaoSocial);
+        cnpj = DocumentoNormalizer.cnpj(cnpj);
+        emailContato = EmailNormalizer.normalizar(emailContato);
+        telefoneContato = TelefoneNormalizer.normalizar(telefoneContato);
+    }
 }

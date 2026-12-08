@@ -1,5 +1,6 @@
 package br.com.compasso.usuario.dto;
 
+import br.com.compasso.shared.normalization.EmailNormalizer;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -12,4 +13,9 @@ public record LoginRequest(
 
         @NotBlank(message = "A senha é obrigatória.")
         String senha) {
+
+    /** Normaliza o e-mail antes do Bean Validation; a senha permanece intacta. */
+    public LoginRequest {
+        email = EmailNormalizer.normalizar(email);
+    }
 }
