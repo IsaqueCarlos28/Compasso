@@ -103,4 +103,57 @@ class AuthRequestNormalizationTest {
         assertThat(recuperacao.novaSenha()).isEqualTo(" Senha1 ");
         assertThat(aceite.termosVersao()).isEqualTo(" 1.0 ");
     }
+
+    @Test
+    void emailContatoOpcionalVazioOuComEspacosEhAceitoPelaValidacao() throws Exception {
+        RegisterRequest vazio = cadastroComEmailContato("\"\"");
+        RegisterRequest espacos = cadastroComEmailContato("\"   \"");
+        RegisterRequest nulo = cadastroComEmailContato("null");
+
+        assertThat(vazio.emailContato()).isEmpty();
+        assertThat(espacos.emailContato()).isEmpty();
+        assertThat(nulo.emailContato()).isNull();
+        assertThat(VALIDADOR.validate(vazio)).isEmpty();
+        assertThat(VALIDADOR.validate(espacos)).isEmpty();
+        assertThat(VALIDADOR.validate(nulo)).isEmpty();
+    }
+
+    @Test
+    void emailContatoOmitidoEhAceito() throws Exception {
+        RegisterRequest omitido = MAPPER.readValue("""
+                {
+                  "email": "cadastro@exemplo.com",
+                  "senha": "Senha123",
+                  "nome": "Ana",
+                  "razaoSocial": "Estúdio",
+                  "cnpj": "11222333000181",
+                  "telefoneContato": null
+                }
+                """, RegisterRequest.class);
+
+        assertThat(omitido.emailContato()).isNull();
+        assertThat(VALIDADOR.validate(omitido)).isEmpty();
+    }
+
+    @Test
+    void emailContatoInvalidoContinuaSendoRejeitado() throws Exception {
+        RegisterRequest invalido = cadastroComEmailContato("\"endereco-invalido\"");
+
+        assertThat(invalido.emailContato()).isEqualTo("endereco-invalido");
+        assertThat(VALIDADOR.validate(invalido)).isNotEmpty();
+    }
+
+    private static RegisterRequest cadastroComEmailContato(String emailContatoJson) throws Exception {
+        return MAPPER.readValue("""
+                {
+                  "email": "cadastro@exemplo.com",
+                  "senha": "Senha123",
+                  "nome": "Ana",
+                  "razaoSocial": "Estúdio",
+                  "cnpj": "11222333000181",
+                  "emailContato": %s,
+                  "telefoneContato": null
+                }
+                """.formatted(emailContatoJson), RegisterRequest.class);
+    }
 }

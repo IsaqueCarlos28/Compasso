@@ -1,12 +1,14 @@
 package br.com.compasso.pagina_publica.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Normalização dos DTOs da página pública antes do Bean Validation. */
@@ -105,5 +107,63 @@ class PublicacaoNormalizationTest {
 
     private static String texto(String valor) {
         return valor == null ? "null" : "\"" + valor.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    @Test
+    void emailContatoOpcionalVazioOuComEspacosEhAceitoPelaValidacao() throws Exception {
+        PublicProfilePublicationRequest vazio = publicacaoComEmailContato("\"\"");
+        PublicProfilePublicationRequest espacos = publicacaoComEmailContato("\"   \"");
+        PublicProfilePublicationRequest nulo = publicacaoComEmailContato("null");
+
+        assertThat(vazio.emailContato()).isEmpty();
+        assertThat(espacos.emailContato()).isEmpty();
+        assertThat(nulo.emailContato()).isNull();
+        assertThat(VALIDADOR.validate(vazio)).isEmpty();
+        assertThat(VALIDADOR.validate(espacos)).isEmpty();
+        assertThat(VALIDADOR.validate(nulo)).isEmpty();
+    }
+
+    @Test
+    void emailContatoOmitidoEhRejeitadoPeloDeserializerDoContrato() {
+        String json = """
+                {
+                  "slug": "maria",
+                  "titulo": null,
+                  "apresentacao": null,
+                  "whatsappNumero": null,
+                  "whatsappMensagem": null,
+                  "mostrarValores": true,
+                  "telefoneContato": null,
+                  "instagramUrl": null,
+                  "modalidades": []
+                }
+                """;
+
+        assertThatThrownBy(() -> MAPPER.readValue(json, PublicProfilePublicationRequest.class))
+                .isInstanceOf(MismatchedInputException.class);
+    }
+
+    @Test
+    void emailContatoInvalidoContinuaSendoRejeitado() throws Exception {
+        PublicProfilePublicationRequest invalido = publicacaoComEmailContato("\"endereco-invalido\"");
+
+        assertThat(VALIDADOR.validate(invalido)).isNotEmpty();
+    }
+
+    private static PublicProfilePublicationRequest publicacaoComEmailContato(String emailJson) throws Exception {
+        return MAPPER.readValue("""
+                {
+                  "slug": "maria",
+                  "titulo": null,
+                  "apresentacao": null,
+                  "whatsappNumero": null,
+                  "whatsappMensagem": null,
+                  "mostrarValores": true,
+                  "emailContato": %s,
+                  "telefoneContato": null,
+                  "instagramUrl": null,
+                  "modalidades": []
+                }
+                """.formatted(emailJson), PublicProfilePublicationRequest.class);
     }
 }

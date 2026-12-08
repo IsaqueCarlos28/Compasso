@@ -103,4 +103,65 @@ class AlunoRequestNormalizationTest {
 
         assertThat(requisicao.nome()).isEqualTo("José D’Ávila 🎸");
     }
+
+    @Test
+    void emailOpcionalVazioEspacosENuloEhAceitoPelaValidacao() throws Exception {
+        AlunoCreateRequest vazio = alunoComEmail("\"\"");
+        AlunoCreateRequest espacos = alunoComEmail("\"   \"");
+        AlunoCreateRequest nulo = alunoComEmail("null");
+
+        assertThat(vazio.email()).isEmpty();
+        assertThat(espacos.email()).isEmpty();
+        assertThat(nulo.email()).isNull();
+        assertThat(VALIDADOR.validate(vazio)).isEmpty();
+        assertThat(VALIDADOR.validate(espacos)).isEmpty();
+        assertThat(VALIDADOR.validate(nulo)).isEmpty();
+    }
+
+    @Test
+    void emailOpcionalOmitidoEhAceito() throws Exception {
+        AlunoCreateRequest omitido = MAPPER.readValue("""
+                { "nome": "Ana", "telefone": "11999999999", "dataNascimento": "2000-01-01" }
+                """, AlunoCreateRequest.class);
+
+        assertThat(omitido.email()).isNull();
+        assertThat(VALIDADOR.validate(omitido)).isEmpty();
+    }
+
+    @Test
+    void emailInvalidoContinuaSendoRejeitado() throws Exception {
+        AlunoCreateRequest invalido = alunoComEmail("\"endereco-invalido\"");
+
+        assertThat(VALIDADOR.validate(invalido)).isNotEmpty();
+    }
+
+    @Test
+    void patchEmailDistingueAusenteNuloVazioEEspacos() throws Exception {
+        AlunoPatchRequest ausente = MAPPER.readValue("{}", AlunoPatchRequest.class);
+        AlunoPatchRequest nulo = MAPPER.readValue("{\"email\":null}", AlunoPatchRequest.class);
+        AlunoPatchRequest vazio = MAPPER.readValue("{\"email\":\"\"}", AlunoPatchRequest.class);
+        AlunoPatchRequest espacos = MAPPER.readValue("{\"email\":\"   \"}", AlunoPatchRequest.class);
+
+        assertThat(ausente.possui("email")).isFalse();
+        assertThat(nulo.possui("email")).isTrue();
+        assertThat(nulo.getEmail()).isNull();
+        assertThat(vazio.possui("email")).isTrue();
+        assertThat(vazio.getEmail()).isEmpty();
+        assertThat(espacos.possui("email")).isTrue();
+        assertThat(espacos.getEmail()).isEmpty();
+        assertThat(VALIDADOR.validate(nulo)).isEmpty();
+        assertThat(VALIDADOR.validate(vazio)).isEmpty();
+        assertThat(VALIDADOR.validate(espacos)).isEmpty();
+    }
+
+    private static AlunoCreateRequest alunoComEmail(String emailJson) throws Exception {
+        return MAPPER.readValue("""
+                {
+                  "nome": "Ana",
+                  "telefone": "11999999999",
+                  "dataNascimento": "2000-01-01",
+                  "email": %s
+                }
+                """.formatted(emailJson), AlunoCreateRequest.class);
+    }
 }

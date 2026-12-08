@@ -129,6 +129,51 @@ class AuthApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void emailContatoOpcionalVazioEspacosNuloOuAusenteEhAceitoEViraNuloNoBanco() throws Exception {
+        Csrf csrf = csrf();
+
+        for (String valor : new String[] { "", "   ", null }) {
+            String email = emailUnico();
+            Map<String, Object> corpo = registro(email, SENHA_PADRAO, cnpjUnico());
+            corpo.put("emailContato", valor);
+
+            postJson("/api/v1/auth/register", corpo, csrf, null)
+                    .andExpect(status().isAccepted());
+
+            assertThat(emailContatoPersistido(email)).isNull();
+        }
+
+        String emailOmitido = emailUnico();
+        Map<String, Object> semEmailContato = registro(emailOmitido, SENHA_PADRAO, cnpjUnico());
+        semEmailContato.remove("emailContato");
+
+        postJson("/api/v1/auth/register", semEmailContato, csrf, null)
+                .andExpect(status().isAccepted());
+
+        assertThat(emailContatoPersistido(emailOmitido)).isNull();
+    }
+
+    @Test
+    void emailContatoInvalidoContinuaRetornando400() throws Exception {
+        Map<String, Object> corpo = registro(emailUnico(), SENHA_PADRAO, cnpjUnico());
+        corpo.put("emailContato", "endereco-invalido");
+
+        postJson("/api/v1/auth/register", corpo, csrf(), null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("emailContato"));
+    }
+
+    private String emailContatoPersistido(String email) {
+        return jdbcTemplate.queryForObject("""
+                SELECT p.email_contato
+                  FROM professor p
+                  JOIN usuario u ON u.id_usuario = p.id_usuario
+                 WHERE u.email = ?
+                """, String.class, email);
+    }
+
+    @Test
     void registroDeEmailExistenteRespondeIgualEEnviaAvisoDeSeguranca() throws Exception {
         Csrf csrf = csrf();
         String email = emailUnico();

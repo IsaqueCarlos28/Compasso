@@ -150,6 +150,41 @@ class PerfilPublicoPublicacaoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void emailContatoOpcionalVazioEspacosENuloEhAceitoEViraNuloNoBanco() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        UUID professorId = idProfessorPorEmail(conta.email());
+
+        for (Object valor : new Object[] { "", "   ", null }) {
+            Map<String, Object> request = requestValido(
+                    "slug-" + UUID.randomUUID().toString().substring(0, 8), List.of());
+            request.put("emailContato", valor);
+
+            postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                    .andExpect(status().isOk());
+
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT email_contato FROM professor WHERE id_professor = ?", String.class, professorId))
+                    .isNull();
+        }
+    }
+
+    @Test
+    void emailContatoOmitidoEhRejeitadoPeloContrato() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+        Map<String, Object> request = requestValido(
+                "slug-" + UUID.randomUUID().toString().substring(0, 8), List.of());
+        request.remove("emailContato");
+
+        MvcResult resultado = postJson(CAMINHO, request, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        assertThat(json(resultado).get("code").asText()).isEqualTo("MALFORMED_JSON");
+    }
+
+    @Test
     void publicacaoNaoAlteraDadosDeOutroProfessor() throws Exception {
         ContaTeste contaA = contaAutenticada();
         ContaTeste contaB = contaAutenticada();

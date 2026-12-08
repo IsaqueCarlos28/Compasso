@@ -433,6 +433,65 @@ class AlunoApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void emailOpcionalVazioEspacosNuloOuOmitidoEhAceitoEViraNulo() throws Exception {
+        ContaTeste conta = contaComAceite();
+
+        for (String valor : new String[] { "", "   ", null }) {
+            Map<String, Object> corpo = alunoAdulto("Ana");
+            corpo.put("email", valor);
+
+            JsonNode criado = criarAluno(conta, corpo);
+
+            assertThat(criado.get("email").isNull()).isTrue();
+        }
+
+        Map<String, Object> semEmail = alunoAdulto("Ana");
+        semEmail.remove("email");
+
+        assertThat(criarAluno(conta, semEmail).get("email").isNull()).isTrue();
+    }
+
+    @Test
+    void emailInvalidoNoCadastroContinuaRetornando400() throws Exception {
+        ContaTeste conta = contaComAceite();
+        Map<String, Object> corpo = alunoAdulto("Ana");
+        corpo.put("email", "endereco-invalido");
+
+        postJson(CAMINHO, corpo, conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("email"));
+    }
+
+    @Test
+    void patchEmailDistingueAusenteNuloVazioEEspacos() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode criado = criarAluno(conta, alunoAdulto("Ana"));
+        String caminho = CAMINHO + "/" + criado.get("id").asText();
+
+        MvcResult preservado = patchJson(caminho, Map.of("nome", "Ana Lima"), conta)
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json(preservado).get("email").asText()).isEqualTo("ana@exemplo.test");
+
+        MvcResult comEspacos = patchJson(caminho, Map.of("email", "   "), conta)
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json(comEspacos).get("email").isNull()).isTrue();
+
+        patchJson(caminho, Map.of("email", "  Novo@Exemplo.TEST  "), conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("novo@exemplo.test"));
+
+        MvcResult comVazio = patchJson(caminho, Map.of("email", ""), conta)
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json(comVazio).get("email").isNull()).isTrue();
+
+        patchJson(caminho, Map.of("email", "novo@exemplo.test"), conta)
+                .andExpect(status().isOk());
+        MvcResult comNulo = patchJson(caminho, "{\"email\":null}", conta)
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json(comNulo).get("email").isNull()).isTrue();
+    }
+
+    @Test
     void alunoInexistenteOuCorpoIlegivelRetornaErroDoContrato() throws Exception {
         ContaTeste conta = contaComAceite();
         String inexistente = CAMINHO + "/" + UUID.randomUUID();
