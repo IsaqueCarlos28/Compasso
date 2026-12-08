@@ -1,4 +1,4 @@
-﻿import { cleanup, render, screen, waitFor } from '@testing-library/react'
+﻿import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -107,6 +107,42 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
       }))
     })
     expect(await screen.findByText('Contratação criada.')).toBeInTheDocument()
+  })
+
+  it('não envia contratação com valor fora do limite do backend nem data com ano de 5 dígitos', async () => {
+    const user = userEvent.setup()
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
+      if (path === '/professor/modalidades') {
+        return Promise.resolve([{ id: 'm1', nome: 'Violão', descricao: null, valorReferencia: 80, frequenciaCobrancaPadrao: 'MENSAL', duracaoMinutos: 60, ativa: true }])
+      }
+      if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve([])
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderDetail()
+    await screen.findByText('Ana Souza')
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
+    await user.click(await screen.findByRole('button', { name: 'Criar contratação' }))
+    await user.selectOptions(await screen.findByLabelText('Modalidade'), 'm1')
+    await user.type(screen.getByLabelText('Dia de vencimento (1-28)'), '10')
+
+    // Valor com 3 casas decimais.
+    await user.clear(screen.getByLabelText('Valor'))
+    await user.type(screen.getByLabelText('Valor'), '49,999')
+    fireEvent.change(screen.getByLabelText('Início'), { target: { value: '2026-01-01' } })
+    await user.click(screen.getByRole('button', { name: 'Criar contratação' }))
+    expect(await screen.findByText('Informe o valor com no máximo 8 dígitos e 2 casas decimais.')).toBeInTheDocument()
+
+    // Valor corrigido, mas ano com 5 dígitos.
+    await user.clear(screen.getByLabelText('Valor'))
+    await user.type(screen.getByLabelText('Valor'), '49,99')
+    fireEvent.change(screen.getByLabelText('Início'), { target: { value: '20260-01-01' } })
+    await user.click(screen.getByRole('button', { name: 'Criar contratação' }))
+    expect(await screen.findByText('Informe uma data de início válida, com ano de 4 dígitos.')).toBeInTheDocument()
+
+    const posts = mockApiRequest.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST')
+    expect(posts).toHaveLength(0)
   })
 
   it('mostra erro 409 ao editar plano após primeira cobrança', async () => {
