@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import br.com.compasso.support.AbstractApiIntegrationTest;
 import jakarta.servlet.http.Cookie;
@@ -79,5 +80,96 @@ class ModalidadeGestaoApiTest extends AbstractApiIntegrationTest {
                         .header("X-XSRF-TOKEN", conta.csrf().token())
                         .cookie(new Cookie("XSRF-TOKEN", conta.csrf().token())))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void patchValidaTiposPreservaSemanticaENaoMutaEmRequisicaoInvalida() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        MvcResult criado = postJson("/api/v1/professor/modalidades", Map.of(
+                "nome", "Piano",
+                "descricao", "Descrição original",
+                "valorReferencia", new BigDecimal("150.00"),
+                "frequenciaCobrancaPadrao", "mensal",
+                "duracaoMinutos", 60), conta.csrf(), conta.sessao())
+                .andExpect(status().isCreated()).andReturn();
+        String id = json(criado).get("id").asText();
+        String caminho = "/api/v1/professor/modalidades/" + id;
+
+        // Campos textuais: nenhum tipo não textual é convertido em string e nenhum container gera 500.
+        for (String corpo : new String[] {
+                "{\"nome\":123}",
+                "{\"nome\":1.5}",
+                "{\"nome\":true}",
+                "{\"nome\":[]}",
+                "{\"nome\":{}}",
+                "{\"descricao\":[]}",
+                "{\"frequenciaCobrancaPadrao\":true}" }) {
+            patchModalidade(caminho, corpo, conta)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+        }
+
+        // additionalProperties: false documentado no OpenAPI.
+        patchModalidade(caminho, "{\"desconhecida\":\"x\"}", conta)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+
+        // Regra de ativa preservada: somente booleano true é aceito.
+        for (String corpo : new String[] { "{\"ativa\":false}", "{\"ativa\":\"true\"}", "{\"ativa\":null}" }) {
+            patchModalidade(caminho, corpo, conta)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+
+        patchModalidade(caminho, "{\"valorReferencia\":\"100\"}", conta)
+                .andExpect(status().isBadRequest());
+        patchModalidade(caminho, "{\"duracaoMinutos\":1.5}", conta)
+                .andExpect(status().isBadRequest());
+        patchModalidade(caminho, "{\"nome\":\"   \"}", conta)
+                .andExpect(status().isBadRequest());
+
+        // Nenhuma requisição inválida alterou o recurso.
+        JsonNode item = null;
+        for (JsonNode candidato : json(getJson("/api/v1/professor/modalidades", conta.sessao())
+                .andExpect(status().isOk()).andReturn())) {
+            if (candidato.get("id").asText().equals(id)) {
+                item = candidato;
+                break;
+            }
+        }
+        assertThat(item).isNotNull();
+        assertThat(item.get("nome").asText()).isEqualTo("Piano");
+        assertThat(item.get("descricao").asText()).isEqualTo("Descrição original");
+
+        // null limpa a descrição; propriedades omitidas preservam o restante.
+        patchModalidade(caminho, "{\"descricao\":null}", conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Piano"))
+                .andExpect(jsonPath("$.descricao").value(org.hamcrest.Matchers.nullValue()));
+
+        // String vazia mantém o comportamento atual: armazena vazio, não null.
+        patchModalidade(caminho, "{\"descricao\":\"\"}", conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.descricao").value(""));
+
+        patchModalidade(caminho, "{\"nome\":\"  Piano Premium  \"}", conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Piano Premium"))
+                .andExpect(jsonPath("$.descricao").value(""));
+
+        patchModalidade(caminho, "{\"ativa\":true}", conta)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativa").value(true));
+    }
+
+    private ResultActions patchModalidade(String caminho, String corpo, ContaTeste conta) throws Exception {
+        return mockMvc.perform(patch(caminho)
+                .contentType(MERGE_PATCH)
+                .content(corpo)
+                .session(conta.sessao())
+                .header("X-XSRF-TOKEN", conta.csrf().token())
+                .cookie(new Cookie("XSRF-TOKEN", conta.csrf().token())));
     }
 }
