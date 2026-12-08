@@ -1,6 +1,6 @@
 # Estratégia de normalização de entradas no Backend
 
-**Status:** infraestrutura compartilhada implementada na PR 1 e aplicada aos DTOs de entrada na PR 2; o endpoint PATCH de modalidade com `JsonNode` é tratado no serviço.
+**Status:** infraestrutura compartilhada implementada na PR 1 e aplicada aos DTOs de entrada na PR 2; o PATCH de modalidade passou a usar DTO tipado na PR-A (seção 14).
 **Escopo:** Backend Java 21 / Spring Boot do Compasso.
 **Código:** `br.com.compasso.shared.normalization`.
 
@@ -290,7 +290,7 @@ Observações:
 - Máscaras e formatação visual no frontend permanecem fora do escopo.
 - Parâmetros de consulta: auditados na PR 3 (seção 12). Apenas os filtros textuais livres são normalizados; paginação, ordenação, datas, enums e identificadores permanecem intactos.
 - `StrictStringDeserializer` foi ampliado na PR 4 para campos textuais persistidos de 9 DTOs (seção 13); senhas, tokens, e-mails validados e DTOs com deserializer próprio permanecem fora.
-- O endpoint `PATCH /professor/modalidades/{id}` usa `JsonNode`; a normalização textual é feita no serviço, sem Bean Validation.
+- O endpoint `PATCH /professor/modalidades/{id}` usa DTO tipado desde a PR-A (seção 14); campos numéricos e o booleano `ativa` permanecem como `JsonNode` por compatibilidade.
 - Os `opcional()` privados dos serviços continuam existindo como defesa em profundidade para campos de corpo; os filtros de consulta textuais passaram a usar `TextoNormalizer.opcional` na PR 3.
 - Dados legados gravados com formatação variada não foram migrados.
 - Limites de tamanho para textos livres continuam ausentes; qualquer limite é mudança de contrato.
@@ -343,6 +343,50 @@ Seis endpoints recebem parâmetros de consulta: `GET /alunos`, `GET /aulas`, `GE
 - Parâmetros repetidos continuam resolvidos como antes pelo Spring; a normalização não interfere nessa resolução.
 - Nenhum dado legado foi migrado.
 
+## 14. PATCH de modalidade tipado (PR-A)
+
+**Status:** limitação registrada nas seções 11 e 13 resolvida. As descrições históricas das seções 10 e 13 permanecem como registro do estado anterior.
+
+### 14.1 Mudança
+
+- `PATCH /professor/modalidades/{id}` passou a receber `ModalidadePatchRequest` em vez de `JsonNode`.
+- Campos textuais (`nome`, `descricao`, `frequenciaCobrancaPadrao`) usam `StrictStringDeserializer`: aceitam somente string JSON ou `null`.
+- `valorReferencia`, `duracaoMinutos` e `ativa` permanecem como `JsonNode` no DTO. A tipagem direta (`BigDecimal`/`Integer`/`Boolean`) tornaria a entrada **mais permissiva**: o Jackson aceitaria string numérica, truncaria decimal em inteiro e aceitaria `"true"`/`1` como booleano. A validação existente no serviço foi mantida.
+- `camposPresentes` preserva a distinção entre propriedade omitida e enviada como `null`.
+- Propriedades desconhecidas passam a retornar `400 MALFORMED_JSON`, conforme `additionalProperties: false` do OpenAPI.
+
+### 14.2 Matriz de comportamento
+
+| Entrada | Antes | Depois |
+|---|---|---|
+| `nome` string | aceito | aceito |
+| `nome: null` | 400 REQUIRED | 400 REQUIRED |
+| `nome: 123` / `1.5` / `true` | persistido como `"123"` / `"1.5"` / `"true"` | **400 MALFORMED_JSON** |
+| `nome: []` / `{}` | **500 INTERNAL_ERROR** | **400 MALFORMED_JSON** |
+| `descricao: null` | limpa | limpa |
+| `descricao: ""` | armazena vazio | armazena vazio |
+| `valorReferencia: "100"` | 400 | 400 |
+| `duracaoMinutos: 1.5` | 400 | 400 |
+| `ativa: false` / `"true"` / `null` | 400 (VALIDATION_ERROR) | 400 (VALIDATION_ERROR) |
+| `ativa: true` | 200 | 200 |
+| Propriedade desconhecida | ignorada | **400 MALFORMED_JSON** |
+
+### 14.3 Testes
+
+- `ModalidadePatchRequestTest` (DTO): rejeição de escalares e containers nos campos textuais, `null`/omitido, presença, propriedade desconhecida e preservação dos campos `JsonNode`.
+- `ModalidadeGestaoApiTest`: matriz HTTP acima, incluindo ausência de mutação parcial e preservação de campos omitidos.
+
+### 14.4 Compatibilidade
+
+- Sucesso (`200`), regras de negócio, autorização e mensagens de validação foram preservados.
+- Mudanças intencionais: tipos não textuais em campos textuais e propriedades desconhecidas agora retornam `400 MALFORMED_JSON`; containers deixam de causar 500.
+- O OpenAPI não precisou de alteração: o schema `ModalidadePatch` já declarava tipos, `additionalProperties: false` e resposta 400.
+
+### 14.5 Limitações
+
+- `ativa` mantém a regra própria (somente `true`); desativação continua sendo por `DELETE`.
+- `valorReferencia`, `duracaoMinutos` e `ativa` seguem como `JsonNode` no DTO; tipos estritos próprios poderiam ser avaliados em etapa futura.
+
 ## 13. Coerção de tipos JSON em campos textuais (PR 4)
 
 ### 13.1 Comportamento do Jackson comprovado por teste
@@ -382,7 +426,7 @@ Critério de inclusão: campo textual exposto pela API, persistido como dado de 
 | Credenciais e tokens | `senha`, `novaSenha`, `token`, `termosVersao`, `politicaVersao` | Fora do escopo por decisão: o conteúdo nunca é transformado, e um número não produz credencial válida. |
 | Tokens contratuais | `mes`, `status`, `frequenciaCobranca`, `frequenciaCobrancaPadrao`, `formatosPublicos` | Validados/normalizados em camada própria; valores numéricos não são aceitos como válidos. |
 | Sem campos String | `RemarcacaoRequest`, `AulaStatusPatchRequest`, `PlanoCreateRequest`, `RegistrarEventoRequest` | Nada a proteger. |
-| Sem DTO | `PATCH /professor/modalidades/{id}` | `textoOuNull` usa `asText()` e ainda converte número/booleano. Não é um DTO e exigiria mudança específica; permanece como limitação. |
+| Sem DTO | `PATCH /professor/modalidades/{id}` | `textoOuNull` usa `asText()` e ainda converte número/booleano. Não é um DTO e exigiria mudança específica. **Resolvido na seção 14 (PR-A).** |
 
 ### 13.5 Comportamento anterior e posterior
 
@@ -406,7 +450,7 @@ Critério de inclusão: campo textual exposto pela API, persistido como dado de 
 
 ### 13.8 Limitações remanescentes
 
-- O `PATCH /professor/modalidades/{id}` continua aceitando número/booleano em campos textuais por usar `JsonNode`.
+- O `PATCH /professor/modalidades/{id}` aceitava número/booleano em campos textuais por usar `JsonNode`; resolvido na seção 14 (PR-A).
 - Não há proteção global: novos DTOs e campos precisam ser avaliados a cada mudança.
 - Campos de senha e token permanecem sem proteção de tipo por decisão de escopo.
 - Não houve migração de dados legados nem alteração de schema, migrations ou OpenAPI.

@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.compasso.pagina_publica.dto.ModalidadeCreateRequest;
 import br.com.compasso.pagina_publica.dto.ModalidadeGestaoResponse;
+import br.com.compasso.pagina_publica.dto.ModalidadePatchRequest;
 import br.com.compasso.pagina_publica.entity.ModalidadeAula;
 import br.com.compasso.pagina_publica.repository.ModalidadeAulaRepository;
 import br.com.compasso.professor.entity.Professor;
@@ -58,38 +59,30 @@ public class ModalidadeGestaoService {
     }
 
     @Transactional
-    public ModalidadeGestaoResponse atualizar(UUID usuarioId, UUID modalidadeId, JsonNode body) {
+    public ModalidadeGestaoResponse atualizar(UUID usuarioId, UUID modalidadeId, ModalidadePatchRequest patch) {
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         ModalidadeAula m = modalidadeAulaRepository.findByIdAndProfessorId(modalidadeId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Modalidade não encontrada."));
-        if (body == null || !body.isObject()) {
+        if (patch == null) {
             throw Exceptions.requisicaoInvalida("Requisição inválida.", List.of());
         }
-        String nome = m.getNome();
-        String descricao = m.getDescricao();
-        BigDecimal valor = m.getValorReferencia();
-        Integer duracao = m.getDuracaoMinutos();
-        String freq = m.getFrequenciaCobrancaPadrao();
+
+        String nome = patch.possui("nome") ? validarNome(patch.getNome()) : m.getNome();
+        String descricao = patch.possui("descricao") ? validarDescricao(patch.getDescricao()) : m.getDescricao();
+        BigDecimal valor = patch.possui("valorReferencia")
+                ? validarValor(numeroOuNull(patch.getValorReferencia()))
+                : m.getValorReferencia();
+        Integer duracao = patch.possui("duracaoMinutos")
+                ? validarDuracao(inteiroOuNull(patch.getDuracaoMinutos()))
+                : m.getDuracaoMinutos();
+        String freq = patch.possui("frequenciaCobrancaPadrao")
+                ? normalizarFrequencia(patch.getFrequenciaCobrancaPadrao())
+                : m.getFrequenciaCobrancaPadrao();
         boolean ativa = m.isAtiva();
 
-        if (body.has("nome")) {
-            nome = validarNome(textoOuNull(body.get("nome")));
-        }
-        if (body.has("descricao")) {
-            descricao = validarDescricao(textoOuNull(body.get("descricao")));
-        }
-        if (body.has("valorReferencia")) {
-            valor = validarValor(numeroOuNull(body.get("valorReferencia")));
-        }
-        if (body.has("duracaoMinutos")) {
-            duracao = validarDuracao(inteiroOuNull(body.get("duracaoMinutos")));
-        }
-        if (body.has("frequenciaCobrancaPadrao")) {
-            freq = normalizarFrequencia(textoOuNull(body.get("frequenciaCobrancaPadrao")));
-        }
-        if (body.has("ativa")) {
-            JsonNode n = body.get("ativa");
+        if (patch.possui("ativa")) {
+            JsonNode n = patch.getAtiva();
             if (n == null || !n.isBoolean() || !n.asBoolean()) {
                 throw Exceptions.requisicaoInvalida("Use DELETE para desativar.",
                         List.of(new ValidationError("ativa", "INVALID_VALUE", "Use DELETE para desativar a modalidade.")));
@@ -158,11 +151,6 @@ public class ModalidadeGestaoService {
         if (n.equals("mensal") || n.equals("por_aula")) return n;
         throw Exceptions.requisicaoInvalida("Frequência inválida.",
                 List.of(new ValidationError("frequenciaCobrancaPadrao", "INVALID_VALUE", "Frequência inválida.")));
-    }
-
-    private String textoOuNull(JsonNode n) {
-        if (n == null || n.isNull()) return null;
-        return n.asText();
     }
 
     private BigDecimal numeroOuNull(JsonNode n) {

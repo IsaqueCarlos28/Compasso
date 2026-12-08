@@ -19,10 +19,10 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import br.com.compasso.pagina_publica.dto.ModalidadeCreateRequest;
 import br.com.compasso.pagina_publica.dto.ModalidadeGestaoResponse;
+import br.com.compasso.pagina_publica.dto.ModalidadePatchRequest;
 import br.com.compasso.pagina_publica.service.ModalidadeGestaoService;
 import br.com.compasso.usuario.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
-import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping("/api/v1/professor/modalidades")
@@ -54,7 +54,7 @@ public class ModalidadeGestaoController {
     @PatchMapping(value = "/{modalidadeId}", consumes = "application/merge-patch+json")
     public ModalidadeGestaoResponse atualizar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable UUID modalidadeId,
-            @RequestBody JsonNode body) {
+            @RequestBody ModalidadePatchRequest body) {
         return service.atualizar(usuario.id(), modalidadeId, body);
     }
 
