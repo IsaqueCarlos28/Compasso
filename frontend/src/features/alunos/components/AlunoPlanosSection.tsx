@@ -4,7 +4,7 @@ import { listModalidadesCatalogo } from '../services/alunosApi'
 import { closePlano, createPlano, patchPlano } from '../services/alunosApi'
 import { usePlanosAluno } from '../hooks/usePlanosAluno'
 import type { PlanoApi, PlanoCreateApi, PlanoPatchApi } from '../types'
-import type { FrequenciaCobranca, ModalidadeGestaoApi } from '../../../types/modalidade'
+import { normalizarFrequencia, type FrequenciaCobranca, type ModalidadeGestaoApi } from '../../../types/modalidade'
 import { getApiErrorMessage } from '../utils/errors'
 
 function formatDate(value: string | null | undefined): string {
@@ -63,7 +63,8 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
     const modalidade = modalidades?.find((m) => m.id === id)
     if (!modalidade) return
     if (modalidade.duracaoMinutos != null) setDuracaoMinutos(String(modalidade.duracaoMinutos))
-    if (modalidade.frequenciaCobrancaPadrao) setFrequencia(modalidade.frequenciaCobrancaPadrao)
+    const frequenciaPadrao = normalizarFrequencia(modalidade.frequenciaCobrancaPadrao)
+    if (frequenciaPadrao) setFrequencia(frequenciaPadrao)
     if (modalidade.valorReferencia != null) {
       setValor((atual) => (atual === '' ? String(modalidade.valorReferencia) : atual))
     }

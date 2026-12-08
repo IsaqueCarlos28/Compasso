@@ -3,7 +3,7 @@ import { Button, Input, Notice } from '../../components/ui'
 import { apiRequest } from '../../services/api'
 import { getRateLimitMessage } from '../../services/api/errors'
 import type { ApiError } from '../../types/api'
-import type { FrequenciaCobranca, ModalidadeGestaoApi } from '../../types/modalidade'
+import { normalizarFrequencia, type FrequenciaCobranca, type ModalidadeGestaoApi } from '../../types/modalidade'
 
 type Frequencia = FrequenciaCobranca
 type ModalidadeGestao = ModalidadeGestaoApi
@@ -40,7 +40,7 @@ function toForm(item: ModalidadeGestao): ModalidadeForm {
     nome: item.nome,
     descricao: item.descricao ?? '',
     valorReferencia: item.valorReferencia == null ? '' : String(item.valorReferencia),
-    frequenciaCobrancaPadrao: item.frequenciaCobrancaPadrao ?? '',
+    frequenciaCobrancaPadrao: normalizarFrequencia(item.frequenciaCobrancaPadrao) ?? '',
     duracaoMinutos: item.duracaoMinutos == null ? '' : String(item.duracaoMinutos),
   }
 }
@@ -99,7 +99,8 @@ function formatValor(valor: number | null): string {
   return ` • R$ ${Number(valor).toFixed(2)}`
 }
 
-function formatFrequencia(freq: Frequencia | null): string {
+function formatFrequencia(valor: string | null): string {
+  const freq = normalizarFrequencia(valor)
   if (freq === 'MENSAL') return 'Mensal'
   if (freq === 'POR_AULA') return 'Por aula'
   return 'Sem frequência padrão'

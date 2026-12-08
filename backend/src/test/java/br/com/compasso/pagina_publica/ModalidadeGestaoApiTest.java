@@ -37,6 +37,8 @@ class ModalidadeGestaoApiTest extends AbstractApiIntegrationTest {
         JsonNode body = json(criado);
         assertThat(body.get("nome").asText()).isEqualTo("Piano");
         assertThat(body.get("ativa").asBoolean()).isTrue();
+        // Entrada tolerante a minúsculas; a resposta segue o contrato (MENSAL / POR_AULA).
+        assertThat(body.get("frequenciaCobrancaPadrao").asText()).isEqualTo("MENSAL");
         UUID id = UUID.fromString(body.get("id").asText());
 
         String location = criado.getResponse().getHeader("Location");

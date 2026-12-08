@@ -109,6 +109,54 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     expect(await screen.findByText('Contratação criada.')).toBeInTheDocument()
   })
 
+  it('trata frequência padrão da modalidade em minúsculas e envia o enum do contrato', async () => {
+    const user = userEvent.setup()
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
+      if (path === '/professor/modalidades') {
+        return Promise.resolve([
+          { id: 'm1', nome: 'Violão', descricao: null, valorReferencia: 250, frequenciaCobrancaPadrao: 'mensal', duracaoMinutos: 60, ativa: true },
+          { id: 'm2', nome: 'Teoria', descricao: null, valorReferencia: 40, frequenciaCobrancaPadrao: 'por_aula', duracaoMinutos: 45, ativa: true },
+        ])
+      }
+      if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve([])
+      if (path === `/alunos/${alunoId}/planos` && init?.method === 'POST') {
+        return Promise.resolve({ id: 'p1', alunoId, ...JSON.parse(String(init.body)), status: 'ATIVO', encerradoEm: null })
+      }
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+
+    renderDetail()
+    await screen.findByText('Ana Souza')
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
+    await user.click(await screen.findByRole('button', { name: 'Criar contratação' }))
+
+    // por_aula: mostra "Dias para vencer", nunca "Dia de vencimento".
+    await user.selectOptions(await screen.findByLabelText('Modalidade'), 'm2')
+    expect(screen.getByLabelText('Frequência de cobrança')).toHaveValue('POR_AULA')
+    expect(screen.getByLabelText('Dias para vencer')).toBeInTheDocument()
+
+    // mensal: o select e o campo condicional precisam concordar com o enum.
+    await user.selectOptions(screen.getByLabelText('Modalidade'), 'm1')
+    expect(screen.getByLabelText('Frequência de cobrança')).toHaveValue('MENSAL')
+    expect(screen.getByLabelText('Dia de vencimento (1-28)')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Dias para vencer')).not.toBeInTheDocument()
+
+    // O valor sugerido só preenche campo vazio; aqui o professor define o valor acordado.
+    await user.clear(screen.getByLabelText('Valor'))
+    await user.type(screen.getByLabelText('Valor'), '250')
+    fireEvent.change(screen.getByLabelText('Início'), { target: { value: '2027-01-01' } })
+    await user.type(screen.getByLabelText('Dia de vencimento (1-28)'), '10')
+    await user.click(screen.getByRole('button', { name: 'Criar contratação' }))
+
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenCalledWith(`/alunos/${alunoId}/planos`, expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ modalidadeId: 'm1', frequenciaCobranca: 'MENSAL', valor: 250, duracaoMinutos: 60, inicioEm: '2027-01-01', diaVencimento: 10, prazoVencimentoDias: null }),
+      }))
+    })
+  })
+
   it('não envia contratação com valor fora do limite do backend nem data com ano de 5 dígitos', async () => {
     const user = userEvent.setup()
     mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
