@@ -29,7 +29,7 @@ Regras obrigatórias:
 | `TextoNormalizer` | `aparar` (remove espaços Unicode das extremidades), `opcional` (apara e devolve `null` se vazio) e `colapsarEspacos` (explícito, para campos em que espaços repetidos não têm significado). |
 | `EmailNormalizer` | Apara e converte para minúsculas com `Locale.ROOT`. Não valida formato nem altera a estrutura. |
 | `DocumentoNormalizer` | `cnpj` e `cpf`: removem apenas ponto, barra, hífen e espaços; o CNPJ converte letras ASCII minúsculas em maiúsculas. Não valida, não trunca e não completa. |
-| `TelefoneNormalizer` | Mantém dígitos ASCII e um único `+` inicial quando declarado. Não adiciona código de país. |
+| `TelefoneNormalizer` | Remove somente formatação visual reconhecida (espaços Unicode, parênteses, hífen ASCII e ponto); preserva dígitos, letras, sinais `+` e demais caracteres na ordem original para que a validação rejeite entradas inválidas. Não adiciona código de país. |
 
 Todos os métodos aceitam `null` e devolvem `null`. São funções puras, estáticas e idempotentes.
 
@@ -108,7 +108,7 @@ Exemplos:
 | `+` | `+` | não é telefone válido |
 | `++5511999999999` | `++5511999999999` | não corrigido silenciosamente |
 | `11+999999999` | `11+999999999` | não corrigido silenciosamente |
-| `()+()-.` | `` (vazio) | apenas formatação |
+| `()+()-.` | `+` | o sinal `+` é preservado; não é telefone válido |
 
 Limitações conhecidas:
 
