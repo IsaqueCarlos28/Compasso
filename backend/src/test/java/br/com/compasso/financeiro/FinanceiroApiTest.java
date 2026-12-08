@@ -406,6 +406,28 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1));
 
+        getCobrancasPorAlunoNome(conta, "  Ana Souza  ")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // Espaço Unicode (NBSP) externo é aparado.
+        getCobrancasPorAlunoNome(conta, "\u00A0Ana Souza\u00A0")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // Somente espaços (ASCII ou Unicode) equivale a não filtrar.
+        getCobrancasPorAlunoNome(conta, "   ")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+        getCobrancasPorAlunoNome(conta, "\u00A0")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // Espaço interno é preservado: "Ana  Souza" não encontra "Ana Souza".
+        getCobrancasPorAlunoNome(conta, "Ana  Souza")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
         getJson("/api/v1/cobrancas?mes=2026-03", conta.sessao())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
@@ -417,6 +439,10 @@ class FinanceiroApiTest extends AbstractApiIntegrationTest {
         getJson("/api/v1/cobrancas?status=QUALQUER", conta.sessao())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    private ResultActions getCobrancasPorAlunoNome(ContaTeste conta, String alunoNome) throws Exception {
+        return mockMvc.perform(get("/api/v1/cobrancas").param("alunoNome", alunoNome).session(conta.sessao()));
     }
 
     @Test

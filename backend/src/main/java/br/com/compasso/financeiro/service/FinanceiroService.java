@@ -59,6 +59,7 @@ import br.com.compasso.usuario.service.AutenticacaoService;
 import br.com.compasso.usuario.service.UsuarioService;
 import br.com.compasso.shared.error.Exceptions;
 import br.com.compasso.shared.error.ValidationError;
+import br.com.compasso.shared.normalization.TextoNormalizer;
 import br.com.compasso.shared.web.PageResponse;
 
 /**
@@ -320,7 +321,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
         LocalDate[] periodo = mes == null ? null : mesDo(mes);
         CobrancaStatus situacao = status == null ? null : statusDo(status);
-        String alunoNomeFiltro = (alunoNome == null || alunoNome.isBlank()) ? null : alunoNome.trim();
+        String alunoNomeFiltro = TextoNormalizer.opcional(alunoNome);
 
         Specification<Cobranca> filtro = filtroDeListagem(professor.getId(), situacao, alunoId, alunoNomeFiltro,
                 periodo == null ? null : periodo[0], periodo == null ? null : periodo[1]);

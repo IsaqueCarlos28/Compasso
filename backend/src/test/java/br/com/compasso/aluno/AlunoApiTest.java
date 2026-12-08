@@ -3,6 +3,7 @@ package br.com.compasso.aluno;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -216,6 +217,41 @@ class AlunoApiTest extends AbstractApiIntegrationTest {
                 .andExpect(jsonPath("$.errors[0].field").value("sort"));
 
         assertThat(anaBeatriz.get("nome").asText()).isEqualTo("ANA Beatriz");
+    }
+
+    @Test
+    void buscaPorNomeTrataEspacosUnicodeDasExtremidadesEPreservaAcentosEEspacosInternos() throws Exception {
+        ContaTeste conta = contaComAceite();
+        criarAluno(conta, alunoAdulto("José Ávila"));
+
+        // Espaços ASCII externos são ignorados.
+        getAlunosPorNome(conta, "  José Ávila  ")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // Espaços Unicode (NBSP) externos também são ignorados.
+        getAlunosPorNome(conta, "\u00A0José Ávila\u00A0")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // Espaço interno repetido não é colapsado.
+        getAlunosPorNome(conta, "José  Ávila")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // Acentos não são removidos da busca (não há dobra de acentos).
+        getAlunosPorNome(conta, "Jose Avila")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // Somente espaços equivale a não filtrar.
+        getAlunosPorNome(conta, "   ")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    private ResultActions getAlunosPorNome(ContaTeste conta, String nome) throws Exception {
+        return mockMvc.perform(get(CAMINHO).param("nome", nome).session(conta.sessao()));
     }
 
     @Test

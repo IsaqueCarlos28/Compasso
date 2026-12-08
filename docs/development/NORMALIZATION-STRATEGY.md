@@ -288,9 +288,57 @@ Observações:
 ## 11. Limitações e etapas futuras
 
 - Máscaras e formatação visual no frontend permanecem fora do escopo.
-- Parâmetros de consulta (filtros, ordenação e paginação) não foram normalizados nesta PR.
+- Parâmetros de consulta: auditados na PR 3 (seção 12). Apenas os filtros textuais livres são normalizados; paginação, ordenação, datas, enums e identificadores permanecem intactos.
 - `StrictStringDeserializer` continua aplicado apenas a `ProfessorPatchRequest`.
 - O endpoint `PATCH /professor/modalidades/{id}` usa `JsonNode`; a normalização textual é feita no serviço, sem Bean Validation.
-- Os `opcional()` privados dos serviços continuam existindo como defesa em profundidade; uma consolidação futura com `TextoNormalizer.opcional` deve ser feita em mudança própria e testada, pois `trim()` e a regra Unicode diferem.
+- Os `opcional()` privados dos serviços continuam existindo como defesa em profundidade para campos de corpo; os filtros de consulta textuais passaram a usar `TextoNormalizer.opcional` na PR 3.
 - Dados legados gravados com formatação variada não foram migrados.
 - Limites de tamanho para textos livres continuam ausentes; qualquer limite é mudança de contrato.
+
+## 12. Parâmetros de consulta (PR 3)
+
+### 12.1 Inventário
+
+Seis endpoints recebem parâmetros de consulta: `GET /alunos`, `GET /aulas`, `GET /alunos/{alunoId}/historico-aulas`, `GET /planos/{planoId}/cobrancas-previstas`, `GET /cobrancas` e `GET /cobrancas/resumo`. São 24 ocorrências de parâmetros (12 nomes distintos). Apenas dois campos textuais livres foram normalizados.
+
+### 12.2 Matriz
+
+| Endpoint | Parâmetro | Tipo | Comportamento atual | Normalização proposta | Justificativa | Testes |
+|---|---|---|---|---|---|---|
+| `GET /alunos` | `nome` | texto | `trim()` ASCII no serviço; vazio/espaços → sem filtro | `TextoNormalizer.opcional` | filtro textual; espaços externos não têm significado, inclusive Unicode | `AlunoApiTest` |
+| `GET /alunos` | `ativo` | booleano | padrão `true` | **Nenhuma** | booleano contratual | `AlunoApiTest` |
+| `GET /alunos` | `page`, `size`, `sort` | paginação | `size` máx. 100; `sort` restrito a `id`, `nome`, `ativo`; desempate por `id` | **Nenhuma** | contrato D-API; normalizar alteraria a semântica | `AlunoApiTest` |
+| `GET /aulas` | `inicio`, `fim` | data/hora | obrigatórios; `OffsetDateTime` | **Nenhuma** | data e período contratuais | `AgendaApiTest` |
+| `GET /aulas` | `alunoId` | UUID | opcional | **Nenhuma** | identificador | `AgendaApiTest` |
+| `GET /aulas` | `status` | enum | opcional; inválido → 400 | **Nenhuma** | token de contrato, sensível a caixa | `AgendaApiTest` |
+| `GET /aulas` | `page`, `size`, `sort` | paginação | allowlist de ordenação | **Nenhuma** | contrato | `AgendaApiTest` |
+| `GET /alunos/{alunoId}/historico-aulas` | `page`, `size`, `sort` | paginação | allowlist de ordenação | **Nenhuma** | contrato | Suíte existente |
+| `GET /planos/{planoId}/cobrancas-previstas` | `quantidade` | inteiro | padrão 3; 1–12 validado no serviço | **Nenhuma** | numérico contratual | `FinanceiroApiTest` |
+| `GET /cobrancas` | `mes` | texto `YYYY-MM` | padrão validado; inválido → 400 | **Nenhuma** | token de data; normalizar mudaria a semântica | `FinanceiroApiTest` |
+| `GET /cobrancas` | `status` | enum | `valueOf` exato; inválido → 400 | **Nenhuma** | token de contrato, sensível a caixa | `FinanceiroApiTest` |
+| `GET /cobrancas` | `alunoId` | UUID | opcional | **Nenhuma** | identificador | `FinanceiroApiTest` |
+| `GET /cobrancas` | `alunoNome` | texto | `trim()` ASCII + `isBlank` → `null` | `TextoNormalizer.opcional` | filtro textual; espaços externos não têm significado, inclusive Unicode | `FinanceiroApiTest` |
+| `GET /cobrancas` | `page`, `size`, `sort` | paginação | allowlist de ordenação | **Nenhuma** | contrato | `FinanceiroApiTest` |
+| `GET /cobrancas/resumo` | `mes` | texto `YYYY-MM` | obrigatório; padrão validado | **Nenhuma** | token de data | `FinanceiroApiTest` |
+
+### 12.3 Decisões
+
+- Apenas filtros textuais livres recebem normalização. Os demais parâmetros são contratuais (UUID, datas, enums, booleanos, inteiros, paginação e ordenação) e qualquer transformação alteraria a semântica já documentada no OpenAPI.
+- `TextoNormalizer.opcional` substitui o `trim()`/`isBlank()` manual: além dos espaços ASCII, trata espaços Unicode (por exemplo, NBSP) das extremidades. Espaços internos **não** são colapsados e acentos **não** são removidos.
+- A normalização permanece na camada de serviço, onde já ocorria. Não há DTO nem Bean Validation para parâmetros de consulta, e nenhuma regra foi movida para controllers.
+- O comportamento de parâmetro omitido, vazio, apenas espaços e inválido é preservado: `opcional` transforma vazio/espaços em ausência de filtro, como já acontecia para ASCII.
+- A única mudança funcional é a aceitação de espaços Unicode nas extremidades dos dois filtros textuais. Nenhum endpoint, status ou formato de resposta mudou.
+
+### 12.4 Testes
+
+- `AlunoApiTest.buscaPorNomeTrataEspacosUnicodeDasExtremidadesEPreservaAcentosEEspacosInternos`: espaços ASCII e NBSP externos, espaço interno não colapsado, acentos preservados e filtro apenas com espaços.
+- `FinanceiroApiTest.listarCobrancasRetornaCobrancasComFiltros`: casos equivalentes para `alunoNome`, incluindo NBSP externo e valor apenas com NBSP.
+- Os testes usam MockMvc com `.param(...)` e valores Unicode reais. Valores percent-encoded em URL são mantidos literais pelo harness e não representam o comportamento HTTP; por isso não são usados.
+
+### 12.5 Limitações e itens adiados
+
+- Ordenação, direção, paginação, datas, enums e identificadores permanecem sem normalização por decisão.
+- `paginacaoPermitida` está duplicado em quatro controllers (`AlunoController`, `AgendaController`, `AlunoAulasController`, `FinanceiroController`); a extração de um helper compartilhado é possível, mas é refatoração fora do escopo desta PR.
+- `FinanceiroService` usa `alunoNome.toLowerCase()` com o locale padrão da JVM; não foi alterado nesta PR.
+- Parâmetros repetidos continuam resolvidos como antes pelo Spring; a normalização não interfere nessa resolução.
+- Nenhum dado legado foi migrado.
