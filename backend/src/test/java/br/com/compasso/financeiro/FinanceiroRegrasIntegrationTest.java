@@ -760,22 +760,27 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
 
     @Test
     void previsaoMostraProximosCiclosSemGravarCobranca() throws Exception {
-        ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 3, 10), 10, new BigDecimal("100.00"));
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 3, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 3, 15));
 
-        MvcResult resultado = getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
-                dados.conta().sessao())
-                .andExpect(status().isOk())
-                .andReturn();
+            MvcResult resultado = getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn();
 
-        JsonNode previstas = json(resultado);
-        assertThat(previstas).hasSize(3);
-        assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-03-10");
-        assertThat(previstas.get(0).get("periodoFim").asText()).isEqualTo("2026-04-09");
-        assertThat(previstas.get(0).get("vencimentoEm").asText()).isEqualTo("2026-03-10");
-        assertThat(previstas.get(1).get("periodoInicio").asText()).isEqualTo("2026-04-10");
-        assertThat(previstas.get(2).get("periodoInicio").asText()).isEqualTo("2026-05-10");
-        assertThat(previstas.get(0).get("valor").decimalValue()).isEqualByComparingTo("100.00");
-        assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).isEmpty();
+            JsonNode previstas = json(resultado);
+            assertThat(previstas).hasSize(3);
+            assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-03-10");
+            assertThat(previstas.get(0).get("periodoFim").asText()).isEqualTo("2026-04-09");
+            assertThat(previstas.get(0).get("vencimentoEm").asText()).isEqualTo("2026-03-10");
+            assertThat(previstas.get(1).get("periodoInicio").asText()).isEqualTo("2026-04-10");
+            assertThat(previstas.get(2).get("periodoInicio").asText()).isEqualTo("2026-05-10");
+            assertThat(previstas.get(0).get("valor").decimalValue()).isEqualByComparingTo("100.00");
+            assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).isEmpty();
+        } finally {
+            mutableClock.reset();
+        }
     }
 
     @Test
@@ -819,6 +824,168 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
             assertThat(gerada.getVencimentoEm().toString()).isEqualTo(previstas.get(0).get("vencimentoEm").asText());
             assertThat(gerada.getPeriodoFim().toString()).isEqualTo(previstas.get(0).get("periodoFim").asText());
             assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).hasSize(3);
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void previsaoDePlanoAntigoParteDoCicloVigenteENaoDoHistorico() throws Exception {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2024, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 6, 15));
+
+            JsonNode previstas = json(getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas?quantidade=12",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn());
+
+            assertThat(previstas).hasSize(12);
+            assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-06-10");
+            assertThat(previstas.get(0).get("periodoFim").asText()).isEqualTo("2026-07-09");
+            assertThat(previstas.get(0).get("vencimentoEm").asText()).isEqualTo("2026-06-10");
+            assertThat(previstas.get(1).get("periodoInicio").asText()).isEqualTo("2026-07-10");
+            assertThat(previstas.get(11).get("periodoInicio").asText()).isEqualTo("2027-05-10");
+            assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).isEmpty();
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void previsaoNaoMostraCiclosHistoricosSemCobranca() throws Exception {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            fixarClock(LocalDate.of(2026, 6, 15));
+
+            JsonNode previstas = json(getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn());
+
+            // Março a maio nunca foram gerados, mas já são histórico: a previsão começa no ciclo vigente.
+            assertThat(previstas).hasSize(3);
+            assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-06-10");
+            assertThat(previstas.get(0).get("periodoFim").asText()).isEqualTo("2026-07-09");
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void previsaoAvancaQuandoOCicloVigenteJaTemCobranca() throws Exception {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+            assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).hasSize(2);
+
+            JsonNode previstas = json(getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn());
+
+            assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-03-10");
+            assertThat(previstas.get(0).get("periodoFim").asText()).isEqualTo("2026-04-09");
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void previsaoIgnoraCiclosFuturosJaGerados() throws Exception {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            inserirCobranca(dados.professorId(), dados.alunoId(), dados.planoId(), new BigDecimal("100.00"),
+                    LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 10), LocalDate.of(2026, 4, 9),
+                    CobrancaStatus.PENDENTE, null, null, null);
+            inserirCobranca(dados.professorId(), dados.alunoId(), dados.planoId(), new BigDecimal("100.00"),
+                    LocalDate.of(2026, 4, 10), LocalDate.of(2026, 4, 10), LocalDate.of(2026, 5, 9),
+                    CobrancaStatus.PENDENTE, null, null, null);
+
+            JsonNode previstas = json(getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn());
+
+            assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-05-10");
+            assertThat(previstas.get(0).get("periodoFim").asText()).isEqualTo("2026-06-09");
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void previsaoMantemCicloComCobrancaCanceladaComoJaGerado() throws Exception {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            Cobranca fevereiro = cobrancaRepository.findByProfessorId(dados.professorId()).stream()
+                    .filter(c -> c.getPeriodoInicio().equals(LocalDate.of(2026, 2, 10)))
+                    .findFirst().orElseThrow();
+            fevereiro.cancelar();
+            cobrancaRepository.saveAndFlush(fevereiro);
+
+            JsonNode previstas = json(getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn());
+
+            // Cobrança cancelada continua ocupando o período: a previsão não a reoferece.
+            assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-03-10");
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void previsaoDePlanoComInicioFuturoRespeitaADataDeInicio() throws Exception {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 9, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 15));
+
+            JsonNode previstas = json(getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn());
+
+            assertThat(previstas).hasSize(3);
+            assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-09-10");
+            assertThat(previstas.get(0).get("periodoFim").asText()).isEqualTo("2026-10-09");
+            assertThat(previstas.get(2).get("periodoInicio").asText()).isEqualTo("2026-11-10");
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void previsaoParaNoLimiteDeBuscaSemInventarCiclos() throws Exception {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 15));
+
+            // Ciclo vigente (10/02) e os 23 seguintes ocupados: o limite de 24 ciclos é atingido.
+            for (int n = 1; n <= 24; n++) {
+                LocalDate inicio = LocalDate.of(2026, 1, 10).plusMonths(n);
+                LocalDate fim = LocalDate.of(2026, 1, 10).plusMonths(n + 1L).minusDays(1);
+                inserirCobranca(dados.professorId(), dados.alunoId(), dados.planoId(), new BigDecimal("100.00"),
+                        inicio, inicio, fim, CobrancaStatus.PENDENTE, null, null, null);
+            }
+
+            JsonNode previstas = json(getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn());
+
+            assertThat(previstas).isEmpty();
         } finally {
             mutableClock.reset();
         }

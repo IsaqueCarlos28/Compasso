@@ -22,6 +22,15 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID>, org.s
 
     boolean existsByPlanoIdAndPeriodoInicio(UUID planoId, LocalDate periodoInicio);
 
+    /** Inícios de período das cobranças do plano dentro da faixa, para a previsão em uma única consulta. */
+    @Query("""
+            select c.periodoInicio from Cobranca c
+            where c.planoId = :planoId
+              and c.periodoInicio between :inicio and :fim
+            """)
+    List<LocalDate> findPeriodosInicioByPlanoIdAndPeriodoInicioBetween(@Param("planoId") UUID planoId,
+            @Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim);
+
     @Query("""
             select (count(c) > 0) from Cobranca c
             join PlanoPagamento p on p.id = c.planoId and p.professorId = c.professorId and p.alunoId = c.alunoId

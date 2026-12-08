@@ -4,9 +4,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -69,6 +72,12 @@ public class FinanceiroService implements GeracaoCobrancaService {
     private static final Logger log = LoggerFactory.getLogger(FinanceiroService.class);
     private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");
     private static final int QUANTIDADE_MAXIMA_PREVISTAS = 12;
+    /**
+     * Ciclos examinados a partir do primeiro ciclo relevante. O dobro do máximo retornável garante as 12
+     * previsões mesmo quando os 12 ciclos seguintes já têm cobrança; além disso, dados anômalos não
+     * provocam busca ilimitada. No limite, devolve o que encontrou, sem inventar ciclos.
+     */
+    private static final int LIMITE_BUSCA_CICLOS = QUANTIDADE_MAXIMA_PREVISTAS * 2;
     private static final Pattern MES_PATTERN = Pattern.compile("^([0-9]{4})-(0[1-9]|1[0-2])$");
 
     private final ProfessorService professorService;
@@ -588,14 +597,40 @@ public class FinanceiroService implements GeracaoCobrancaService {
         }
 
         List<CobrancaPrevistaResponse> previstas = new ArrayList<>();
-        int numeroDoCiclo = 0;
-        while (previstas.size() < quantidade) {
-            CicloMensal ciclo = cicloMensal(plano, numeroDoCiclo++);
-            if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), ciclo.inicio())) {
+        LocalDate hoje = LocalDate.now(clock.withZone(ZONA_CALENDARIO));
+        int primeiroCiclo = primeiroCicloRelevante(plano, hoje);
+        LocalDate primeiroInicio = cicloMensal(plano, primeiroCiclo).inicio();
+        LocalDate ultimoInicio = cicloMensal(plano, primeiroCiclo + LIMITE_BUSCA_CICLOS - 1).inicio();
+        Set<LocalDate> ciclosComCobranca = new HashSet<>(cobrancaRepository
+                .findPeriodosInicioByPlanoIdAndPeriodoInicioBetween(plano.getId(), primeiroInicio, ultimoInicio));
+
+        for (int numeroDoCiclo = primeiroCiclo;
+                numeroDoCiclo < primeiroCiclo + LIMITE_BUSCA_CICLOS && previstas.size() < quantidade;
+                numeroDoCiclo++) {
+            CicloMensal ciclo = cicloMensal(plano, numeroDoCiclo);
+            if (!ciclosComCobranca.contains(ciclo.inicio())) {
                 previstas.add(new CobrancaPrevistaResponse(ciclo.inicio(), ciclo.fim(), ciclo.vencimento(), plano.getValor()));
             }
         }
         return previstas;
+    }
+
+    /**
+     * Índice do ciclo que contém hoje (ou 0 se o plano ainda não começou). Ciclos anteriores são históricos:
+     * a rotina diária já os teria gerado, e um ciclo passado sem cobrança não deve parecer previsão futura.
+     * O índice é ancorado em {@code inicioEm}, não no mês do calendário: com início em 31/01 e hoje 15/02,
+     * o ciclo que contém hoje ainda é o primeiro (31/01 a 27/02).
+     */
+    private int primeiroCicloRelevante(PlanoPagamento plano, LocalDate hoje) {
+        LocalDate inicio = plano.getInicioEm();
+        if (inicio.isAfter(hoje)) {
+            return 0;
+        }
+        int meses = (int) ChronoUnit.MONTHS.between(YearMonth.from(inicio), YearMonth.from(hoje));
+        if (inicio.plusMonths(meses).isAfter(hoje)) {
+            meses--;
+        }
+        return Math.max(meses, 0);
     }
 
     /**
