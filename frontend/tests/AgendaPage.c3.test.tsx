@@ -166,18 +166,25 @@ describe('AgendaPage - C3 criação e recorrência', () => {
     )
   })
 
-  it('diferencia lista vazia de falha ao carregar alunos e contratações', async () => {
+  it('diferencia lista vazia de alunos de falha ao carregar contratações', async () => {
     mockedApi.listAlunos.mockResolvedValueOnce(page([]))
-    mockedApi.listModalidadesResumo
-      .mockResolvedValueOnce([{ id: 'mod-1', nome: 'Violão' }])
-      .mockRejectedValueOnce(new Error('falha modalidades'))
     await openCreateForm()
 
     await waitFor(() =>
       expect(screen.getByText('Nenhum aluno ativo encontrado.')).toBeInTheDocument(),
     )
+    expect(screen.queryByText('Erro ao carregar contratações')).not.toBeInTheDocument()
+    expect(screen.queryByText('Este aluno não tem contratação ativa. Crie uma na ficha do aluno antes de agendar.')).not.toBeInTheDocument()
+  })
+
+  it('mostra erro ao carregar contratações quando a consulta do aluno falha', async () => {
+    mockedAlunosApi.listPlanosAluno.mockRejectedValueOnce(new Error('falha planos'))
+    const user = await openCreateForm()
+
+    await user.selectOptions(await screen.findByLabelText('Aluno'), 'aluno-1')
+
     await waitFor(() =>
-      expect(screen.getAllByText(/Erro ao carregar contratações|não puderam ser atualizados/i).length).toBeGreaterThanOrEqual(1),
+      expect(screen.getByText('Erro ao carregar contratações')).toBeInTheDocument(),
     )
     expect(screen.queryByText('Este aluno não tem contratação ativa. Crie uma na ficha do aluno antes de agendar.')).not.toBeInTheDocument()
   })
