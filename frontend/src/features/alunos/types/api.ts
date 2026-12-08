@@ -96,6 +96,14 @@ export interface PlanoApi {
   encerradoEm: string | null
 }
 
+/** Ciclo mensal previsto, ainda não gerado como cobrança (GET /planos/{planoId}/cobrancas-previstas). */
+export interface CobrancaPrevistaApi {
+  periodoInicio: string
+  periodoFim: string
+  vencimentoEm: string
+  valor: number
+}
+
 export interface PlanoCreateApi {
   modalidadeId: string
   frequenciaCobranca: FrequenciaCobranca

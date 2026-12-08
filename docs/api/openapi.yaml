@@ -1032,6 +1032,37 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /planos/{planoId}/cobrancas-previstas:
+    parameters:
+      - name: planoId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Financeiro]
+      summary: Consultar cobranças mensais previstas da contratação
+      description: >
+        Previsão somente leitura dos próximos ciclos mensais da contratação que ainda não têm cobrança gerada. Não cria
+        cobrança, não altera a contratação e não antecipa a geração automática: as cobranças continuam sendo geradas
+        apenas pela rotina diária. O período e o vencimento seguem a mesma regra da geração. Retorna lista vazia para
+        contratação por aula (a cobrança nasce no agendamento da aula) e para contratação encerrada. Ciclos que já têm
+        cobrança, em qualquer situação, não entram na previsão.
+      operationId: listCobrancasPrevistasPlano
+      parameters:
+        - name: quantidade
+          in: query
+          required: false
+          description: Quantidade de ciclos previstos a retornar.
+          schema: { type: integer, minimum: 1, maximum: 12, default: 3 }
+      responses:
+        '200':
+          description: Cobranças previstas, em ordem cronológica.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CobrancaPrevista' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /planos/{planoId}/encerramento:
     parameters:
       - name: planoId
@@ -1717,6 +1748,16 @@ components:
         situacao: { type: string, enum: [PENDENTE, EM_ATRASO, PAGO, CANCELADO] }
         recebidoEm: { type: [string, 'null'], format: date }
         formaPagamento: { type: [string, 'null'], maxLength: 30 }
+    CobrancaPrevista:
+      type: object
+      description: Ciclo mensal previsto, ainda não gerado como cobrança.
+      additionalProperties: false
+      required: [periodoInicio, periodoFim, vencimentoEm, valor]
+      properties:
+        periodoInicio: { type: string, format: date }
+        periodoFim: { type: string, format: date }
+        vencimentoEm: { type: string, format: date }
+        valor: { type: number, minimum: 0 }
     CobrancaResumoMensal:
       type: object
       additionalProperties: false

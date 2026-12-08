@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Card, Notice, Table, TableBody, TableHead, TableRow, Td, Th } from '../../../components/ui'
 import { useAlunoCobrancas } from '../hooks/useAlunoCobrancas'
+import { AlunoCobrancasPrevistasCard } from './AlunoCobrancasPrevistasCard'
 import type { CobrancaApi, StatusCobranca } from '../types'
 import { baixarCobranca, cancelarCobranca } from '../../financeiro/services/financeiroApi'
 import { CobrancaBaixaModal } from '../../financeiro/components/CobrancaBaixaModal'
@@ -116,7 +117,12 @@ export function AlunoCobrancasSection({ alunoId }: { alunoId: string }) {
     )
   }
   if (!data || data.content.length === 0) {
-    return <Notice variant="info" title="Sem cobranças">Este aluno ainda não possui cobranças registradas.</Notice>
+    return (
+      <div className="space-y-3">
+        <Notice variant="info" title="Sem cobranças">Este aluno ainda não possui cobranças registradas.</Notice>
+        <AlunoCobrancasPrevistasCard alunoId={alunoId} />
+      </div>
+    )
   }
 
   return (
@@ -171,6 +177,8 @@ export function AlunoCobrancasSection({ alunoId }: { alunoId: string }) {
           </div>
         </div>
       </Card>
+
+      <AlunoCobrancasPrevistasCard alunoId={alunoId} />
 
       {baixaTarget ? (
         <CobrancaBaixaModal

@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
 import br.com.compasso.financeiro.dto.CobrancaCsv;
 import br.com.compasso.financeiro.dto.CobrancaExportacaoRequest;
+import br.com.compasso.financeiro.dto.CobrancaPrevistaResponse;
 import br.com.compasso.financeiro.dto.CobrancaResponse;
 import br.com.compasso.financeiro.dto.CobrancaResumoMensalResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
@@ -85,6 +86,15 @@ public class FinanceiroController {
             @Valid @RequestBody PlanoPatchRequest patch) {
 
         return financeiroService.atualizar(usuario.id(), planoId, patch);
+    }
+
+    @GetMapping("/planos/{planoId}/cobrancas-previstas")
+    public List<CobrancaPrevistaResponse> listarCobrancasPrevistas(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @PathVariable UUID planoId,
+            @RequestParam(defaultValue = "3") int quantidade) {
+
+        return financeiroService.listarCobrancasPrevistas(usuario.id(), planoId, quantidade);
     }
 
     @PostMapping("/planos/{planoId}/encerramento")

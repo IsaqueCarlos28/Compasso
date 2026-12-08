@@ -8,6 +8,7 @@ import type {
   AnonimizacaoPreviaApi,
   AulaHistoricoApi,
   CobrancaApi,
+  CobrancaPrevistaApi,
   InativacaoPreviaApi,
   InativacaoResultadoApi,
   ListAlunosParams,
@@ -106,6 +107,11 @@ export async function listCobrancasAluno(
 ): Promise<PageResponse<CobrancaApi>> {
   const query = buildQuery({ page: params.page, size: params.size, alunoId })
   return apiRequest<PageResponse<CobrancaApi>>(`/cobrancas${query}`)
+}
+
+export async function listCobrancasPrevistasPlano(planoId: string, quantidade?: number): Promise<CobrancaPrevistaApi[]> {
+  const query = buildQuery({ quantidade })
+  return apiRequest<CobrancaPrevistaApi[]>(`/planos/${encodeURIComponent(planoId)}/cobrancas-previstas${query}`)
 }
 
 export async function previewInativacaoAluno(alunoId: string): Promise<InativacaoPreviaApi> {

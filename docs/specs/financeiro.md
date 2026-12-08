@@ -26,7 +26,8 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Somente periodicidade mensal ou por aula (RN20, D-012).
 - Mensal: valor fixo, adiantado, cobrança no início do ciclo; vencimento de 1 a 28.
 - Ciclo individual ancorado na data original do plano; ajustar fim de mês quando o dia não existir. Período termina no dia anterior ao próximo ciclo.
-- Primeiro vencimento mensal não pode anteceder o início do plano.
+- Vencimento mensal: primeira data com o dia configurado igual ou posterior ao início do ciclo (`periodoInicio`). Se o dia configurado, no mês do início do ciclo, cair antes do início do ciclo, usa-se o mesmo dia no mês seguinte, com ajuste de fim de mês. Assim a cobrança mensal nunca é gerada já vencida e o primeiro vencimento não antecede o início do plano. A regra vale para cobranças geradas depois da mudança; cobranças já geradas são imutáveis e não são recalculadas.
+- **Cobranças previstas (visualização):** a interface mostra os próximos ciclos mensais da contratação como "cobranças previstas", sem gerá-los. Previsão não é cobrança: não grava registro, não protege os campos do plano, não ocupa período e não permite baixa nem cancelamento. A geração continua exclusivamente pela rotina diária. Período e vencimento previstos usam a mesma regra de ciclos e vencimento da geração; o frontend não recalcula ciclos. A previsão parte do ciclo vigente (o que contém hoje) ou do primeiro ciclo, se o plano começa no futuro; ciclos históricos não entram, mesmo sem cobrança. A busca examina no máximo 24 ciclos a partir daí, em uma única consulta de cobranças existentes, e devolve o que encontrar, sem completar artificialmente a quantidade. Plano por aula não tem previsão (a cobrança nasce no agendamento da aula).
 - Por aula: aula agendada gera cobrança; vencimento é a data local da aula acrescida do prazo em dias; zero significa vencer no dia.
 - Atraso começa no dia seguinte ao vencimento, em `America/Sao_Paulo`. Não há multa, juros ou suspensão de aulas.
 - Não gerar cobrança duplicada para o mesmo plano e período; modalidades diferentes do mesmo aluno podem gerar cobranças próprias no mesmo período. Avisar o professor quando a regra de idempotência impedir nova cobrança (RN29).
@@ -64,6 +65,7 @@ A14 v3.5 e migrations Flyway V1–V9 (V8 é o modelo vigente):
 
 Contrato em `docs/api/openapi.yaml`:
 - `GET/POST /alunos/{alunoId}/planos` — o GET retorna contratações ativas e encerradas; o POST cria uma contratação ativa por modalidade, com `inicioEm` não retroativo e sem alterar aulas/cobranças existentes. Retorna 409 quando já existe contratação ativa da mesma modalidade ou quando o `inicioEm` cai em período mensal já cobrado para o mesmo aluno e modalidade.
+- `GET /planos/{planoId}/cobrancas-previstas?quantidade=3` — previsão somente leitura dos próximos ciclos mensais ainda sem cobrança gerada (`periodoInicio`, `periodoFim`, `vencimentoEm`, `valor`); `quantidade` de 1 a 12, padrão 3. Lista vazia para plano por aula ou encerrado. Não grava nada.
 - `GET/PATCH /planos/{planoId}` — o PATCH aceita frequência, valor, duração, início, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobranças.
 - `POST /planos/{planoId}/encerramento` — encerramento imediato; bloqueado com 409 enquanto houver aulas futuras não canceladas. Não altera aulas ou cobranças existentes.
 - `GET /cobrancas` — cada item inclui `alunoNome` e `modalidadeNome`; `modalidadeNome` é derivado do plano e nunca inferido pelo frontend.
@@ -120,7 +122,8 @@ A consulta é agregada no Backend e escopada pelo professor autenticado. O Front
 
 - Um plano ativo por aluno–modalidade; permitir modalidades distintas simultâneas e rejeitar duplicidade ativa da mesma modalidade.
 - Ciclo mensal individual e ajuste de fim de mês corretos.
-- Vencimento mensal limitado ao início do plano quando aplicável.
+- Previsão de cobranças: não grava cobrança, pula ciclos já gerados (em qualquer situação), coincide com o que a rotina gera depois, começa no ciclo vigente sem ciclos históricos, tem busca limitada a 24 ciclos, é vazia para plano por aula ou encerrado, rejeita `quantidade` fora de 1–12 e não expõe plano de outro professor (404).
+- Vencimento mensal nunca anterior ao início do ciclo: início 15/01 e dia 5 vence 05/02 (ciclo 15/02 vence 05/03); início 15/01 e dia 20 vence 20/01; início 31/01 e dia 28 vence 28/02 (ciclo 31/03 vence 28/04); início 10/12 e dia 5 vence 05/01.
 - Por aula: prazo 0 vence no dia da aula local.
 - Atraso inicia no dia seguinte no fuso São Paulo.
 - Cobrança de período já ocupado não é duplicada dentro do mesmo plano; nova contratação com `inicioEm` em período mensal já cobrado para o mesmo aluno e modalidade retorna 409.

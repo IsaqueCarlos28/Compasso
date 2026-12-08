@@ -19,7 +19,7 @@ São configurações protegidas no modelo atual: periodicidade, valor, dia de ve
 
 - A cobrança deve pertencer ao mesmo aluno, professor e plano.
 - O valor deve ser igual ao valor registrado no plano de origem.
-- Plano mensal: a cobrança não pode apontar para uma aula; período e vencimento devem corresponder ao ciclo individual ancorado no início original do plano.
+- Plano mensal: a cobrança não pode apontar para uma aula; período e vencimento devem corresponder ao ciclo individual ancorado no início original do plano. O vencimento é a primeira data com o dia configurado igual ou posterior ao início do ciclo; se o dia cair antes, usa o mesmo dia no mês seguinte, com ajuste de fim de mês (V11).
 - Plano por aula: a cobrança precisa apontar para uma aula do mesmo aluno e professor; período e vencimento são calculados a partir da data local da aula em `America/Sao_Paulo`.
 - Uma cobrança paga é final. Apenas descrição e forma de pagamento podem ser alteradas.
 - Uma cobrança cancelada é imutável para operações financeiras ordinárias. A única exceção é a anonimização RF40: a migration V7 permite limpar `descricao` (valor não nulo → `NULL`) sem alterar status, vínculos, valor, datas, forma de pagamento ou qualquer outro dado financeiro. Essa exceção controlada não reabre nem modifica a cobrança.

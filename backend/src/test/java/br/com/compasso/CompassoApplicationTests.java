@@ -455,7 +455,8 @@ class CompassoApplicationTests {
                 plan
         );
 
-        jdbcTemplate.update(
+        // O dia de vencimento (10) é anterior ao início do ciclo (28/02): o vencimento válido é 10/03.
+        assertThatThrownBy(() -> jdbcTemplate.update(
                 """
                 INSERT INTO pagamento (
                     id_pagamento, professor_id, aluno_id, plano_id, valor,
@@ -464,8 +465,8 @@ class CompassoApplicationTests {
                 VALUES (?, ?, ?, ?, 100.00, DATE '2026-02-10',
                         DATE '2026-02-28', DATE '2026-03-30', 'pendente')
                 """,
-                uuid(104), professor, student, plan
-        );
+                uuid(106), professor, student, plan
+        )).isInstanceOf(DataAccessException.class);
 
         assertThatThrownBy(() -> jdbcTemplate.update(
                 """
@@ -473,11 +474,24 @@ class CompassoApplicationTests {
                     id_pagamento, professor_id, aluno_id, plano_id, valor,
                     vencimento_em, periodo_inicio, periodo_fim, status
                 )
-                VALUES (?, ?, ?, ?, 100.00, DATE '2026-02-11',
+                VALUES (?, ?, ?, ?, 100.00, DATE '2026-03-11',
                         DATE '2026-02-28', DATE '2026-03-30', 'pendente')
                 """,
                 uuid(105), professor, student, plan
         )).isInstanceOf(DataAccessException.class);
+
+        // Inserção válida por último: as inválidas acima não persistem e não colidem por unicidade.
+        jdbcTemplate.update(
+                """
+                INSERT INTO pagamento (
+                    id_pagamento, professor_id, aluno_id, plano_id, valor,
+                    vencimento_em, periodo_inicio, periodo_fim, status
+                )
+                VALUES (?, ?, ?, ?, 100.00, DATE '2026-03-10',
+                        DATE '2026-02-28', DATE '2026-03-30', 'pendente')
+                """,
+                uuid(104), professor, student, plan
+        );
     }
 
     @Test

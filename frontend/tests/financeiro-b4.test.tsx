@@ -68,6 +68,12 @@ function renderPage() {
   )
 }
 
+/** Seção de exportação: evita ambiguidade com o campo "Mês" do filtro de cobranças. */
+function exportCard(): HTMLElement {
+  const heading = screen.getByRole('heading', { name: 'Baixar planilha de cobranças pagas' })
+  return heading.closest('section') as HTMLElement
+}
+
 beforeEach(() => {
   mockApiRequest.mockReset()
   mockApiDownload.mockReset()
@@ -258,7 +264,7 @@ describe('B4 Financeiro', () => {
     await screen.findByText('Nenhuma cobrança encontrada')
     fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
     await user.click(screen.getByRole('button', { name: 'Baixar planilha do mês' }))
-    expect(screen.getByLabelText('Mês')).toHaveValue('2026-05')
+    expect(within(exportCard()).getByLabelText('Mês')).toHaveValue('2026-05')
     await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
     expect(await screen.findByText('Informe sua senha para confirmar a exportação.')).toBeInTheDocument()
     expect(mockApiDownload).not.toHaveBeenCalled()
@@ -287,7 +293,7 @@ describe('B4 Financeiro', () => {
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
     await user.click(screen.getByRole('button', { name: 'Baixar planilha do mês' }))
-    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
+    fireEvent.change(within(exportCard()).getByLabelText('Mês'), { target: { value: '2026-05' } })
     await user.type(screen.getByLabelText('Senha atual'), 'errada')
     await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
 
@@ -355,7 +361,7 @@ describe('B4 Financeiro', () => {
     renderPage()
     await screen.findByText('Nenhuma cobrança encontrada')
     await user.click(screen.getByRole('button', { name: 'Baixar planilha do mês' }))
-    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-05' } })
+    fireEvent.change(within(exportCard()).getByLabelText('Mês'), { target: { value: '2026-05' } })
     await user.type(screen.getByLabelText('Senha atual'), 'senha-segura')
     await user.click(screen.getByRole('button', { name: 'Baixar planilha (CSV)' }))
 

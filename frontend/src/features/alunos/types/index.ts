@@ -6,6 +6,7 @@
   AnonimizacaoPreviaApi,
   AulaHistoricoApi,
   CobrancaApi,
+  CobrancaPrevistaApi,
   InativacaoPreviaApi,
   InativacaoResultadoApi,
   ListAlunosParams,
