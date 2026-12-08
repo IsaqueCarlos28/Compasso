@@ -226,7 +226,7 @@ function AlunoDetailContent({ alunoId }: { alunoId: string }) {
 
         {tab === 'historico' ? <AlunoHistoricoSection alunoId={alunoId} /> : null}
         {tab === 'cobrancas' ? <AlunoCobrancasSection alunoId={alunoId} /> : null}
-        {tab === 'planos' ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo && !isAlunoAnonimizado(aluno)} /> : null}
+        {tab === 'planos' ? <AlunoPlanosSection alunoId={alunoId} alunoAtivo={aluno.ativo && !isAlunoAnonimizado(aluno)} onVerCobrancas={() => handleTabChange('cobrancas')} /> : null}
       </div>
     </div>
   )

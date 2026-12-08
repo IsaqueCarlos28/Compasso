@@ -1,7 +1,7 @@
 ﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, Card, Input, Notice } from '../../../components/ui'
 import { listModalidadesCatalogo } from '../services/alunosApi'
-import { closePlano, createPlano, patchPlano } from '../services/alunosApi'
+import { closePlano, createPlano, listCobrancasPrevistasPlano, patchPlano } from '../services/alunosApi'
 import { usePlanosAluno } from '../hooks/usePlanosAluno'
 import type { PlanoApi, PlanoCreateApi, PlanoPatchApi } from '../types'
 import { normalizarFrequencia, type FrequenciaCobranca, type ModalidadeGestaoApi } from '../../../types/modalidade'
@@ -224,13 +224,22 @@ function PlanoForm({ initial, alunoAtivo, isSubmitting, onCancel, onSubmit }: Pl
   )
 }
 
-export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; alunoAtivo: boolean }) {
+export function AlunoPlanosSection({
+  alunoId,
+  alunoAtivo,
+  onVerCobrancas,
+}: {
+  alunoId: string
+  alunoAtivo: boolean
+  onVerCobrancas?: () => void
+}) {
   const { planos, isLoading, error, refetch } = usePlanosAluno(alunoId)
   const [mode, setMode] = useState<'idle' | 'create' | 'edit'>('idle')
   const [editing, setEditing] = useState<PlanoApi | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [noticeComAcaoCobrancas, setNoticeComAcaoCobrancas] = useState(false)
   const [confirmingCloseId, setConfirmingCloseId] = useState<string | null>(null)
   const closeDialogRef = useRef<HTMLDivElement | null>(null)
   const closeTriggerRef = useRef<HTMLButtonElement | null>(null)
@@ -267,6 +276,11 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
     document.getElementById('aluno-planos-section')?.focus()
   }
 
+  function showNotice(text: string, comAcaoCobrancas = false) {
+    setNotice(text)
+    setNoticeComAcaoCobrancas(comAcaoCobrancas)
+  }
+
   const activePlano = planos?.find((p) => p.status === 'ATIVO') ?? null
 
   async function handleCreate(payload: PlanoCreateApi | PlanoPatchApi) {
@@ -274,10 +288,27 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
     setIsSubmitting(true)
     setActionError(null)
     try {
-      await createPlano(actionAlunoId, payload as PlanoCreateApi)
+      const criado = await createPlano(actionAlunoId, payload as PlanoCreateApi)
       if (isStale(actionAlunoId)) return
       setMode('idle')
-      setNotice('Contratação criada.')
+      let texto = 'Contratação criada.'
+      let comAcaoCobrancas = false
+      if (criado.frequenciaCobranca === 'POR_AULA') {
+        texto = 'Contratação criada. A cobrança será criada quando você agendar cada aula.'
+      } else {
+        try {
+          // As datas vêm do backend; aqui só se pergunta se há cobrança prevista para mostrar.
+          const previstas = await listCobrancasPrevistasPlano(criado.id, 1)
+          if (isStale(actionAlunoId)) return
+          if (previstas.length > 0) {
+            texto = 'Contratação criada. As próximas cobranças aparecem como previstas na aba Cobranças. Elas ainda não foram geradas.'
+            comAcaoCobrancas = Boolean(onVerCobrancas)
+          }
+        } catch {
+          // A previsão é só informativa: se falhar, a contratação criada continua valendo.
+        }
+      }
+      showNotice(texto, comAcaoCobrancas)
       refetch()
     } catch (err) {
       if (isStale(actionAlunoId)) return
@@ -297,7 +328,7 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
       if (isStale(actionAlunoId)) return
       setMode('idle')
       setEditing(null)
-      setNotice('Alterações salvas.')
+      showNotice('Alterações salvas.')
       refetch()
     } catch (err) {
       if (isStale(actionAlunoId)) return
@@ -315,7 +346,7 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
       await closePlano(plano.id)
       if (isStale(actionAlunoId)) return false
       setConfirmingCloseId(null)
-      setNotice('Contratação encerrada.')
+      showNotice('Contratação encerrada.')
       refetch()
       return true
     } catch (err) {
@@ -329,7 +360,14 @@ export function AlunoPlanosSection({ alunoId, alunoAtivo }: { alunoId: string; a
 
   return (
     <div id="aluno-planos-section" tabIndex={-1} className="space-y-4 focus:outline-none">
-      {notice ? <Notice variant="success" live="polite">{notice}</Notice> : null}
+      {notice ? (
+        <Notice variant="success" live="polite">
+          <p>{notice}</p>
+          {noticeComAcaoCobrancas && onVerCobrancas ? (
+            <div className="mt-3"><Button variant="secondary" onClick={onVerCobrancas}>Ver cobranças</Button></div>
+          ) : null}
+        </Notice>
+      ) : null}
       {actionError ? <Notice variant="error" live="polite" title="Não foi possível concluir">{actionError}</Notice> : null}
 
       {isLoading ? <p className="text-sm text-[var(--muted)]">Carregando contratações...</p> : null}

@@ -32,6 +32,7 @@ import java.math.BigDecimal;
 import br.com.compasso.financeiro.dto.CobrancaBaixaRequest;
 import br.com.compasso.financeiro.dto.CobrancaCsv;
 import br.com.compasso.financeiro.dto.CobrancaExportacaoDados;
+import br.com.compasso.financeiro.dto.CobrancaPrevistaResponse;
 import br.com.compasso.financeiro.dto.CobrancaResponse;
 import br.com.compasso.financeiro.dto.CobrancaResumoMensalResponse;
 import br.com.compasso.financeiro.dto.PlanoCreateRequest;
@@ -66,6 +67,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     private static final Logger log = LoggerFactory.getLogger(FinanceiroService.class);
     private static final ZoneId ZONA_CALENDARIO = ZoneId.of("America/Sao_Paulo");
+    private static final int QUANTIDADE_MAXIMA_PREVISTAS = 12;
     private static final Pattern MES_PATTERN = Pattern.compile("^([0-9]{4})-(0[1-9]|1[0-2])$");
 
     private final ProfessorService professorService;
@@ -529,35 +531,70 @@ public class FinanceiroService implements GeracaoCobrancaService {
         }
 
         // Calculate all missing billing cycles up to today, anchored on original plan start date
-        LocalDate anchor = plano.getInicioEm();
         int cycleNumber = 0;
         while (true) {
-            LocalDate cicloInicio = anchor.plusMonths(cycleNumber);
-            if (cicloInicio.isAfter(hoje)) {
+            CicloMensal ciclo = cicloMensal(plano, cycleNumber);
+            if (ciclo.inicio().isAfter(hoje)) {
                 break;
             }
 
-            LocalDate proximoCiclo = anchor.plusMonths(cycleNumber + 1);
-            LocalDate cicloFim = proximoCiclo.minusDays(1);
-
             // Inserção atômica e idempotente: evita abortar a transação em conflito de unicidade esperado.
             // A verificação prévia é otimização; o ON CONFLICT garante segurança sob concorrência.
-            if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), cicloInicio)) {
-                LocalDate vencimento = calcularVencimentoMensal(plano, cicloInicio);
+            if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), ciclo.inicio())) {
                 cobrancaRepository.inserirMensalSeNaoExistir(
                         UuidV7.generate(),
                         plano.getProfessorId(),
                         plano.getAlunoId(),
                         plano.getId(),
                         plano.getValor(),
-                        vencimento,
-                        cicloInicio,
-                        cicloFim,
+                        ciclo.vencimento(),
+                        ciclo.inicio(),
+                        ciclo.fim(),
                         CobrancaStatus.PENDENTE.valorBanco());
             }
 
             cycleNumber++;
         }
+    }
+
+    /** Ciclo mensal de um plano: período e vencimento, ancorados na data original de início. */
+    private record CicloMensal(LocalDate inicio, LocalDate fim, LocalDate vencimento) {
+    }
+
+    private CicloMensal cicloMensal(PlanoPagamento plano, int numeroDoCiclo) {
+        LocalDate anchor = plano.getInicioEm();
+        LocalDate inicio = anchor.plusMonths(numeroDoCiclo);
+        LocalDate fim = anchor.plusMonths(numeroDoCiclo + 1L).minusDays(1);
+        return new CicloMensal(inicio, fim, calcularVencimentoMensal(plano, inicio));
+    }
+
+    /**
+     * Previsão somente leitura dos próximos ciclos mensais ainda sem cobrança gerada. Não grava nada, não
+     * trava a conta e usa a mesma regra de ciclos e vencimento do job. Plano por aula ou encerrado não tem previsão.
+     */
+    @Transactional(readOnly = true)
+    public List<CobrancaPrevistaResponse> listarCobrancasPrevistas(UUID usuarioId, UUID planoId, int quantidade) {
+        if (quantidade < 1 || quantidade > QUANTIDADE_MAXIMA_PREVISTAS) {
+            throw Exceptions.requisicaoInvalida("A quantidade informada é inválida.", List.of(
+                    new ValidationError("quantidade", "INVALID_VALUE",
+                            "A quantidade deve estar entre 1 e " + QUANTIDADE_MAXIMA_PREVISTAS + ".")));
+        }
+        Professor professor = professorService.obterPorUsuarioId(usuarioId);
+        PlanoPagamento plano = planoRepository.findByIdAndProfessorId(planoId, professor.getId())
+                .orElseThrow(() -> Exceptions.naoEncontrado("Plano não encontrado."));
+        if (plano.getEncerradoEm() != null || plano.getPeriodicidade() != PeriodicidadePlano.MENSAL) {
+            return List.of();
+        }
+
+        List<CobrancaPrevistaResponse> previstas = new ArrayList<>();
+        int numeroDoCiclo = 0;
+        while (previstas.size() < quantidade) {
+            CicloMensal ciclo = cicloMensal(plano, numeroDoCiclo++);
+            if (!cobrancaRepository.existsByPlanoIdAndPeriodoInicio(plano.getId(), ciclo.inicio())) {
+                previstas.add(new CobrancaPrevistaResponse(ciclo.inicio(), ciclo.fim(), ciclo.vencimento(), plano.getValor()));
+            }
+        }
+        return previstas;
     }
 
     private LocalDate calcularVencimentoMensal(PlanoPagamento plano, LocalDate cicloInicio) {

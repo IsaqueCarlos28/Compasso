@@ -758,6 +758,98 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
         assertThat(planoRepository.findByAlunoIdAndProfessorId(dados.alunoId(), dados.professorId())).hasSize(1);
     }
 
+    @Test
+    void previsaoMostraProximosCiclosSemGravarCobranca() throws Exception {
+        ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 3, 10), 10, new BigDecimal("100.00"));
+
+        MvcResult resultado = getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                dados.conta().sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode previstas = json(resultado);
+        assertThat(previstas).hasSize(3);
+        assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-03-10");
+        assertThat(previstas.get(0).get("periodoFim").asText()).isEqualTo("2026-04-09");
+        assertThat(previstas.get(0).get("vencimentoEm").asText()).isEqualTo("2026-03-10");
+        assertThat(previstas.get(1).get("periodoInicio").asText()).isEqualTo("2026-04-10");
+        assertThat(previstas.get(2).get("periodoInicio").asText()).isEqualTo("2026-05-10");
+        assertThat(previstas.get(0).get("valor").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).isEmpty();
+    }
+
+    @Test
+    void criarPlanoMensalNaoGeraCobrancaMasPrevisaoFicaDisponivel() throws Exception {
+        ContaTeste conta = contaComAceite();
+        JsonNode aluno = criarAluno(conta, alunoAdulto("Aluno " + UUID.randomUUID()));
+        UUID professorId = professorIdDaConta(conta);
+        UUID modalidadeId = inserirModalidade(professorId, "Modalidade " + UUID.randomUUID());
+
+        JsonNode plano = criarPlano(conta, aluno, planoMensal(modalidadeId));
+
+        assertThat(cobrancaRepository.findByProfessorId(professorId)).isEmpty();
+        MvcResult resultado = getJson("/api/v1/planos/" + plano.get("id").asText() + "/cobrancas-previstas",
+                conta.sessao())
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(json(resultado)).hasSize(3);
+        assertThat(cobrancaRepository.findByProfessorId(professorId)).isEmpty();
+    }
+
+    @Test
+    void previsaoPulaCiclosJaGeradosEBateComOQueOJobGera() throws Exception {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 15));
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            JsonNode previstas = json(getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas",
+                    dados.conta().sessao())
+                    .andExpect(status().isOk())
+                    .andReturn());
+            assertThat(previstas).hasSize(3);
+            assertThat(previstas.get(0).get("periodoInicio").asText()).isEqualTo("2026-03-10");
+
+            fixarClock(LocalDate.of(2026, 3, 10));
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            Cobranca gerada = cobrancaRepository.findByProfessorId(dados.professorId()).stream()
+                    .filter(c -> c.getPeriodoInicio().equals(LocalDate.of(2026, 3, 10)))
+                    .findFirst().orElseThrow();
+            assertThat(gerada.getVencimentoEm().toString()).isEqualTo(previstas.get(0).get("vencimentoEm").asText());
+            assertThat(gerada.getPeriodoFim().toString()).isEqualTo(previstas.get(0).get("periodoFim").asText());
+            assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).hasSize(3);
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void previsaoVaziaParaPlanoPorAulaEPlanoEncerrado() throws Exception {
+        ContaTesteDados porAula = criarContaAlunoPlanoPorAula(LocalDate.of(2026, 1, 1), 0, new BigDecimal("80.00"));
+        assertThat(json(getJson("/api/v1/planos/" + porAula.planoId() + "/cobrancas-previstas",
+                porAula.conta().sessao()).andExpect(status().isOk()).andReturn())).isEmpty();
+
+        ContaTesteDados mensal = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 10), 10, new BigDecimal("100.00"));
+        financeiroService.encerrar(usuarioIdDaConta(mensal.conta()), mensal.planoId());
+        assertThat(json(getJson("/api/v1/planos/" + mensal.planoId() + "/cobrancas-previstas",
+                mensal.conta().sessao()).andExpect(status().isOk()).andReturn())).isEmpty();
+    }
+
+    @Test
+    void previsaoRejeitaQuantidadeInvalidaEEscondePlanoDeOutroProfessor() throws Exception {
+        ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 3, 10), 10, new BigDecimal("100.00"));
+
+        getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas?quantidade=0", dados.conta().sessao())
+                .andExpect(status().isBadRequest());
+        getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas?quantidade=13", dados.conta().sessao())
+                .andExpect(status().isBadRequest());
+
+        ContaTeste outra = contaComAceite();
+        getJson("/api/v1/planos/" + dados.planoId() + "/cobrancas-previstas", outra.sessao())
+                .andExpect(status().isNotFound());
+    }
+
     // --- helpers ---
 
     private void fixarClock(LocalDate hojeSaoPaulo) {

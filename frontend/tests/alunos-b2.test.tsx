@@ -300,3 +300,99 @@ describe('B2 Alunos - histórico, cobranças e planos', () => {
     expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })
 })
+
+describe('B2 Alunos - cobranças previstas após criar contratação', () => {
+  const previstas = [
+    { periodoInicio: '2026-03-10', periodoFim: '2026-04-09', vencimentoEm: '2026-03-10', valor: 150 },
+    { periodoInicio: '2026-04-10', periodoFim: '2026-05-09', vencimentoEm: '2026-04-10', valor: 150 },
+  ]
+  const paginaVazia = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true }
+
+  function mockApi(opcoes: { frequenciaPadrao: 'MENSAL' | 'POR_AULA'; previsao: 'ok' | 'vazia' | 'erro' }) {
+    const planos: Array<Record<string, unknown>> = []
+    mockApiRequest.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === `/alunos/${alunoId}`) return Promise.resolve(aluno)
+      if (path === '/professor/modalidades') {
+        return Promise.resolve([{ id: 'm1', nome: 'Violão', descricao: null, valorReferencia: 150, frequenciaCobrancaPadrao: opcoes.frequenciaPadrao, duracaoMinutos: 60, ativa: true }])
+      }
+      if (path === `/alunos/${alunoId}/planos` && !init) return Promise.resolve(planos)
+      if (path === `/alunos/${alunoId}/planos` && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        const created = { id: 'p1', alunoId, ...body, status: 'ATIVO', encerradoEm: null }
+        planos.push(created)
+        return Promise.resolve(created)
+      }
+      if (path.startsWith('/planos/p1/cobrancas-previstas')) {
+        if (opcoes.previsao === 'erro') return Promise.reject(new Error('falha na previsão'))
+        return Promise.resolve(opcoes.previsao === 'ok' ? previstas : [])
+      }
+      if (path.startsWith('/cobrancas?')) return Promise.resolve(paginaVazia)
+      return Promise.reject(new Error('unexpected ' + path))
+    })
+  }
+
+  async function criarContratacao(user: ReturnType<typeof userEvent.setup>, frequencia: 'MENSAL' | 'POR_AULA') {
+    renderDetail()
+    await screen.findByText('Ana Souza')
+    await user.click(screen.getByRole('tab', { name: 'Contratações' }))
+    await user.click(await screen.findByRole('button', { name: 'Criar contratação' }))
+    await user.selectOptions(await screen.findByLabelText('Modalidade'), 'm1')
+    await user.type(screen.getByLabelText('Início'), '2026-03-10')
+    if (frequencia === 'MENSAL') {
+      await user.type(screen.getByLabelText('Dia de vencimento (1-28)'), '10')
+    }
+    await user.click(screen.getByRole('button', { name: 'Criar contratação' }))
+  }
+
+  it('mensal com cobrança prevista: avisa que ainda não foi gerada e leva à aba Cobranças', async () => {
+    const user = userEvent.setup()
+    mockApi({ frequenciaPadrao: 'MENSAL', previsao: 'ok' })
+
+    await criarContratacao(user, 'MENSAL')
+
+    expect(await screen.findByText(/As próximas cobranças aparecem como previstas/)).toBeInTheDocument()
+    expect(screen.getByText(/Elas ainda não foram geradas/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Ver cobranças' }))
+
+    expect(screen.getByRole('tab', { name: 'Cobranças' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByText(/Estas cobranças ainda não foram geradas/)).toBeInTheDocument()
+    expect(screen.getByText('Cobranças previstas — Violão')).toBeInTheDocument()
+    expect(screen.getAllByText('10/03/2026').length).toBeGreaterThan(0)
+    expect(screen.getByText('Este aluno ainda não possui cobranças registradas.')).toBeInTheDocument()
+    expect(mockApiRequest).toHaveBeenCalledWith('/planos/p1/cobrancas-previstas?quantidade=3')
+    expect(screen.queryByRole('button', { name: 'Registrar pagamento' })).not.toBeInTheDocument()
+  })
+
+  it('por aula: não promete cobrança nem mostra o botão e nem consulta a previsão', async () => {
+    const user = userEvent.setup()
+    mockApi({ frequenciaPadrao: 'POR_AULA', previsao: 'ok' })
+
+    await criarContratacao(user, 'POR_AULA')
+
+    expect(await screen.findByText(/A cobrança será criada quando você agendar cada aula/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver cobranças' })).not.toBeInTheDocument()
+    expect(mockApiRequest).not.toHaveBeenCalledWith(expect.stringContaining('cobrancas-previstas'))
+  })
+
+  it('mensal sem cobrança prevista: só confirma a criação, sem botão', async () => {
+    const user = userEvent.setup()
+    mockApi({ frequenciaPadrao: 'MENSAL', previsao: 'vazia' })
+
+    await criarContratacao(user, 'MENSAL')
+
+    expect(await screen.findByText('Contratação criada.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver cobranças' })).not.toBeInTheDocument()
+  })
+
+  it('falha ao consultar a previsão não desfaz o sucesso da criação', async () => {
+    const user = userEvent.setup()
+    mockApi({ frequenciaPadrao: 'MENSAL', previsao: 'erro' })
+
+    await criarContratacao(user, 'MENSAL')
+
+    expect(await screen.findByText('Contratação criada.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver cobranças' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Não foi possível criar a contratação. Tente novamente.')).not.toBeInTheDocument()
+  })
+})
