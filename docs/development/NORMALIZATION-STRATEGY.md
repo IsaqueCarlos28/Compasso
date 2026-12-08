@@ -266,6 +266,25 @@ Exemplo: `12.abc.345/01de-35` → `12ABC34501DE35`, aceito por `CnpjValidator`.
 - **Contato do responsável legal (2 campos):** decisão aprovada de campo livre; pode conter telefone, WhatsApp ou outra informação.
 - **Tokens de contrato/enum (4 campos):** `frequenciaCobranca`, `frequenciaCobrancaPadrao`, `formatosPublicos` e `mes`; têm formato contratual e já são validados/normalizados nas camadas próprias.
 
+### 10.10 E-mails opcionais: vazio, espaços, `null` e omitido
+
+Comportamento comprovado por testes de desserialização + Bean Validation e por testes HTTP:
+
+| Campo | DTO | Obrigatoriedade | `""` | `"   "` | `null` | Omitido | Bean Validation | Serviço/API |
+|---|---|---|---|---|---|---|---|---|
+| `emailContato` | `RegisterRequest` | Opcional | `""` | `""` (após trim) | `null` | `null` | Válido nos quatro casos | `opcional()` → `null`; `202 Accepted` |
+| `email` | `AlunoCreateRequest` | Opcional | `""` | `""` (após trim) | `null` | `null` | Válido nos quatro casos | `opcional()` → `null`; `201 Created` |
+| `email` | `AlunoPatchRequest` | Opcional no PATCH | Presente, `""` | Presente, `""` | Presente, `null` | Ausente | Válido | Vazio/espaços/`null` limpam o campo; ausente preserva o valor atual |
+| `emailContato` | `PublicProfilePublicationRequest` | Propriedade obrigatória, valor anulável | `""` | `""` (após trim) | `null` | `400 MALFORMED_JSON` (deserializer do contrato) | Válido para `""`, `"   "` e `null` | `normalizarOpcional()` → `null`; `200 OK` |
+
+Observações:
+
+- O Hibernate Validator 9.1.5 considera `@Email` válido para string vazia; `"   "` seria inválido, mas o `EmailNormalizer` apara os espaços antes da validação, resultando em `""`.
+- E-mail válido com espaços externos e maiúsculas continua normalizado para minúsculas (`"  Usuario@Exemplo.COM  "` → `usuario@exemplo.com`).
+- E-mail inválido (`"endereco-invalido"`) continua rejeitado pelo Bean Validation em todos os campos.
+- Nenhum DTO converte string vazia em `null`: a conversão já existente ocorre nos serviços (`opcional`/`normalizarOpcional`), depois da validação. O PATCH mantém a distinção entre ausente, `null`, `""` e espaços por meio de `camposPresentes`.
+- Esses resultados são documentados como comportamento observado; nenhuma regra de negócio foi alterada nesta complementação.
+
 ## 11. Limitações e etapas futuras
 
 - Máscaras e formatação visual no frontend permanecem fora do escopo.
