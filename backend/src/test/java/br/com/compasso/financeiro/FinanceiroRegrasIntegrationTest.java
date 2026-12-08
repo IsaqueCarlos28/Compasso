@@ -850,7 +850,111 @@ class FinanceiroRegrasIntegrationTest extends AbstractApiIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void vencimentoMensalComDiaAnteriorAoInicioVaiParaOMesSeguinte() {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 15), 5, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 3, 20));
+
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            assertThat(vencimentosPorPeriodo(dados.professorId())).containsExactly(
+                    Map.entry(LocalDate.of(2026, 1, 15), LocalDate.of(2026, 2, 5)),
+                    Map.entry(LocalDate.of(2026, 2, 15), LocalDate.of(2026, 3, 5)),
+                    Map.entry(LocalDate.of(2026, 3, 15), LocalDate.of(2026, 4, 5)));
+            assertNenhumVencimentoAnteriorAoPeriodo(dados.professorId());
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void vencimentoMensalComDiaPosteriorAoInicioFicaNoMesmoMes() {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 15), 20, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 2, 20));
+
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            assertThat(vencimentosPorPeriodo(dados.professorId())).containsExactly(
+                    Map.entry(LocalDate.of(2026, 1, 15), LocalDate.of(2026, 1, 20)),
+                    Map.entry(LocalDate.of(2026, 2, 15), LocalDate.of(2026, 2, 20)));
+            assertNenhumVencimentoAnteriorAoPeriodo(dados.professorId());
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void vencimentoMensalComInicioNoFimDoMesRespeitaOsCiclosAncorados() {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 31), 28, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2026, 3, 31));
+
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            assertThat(vencimentosPorPeriodo(dados.professorId())).containsExactly(
+                    Map.entry(LocalDate.of(2026, 1, 31), LocalDate.of(2026, 2, 28)),
+                    Map.entry(LocalDate.of(2026, 2, 28), LocalDate.of(2026, 2, 28)),
+                    Map.entry(LocalDate.of(2026, 3, 31), LocalDate.of(2026, 4, 28)));
+            assertNenhumVencimentoAnteriorAoPeriodo(dados.professorId());
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void vencimentoMensalVirandoOAnoVaiParaJaneiro() {
+        try {
+            ContaTesteDados dados = criarContaAlunoPlanoMensal(LocalDate.of(2025, 12, 10), 5, new BigDecimal("100.00"));
+            fixarClock(LocalDate.of(2025, 12, 10));
+
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            assertThat(vencimentosPorPeriodo(dados.professorId())).containsExactly(
+                    Map.entry(LocalDate.of(2025, 12, 10), LocalDate.of(2026, 1, 5)));
+            assertNenhumVencimentoAnteriorAoPeriodo(dados.professorId());
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
+    @Test
+    void nenhumaCobrancaMensalGeradaVenceAntesDoPeriodoInicio() {
+        try {
+            List<ContaTesteDados> contas = List.of(
+                    criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 31), 1, new BigDecimal("100.00")),
+                    criarContaAlunoPlanoMensal(LocalDate.of(2026, 1, 29), 28, new BigDecimal("100.00")),
+                    criarContaAlunoPlanoMensal(LocalDate.of(2024, 2, 29), 15, new BigDecimal("100.00")),
+                    criarContaAlunoPlanoMensal(LocalDate.of(2025, 11, 30), 10, new BigDecimal("100.00")));
+            fixarClock(LocalDate.of(2026, 6, 30));
+
+            geracaoCobrancaService.gerarCobrancasMensais();
+
+            for (ContaTesteDados dados : contas) {
+                assertThat(cobrancaRepository.findByProfessorId(dados.professorId())).isNotEmpty();
+                assertNenhumVencimentoAnteriorAoPeriodo(dados.professorId());
+            }
+        } finally {
+            mutableClock.reset();
+        }
+    }
+
     // --- helpers ---
+
+    private List<Map.Entry<LocalDate, LocalDate>> vencimentosPorPeriodo(UUID professorId) {
+        return cobrancaRepository.findByProfessorId(professorId).stream()
+                .sorted(Comparator.comparing(Cobranca::getPeriodoInicio))
+                .map(c -> Map.entry(c.getPeriodoInicio(), c.getVencimentoEm()))
+                .toList();
+    }
+
+    private void assertNenhumVencimentoAnteriorAoPeriodo(UUID professorId) {
+        assertThat(cobrancaRepository.findByProfessorId(professorId))
+                .allSatisfy(c -> assertThat(c.getVencimentoEm())
+                        .as("vencimento da cobrança do período %s", c.getPeriodoInicio())
+                        .isAfterOrEqualTo(c.getPeriodoInicio()));
+    }
 
     private void fixarClock(LocalDate hojeSaoPaulo) {
         mutableClock.fixar(hojeSaoPaulo);

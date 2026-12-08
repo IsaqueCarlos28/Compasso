@@ -2,6 +2,7 @@ package br.com.compasso.financeiro.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -597,14 +598,19 @@ public class FinanceiroService implements GeracaoCobrancaService {
         return previstas;
     }
 
+    /**
+     * Vencimento mensal: primeira data com o dia configurado igual ou posterior ao início do ciclo. Se o dia
+     * configurado, no mês do início do ciclo, cair antes do início do ciclo, usa o mesmo dia no mês seguinte
+     * (com ajuste de fim de mês). Assim a cobrança nunca nasce vencida e o primeiro vencimento nunca antecede o
+     * início do plano.
+     */
     private LocalDate calcularVencimentoMensal(PlanoPagamento plano, LocalDate cicloInicio) {
         int diaVencimento = plano.getDiaVencimento() != null ? plano.getDiaVencimento() : 1;
-        // Adjust day for month end (e.g., Jan 31 -> Feb 28)
-        int dia = Math.min(diaVencimento, cicloInicio.lengthOfMonth());
-        LocalDate vencimento = LocalDate.of(cicloInicio.getYear(), cicloInicio.getMonth(), dia);
-        // Ensure vencimento is not before plan start
-        if (vencimento.isBefore(plano.getInicioEm())) {
-            vencimento = plano.getInicioEm();
+        YearMonth mes = YearMonth.from(cicloInicio);
+        LocalDate vencimento = mes.atDay(Math.min(diaVencimento, mes.lengthOfMonth()));
+        if (vencimento.isBefore(cicloInicio)) {
+            YearMonth proximoMes = mes.plusMonths(1);
+            vencimento = proximoMes.atDay(Math.min(diaVencimento, proximoMes.lengthOfMonth()));
         }
         return vencimento;
     }
