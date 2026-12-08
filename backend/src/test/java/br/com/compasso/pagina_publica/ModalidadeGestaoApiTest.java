@@ -3,6 +3,7 @@ package br.com.compasso.pagina_publica;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
@@ -21,6 +22,16 @@ import tools.jackson.databind.JsonNode;
 class ModalidadeGestaoApiTest extends AbstractApiIntegrationTest {
 
     private static final MediaType MERGE_PATCH = MediaType.valueOf("application/merge-patch+json");
+
+    @Test
+    void criacaoRejeitaNomeNumerico() throws Exception {
+        ContaTeste conta = contaAutenticada();
+        aceitarDocumentosLegais(conta);
+
+        postJson("/api/v1/professor/modalidades", Map.of("nome", 123), conta.csrf(), conta.sessao())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+    }
 
     @Test
     void crudModalidadeSegueContratoBasico() throws Exception {

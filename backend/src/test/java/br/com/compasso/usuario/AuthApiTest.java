@@ -118,6 +118,19 @@ class AuthApiTest extends AbstractApiIntegrationTest {
     }
 
     @Test
+    void registroRejeitaValoresJsonNaoTextuaisEmCamposDeTexto() throws Exception {
+        // 11222333000181 é um CNPJ válido como string; como número JSON, deve ser rejeitado.
+        postJson("/api/v1/auth/register", Map.of(
+                "email", emailUnico(),
+                "senha", SENHA_PADRAO,
+                "nome", "Ana",
+                "razaoSocial", "Estúdio",
+                "cnpj", 11222333000181L), csrf(), null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+    }
+
+    @Test
     void loginAceitaEmailComEspacosExternosEMaiusculas() throws Exception {
         ContaTeste conta = contaAutenticada();
         Csrf csrf = csrf();

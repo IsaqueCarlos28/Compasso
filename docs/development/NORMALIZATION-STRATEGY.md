@@ -159,7 +159,7 @@ Exemplo: `12.abc.345/01de-35` → `12ABC34501DE35`, aceito por `CnpjValidator`.
 - [x] Testar Unicode, acentos, emojis e textos livres preservados.
 - [x] Testar idempotência e entrada inválida (o valor inválido deve continuar sendo rejeitado).
 - [x] Não alterar schema, migrations ou contrato OpenAPI.
-- [ ] Avaliar se `StrictStringDeserializer` deve cobrir mais DTOs em uma mudança específica e testada. (Não ampliado na PR 2; permanece para etapa futura.)
+- [x] Avaliar se `StrictStringDeserializer` deve cobrir mais DTOs em uma mudança específica e testada. Resultado na PR 4 (seção 13): 19 campos textuais em 9 DTOs foram protegidos; DTOs cuja coerção já é rejeitada por validação existente ou por deserializer próprio foram deliberadamente excluídos.
 
 ## 10. Aplicação aos DTOs (PR 2)
 
@@ -289,7 +289,7 @@ Observações:
 
 - Máscaras e formatação visual no frontend permanecem fora do escopo.
 - Parâmetros de consulta: auditados na PR 3 (seção 12). Apenas os filtros textuais livres são normalizados; paginação, ordenação, datas, enums e identificadores permanecem intactos.
-- `StrictStringDeserializer` continua aplicado apenas a `ProfessorPatchRequest`.
+- `StrictStringDeserializer` foi ampliado na PR 4 para campos textuais persistidos de 9 DTOs (seção 13); senhas, tokens, e-mails validados e DTOs com deserializer próprio permanecem fora.
 - O endpoint `PATCH /professor/modalidades/{id}` usa `JsonNode`; a normalização textual é feita no serviço, sem Bean Validation.
 - Os `opcional()` privados dos serviços continuam existindo como defesa em profundidade para campos de corpo; os filtros de consulta textuais passaram a usar `TextoNormalizer.opcional` na PR 3.
 - Dados legados gravados com formatação variada não foram migrados.
@@ -342,3 +342,71 @@ Seis endpoints recebem parâmetros de consulta: `GET /alunos`, `GET /aulas`, `GE
 - `FinanceiroService` usa `alunoNome.toLowerCase()` com o locale padrão da JVM; não foi alterado nesta PR.
 - Parâmetros repetidos continuam resolvidos como antes pelo Spring; a normalização não interfere nessa resolução.
 - Nenhum dado legado foi migrado.
+
+## 13. Coerção de tipos JSON em campos textuais (PR 4)
+
+### 13.1 Comportamento do Jackson comprovado por teste
+
+- Com a configuração do projeto, escalares JSON (`123`, `1.5`, `true`) são convertidos para `String` quando o campo Java é `String`.
+- Objetos (`{}`) e arrays (`[]`) já são rejeitados pelo próprio Jackson quando o destino é `String`.
+- `null` permanece `null`; propriedade omitida continua omitida (records ficam com `null`; PATCHs não marcam presença).
+- `StrictStringDeserializer` aceita somente string textual ou `null`. Ele **não** apara, não colapsa espaços, não remove acentos e não altera o conteúdo.
+
+### 13.2 DTOs auditados
+
+27 DTOs de entrada (`@RequestBody`) e o endpoint `PATCH /professor/modalidades/{id}`, que recebe `JsonNode`.
+
+### 13.3 Campos protegidos (19 campos em 9 DTOs)
+
+| DTO | Campos protegidos | Endpoint principal |
+|---|---|---|
+| `RegisterRequest` | `nome`, `razaoSocial`, `cnpj`, `telefoneContato` | `POST /auth/register` |
+| `AlunoCreateRequest` | `nome`, `telefone`, `observacoes` | `POST /alunos` |
+| `ResponsavelLegalRequest` | `nome`, `contato` | aninhado em `POST /alunos` |
+| `AlunoPatchRequest` | `nome`, `telefone`, `observacoes` | `PATCH /alunos/{id}` |
+| `ResponsavelLegalPatchRequest` | `nome`, `contato` | aninhado em `PATCH /alunos/{id}` |
+| `ModalidadeCreateRequest` | `nome`, `descricao` | `POST /professor/modalidades` |
+| `CobrancaBaixaRequest` | `formaPagamento` | `POST /cobrancas/{id}/baixa` |
+| `AulaCreateRequest` | `observacoes` | `POST /aulas` e `/aulas/previa` |
+| `AulaPatchRequest` | `observacoes` | `PATCH /aulas/{id}` |
+
+Critério de inclusão: campo textual exposto pela API, persistido como dado de domínio e sem validador existente que já rejeite o valor coercido.
+
+### 13.4 Campos deliberadamente não protegidos
+
+| Grupo | Campos / DTOs | Justificativa |
+|---|---|---|
+| Já protegido | `ProfessorPatchRequest.nome`, `razaoSocial` | Usa o deserializer desde a PR 1. |
+| Deserializer próprio | `PublicProfilePublicationRequest`, `ModalidadePublicacaoRequest` | Os deserializers específicos já verificam `isString()` para cada campo e rejeitam número, booleano, objeto e array. |
+| E-mails validados | `RegisterRequest.email`/`emailContato`, `LoginRequest.email`, `EmailRequest.email`, `AlunoCreateRequest.email`, `AlunoPatchRequest.email`, `PublicProfilePublicationRequest.emailContato` | A coerção nunca é aceita: `@Email` rejeita o resultado numérico. Proteger mudaria apenas o código do erro (`VALIDATION_ERROR` → `MALFORMED_JSON`), sem ganho de segurança. |
+| Credenciais e tokens | `senha`, `novaSenha`, `token`, `termosVersao`, `politicaVersao` | Fora do escopo por decisão: o conteúdo nunca é transformado, e um número não produz credencial válida. |
+| Tokens contratuais | `mes`, `status`, `frequenciaCobranca`, `frequenciaCobrancaPadrao`, `formatosPublicos` | Validados/normalizados em camada própria; valores numéricos não são aceitos como válidos. |
+| Sem campos String | `RemarcacaoRequest`, `AulaStatusPatchRequest`, `PlanoCreateRequest`, `RegistrarEventoRequest` | Nada a proteger. |
+| Sem DTO | `PATCH /professor/modalidades/{id}` | `textoOuNull` usa `asText()` e ainda converte número/booleano. Não é um DTO e exigiria mudança específica; permanece como limitação. |
+
+### 13.5 Comportamento anterior e posterior
+
+- **Antes:** `{"nome":123}` era desserializado como `"123"` e podia ser persistido; `{"cnpj":11222333000181}` virava um CNPJ textual aparentemente válido.
+- **Depois:** esses casos retornam `400` com `code: MALFORMED_JSON` em Problem Details.
+- **Inalterado:** strings legítimas (incluindo acentos, emojis, Unicode e espaços internos) passam intactas pelo deserializer e seguem a normalização da PR #102; `null` e propriedade omitida mantêm a semântica; PATCHs continuam distinguindo ausente de `null`.
+
+### 13.6 Decisões de compatibilidade
+
+- Nenhum endpoint, nome/tipo de campo JSON, status de sucesso ou contrato OpenAPI foi alterado.
+- A rejeição atinge apenas JSON estruturalmente incompatível (número, decimal, booleano em campo textual); objeto e array já eram rejeitados.
+- O frontend envia strings; nenhum fluxo legítimo dependia da coerção.
+- Não foi registrado deserializer global: cada campo protegido tem anotação explícita.
+
+### 13.7 Testes adicionados
+
+- `shared/jackson/StrictStringDeserializerTest`: matriz do mecanismo (string, `null`, omitido, inteiro, decimal, booleano, objeto, array) e comportamento padrão sem proteção.
+- `AuthRequestNormalizationTest`, `AlunoRequestNormalizationTest`, `CobrancaBaixaNormalizationTest`, `PublicacaoNormalizationTest`: casos de coerção nos DTOs alterados.
+- `AulaRequestNormalizationTest`: criação e PATCH de aula.
+- HTTP: `AuthApiTest` (CNPJ numérico), `AlunoApiTest` (cadastro e PATCH), `ModalidadeGestaoApiTest` (nome numérico), `FinanceiroApiTest` (baixa) e `AgendaApiTest` (PATCH de observações).
+
+### 13.8 Limitações remanescentes
+
+- O `PATCH /professor/modalidades/{id}` continua aceitando número/booleano em campos textuais por usar `JsonNode`.
+- Não há proteção global: novos DTOs e campos precisam ser avaliados a cada mudança.
+- Campos de senha e token permanecem sem proteção de tipo por decisão de escopo.
+- Não houve migração de dados legados nem alteração de schema, migrations ou OpenAPI.

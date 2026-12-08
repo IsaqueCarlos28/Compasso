@@ -1,12 +1,14 @@
 package br.com.compasso.usuario.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Normalização dos DTOs de autenticação antes do Bean Validation. */
@@ -155,5 +157,47 @@ class AuthRequestNormalizationTest {
                   "telefoneContato": null
                 }
                 """.formatted(emailContatoJson), RegisterRequest.class);
+    }
+
+    @Test
+    void rejeitaCoercaoDeEscalaresNosCamposTextuaisProtegidos() {
+        for (String escalar : new String[] { "123", "1.5", "true" }) {
+            assertThatThrownBy(() -> MAPPER.readValue("{\"nome\":" + escalar + "}", RegisterRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue("{\"razaoSocial\":" + escalar + "}", RegisterRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue("{\"cnpj\":" + escalar + "}", RegisterRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue("{\"telefoneContato\":" + escalar + "}", RegisterRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+        }
+    }
+
+    @Test
+    void rejeitaObjetoEArrayNosCamposTextuaisProtegidos() {
+        for (String estrutural : new String[] { "{}", "[]" }) {
+            assertThatThrownBy(() -> MAPPER.readValue("{\"nome\":" + estrutural + "}", RegisterRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue("{\"cnpj\":" + estrutural + "}", RegisterRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+        }
+    }
+
+    @Test
+    void cnpjNumericoValidoComoStringNaoEhAceitoComoNumero() {
+        // 11222333000181 é um CNPJ válido; como número JSON, deve ser rejeitado.
+        assertThatThrownBy(() -> MAPPER.readValue("{\"cnpj\":11222333000181}", RegisterRequest.class))
+                .isInstanceOf(MismatchedInputException.class);
+    }
+
+    @Test
+    void nuloEOmitidoContinuamComAMesmaSemantica() throws Exception {
+        RegisterRequest comNulo = MAPPER.readValue("{\"nome\":null}", RegisterRequest.class);
+        RegisterRequest omitido = MAPPER.readValue("{}", RegisterRequest.class);
+
+        assertThat(comNulo.nome()).isNull();
+        assertThat(omitido.nome()).isNull();
+        // @NotBlank continua rejeitando o obrigatório nulo.
+        assertThat(VALIDADOR.validate(comNulo)).isNotEmpty();
     }
 }

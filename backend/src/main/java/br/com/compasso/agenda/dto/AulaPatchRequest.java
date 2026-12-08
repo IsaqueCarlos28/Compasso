@@ -7,6 +7,9 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 
+import br.com.compasso.shared.jackson.StrictStringDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
+
 /**
  * Documento JSON Merge Patch (RFC 7396) de aula.
  *
@@ -19,6 +22,7 @@ public class AulaPatchRequest {
     private UUID modalidadeId;
     private OffsetDateTime inicioEm;
     private OffsetDateTime fimEm;
+    @JsonDeserialize(using = StrictStringDeserializer.class)
     private String observacoes;
 
     private final Set<String> camposPresentes = new HashSet<>();

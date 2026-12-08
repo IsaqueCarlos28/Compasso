@@ -166,4 +166,18 @@ class PublicacaoNormalizationTest {
                 }
                 """.formatted(emailJson), PublicProfilePublicationRequest.class);
     }
+
+    @Test
+    void modalidadeDeCatalogoRejeitaCoercaoNosCamposTextuaisProtegidos() {
+        for (String escalar : new String[] { "123", "1.5", "true" }) {
+            assertThatThrownBy(() -> MAPPER.readValue(
+                    "{\"nome\":" + escalar + "}", ModalidadeCreateRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+            assertThatThrownBy(() -> MAPPER.readValue(
+                    "{\"descricao\":" + escalar + "}", ModalidadeCreateRequest.class))
+                    .isInstanceOf(MismatchedInputException.class);
+        }
+        assertThatThrownBy(() -> MAPPER.readValue("{\"nome\":[]}", ModalidadeCreateRequest.class))
+                .isInstanceOf(MismatchedInputException.class);
+    }
 }

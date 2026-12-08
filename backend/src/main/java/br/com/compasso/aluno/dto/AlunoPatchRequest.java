@@ -6,6 +6,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 
+import br.com.compasso.shared.jackson.StrictStringDeserializer;
 import br.com.compasso.shared.normalization.EmailNormalizer;
 import br.com.compasso.shared.normalization.TelefoneNormalizer;
 import br.com.compasso.shared.normalization.TextoNormalizer;
@@ -13,6 +14,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Documento JSON Merge Patch (RFC 7396) de aluno.
@@ -27,9 +29,11 @@ import jakarta.validation.constraints.Size;
  */
 public class AlunoPatchRequest {
 
+    @JsonDeserialize(using = StrictStringDeserializer.class)
     @Size(max = 150, message = "O nome deve ter no máximo 150 caracteres.")
     private String nome;
 
+    @JsonDeserialize(using = StrictStringDeserializer.class)
     @Size(max = 30, message = "O telefone deve ter no máximo 30 caracteres.")
     private String telefone;
 
@@ -40,6 +44,7 @@ public class AlunoPatchRequest {
     @Size(max = 254, message = "O e-mail deve ter no máximo 254 caracteres.")
     private String email;
 
+    @JsonDeserialize(using = StrictStringDeserializer.class)
     private String observacoes;
 
     @Valid
