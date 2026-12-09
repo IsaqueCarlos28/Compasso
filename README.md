@@ -44,7 +44,7 @@ O projeto utiliza React, TypeScript, Vite e Tailwind CSS, integrado à API real 
 ## Infraestrutura
 
 - Docker Backend, Docker Frontend, Compose backend-only e full-stack, Infra CI e Backend CD/GHCR foram integrados à `main` pela PR #65.
-- A preparação do Backend para futura hospedagem foi integrada pela PR #64.
+- A preparação técnica inicial do Backend para hospedagem foi integrada pela PR #64; a topologia publicada posteriormente está descrita abaixo e no runbook.
 - A imagem Backend é publicada no GHCR por tag rastreável `sha-<commit>` e digest.
 - **Hospedagem documentada:** Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual está registrada no runbook; isso não equivale a monitoramento contínuo nem a uma garantia de disponibilidade.
 
