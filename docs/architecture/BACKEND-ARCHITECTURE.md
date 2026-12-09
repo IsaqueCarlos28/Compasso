@@ -50,7 +50,7 @@ Camada de aplicação:
 
 Estrutura interna padrão de cada módulo: `controller`, `dto`, `entity`, `repository` e `service`. Criar mappers apenas quando necessário.
 
-### Estrutura observada no código (`main` 625a018b)
+### Estrutura atual observada no código
 
 A estrutura acima é uma convenção de referência, não uma lista obrigatória idêntica em todos os módulos. A árvore atual confirma os seis pacotes de domínio (`usuario`, `professor`, `aluno`, `agenda`, `financeiro`, `pagina_publica`) e os pacotes transversais `shared` e `application`. Há variações intencionais: `financeiro` contém `scheduler`; `usuario` contém `security`; `application` contém `controller`, `dto`, `exportacao`, `security` e `usecase`; `shared` contém `config`, `email`, `error`, `jackson`, `normalization`, `uuid` e `web`. Os módulos de domínio mantêm pacotes próprios de controller/dto/entity/repository/service conforme suas necessidades. A existência de diretórios vazios ou `.gitkeep` não deve ser tratada como implementação de camada.
 
