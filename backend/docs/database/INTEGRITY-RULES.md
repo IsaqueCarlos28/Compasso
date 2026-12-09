@@ -1,6 +1,6 @@
 ﻿# Regras de integridade de planos, aulas e cobranças
 
-As regras abaixo descrevem as garantias aplicadas pelo PostgreSQL nas migrations Flyway. A aplicação continua responsável pelas operações de negócio; as triggers verificam se os dados persistidos respeitam as regras. **Status:** V1–V7 são a baseline implementada; as regras identificadas como V8 são o modelo-alvo da migration criada, ainda pendente de validação e aplicação.
+As regras abaixo descrevem as garantias aplicadas pelo PostgreSQL nas migrations Flyway. A aplicação continua responsável pelas operações de negócio; as triggers verificam se os dados persistidos respeitam as regras. **Status:** regras estruturais vigentes no schema versionado da `main` (V1–V11, incluindo V8.1). Esta descrição acompanha as migrations do repositório e a validação automatizada com PostgreSQL 17.11; não comprova que V8.1–V11 estejam aplicadas no Supabase remoto. A última auditoria direta documentada do Supabase Dev (24/11/2026) observou V1–V7.
 
 ## Planos
 
@@ -9,7 +9,7 @@ As regras abaixo descrevem as garantias aplicadas pelo PostgreSQL nas migrations
 - Um plano encerrado não pode ser reativado; a data de encerramento pode ser corrigida sem reabrir o plano.
 - Para mudar as condições financeiras, a aplicação encerra o plano anterior e cria outro. As cobranças existentes continuam vinculadas ao plano original.
 
-São configurações protegidas no modelo atual: periodicidade, valor, dia de vencimento, prazo de vencimento e data de início. No modelo V8, passam a incluir frequência de cobrança, valor, duração, dia de vencimento, prazo e início; a modalidade da contratação é imutável desde sua criação.
+São configurações protegidas no modelo atual: periodicidade, valor, dia de vencimento, prazo de vencimento e data de início. No modelo introduzido pela V8.1, passam a incluir frequência de cobrança, valor, duração, dia de vencimento, prazo e início; a modalidade da contratação é imutável desde sua criação.
 
 ## Exclusão de registros
 
@@ -22,14 +22,14 @@ São configurações protegidas no modelo atual: periodicidade, valor, dia de ve
 - Plano mensal: a cobrança não pode apontar para uma aula; período e vencimento devem corresponder ao ciclo individual ancorado no início original do plano. O vencimento é a primeira data com o dia configurado igual ou posterior ao início do ciclo; se o dia cair antes, usa o mesmo dia no mês seguinte, com ajuste de fim de mês (V11).
 - Plano por aula: a cobrança precisa apontar para uma aula do mesmo aluno e professor; período e vencimento são calculados a partir da data local da aula em `America/Sao_Paulo`.
 - Uma cobrança paga é final. Apenas descrição e forma de pagamento podem ser alteradas.
-- Uma cobrança cancelada é imutável para operações financeiras ordinárias. A única exceção é a anonimização RF40: a migration V7 permite limpar `descricao` (valor não nulo → `NULL`) sem alterar status, vínculos, valor, datas, forma de pagamento ou qualquer outro dado financeiro. Essa exceção controlada não reabre nem modifica a cobrança.
+- Uma cobrança cancelada é imutável para operações financeiras ordinárias. A única exceção é a anonimização RF40: a migration V7 permite limpar `descricao` (valor não nulo → `NULL`) sem alterar status, vínculos, valor, datas, forma de pagamento ou qualquer outro dado financeiro. Essa exceção controlada não reabre nem modifica a cobrança. A V11 redefine a mesma função para alinhar a validação do vencimento mensal à regra vigente da aplicação, sem remover as demais invariantes.
 - Uma cobrança pendente de aula pode acompanhar uma remarcação, mas a aula e a cobrança devem ser atualizadas na mesma transação.
 - Cancelar uma aula com cobrança pendente exige cancelar a cobrança na mesma transação.
 - Cobranças pagas não acompanham remarcações posteriores.
 
 O banco não cria, cancela ou remarca cobranças automaticamente. Essas operações continuam sendo responsabilidade da aplicação.
 
-## Modelo-alvo V8 (pendente de validação/aplicação)
+## Modelo vigente introduzido pela V8.1
 
 - Um aluno pode manter planos ativos para modalidades diferentes, mas somente um plano ativo por combinação `(aluno_id, modalidade_id)`.
 - Cada plano referencia uma modalidade do mesmo professor e armazena frequência, valor e duração acordados. Alterações nos defaults da modalidade não propagam para o plano.
@@ -37,9 +37,9 @@ O banco não cria, cancela ou remarca cobranças automaticamente. Essas operaç�
 - Uma cobrança vinculada a aula deve usar o mesmo plano referenciado pela aula. A FK composta de pagamento para aula e a trigger de validação reforçam essa regra.
 - A unicidade mensal passa a ser por plano e início do período (`uq_pagamento_plano_periodo_inicio_mensal`, V5). O índice antigo por aluno/período (`uq_pagamento_aluno_periodo_ativo`) é removido para permitir cobranças simultâneas de modalidades diferentes.
 - Cópias de serviços da Página pública pertencem somente a `perfil_publico`; não guardam ID/FK da modalidade interna. Os tipos `PARTICULAR`/`GRUPO` ficam em tabela filha e cada cópia deve possuir ao menos um tipo.
-- A V8 não altera nem recria os papéis/grants e não apaga `flyway_schema_history`.
+- A V8.1 preserva `flyway_schema_history`, os papéis `compasso_runtime`/`compasso_migrator`, seus grants, schema e objetos estruturais, embora reinicialize intencionalmente os dados das tabelas de aplicação listadas na própria migration.
 
-## Triggers e garantias reais (V2 e V7)
+## Triggers e garantias reais (V2, V7 e V11)
 
 - **`validar_e_proteger_pagamento`** (`trg_pagamento_validar_integridade`, `BEFORE INSERT OR UPDATE ON pagamento`, por linha): valida consistência da cobrança com plano/aula/aluno/professor, valor, periodicidade, período e vencimento. Bloqueia o plano com `SELECT ... FOR UPDATE`; para cobrança por aula, bloqueia a aula vinculada com `SELECT ... FOR UPDATE` e valida status/pertencimento da aula e coerência de datas. Em `UPDATE`, aplica regras de imutabilidade/transição (ex.: cobrança cancelada imutável; cobrança paga com campos financeiros protegidos; restrições de alteração conforme tipo de plano/status). **Garante** integridade estrutural e serialização no acesso a plano/aula durante operações em `pagamento`. **Depende da aplicação** para orquestrar casos de uso, decidir transições permitidas e, quando exigido por operações de Agenda, atualizar aula e cobrança na mesma transação.
 - **V7 — exceção de anonimização RF40:** substitui `validar_e_proteger_pagamento()` para permitir exclusivamente a limpeza de `descricao` em cobrança já cancelada, mantendo todos os demais campos protegidos. A alteração não libera transições de status, edição financeira ou reemissão.
