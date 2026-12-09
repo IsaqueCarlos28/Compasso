@@ -74,7 +74,7 @@ Obtenha o digest no resumo do job **Backend image published** da execução bem-
 
 ### Variáveis de runtime do Backend
 
-Preencha `backend/.env` conforme [Setup do Backend](BACKEND-Setup do Backend), [guia de desenvolvimento do Backend](BACKEND-DEVELOPMENT.md) e [DATABASE-Setup do Backend](../../backend/docs/database/DATABASE-Setup do Backend). Em particular:
+Preencha `backend/.env` conforme [Setup do Backend](BACKEND-SETUP.md), [guia de desenvolvimento do Backend](BACKEND-DEVELOPMENT.md) e [Configuração do banco de desenvolvimento](../../backend/docs/database/DATABASE-SETUP.md). Em particular:
 
 - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`: conexão JDBC e credenciais de runtime do banco de desenvolvimento.
 - `EMAIL_PROVIDER`: `noop` para desenvolvimento/testes sem envio real; `resend` ou `smtp` quando o ambiente precisar enviar e-mails.
