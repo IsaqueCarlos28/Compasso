@@ -34,9 +34,9 @@ O Backend deve continuar usando PostgreSQL convencional por JDBC, sem dependênc
 
 **Plano do Backend:** https://app.notion.com/p/416f51667c7c81cf8477fd251963ca88
 
-**Decisões arquiteturais:** pasta [02_DECISOES](https://www.notion.so/405f51667c7c818bbc4ec21a5d80ecff) no Notion e cópias versionadas em [docs/sdas](../docs/sdas/README.md). D-014 — [sessão HTTP no MVP](https://www.notion.so/419f51667c7c817ba5fdd242ffef34a8) — complementa a SDA-006.
+**Decisões arquiteturais:** pasta [02_DECISOES](https://www.notion.so/405f51667c7c818bbc4ec21a5d80ecff) no Notion e cópias versionadas em [docs/sdas](../README.md). D-014 — [sessão HTTP no MVP](https://www.notion.so/419f51667c7c817ba5fdd242ffef34a8) — complementa a SDA-006.
 
-Referências técnicas principais: [arquitetura Backend](../docs/architecture/BACKEND-ARCHITECTURE.md), [contrato OpenAPI](../docs/api/openapi.yaml), [SPECs](../docs/specs/README.md), [stack tecnológica](../docs/development/TECH-STACK.md), [runbook Docker/Compose/hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md) e [CI/CD](../docs/development/CI-SETUP.md).
+Referências técnicas principais: [arquitetura Backend](../docs/architecture/BACKEND-ARCHITECTURE.md), [contrato OpenAPI](../docs/api/openapi.yaml), [SPECs](../README.md), [stack tecnológica](../docs/operations/TECH-STACK.md), [runbook Docker/Compose/hospedagem](../docs/operations/DEPLOYMENT.md) e [CI/CD](../docs/operations/CI.md).
 
 ## Banco de dados
 
