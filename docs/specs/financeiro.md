@@ -161,5 +161,5 @@ Os itens abaixo separam o que está implementado das limitações reais do MVP. 
 
 - Criação manual/avulsa de cobrança continua fora do MVP; não adicionar `POST /cobrancas` sem revisão explícita de D-012.
 - Reemissão manual e auditável de cobrança mensal cancelada não está implementada; não confundir com geração automática.
-- A execução real do cron às 06:00 no runtime ativo não foi observada nesta revisão. Os testes da lógica e da recuperação não substituem evidência de execução no ambiente hospedado.
+- Não há evidência operacional versionada de execução real do agendador às 06:00 no runtime hospedado. Os testes da lógica e da recuperação não comprovam que o job esteja sendo executado no ambiente ativo.
 - A divergência arquitetural sobre colocar a orquestração da geração mensal em `application` permanece: o código atual mantém `GeracaoCobrancaAgendador` → `GeracaoCobrancaService` diretamente. Esta SPEC documenta o comportamento implementado sem declarar que a decisão arquitetural foi alterada; SDA-002/SDA-004 e a arquitetura devem ser avaliadas pelo responsável se a intenção for mudar essa direção.
