@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal definida; Backend do MVP e infraestrutura Docker/Compose/CI/CD do Backend integrados à `main` (PRs #50, #65); preparação para hospedagem integrada (PR #64). Deploy hospedado e integração funcional real Frontend–Backend permanecem pendentes. Frentes A, B e C do Frontend integradas; revisão final de funcionamento e UX da interface em andamento. Integração real com Backend será feita em etapa posterior. Atualize este documento quando versões/tecnologias mudarem por PR.
+**Status:** stack principal e integração do MVP definidas e integradas à `main`. O Frontend está integrado à API real; a aplicação está publicada com Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual do ambiente publicado está registrada no runbook e no registro de integração. Isso não equivale a monitoramento contínuo nem a uma declaração de prontidão comercial. Atualize este documento quando versões/tecnologias mudarem por PR.
 
 ## 1. Front-end
 
