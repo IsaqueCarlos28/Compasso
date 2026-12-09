@@ -26,6 +26,10 @@ on:
       - "docs/operations/CI.md"
       - ".ai/PROJECT_CONTEXT.md"
       - "README.md"
+      - "AGENTS.md"
+      - "frontend/AGENTS.md"
+      - "docs/operations/FRONTEND-DEVELOPMENT.md"
+      - "docs/standards/**"
       - ".github/workflows/frontend-ci.yml"
 
 permissions:
