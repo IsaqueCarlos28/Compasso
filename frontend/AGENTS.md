@@ -18,7 +18,7 @@ Antes de alterar o frontend, leia o `AGENTS.md` da raiz do repositório, `.ai/PR
 
 - Mantenha componentes pequenos, coesos e tipados.
 - Não crie Context Providers até existir estado realmente compartilhado.
-- Não introduza React Router até os fluxos de navegação exigirem rotas.
+- Utilize React Router DOM para a navegação da aplicação; mantenha rotas e guards coerentes com os fluxos existentes.
 - Centralize chamadas HTTP em `src/services/api`; não espalhe `fetch` pelos componentes.
 - Utilize `credentials: 'include'` e a sessão HTTP do backend; não implemente JWT/Bearer.
 - Requisições mutáveis devem enviar `X-XSRF-TOKEN` com o valor do cookie `XSRF-TOKEN`, quando o cookie estiver disponível.
