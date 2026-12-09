@@ -2,7 +2,7 @@
 
 Plataforma web de apoio à gestão de aulas particulares de música, com área administrativa para o professor e página pública de divulgação.
 
-**Estado geral:** o MVP está integrado à `main` e publicado com Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A integração real Frontend–Backend e a homologação complementar do ambiente publicado estão registradas em documentação versionada. Isso representa o estado observado nas validações documentadas, não uma garantia de disponibilidade contínua nem uma declaração automática de prontidão comercial.
+**Estado geral:** o MVP está integrado à `main` e publicado com Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A integração Frontend–Backend utiliza a API real. A publicação não implica garantia de disponibilidade contínua nem declaração automática de prontidão comercial.
 
 ## Fontes de verdade
 
@@ -49,7 +49,7 @@ Consulte [Deploy e infraestrutura](docs/development/DEPLOYMENT-DOCKER-CD.md) par
 
 ## Banco de dados
 
-Flyway é a fonte versionada do schema; a cadeia na `main` contém migrations V1–V11, incluindo V8.1. Testes de persistência usam PostgreSQL 17.11 via Testcontainers. A última auditoria direta registrada do Supabase Dev ocorreu em 24/11/2026 e observou V1–V7; trata-se de evidência histórica, não de uma nova verificação do banco remoto. Não presumir que todas as migrations existentes na `main` estejam aplicadas no Supabase.
+Flyway é a fonte versionada do schema; a cadeia na `main` contém migrations V1–V11, incluindo V8.1. Testes de persistência usam PostgreSQL 17.11 via Testcontainers. A aplicação remota das migrations mais recentes não está confirmada. Não presumir que todas as migrations existentes na `main` estejam aplicadas no Supabase.
 
 - [Configuração do Supabase Dev](backend/docs/database/DATABASE-SETUP.md)
 - [PostgreSQL local opcional](backend/docs/database/LOCAL-DATABASE.md)
