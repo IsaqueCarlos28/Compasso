@@ -4,7 +4,7 @@ Este arquivo é a entrada principal para qualquer agente de IA que trabalhe nest
 
 ## Antes de agir
 
-1. Leia `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md`, `.ai/DECISION_POLICY.md` e `docs/development/TECH-STACK.md`.
+1. Leia `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md`, `.ai/DECISION_POLICY.md` e `docs/operations/TECH-STACK.md`.
 2. Identifique o tipo de tarefa e consulte os documentos obrigatórios da matriz abaixo.
 3. Consulte o Notion para requisitos, escopo do MVP, regras de negócio, UX e decisões funcionais vigentes.
 4. Confira o estado atual da branch, do código e das alterações existentes antes de editar.
@@ -14,15 +14,15 @@ Este arquivo é a entrada principal para qualquer agente de IA que trabalhe nest
 
 | Tipo de trabalho | Leitura obrigatória |
 | --- | --- |
-| Qualquer tarefa | Este arquivo, `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md`, `.ai/DECISION_POLICY.md`, `docs/development/TECH-STACK.md` |
+| Qualquer tarefa | Este arquivo, `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md`, `.ai/DECISION_POLICY.md`, `docs/operations/TECH-STACK.md` |
 | Backend / arquitetura | `.ai/ARCHITECTURE.md` e `docs/architecture/BACKEND-ARCHITECTURE.md` |
-| Endpoint, DTO, status HTTP, autenticação ou contrato | `docs/api/README.md` e `docs/api/openapi.yaml` |
-| Regra ou funcionalidade de módulo | `docs/specs/README.md` e SPEC específica em `docs/specs/`; confira RFs/RNs e decisões citadas no Notion |
+| Endpoint, DTO, status HTTP, autenticação ou contrato | `docs/api/API-CONTRACT.md` e `docs/api/openapi.yaml` |
+| Regra ou funcionalidade de módulo | `README.md (índice de documentação) e SPEC específica em `docs/specs/`` e SPEC específica em `docs/specs/`; confira RFs/RNs e decisões citadas no Notion |
 | Decisões arquiteturais | registros SDA no Notion e cópias versionadas em `docs/sdas/`, além de `docs/architecture/BACKEND-ARCHITECTURE.md` |
-| Setup, execução ou variáveis de ambiente | `docs/SETUP.md` e `backend/README.md`; para banco, também `backend/docs/database/DATABASE-SETUP.md` |
+| Setup, execução ou variáveis de ambiente | `docs/operations/BACKEND-SETUP.md` e `docs/operations/BACKEND-DEVELOPMENT.md`; para banco, também `backend/docs/database/DATABASE-SETUP.md` |
 | Migrations, schema ou persistência | `backend/docs/database/DATABASE-SETUP.md`, `backend/docs/database/INTEGRITY-RULES.md`, migrations vigentes e arquitetura |
-| Frontend | `frontend/AGENTS.md`, `frontend/README.md` e contrato OpenAPI quando houver integração HTTP |
-| CI ou GitHub Actions | `docs/development/CI-SETUP.md`, `.github/workflows/README.md` e workflow relacionado |
+| Frontend | `frontend/AGENTS.md`, `docs/operations/FRONTEND-DEVELOPMENT.md` e contrato OpenAPI quando houver integração HTTP |
+| CI ou GitHub Actions | `docs/operations/CI.md`, `.github/workflows/README.md` e workflow relacionado |
 | Segurança | `docs/security/SECURITY-CHECKLIST.md`, arquitetura, SPEC de usuário e decisões relacionadas |
 
 Não leia indiscriminadamente todos os documentos em toda tarefa; siga a matriz e amplie a leitura quando as dependências exigirem.
