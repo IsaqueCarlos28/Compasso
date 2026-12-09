@@ -51,7 +51,7 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 ## 4. Modelo e persistência
 
 A14:
-- `AULA` pertence ao professor, aluno e modalidade por chaves estrangeiras compostas e terá `plano_id` obrigatório. A migration deve criar uma chave candidata composta no plano que inclua seu identificador e o contexto professor/aluno/modalidade, e uma FK composta equivalente na aula; assim, `plano_id` e `modalidade_id` não podem divergir. Não confiar apenas na validação da aplicação.
+- `AULA` possui `plano_id` obrigatório e mantém a coerência entre plano, professor, aluno e modalidade por constraints e chave estrangeira composta no PostgreSQL, conforme o modelo introduzido pela migration V8.1. A integridade não depende apenas da validação da aplicação.
 - O contrato de criação (`AulaCreate`) recebe apenas `alunoId`, `planoId`, `inicioEm`, `fimEm`, `observacoes` e `repetirSemanalmente`; não recebe `modalidadeId`. O contrato de edição (`AulaPatch`) aceita apenas horário e observações; não aceita `planoId` nem `modalidadeId`. A resposta `Aula` inclui `planoId`, `modalidadeId` e `modalidadeNome` derivados da contratação.
 - Estados de negócio incluem agendada, dada, falta e cancelada; mapear para enums HTTP `AGENDADA`, `DADA`, `FALTA`, `CANCELADA`.
 - V1 possui trigger `trg_aula_cancelada_final`, que impede transição de CANCELADA para outro status. Esta trigger é proteção de integridade no PostgreSQL, não implementação do caso de uso. A aplicação continua responsável por validar e executar o cancelamento.
@@ -103,7 +103,7 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 ## 9. Testes e critérios de aceite
 
-- Duração sugerida 60 min, editável.
+- A duração inicial da aula é derivada de `duracaoMinutos` da contratação; o horário final sugerido pode ser ajustado pelo professor, respeitando duração positiva.
 - Aula é criada somente com `planoId` de contratação ativa do aluno; a modalidade, o valor e a duração são derivados da contratação e não aceitos no payload.
 - `PATCH` e remarcação preservam `planoId`/`modalidadeId`; tentativa de alterar o vínculo é rejeitada.
 - Troca de contratação exige cancelar a aula e criar outra; não há transferência automática.
