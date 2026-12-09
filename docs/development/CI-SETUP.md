@@ -1,6 +1,6 @@
 # CI e publicação da imagem Backend
 
-Este documento descreve os workflows versionados no repositório. O estado de cada execução, seu SHA e seus logs devem ser consultados diretamente em [GitHub Actions](../../actions), não mantidos aqui como histórico.
+Este documento descreve os workflows versionados no repositório. O estado de cada execução, seu SHA e seus logs devem ser consultados diretamente em [GitHub Actions](https://github.com/IsaqueCarlos28/Compasso/actions), não mantidos aqui como histórico.
 
 ## Backend CI
 
