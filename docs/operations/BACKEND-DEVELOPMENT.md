@@ -9,7 +9,7 @@ API REST em Java 21 e Spring Boot 4.1.2, organizada como monólito modular.
 - [PostgreSQL local opcional](../../backend/docs/database/LOCAL-DATABASE.md): alternativa individual com banco local.
 - [Regras de integridade](../../backend/docs/database/INTEGRITY-RULES.md): constraints, triggers, transações e locks.
 - [Arquitetura](../architecture/BACKEND-ARCHITECTURE.md): módulos, dependências, transações, segurança e infraestrutura.
-- [SPECs dos módulos](../specs/): comportamento funcional e detalhes técnicos por módulo.
+- [SPECs dos módulos../../README.md#especificações-funcionais-e-técnicas): comportamento funcional e detalhes técnicos por módulo.
 - [Contrato OpenAPI](../api/openapi.yaml): contrato HTTP oficial.
 - [Runbook de Docker, Compose e hospedagem](DEPLOYMENT.md): execução conteinerizada, topologia Vercel + Render + Supabase, variáveis de ambiente, CORS e diagnóstico operacional.
 - [CI e publicação da imagem Backend](CI.md): validações automatizadas, workflows e publicação GHCR.
