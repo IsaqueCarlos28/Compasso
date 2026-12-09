@@ -209,7 +209,7 @@ No Linux/macOS:
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=migration
 ```
 
-As variáveis `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` precisam estar disponíveis no ambiente ou no `.env`. Não mantenha o profile `migration` ativo no uso diário nem execute migrations no banco compartilhado sem coordenação e autorização. Consulte [Configuração do banco de desenvolvimento](../../../../backend/docs/database/DATABASE-SETUP.md).
+As variáveis `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` precisam estar disponíveis no ambiente ou no `.env`. Não mantenha o profile `migration` ativo no uso diário nem execute migrations no banco compartilhado sem coordenação e autorização. Consulte [Configuração do banco de desenvolvimento](../../backend/docs/database/DATABASE-SETUP.md).
 
 ## 4. Testes e troubleshooting
 
