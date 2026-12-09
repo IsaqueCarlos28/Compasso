@@ -1,6 +1,5 @@
 # SPEC — Professor
 
-**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
 **Módulo:** `professor`  
 **Rastreabilidade:** RF04–RF08, RF32–RF34; RN31–RN34; A14.
 
@@ -21,7 +20,7 @@ Manter os dados cadastrais e de identificação do titular da conta. Conteúdo e
 - O professor autenticado é identificado pela sessão; nunca aceitar `professorId` do cliente para escolher o titular dos dados.
 - O CNPJ é obrigatório, único e normalizado para 14 caracteres sem pontuação. Desde 31/07/2026 o formato oficial é alfanumérico: as 12 primeiras posições aceitam `0-9` ou `A-Z` (maiúsculas) e as 2 últimas são dígitos verificadores numéricos, calculados pelo módulo 11 com valor ASCII − 48 por caractere, conforme A14 e a especificação da Receita Federal. CNPJs numéricos legados continuam válidos.
 - Nome, razão social e CNPJ são dados do titular; e-mail/telefone de contato e Instagram são opcionais conforme A14.
-- Na A14 v3.4, `email_contato`, `telefone_contato` e `instagram_url` são descritos como canais destinados à exibição pública (RF08). Esses campos permanecem armazenados em `PROFESSOR`, mas sua alteração é feita somente pelo caso de uso de publicação da página pública, para que a prévia e a aprovação do RF09/RF10 protejam também esses dados. O módulo `pagina_publica` consulta e atualiza esses campos por Service público; o frontend não os altera diretamente por `PATCH /professor`.
+- Na A14 v3.5, `email_contato`, `telefone_contato` e `instagram_url` são descritos como canais destinados à exibição pública (RF08). Esses campos permanecem armazenados em `PROFESSOR`, mas sua alteração é feita somente pelo caso de uso de publicação da página pública, para que a prévia e a aprovação do RF09/RF10 protejam também esses dados. O módulo `pagina_publica` consulta e atualiza esses campos por Service público; o frontend não os altera diretamente por `PATCH /professor`.
 - A exposição pública é restrita aos campos explicitamente previstos em RF32/RN33 e ao conteúdo de contato configurado; não serializar a entidade `Professor` nem expor atributos internos.
 - O módulo não gerencia modalidades, publicação, slug ou analytics.
 
@@ -75,6 +74,6 @@ Contrato detalhado em `docs/api/openapi.yaml`.
 - Campos opcionais podem ser limpos apenas quando permitidos.
 - Resposta não contém dados internos de usuário.
 
-## 10. Conferência da modelagem
+## 10. Campos e limites de cadastro
 
-- Cadastro inicial conferido contra `RegisterRequest`, `CadastroProfessorUseCase`, `ProfessorService`, entidade `Professor` e A14 v3.5: nome (150), razão social (200), CNPJ (14), e-mail de contato (254) e telefone de contato (30) correspondem ao modelo. `instagram_url` é opcional, inicia nulo e é preenchido pelo fluxo de publicação da página; não há divergência identificada nesse ponto.
+- O cadastro inicial persiste nome (150), razão social (200), CNPJ (14), e-mail de contato (254) e telefone de contato (30), conforme A14 v3.5. `instagram_url` é opcional, inicia nulo e é preenchido pelo fluxo de publicação da página.
