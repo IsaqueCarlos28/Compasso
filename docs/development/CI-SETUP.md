@@ -1,9 +1,10 @@
 # CI e publicação do Backend
 
-**Data de referência:** 28/11/2026 (pós-merge da PR #69).  
-**Branch de referência:** `main`, commit `5638cda82efc71c98653e8b079a8aecea9d6559` (28/11/2026, após PR #70). A evidência de Backend CI mais recente descrita abaixo continua sendo a da PR #69.  
-**Histórico de implementação:** Fases 1–5 integradas à `main` por squash na PR #65. Backend CD executado com sucesso e imagem publicada no GHCR. Não houve deploy hospedado.
-**Runbook de infraestrutura:** [Docker, Compose e hospedagem](DEPLOYMENT-DOCKER-CD.md). O runbook reúne execução local, topologia hospedada e limites operacionais.
+**Data de atualização:** 09/12/2026. **Branch de referência:** `main`, commit `625a018b90e26c8099dda8fe3cc5171673c23e54`.
+
+**Execuções recentes observadas no GitHub Actions:** Backend CI, Infra CI e Backend CD concluíram com sucesso no SHA `625a018b` em 08/12/2026; Frontend CI concluiu com sucesso no SHA `d2f5cd17` em 08/12/2026. Os commits posteriores ao SHA do Frontend alteraram o Backend, por isso não se exige que a execução de Frontend CI tenha o mesmo SHA para validar o código do Frontend. Consulte [GitHub Actions](../../actions) para execuções e detalhes.
+
+**Publicação:** o MVP está hospedado com Frontend na Vercel e Backend no Render; a topologia e a homologação manual complementar de 01/12/2026 estão descritas no [runbook](DEPLOYMENT-DOCKER-CD.md). CI/CD verde não equivale a monitoramento de produção, disponibilidade contínua ou prontidão comercial.
 
 ## Estado atual
 
