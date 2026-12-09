@@ -18,7 +18,7 @@ A verificação não usa o Supabase Dev nem aplica migrations em banco compartil
 
 Arquivo: `.github/workflows/frontend-ci.yml`.
 
-Executa em pull requests direcionados à `main` e em pushes na `main`, quando há alterações em `frontend/**`, nos arquivos Compose, em documentos de stack/CI, em `.ai/PROJECT_CONTEXT.md` ou nos arquivos de configuração do próprio workflow.
+Executa em pull requests direcionados à `main` e em pushes na `main`, quando há alterações em `frontend/**`, nos arquivos Compose, em `docs/operations/TECH-STACK.md`, `docs/operations/CI.md`, `docs/operations/FRONTEND-DEVELOPMENT.md`, `docs/standards/**`, `.ai/PROJECT_CONTEXT.md`, `README.md`, `AGENTS.md`, `frontend/AGENTS.md` ou no próprio workflow.
 
 O job configura Node.js pela versão registrada em `frontend/.nvmrc`, instala dependências com `npm ci` e executa, nesta ordem:
 1. `npm run typecheck`;
