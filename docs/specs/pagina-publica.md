@@ -121,7 +121,7 @@ Não existe `PATCH /publico/perfil` nem endpoint de salvamento de rascunho. O co
 - D-015: professor reativa a exibição (`mostrarValores=true`) sem precisar cadastrar novamente os preços; `GET /publico/{slug}` passa a disponibilizar os preços conforme a configuração.
 - D-015: cópias não publicadas continuam disponíveis na representação administrativa e ausentes da consulta pública.
 
-## 10. Analytics anônimo (Fase 2.5)
+## 10. Analytics anônimo
 
 ### 10.1 Escopo
 
