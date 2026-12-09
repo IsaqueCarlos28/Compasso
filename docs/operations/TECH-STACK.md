@@ -87,9 +87,9 @@ A aplicação acessa PostgreSQL convencional por JDBC. O Backend não deve depen
 
 O projeto Supabase de desenvolvimento deve ser separado de qualquer ambiente de produção. Usar somente dados fictícios. Não versionar credenciais nem usar credenciais administrativas como acesso permanente da aplicação. A documentação da hospedagem confirma PostgreSQL no Supabase, mas não identifica o projeto utilizado pelo Render; portanto, a separação efetiva entre o banco Dev e o banco da aplicação hospedada permanece sem comprovação documental até conferência read-only do identificador do projeto.
 
-A CI atual executa os testes de persistência com PostgreSQL 17.11, correspondente ao Supabase Dev. PostgreSQL 16 não faz parte da matriz atual, portanto essa compatibilidade não deve ser descrita como validada. Se a equipe ainda precisar de uma validação adicional em PostgreSQL 16 por exigência da versão vigente da A14, ela deverá ser confirmada e planejada separadamente.
+A CI atual executa os testes de persistência com PostgreSQL 17.11. A compatibilidade com PostgreSQL 16 não está validada.
 
-O modelo de dados e as regras de integridade estão descritos na documentação de produto (Notion) e nas migrations Flyway versionadas. A cadeia atual no repositório contém V1–V11, incluindo V8.1. A presença dessas migrations na `main` não comprova que todas foram aplicadas em cada banco remoto; consultar o histórico efetivo antes de qualquer operação.
+O modelo de dados e as regras de integridade estão descritos na documentação de produto (Notion) e nas migrations Flyway versionadas. A cadeia atual no repositório contém V1–V11, incluindo V8.1. A aplicação remota de V8.1–V11 no Supabase Dev não está confirmada; consultar o histórico efetivo antes de qualquer operação.
 
 UUIDv7 deverá ser gerado pela aplicação Java por biblioteca compatível, conforme a A14. Não utilizar `UUID.randomUUID()` para as chaves do domínio.
 
@@ -109,7 +109,7 @@ Não criar verificações fictícias que retornem sucesso sem executar validaç�
 - **Hospedagem documentada:** Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A topologia, variáveis e procedimentos estão no [runbook de deploy](DEPLOYMENT.md).
 - **Desenvolvimento:** Supabase Dev conforme `backend/docs/database/DATABASE-SETUP.md`; PostgreSQL local é opcional.
 - **Testes automatizados:** PostgreSQL 17.11 efêmero via Testcontainers.
-- **Estado do banco remoto:** a última auditoria direta registrada do Supabase Dev é de 24/11/2026 e observou V1–V7. Não foi realizada nova auditoria do banco nesta atualização documental. Não presumir que a cadeia V1–V11 do repositório esteja aplicada no ambiente remoto.
+- **Estado do banco remoto:** a aplicação remota de V8.1–V11 no Supabase Dev não está confirmada. Não presumir que a cadeia V1–V11 do repositório esteja aplicada no ambiente remoto.
 
 A escolha entre Direct e Session Pooler depende do ambiente e das restrições de rede; consultar o guia do banco antes de alterar a conexão.
 
