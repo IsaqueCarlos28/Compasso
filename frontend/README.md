@@ -25,7 +25,7 @@ npm run dev
 
 Após o primeiro `npm install`, mantenha `package-lock.json` versionado. Nas instalações seguintes e na CI, utilize `npm ci`.
 
-## Arquitetura de estilos (Etapa 1)
+## Estilos e tema
 
 - Tokens semânticos: definidos em `src/styles.css` em `:root` e `:root[data-theme='escuro']` (cores, foco, tipografia, superfícies).
 - Camadas CSS: `@layer base` para resets/elementos HTML, `@layer components` para padrões reutilizáveis (`.btn`, `.input`, `.card`, `.notice`, `.skip-link` etc.) e utilitários Tailwind/utilitários próprios na camada de utilities.
@@ -85,20 +85,20 @@ O Frontend está integrado à API real e publicado na Vercel. Em produção, o c
 
 Topologia, configuração do proxy, variáveis Vercel/Render, CORS, sessão, CSRF e evidências da homologação manual estão no [runbook de deploy](../docs/development/DEPLOYMENT-DOCKER-CD.md). O status operacional documentado não substitui uma verificação de disponibilidade em tempo real.
 
-## Docker de produção (Fase 2)
+## Imagem Docker do Frontend
 
 Artefatos: `Dockerfile`, `.dockerignore` e `nginx.conf`. A imagem serve o build Vite com Nginx unprivileged na porta 8080, com fallback SPA, endpoint `/healthz`, cache longo para `/assets/` e `index.html` sem cache longo.
 
 Build (a partir da raiz do repositório):
 
 ```bash
-docker build -f frontend/Dockerfile -t compasso-frontend:phase2 ./frontend
+docker build -f frontend/Dockerfile -t compasso-frontend:local ./frontend
 ```
 
 Execução local:
 
 ```bash
-docker run --rm -p 8081:8080 --name compasso-frontend-phase2 compasso-frontend:phase2
+docker run --rm -p 8081:8080 --name compasso-frontend compasso-frontend:local
 ```
 
 Verificações rápidas:
@@ -109,14 +109,13 @@ curl -i http://localhost:8081/login
 ```
 
 Observações:
-
 - O build usa `npm ci` e Node 22.23.5 (Alpine). Variáveis `VITE_*` são embutidas no build e são públicas; não passar segredos.
-- `VITE_API_BASE_URL` não é definida na imagem de produção; o cliente mantém a base relativa padrão `/api/v1`.
-- A imagem Docker do Frontend continua sendo um artefato de execução local/Compose; a hospedagem documentada do Frontend utiliza Vercel, não publicação de imagem Frontend no GHCR.
+- `VITE_API_BASE_URL` não é definida na imagem; o cliente mantém a base relativa padrão `/api/v1`.
+- A imagem Docker do Frontend é usada para execução local/Compose. A hospedagem documentada do Frontend utiliza Vercel; não há publicação da imagem Frontend no GHCR.
 
-## Docker Compose full-stack (Fase 3)
+## Docker Compose full-stack local
 
-O modo full-stack local usa `compose.yaml` + `compose.fullstack.yaml` para expor uma única origem em `http://localhost:8080`. O Nginx do frontend serve a SPA e encaminha `/api/*` ao backend pela rede padrão do Compose (DNS por nome de serviço). O backend não publica porta no host no modo full-stack, mas mantém conectividade de saída necessária (ex.: Supabase); ausência de publicação de porta no host não significa isolamento completo de rede.
+O modo full-stack local usa `compose.yaml` + `compose.fullstack.yaml` para expor uma única origem em `http://localhost:8080`. O Nginx do Frontend serve a SPA e encaminha `/api/*` ao Backend pela rede padrão do Compose (DNS por nome de serviço). O Backend não publica porta no host nesse modo, mas mantém conectividade de saída necessária (por exemplo, Supabase); ausência de publicação de porta no host não significa isolamento completo de rede.
 
 Comandos (raiz do repositório):
 
@@ -125,7 +124,7 @@ Comandos (raiz do repositório):
 export BACKEND_IMAGE_DIGEST=sha256:<64hex>
 bash scripts/validate-backend-image-ref.sh
 
-# Backend-only (preservado)
+# Backend-only
 docker compose -f compose.yaml up -d
 
 # Full-stack
@@ -143,4 +142,4 @@ pwsh -File scripts/validate-backend-image-ref.ps1
 docker compose -f compose.yaml up -d
 ```
 
-Pré-requisitos: Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`, verifique com `docker compose version`), `backend/.env` local configurado (não versionado), `BACKEND_IMAGE_DIGEST=sha256:<64hex>` definido (raiz `.env` ou shell; sem fallback para `:main`) e validado por `scripts/validate-backend-image-ref.*`, Docker acessível e Supabase externo disponível. `BACKEND_IMAGE_TAG=sha-<40hex>` é opcional para rastreabilidade. `FLYWAY_ENABLED=false` é mantido pelo Compose. Sem proxy `/api/*` não há fallback SPA para API no modo full-stack; chamadas `/api/*` devem chegar ao backend ou retornar erro HTTP do proxy.
+Pré-requisitos: Docker Compose v2.24.4+ (recomendado; `compose.fullstack.yaml` usa `!reset`, verifique com `docker compose version`), `backend/.env` local configurado (não versionado), `BACKEND_IMAGE_DIGEST=sha256:<64hex>` definido (raiz `.env` ou shell; sem fallback para `:main`) e validado por `scripts/validate-backend-image-ref.*`, Docker acessível e Supabase externo disponível. `BACKEND_IMAGE_TAG=sha-<40hex>` é opcional para rastreabilidade. `FLYWAY_ENABLED=false` é mantido pelo Compose. Sem proxy `/api/*` não há fallback SPA para API no modo full-stack; chamadas `/api/*` devem chegar ao Backend ou retornar erro HTTP do proxy.
