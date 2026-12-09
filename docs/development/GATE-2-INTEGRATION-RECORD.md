@@ -242,7 +242,7 @@ O download CSV utiliza Content-Disposition para obter o nome do arquivo. A confi
 
 O runbook docs/development/DEPLOYMENT-DOCKER-CD.md confirma que o Compose full-stack utiliza o Supabase de desenvolvimento externo e mantém FLYWAY_ENABLED=false. Isso deve ser preservado e entendido como característica da configuração atual; não é motivo para criar outro banco. Antes de executar a suíte integrada, controlar a massa de teste, utilizar contas/registros fictícios identificáveis e evitar operações destrutivas sobre dados compartilhados. Operações irreversíveis, especialmente encerramento de conta e anonimização, devem usar contas descartáveis de teste e seguir procedimento previamente revisado.
 
-A topologia candidata de hospedagem continua sendo Vercel + Render com proxy same-origin, ainda não homologada. A alternativa de navegador cross-site direto precisa de revisão própria de CORS, SameSite, Secure e cookies. Não assumir que SameSite=None é sempre necessário: depende da topologia efetiva.
+Naquele momento do planejamento, a topologia candidata era Vercel + Render com proxy same-origin, ainda não homologada. Posteriormente, essa topologia foi implantada e homologada conforme o registro complementar no topo deste documento. A alternativa de navegador cross-site direto exigiria revisão própria de CORS, SameSite, Secure e cookies; não assumir que SameSite=None é sempre necessário, pois depende da topologia efetiva.
 
 A preparação de deploy ocorrerá logo após a integração local funcional e validada. Não provisionar nem alterar deploy antes dessa etapa.
 
