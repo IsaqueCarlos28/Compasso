@@ -2,7 +2,7 @@
 
 A topologia hospedada utiliza Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual registrada neste runbook documenta os fluxos observados no ambiente publicado; não representa monitoramento contínuo nem garantia de disponibilidade.
 
-Este documento concentra os procedimentos de execução conteinerizada e a configuração operacional conhecida da hospedagem. A configuração detalhada dos workflows e as evidências de CI/CD ficam em [CI.md](CI-SETUP.md). Não registrar segredos nem presumir valores mascarados do painel do provedor.
+Este documento concentra os procedimentos de execução conteinerizada e a configuração operacional conhecida da hospedagem. A configuração detalhada dos workflows e as evidências de CI/CD ficam em [CI.md](CI.md). Não registrar segredos nem presumir valores mascarados do painel do provedor.
 
 ## 1. Topologia atual
 
