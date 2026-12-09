@@ -64,9 +64,9 @@ A V8.1 é intencionalmente destrutiva para os dados das 13 tabelas de aplicaçã
 
 A V1 configura privilégios padrão para tabelas futuras criadas pelo papel que executa migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` devem existir antes da execução; criação/credenciais são responsabilidade administrativa do ambiente.
 
-### Estado do Supabase compartilhado (evidência histórica)
+### Estado do Supabase compartilhado
 
-A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. **Esta é evidência histórica:** não foi realizada nova auditoria nesta rodada. Não deduza estado atual do banco compartilhado apenas pela presença de migrations no Git. Em particular, não há confirmação neste documento de que a V8 histórica da `main` (foto) ou a V8.1 estrutural tenham sido aplicadas no Supabase compartilhado.
+A cadeia versionada no repositório contém V1–V11, incluindo V8.1. A aplicação remota de V8.1–V11 no Supabase Dev não está confirmada neste documento. Não deduza o estado atual do banco compartilhado pela presença de migrations no Git. Antes de qualquer operação, consulte `flyway_schema_history` por procedimento read-only autorizado e compare versões e checksums com os arquivos versionados. A identidade do projeto Supabase conectado ao Render também não está confirmada; não presuma que seja o projeto Dev ou um projeto de produção separado.
 
 ### Aplicação controlada
 
@@ -86,7 +86,7 @@ SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
 
 O profile `migration` usa conexão própria para Flyway; a API mantém `DB_*` para runtime. Após executar, confira `flyway_schema_history` e não mantenha o profile ativo no uso diário.
 
-Não executar a V8.1 no Supabase antes da validação integral em PostgreSQL 17.11/Testcontainers (já coberta pela suíte atual) e de uma autorização operacional específica para a aplicação.
+A validação automatizada das migrations usa PostgreSQL 17.11/Testcontainers. Isso não substitui a conferência read-only do estado remoto nem a autorização operacional específica para aplicar migrations.
 
 Ambientes que já aplicaram a V8 histórica da `main` (foto) recebem a V8.1 em seguida. Ambientes que tenham aplicado a V8 estrutural da branch antiga de reestruturação precisam de intervenção manual documentada: o checksum da V8 não coincide com a V8 histórica e não se deve executar `repair`, `baseline` ou `clean` sem autorização explícita.
 
