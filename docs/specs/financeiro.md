@@ -1,6 +1,7 @@
 # SPEC — Financeiro
 
 O módulo administra contratações aluno–modalidade e cobranças mensais ou por aula. O modelo vigente está descrito pelas migrations V8.1–V11; V1–V7 representam o modelo legado substituído. A presença de migrations no repositório não comprova sua aplicação em cada banco remoto.
+
 **Módulo:** `financeiro`  
 **Rastreabilidade:** RF22–RF25, RF42, RF57–RF60; RN03, RN12, RN17, RN20–RN30; A14; D-012.
 
