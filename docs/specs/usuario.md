@@ -1,6 +1,6 @@
 # SPEC — Usuário e autenticação
 
-**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
+O módulo gerencia autenticação, sessão, aceite legal, exportação e encerramento da conta do professor.
 **Módulo:** `usuario`  
 **Rastreabilidade:** RF01–RF03, RF35–RF36, RF44, RF47; D-012; D-013; D-014; SDA-006; A10; A14.
 
@@ -159,16 +159,15 @@ Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv
 - RFC 4180 é obrigatório para estruturação e escaping do CSV, mas **não** deve ser apresentado como proteção contra execução de fórmulas em planilhas.
 - A neutralização deve ocorrer **apenas na representação exportada**, sem alterar dados persistidos.
 
-**Critérios obrigatórios para implementação (2.6.2):**
+**Comportamento implementado:**
 
-1. **Ordem:** aplicar neutralização antes do escaping RFC 4180.
-2. **Escopo de inspeção:** inspecionar valores textuais potencialmente perigosos, considerando espaços e caracteres de controle no início do conteúdo; avaliar prefixos perigosos `=`, `+`, `-`, `@` e tabulação (`\t`), além de quebras de linha e controles Unicode relevantes que possam ser interpretados por planilhas.
-3. **Campos canônicos tipados:** preservar UUIDs, booleanos, datas civis, instantes UTC, enums canônicos e valores monetários quando emitidos no formato canônico definido por esta SPEC; não aplicar prefixo que altere sua semântica canônica.
-4. **Sem mutação persistida:** a neutralização não pode alterar valores armazenados no banco nem o comportamento de outros fluxos.
-5. **Testes automatizados:** cobrir entradas maliciosas e entradas legítimas, incluindo acentos, aspas, vírgulas, quebras de linha, nulos, valores monetários, datas, enums, UUIDs e fórmulas.
-6. **Validação manual:** abrir arquivos gerados no Excel e no LibreOffice durante a implementação e registrar o resultado.
+1. A neutralização ocorre antes do escaping RFC 4180.
+2. Valores textuais são inspecionados considerando espaços e caracteres de controle no início. Valores iniciados por `=`, `+`, `-` ou `@`, após a inspeção definida pelo código, recebem prefixo de apóstrofo na representação exportada.
+3. UUIDs, booleanos, datas civis, instantes UTC, enums canônicos e valores monetários são emitidos em sua representação canônica, sem prefixo que altere sua semântica.
+4. A neutralização afeta somente o CSV exportado; os dados persistidos e os demais fluxos não são alterados.
+5. A cobertura automatizada inclui valores perigosos e legítimos, caracteres Unicode, aspas, vírgulas, quebras de linha, valores nulos e campos tipados.
 
-**Limitações:** não existe garantia absoluta contra todos os vetores específicos de todos os produtos de planilha. O apóstrofo ou qualquer outro prefixo/técnica **não** deve ser documentado como proteção universal. A escolha técnica final da regra de neutralização (lista exata de gatilhos, tratamento de controles Unicode e forma de preservação de campos canônicos) deve ser validada na implementação da Fase 2.6.2; se a validação indicar risco ou incompatibilidade, a decisão deve ser registrada explicitamente antes de concluir a etapa.
+**Limitação:** não existe garantia absoluta contra todos os vetores específicos de todos os produtos de planilha. O apóstrofo reduz o risco conhecido, mas não deve ser apresentado como proteção universal.
 
 #### Consistência transacional e falha
 
@@ -293,7 +292,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 - Enquanto o aceite estiver pendente, bloquear as demais funções administrativas, mantendo disponíveis leitura dos documentos, logout, exportação da conta e encerramento pelo fluxo “Não aceito: encerrar conta”.
 - Testar CSRF, CORS e acesso sem sessão.
 
-## 10. Pendências
+## 10. Limites atuais
 
 - Templates definitivos dos e-mails transacionais: `EmailsDeConta` ainda fornece mensagens mínimas em texto puro. Os adaptadores NoOp, Resend e SMTP estão implementados; a entrega real por Gmail/SMTP com credenciais do ambiente ainda precisa de validação operacional.
 - Política final de SameSite/origens quando a topologia de hospedagem for definida.
