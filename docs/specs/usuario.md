@@ -286,7 +286,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 ## 10. Limites atuais
 
 - Templates definitivos dos e-mails transacionais: `EmailsDeConta` ainda fornece mensagens mínimas em texto puro. Os adaptadores NoOp, Resend e SMTP estão implementados; a entrega real por Gmail/SMTP com credenciais do ambiente ainda precisa de validação operacional.
-- Política final de SameSite/origens quando a topologia de hospedagem for definida.
+- Na hospedagem HTTPS, o cookie de sessão usa `SameSite=Lax` e `Secure=true`; não há evidência de atributo `Domain` explícito. As origens CORS e os valores por ambiente estão descritos no runbook de hospedagem.
 - Detalhe de UX para token inválido/expirado, sem alterar a segurança definida.
 - Expiração por 30 minutos de inatividade ainda não tem teste automatizado de tempo; validar quando houver estratégia de teste com relógio controlado.
 - Bloqueio de login e limites de reenvio usam estado em memória, compatível apenas com a instância única do MVP; qualquer escala horizontal exige nova decisão.
