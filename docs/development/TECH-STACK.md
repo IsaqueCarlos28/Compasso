@@ -25,8 +25,6 @@
 
 Vite 8 exige Node.js **20.19+ ou 22.12+**. O projeto padroniza a linha Node 22 LTS, com mínimo **22.22.2** para atender também aos requisitos de runtime das dependências de desenvolvimento. O arquivo `.nvmrc` fixa a versão recomendada **22.23.5**, e `frontend/package.json` declara `>=22.22.2 <23`.
 
-**Pendência não bloqueante:** confirmar a versão instalada nos computadores da faculdade. Ambientes abaixo de 22.22.2 devem atualizar o Node dentro da linha 22 LTS; não rebaixar Vite ou dependências sem decisão técnica.
-
 Fonte: [Documentação oficial — Vite 8](https://vite.dev/blog/announcing-vite8).
 
 ### Instalação reproduzível
