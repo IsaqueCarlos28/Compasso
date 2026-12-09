@@ -967,8 +967,9 @@ paths:
       description: >
         Cria uma contratação aluno–modalidade ativa. A modalidade deve estar ativa. Retorna 409 em três conflitos
         distintos: (a) já existe outra contratação ativa do mesmo aluno para a mesma modalidade; (b) o `inicioEm`
-        informado cai em período mensal já cobrado para o mesmo aluno e modalidade, considerando a contratação anterior; (c) a modalidade pertence ao professor, mas está inativa no momento da criação
-        e as cobranças mensais efetivamente geradas, para impedir duplicidade financeira entre planos. A idempotência
+        informado cai em período mensal já cobrado para o mesmo aluno e modalidade, considerando a contratação anterior
+        e as cobranças mensais efetivamente geradas, para impedir duplicidade financeira entre planos; (c) a modalidade
+        pertence ao professor, mas está inativa no momento da criação. A idempotência
         por `(plano_id, periodo_inicio)` continua válida para a geração mensal, mas não cobre sozinha planos diferentes.
         A nova contratação vale a partir do seu `inicioEm`, nunca de forma retroativa, e não altera aulas, cobranças ou
         contratações existentes. Para trocar condições protegidas, encerre a contratação anterior e crie outra; não há
