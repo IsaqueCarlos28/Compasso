@@ -4,7 +4,7 @@ As SPECs descrevem o comportamento que a implementação deve cumprir no MVP. El
 
 ## Fontes de verdade
 
-1. **Notion:** fonte dos requisitos funcionais RF01–RF61, regras RN01–RN37, decisões de produto e modelo A14 vigente. Preservar o histórico e conferir o status atual das decisões.
+1. **Notion:** fonte dos requisitos funcionais RF01–RF61, regras RN01–RN37, decisões de produto e modelo A14 vigente. Consultar a decisão vigente e suas revisões aprovadas; não usar registros antigos de discussão como descrição do comportamento atual.
 2. **SDAs:** decisões arquiteturais originais no Notion e cópias versionadas em `docs/sdas/`; conferir ambas quando houver divergência.
 3. **`docs/architecture/BACKEND-ARCHITECTURE.md`:** síntese técnica da arquitetura aprovada e das divergências conhecidas de implementação.
 4. **`docs/api/openapi.yaml`:** contrato HTTP oficial.
