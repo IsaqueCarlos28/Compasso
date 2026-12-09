@@ -11,8 +11,8 @@ API REST em Java 21 e Spring Boot 4.1.2, organizada como monólito modular.
 - [Arquitetura](../docs/architecture/BACKEND-ARCHITECTURE.md): módulos, dependências, transações, segurança e infraestrutura.
 - [SPECs dos módulos](../docs/specs/README.md): comportamento funcional e detalhes técnicos por módulo.
 - [Contrato OpenAPI](../docs/api/openapi.yaml): contrato HTTP oficial.
-- [Runbook de Docker, Compose e hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md): execução conteinerizada, topologia publicada Vercel + Render + Supabase, variáveis de ambiente, CORS e diagnóstico de e-mail/recuperação de senha.
-- [Registro de integração Gate 2](../docs/development/GATE-2-INTEGRATION-RECORD.md): histórico do Gate 2 e homologação complementar do deploy publicado (01/12/2026).
+- [Runbook de Docker, Compose e hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md): execução conteinerizada, topologia Vercel + Render + Supabase, variáveis de ambiente, CORS e diagnóstico operacional.
+- [CI e publicação da imagem Backend](../docs/development/CI-SETUP.md): validações automatizadas, workflows e publicação GHCR.
 
 ## Comandos essenciais
 
@@ -44,8 +44,11 @@ Linux/macOS: use `./mvnw` com os mesmos argumentos. O projeto exige JDK 21; Test
 
 As demais variáveis estão descritas no [guia de Setup](../docs/SETUP.md), no `.env.example` e nos guias de banco. Nunca versione `.env` em texto puro ou exponha credenciais.
 
-## Estado e limites
+## Estado e limites conhecidos
 
-O Backend do MVP está implementado e integrado. Os adaptadores NoOp, Resend e SMTP existem. O envio real de e-mail via Resend e a recuperação de senha foram confirmados em homologação manual no ambiente publicado; consulte o [registro de integração](../docs/development/GATE-2-INTEGRATION-RECORD.md) e o [runbook de hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md). A evidência do teste de e-mail usou a mensagem observada de `onboarding@resend.dev`; não inferir daí que um domínio próprio de envio esteja verificado. A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou migrations V1–V7 com checksums coincidentes, mas não representa uma nova consulta ao banco nesta revisão.
-
-Docker Backend, Compose backend-only/full-stack, Infra CI e Backend CD/GHCR foram integrados à `main` pela PR #65. A preparação para hospedagem foi integrada pela PR #64. **O MVP está publicado** com Frontend na Vercel e Backend no Render, conectado ao PostgreSQL Supabase. A publicação não autoriza mudanças futuras em serviços, credenciais, migrations ou infraestrutura compartilhada sem autorização explícita.
+- O Backend do MVP está integrado ao Frontend e à hospedagem documentada no runbook.
+- Os adaptadores NoOp, Resend e SMTP existem. O envio real via Resend e a recuperação de senha foram confirmados em homologação manual no ambiente publicado. A evidência disponível usou a mensagem observada de `onboarding@resend.dev`; isso não comprova domínio próprio de envio verificado nem validação do SMTP Gmail.
+- A última observação direta documentada do Supabase Dev confirmou migrations V1–V7 com checksums coincidentes. A cadeia versionada no repositório é V1–V11, incluindo V8.1; não presumir que V8.1–V11 estejam aplicadas no banco remoto sem nova consulta.
+- A identidade do projeto Supabase conectado ao Render ainda não está confirmada. Não presumir que seja o projeto Dev nem que exista um projeto de produção separado.
+- A publicação do MVP não implica monitoramento contínuo, disponibilidade garantida ou prontidão comercial.
+- Não alterar serviços, credenciais, migrations, dados ou infraestrutura compartilhada sem autorização explícita.
