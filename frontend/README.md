@@ -81,7 +81,7 @@ O cliente participa do fluxo de sessão e CSRF já integrado ao Backend. A obten
 
 ## Integração e hospedagem
 
-O Frontend está integrado à API real e publicado na Vercel. Em produção, o cliente usa a base relativa `/api/v1`; `frontend/vercel.js` encaminha `/api` e `/api/:path*` para o Backend configurado pela variável server-side `BACKEND_URL`. No fluxo de proxy same-origin, não configurar a URL do Render como `VITE_API_BASE_URL` no bundle do navegador.
+O Frontend está integrado à API real e publicado na Vercel. Em produção, o cliente usa a base relativa `/api/v1`; `frontend/vercel.ts` encaminha `/api` e `/api/:path*` para o Backend configurado pela variável server-side `BACKEND_URL`. No fluxo de proxy same-origin, não configurar a URL do Render como `VITE_API_BASE_URL` no bundle do navegador.
 
 Topologia, configuração do proxy, variáveis Vercel/Render, CORS, sessão, CSRF e evidências da homologação manual estão no [runbook de deploy](../docs/development/DEPLOYMENT-DOCKER-CD.md). O status operacional documentado não substitui uma verificação de disponibilidade em tempo real.
 
