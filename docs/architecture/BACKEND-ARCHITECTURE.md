@@ -117,8 +117,8 @@ Limitação aceita: a aplicação pode cair depois do commit e antes do envio, c
 - CORS permite apenas origens explicitamente autorizadas e canônicas (`CORS_ALLOWED_ORIGINS`); credenciais habilitadas; wildcard proibido.
 - CSRF habilitado com `CookieCsrfTokenRepository`. Cookie `XSRF-TOKEN`; header `X-XSRF-TOKEN`.
 - O login/fluxos de autenticação devem garantir uso do token CSRF válido pelo cliente conforme contrato e comportamento implementado.
-- `JSESSIONID` com `HttpOnly`. `SameSite`/`Secure`/domínio definitivos dependem da topologia de hospedagem; HTTPS obrigatório antes do lançamento público.
-- CSP será definida quando o frontend/hospedagem estiverem estabelecidos.
+- `JSESSIONID` com `HttpOnly`. Na topologia hospedada homologada em 01/12/2026, `SameSite=Lax` e `Secure=true` em HTTPS; CORS permite a origem Vercel explicitamente. Não há evidência documentada de configuração explícita de `Domain`; revalidar atributos se a topologia mudar.
+- CSP ainda não está definida/documentada como política aplicada. Como o Frontend e a hospedagem já estão estabelecidos, sua definição é uma pendência de endurecimento de segurança, não uma etapa bloqueada pela escolha da topologia.
 - Não incluir `Idempotency-Key` na allowlist CORS do MVP sem decisão aprovada.
 
 ### Endurecimento 2.8.6
@@ -176,10 +176,10 @@ A identidade do professor deve ser resolvida no backend a partir da sessão aute
 Registros detalhados: SDA-001 a SDA-010, D-012 a D-016 e decisões funcionais no Notion. As SDAs são decisões arquiteturais; D-015/D-016 são decisões funcionais. As cópias versionadas das SDAs devem permanecer sincronizadas em `docs/sdas/` e no Notion. D-014 complementa SDA-006: sessão HTTP stateful no MVP, `JSESSIONID`, 30 min inatividade, armazenamento em memória e instância única; tabela `SESSAO` legada não é usada pela aplicação.
 
 Pendências deliberadas / dependentes de ambiente:
-- Operação real de e-mail em hospedagem (remetente/domínio, credenciais, observabilidade) — adaptadores `noop`, `resend` e `smtp` estão implementados; a entrega real Gmail/SMTP ainda depende de validação operacional.
-- `SameSite`/`Secure`/`Domain` finais de cookies, HTTPS/proxy e CORS de produção após topologia definida.
-- CSP quando frontend/hospedagem estiverem definidos.
-- Escalabilidade horizontal (Redis/sessão distribuída/limitadores distribuídos) somente com decisão futura; não antecipar no MVP.
-- Docker Backend, Compose backend-only e infraestrutura full-stack (Docker Frontend, Compose full-stack, Infra CI e Backend CD/GHCR) foram integrados à `main` pela PR #65; a preparação para hospedagem foi integrada pela PR #64. Deploy hospedado em Render/Vercel, publicação Frontend e integração funcional real Frontend–Backend permanecem pendentes. Consulte [runbook de infraestrutura](../development/DEPLOYMENT-DOCKER-CD.md) para procedimentos operacionais, estado e limites. A auditoria E2E de 25/11/2026 mantém achados funcionais registrados em [relatório](../testing/E2E-AUDIT-2026-11-25.md).
+- **E-mail:** o envio/recebimento real via Resend foi confirmado na homologação publicada, com mensagem observada de `onboarding@resend.dev`. Isso não comprova domínio/remetente próprio verificado. A validação operacional do SMTP Gmail continua pendente; credenciais e observabilidade também precisam ser verificadas no ambiente em que forem adotadas.
+- **CSP:** política ainda não definida/aplicada; avaliar agora que Frontend e hospedagem estão estabelecidos.
+- **Escalabilidade horizontal:** Redis, sessão distribuída e limitadores distribuídos permanecem fora do escopo do MVP de instância única; reavaliar somente se houver necessidade de múltiplas instâncias.
+- **Integração e hospedagem:** Docker/Compose/CI e publicação de imagem foram integrados anteriormente (PRs #64 e #65). O MVP foi posteriormente publicado com Frontend Vercel, Backend Render e PostgreSQL Supabase; integração real e homologação manual complementar estão registradas no [runbook](../development/DEPLOYMENT-DOCKER-CD.md) e no [registro Gate 2](../development/GATE-2-INTEGRATION-RECORD.md). Essa evidência é datada de 01/12/2026 e não garante disponibilidade contínua.
+- **Evidência E2E:** a auditoria de 25/11/2026 é uma fotografia histórica anterior à homologação publicada; seus achados devem ser reavaliados contra a `main` atual antes de serem tratados como defeitos ainda abertos. Consulte o [relatório](../testing/E2E-AUDIT-2026-11-25.md).
 
 Essas pendências não autorizam antecipar ferramentas ou ampliar o escopo do MVP.
