@@ -1,6 +1,7 @@
 # SPEC — Página pública
 
 O módulo oferece editor em seções, rascunho local, prévia explícita e publicação confirmada. Os serviços publicados são cópias independentes do catálogo interno, com tipos `PARTICULAR` e `GRUPO`; não há FK nem `modalidade_id` para a modalidade interna. Qualquer mudança futura nessa independência exige revisão da SPEC e do contrato.
+
 **Módulo:** `pagina_publica`  
 **Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 
