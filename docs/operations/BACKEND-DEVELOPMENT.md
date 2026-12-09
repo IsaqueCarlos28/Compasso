@@ -47,7 +47,7 @@ As demais variáveis estão descritas no [guia de Setup](BACKEND-SETUP.md), no `
 ## Estado e limites conhecidos
 
 - O Backend do MVP está integrado ao Frontend e à hospedagem documentada no runbook.
-- Os adaptadores NoOp, Resend e SMTP existem. O envio real via Resend e a recuperação de senha foram confirmados em homologação manual no ambiente publicado. O envio via Resend e a recuperação de senha foram testados no ambiente publicado. Isso não comprova domínio próprio de envio verificado nem validação do SMTP Gmail.
+- Os adaptadores NoOp, Resend e SMTP existem. O envio real via Resend e a recuperação de senha foram testados no ambiente publicado. Isso não comprova domínio próprio de envio verificado nem validação do SMTP Gmail.
 - A cadeia versionada no repositório é V1–V11, incluindo V8.1. A aplicação remota de V8.1–V11 no Supabase Dev não está confirmada; consultar o histórico efetivo antes de qualquer operação.
 - A identidade do projeto Supabase conectado ao Render ainda não está confirmada. Não presumir que seja o projeto Dev nem que exista um projeto de produção separado.
 - A publicação do MVP não implica monitoramento contínuo, disponibilidade garantida ou prontidão comercial.
