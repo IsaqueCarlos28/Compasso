@@ -1,7 +1,6 @@
 # Runbook de Docker, Compose e hospedagem
 
-**Estado de referência:** 01/12/2026, após a publicação e homologação inicial do ambiente hospedado.
-**Situação:** Docker Backend/Frontend, Compose backend-only/full-stack, Infra CI e Backend CD estão integrados. Além do fluxo local, o MVP está publicado com Frontend na Vercel e Backend no Render, conectado ao PostgreSQL hospedado no Supabase. A comunicação, o envio de e-mail pelo Resend e a recuperação de senha com retorno ao domínio do Frontend foram confirmados pelo usuário em homologação manual.
+A topologia hospedada utiliza Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual registrada neste runbook documenta os fluxos observados no ambiente publicado; não representa monitoramento contínuo nem garantia de disponibilidade.
 
 Este documento concentra os procedimentos de execução conteinerizada e a configuração operacional conhecida da hospedagem. A configuração detalhada dos workflows e as evidências de CI/CD ficam em [CI-SETUP.md](CI-SETUP.md). Não registrar segredos nem presumir valores mascarados do painel do provedor.
 
