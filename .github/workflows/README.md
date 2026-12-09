@@ -22,8 +22,8 @@ O workflow `frontend-ci.yml` está ativo para pull requests direcionados à `mai
 - `frontend/**`
 - `compose.yaml`
 - `compose.fullstack.yaml`
-- `docs/development/TECH-STACK.md`
-- `docs/development/CI-SETUP.md`
+- `docs/operations/TECH-STACK.md`
+- `docs/operations/CI.md`
 - `.ai/PROJECT_CONTEXT.md`
 - `.github/workflows/README.md`
 - `.github/workflows/frontend-ci.yml`
