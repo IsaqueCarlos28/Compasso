@@ -10,6 +10,12 @@ Esta pasta contém cópias versionadas das dez SDAs registradas no Notion. O Not
 - Registrar separadamente o estado de aplicação e as divergências observadas no código.
 - Se as cópias divergirem, não escolher silenciosamente: comparar os históricos e reconciliar com o responsável pelo projeto.
 
+## Estado de aplicação — leitura rápida
+
+Os status detalhados permanecem em cada registro. Em 09/12/2026, as principais pendências de reconciliação identificadas nas cópias versionadas são: limites/dependências entre módulos e uso de `application` (SDA-001 a SDA-003); observação de execução real do agendador diário e alinhamento do scheduler com a decisão original (SDA-004); validação de envio SMTP Gmail, distinta da homologação Resend (SDA-005). SDA-006, SDA-008 e SDA-009 estão aplicadas no código/configuração e na CI conforme suas evidências datadas. SDA-007 está aplicada à topologia hospedada homologada, sujeita a revalidação se a topologia mudar. SDA-010 teve sua implantação inicial aplicada e homologada em 01/12/2026.
+
+Esta síntese não substitui as decisões originais nem transforma divergências técnicas em exceções aprovadas. Quando o status de uma SDA depender de evidência operacional, conferir a data e o ambiente indicados no próprio registro.
+
 ## Decisões
 
 | ID | Tema |
