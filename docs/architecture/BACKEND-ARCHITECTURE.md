@@ -116,11 +116,11 @@ Limitação aceita: a aplicação pode cair depois do commit e antes do envio, c
 - CORS permite apenas origens explicitamente autorizadas e canônicas (`CORS_ALLOWED_ORIGINS`); credenciais habilitadas; wildcard proibido.
 - CSRF habilitado com `CookieCsrfTokenRepository`. Cookie `XSRF-TOKEN`; header `X-XSRF-TOKEN`.
 - O login/fluxos de autenticação devem garantir uso do token CSRF válido pelo cliente conforme contrato e comportamento implementado.
-- `JSESSIONID` com `HttpOnly`. Na topologia hospedada homologada em 01/12/2026, `SameSite=Lax` e `Secure=true` em HTTPS; CORS permite a origem Vercel explicitamente. Não há evidência documentada de configuração explícita de `Domain`; revalidar atributos se a topologia mudar.
+- `JSESSIONID` com `HttpOnly`. Na topologia hospedada atual, `SameSite=Lax` e `Secure=true` em HTTPS; CORS permite a origem Vercel explicitamente. Não há evidência documentada de configuração explícita de `Domain`; revalidar atributos se a topologia mudar.
 - CSP ainda não está definida/documentada como política aplicada. Como o Frontend e a hospedagem já estão estabelecidos, sua definição é uma pendência de endurecimento de segurança, não uma etapa bloqueada pela escolha da topologia.
 - Não incluir `Idempotency-Key` na allowlist CORS do MVP sem decisão aprovada.
 
-### Endurecimento 2.8.6
+### Controles adicionais de segurança
 
 - Reautenticação sensível com limitação dedicada (memória, MVP instância única), proteção antes de BCrypt conforme implementação, e resposta 429 estável quando aplicável.
 - Recuperação de senha/encerramento com serialização por locks, invalidação de sessões pós-commit e cobertura de concorrência/rollback.
@@ -151,7 +151,7 @@ A aplicação deve validar a transição antes de persistir e traduzir eventual 
 - Testes unitários para regras de negócio isoladas.
 - Testes de integração para Services, Repositories, transações, constraints e concorrência.
 - Testes de API para autenticação, autorização, contratos HTTP e Problem Details.
-- Testes estruturais de migrations (2.8.5) em PostgreSQL descartável.
+- Testes estruturais de migrations em PostgreSQL descartável.
 - Testcontainers e CI validam PostgreSQL 17.11; PostgreSQL 16 não faz parte da matriz atual.
 - Migrations Flyway são validadas em banco limpo/descartável; não usar H2 como substituto de PostgreSQL para persistência.
 - Não usar Supabase compartilhado como banco de testes automatizados.
