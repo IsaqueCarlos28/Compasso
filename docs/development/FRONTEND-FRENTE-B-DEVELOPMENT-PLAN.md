@@ -1,13 +1,13 @@
 # Plano de desenvolvimento — Frente B (Alunos e Financeiro)
 
-> **Estado vigente (30/11/2026):** B1–B5 e P28 implementadas e integradas à `main` pela PR #68 (merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`). **Gate 1 da Frente B aprovado explicitamente pelo usuário em 27/11/2026**, após QA final. Gate 2/G2.7 também concluídos na branch da PR #81, ainda aberta e sem merge na `main`; ver `docs/development/GATE-2-INTEGRATION-RECORD.md`. F-001 permanece inconclusiva como ressalva documentada, mas não bloqueia retroativamente o Gate 1 aprovado. Acessibilidade manual complementar continua independente.
+> **Estado vigente (30/11/2026):** B1–B5 e P28 implementadas e integradas à `main` pela PR #68 (merge `30362aeb65a0cd288f5314e8910a7318f4e3d253`). **Gate 1 da Frente B aprovado explicitamente pelo usuário em 27/11/2026**, após QA final. Gate 2/G2.7 também concluídos; PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`. F-001 permanece inconclusiva como ressalva documentada, mas não bloqueia retroativamente o Gate 1 aprovado. Acessibilidade manual complementar continua independente.
 >
 > **Nota de leitura histórica:** as seções de diagnóstico e rodadas datadas abaixo preservam os estados observados antes da aprovação final. Qualquer anotação antiga “Gate 1 não aprovado/pendente” descreve somente aquela rodada; o estado atual é o registrado nesta abertura, na seção 2.1, na seção 2.6 e em “Gates de conclusão”.
 > **Data de atualização:** 27/11/2026 (sincronização final documental; validação corretiva mais recente no SHA `96af1cd`; CI não afirmada para `2d0b005`).
 > **Repositório:** `IsaqueCarlos28/Compasso`  
 > **Branch de implementação:** `feature/frontend-frente-b`  
 > **SHAs publicados relevantes:** `0b89056`, `cdafa07`, `03c4f1f`, `e39c452`, `bd8f00d`, `0295cb2` (P28 integrada), `96af1cd` (rodada corretiva P28-01/P28-02, CI Frontend/Infra PASS), `2d0b005` (rodada corretiva documental; commit somente docs, sem evidência de CI própria). As correções anteriormente descritas como locais/sem push foram posteriormente publicadas na branch/PR. Consultar `git log`/HEAD para o histórico completo.
-> **Escopo desta rodada corretiva (histórico da rodada corretiva documentada):** correções frontend/testes/docs P28-01/P28-02; sem alteração de Backend/OpenAPI; sem Gate 2; sem integração real; sem merge do PR #68. **Estado vigente:** Gate 2 e homologação integrada G2.7 concluídos na branch da PR #81 (PR #81 aberta, sem merge na `main`); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`.
+> **Escopo desta rodada corretiva (histórico da rodada corretiva documentada):** correções frontend/testes/docs P28-01/P28-02; sem alteração de Backend/OpenAPI; sem Gate 2; sem integração real; sem merge do PR #68. **Estado vigente:** Gate 2 e homologação integrada G2.7 concluídos; PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`.
 
 ## 1. Objetivo e princípios
 
@@ -38,7 +38,7 @@ Princípios obrigatórios:
 | B1 | P11/P12/P13/P16 — núcleo de Alunos | Implementada e integrada pela PR #68 | **QA/Gate 1 aprovado explicitamente pelo usuário em 27/11/2026** | Listagem, cadastro, ficha e edição com merge-patch; sem fallback por ID. |
 | B2 | P14/P15/P49 — contexto, histórico e planos | Implementada e integrada pela PR #68 | **QA/Gate 1 aprovado explicitamente pelo usuário em 27/11/2026** | Histórico/cobranças paginados; planos com regras de periodicidade/encerramento. |
 | B3 | P17/P18/P19 — ciclo de vida e privacidade | Implementada e integrada pela PR #68 | **QA/Gate 1 aprovado explicitamente pelo usuário em 27/11/2026** | Inativação/reativação/anonimização/exportação com confirmação/senha N3 conforme contrato; sem sucesso simulado. |
-| B4 | P29/P30/P32/P50 - financeiro + P28 integrado ao contrato agregado | Implementada e integrada pela PR #68 | **QA/Gate 1 aprovado explicitamente pelo usuário em 27/11/2026** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Registro histórico:** Gate 2 ainda pendente no momento daquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`). |
+| B4 | P29/P30/P32/P50 - financeiro + P28 integrado ao contrato agregado | Implementada e integrada pela PR #68 | **QA/Gate 1 aprovado explicitamente pelo usuário em 27/11/2026** | Cobranças paginadas, baixa/cancelamento por ID, exportação CSV N3 com senha. **P28 implementada no frontend (contrato agregado; P28-01/P28-02 corrigidos). Registro histórico:** Gate 2 ainda pendente no momento daquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos; PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`) (ver `GATE-2-INTEGRATION-RECORD.md`). |
 | B5 | Integração transversal | Implementada e integrada pela PR #68 | **QA/Gate 1 aprovado explicitamente pelo usuário em 27/11/2026** | Rotas/nav/sidebar/Home integrados; preview/indicadores financeiros P28 integrados quando disponíveis no contrato agregado. |
 
 ### 2.2 Correções pós-QA aplicadas
@@ -92,7 +92,7 @@ Princípios obrigatórios:
 
 ### 2.5 Testes não executados / limitações
 
-- **Integração real com Backend/Docker/Gate 2:** registro histórico da etapa — não executada naquele momento (fora do escopo daquela rodada; Gate 1 usava mocks/fixtures). **Estado vigente:** Gate 2 e homologação integrada G2.7 concluídos na branch da PR #81 (PR #81 aberta, sem merge na `main`); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`.
+- **Integração real com Backend/Docker/Gate 2:** registro histórico da etapa — não executada naquele momento (fora do escopo daquela rodada; Gate 1 usava mocks/fixtures). **Estado vigente:** Gate 2 e homologação integrada G2.7 concluídos na branch da PR #81 (PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`)); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`.
 - **Acessibilidade manual completa:** não executada como validação manual completa nesta etapa (pendência independente de QA/acessibilidade; não reaberta nem concluída automaticamente pela conclusão do G2.7).
 - **Push/PR:** branch publicada; PR #68 aberto e sem merge. Commit documental `2d0b005fda2ac5047c7461b759979e890b25da93` publicado; contém somente documentação.
 - **CI:** Frontend CI e Infra CI aprovadas no SHA funcional `96af1cd625d72b70e9cfc12e61c2ae120c428b08`. Não há evidência de CI executada no SHA documental `2d0b005`; não afirmar CI aprovada nesse SHA.
@@ -412,7 +412,7 @@ O Gate 1 não exigia Backend real e não permitia usar mocks para alegar persist
 
 ### Gate 2 — Estabilização integrada (etapa posterior)
 
-**Status vigente (30/11/2026): CONCLUÍDO** na branch da PR #81 (G2.0–G2.7 concluídos; G2.7 por confirmação explícita do usuário). PR #81 permanece aberta, sem merge na `main`. Ver `docs/development/GATE-2-INTEGRATION-RECORD.md`. O conteúdo abaixo permanece como registro histórico do planejamento/escopo dessa etapa.
+**Status vigente (30/11/2026): CONCLUÍDO** na branch da PR #81 (G2.0–G2.7 concluídos; G2.7 por confirmação explícita do usuário). PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`). Ver `docs/development/GATE-2-INTEGRATION-RECORD.md`. O conteúdo abaixo permanece como registro histórico do planejamento/escopo dessa etapa.
 
 Inclui:
 - Sessão real, cookies e CSRF;
@@ -667,7 +667,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 ### Status
 
 - **Gate 1 — registro histórico da rodada:** ainda não aprovado naquele momento. **Estado vigente:** aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68.
-- **P28:** implementada no frontend (contrato agregado); P28-01/P28-02 corrigidos. Registro histórico: Gate 2/integração real pendente naquele momento; **estado vigente (30/11/2026):** Gate 2 concluído na branch da PR #81 (PR #81 aberta, sem merge na `main`).
+- **P28:** implementada no frontend (contrato agregado); P28-01/P28-02 corrigidos. Registro histórico: Gate 2/integração real pendente naquele momento; **estado vigente (30/11/2026):** Gate 2 concluído; PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`).
 - **Gate 2 — registro histórico:** ainda não iniciado naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main` (ver `GATE-2-INTEGRATION-RECORD.md`).
 - **CI remota:** sem execução observada (check-runs/workflow runs ausentes para os SHAs consultados).
 
