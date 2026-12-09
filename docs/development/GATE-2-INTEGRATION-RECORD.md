@@ -959,7 +959,7 @@ A atualização documental deve acontecer após aprovação do plano, sem duplic
 | Documento existente | Atualização proposta |
 |---|---|
 | frontend/DEVELOPMENT-PLAN.md | Registro histórico da proposta documental; estado atual corrigido para Gate 1 da Frente B aprovado em 27/11/2026 e Gate 2 concluído na branch da PR #81 |
-| docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md | Atualização executada: PR #68 integrada; Gate 1 aprovado explicitamente em 27/11/2026; Gate 2 concluído na branch da PR #81. Os registros de pendência anteriores permanecem apenas como histórico |
+| docs/development/FRONTEND-FRENTE-B-DEVELOPMENT-PLAN.md | Atualização executada: PR #68 integrada; Gate 1 aprovado explicitamente em 27/11/2026; Gate 2 concluído e PR #81 integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`). Os registros de pendência anteriores permanecem apenas como histórico |
 | docs/api/README.md | Atualizar apenas se a auditoria endpoint a endpoint confirmar discrepância documental |
 | docs/api/openapi.yaml | Não alterar preventivamente; só modificar mediante divergência comprovada entre requisito, contrato e implementação, com aprovação |
 | docs/development/DEPLOYMENT-DOCKER-CD.md | Atualizar quando a topologia de hospedagem for decidida e testada |
