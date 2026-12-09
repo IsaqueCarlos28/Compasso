@@ -112,7 +112,7 @@ A14 v3.5:
 
 ## Evolução aprovada — múltiplas modalidades por aluno (01/12/2026)
 
-**Status:** decisão de domínio aprovada e implementada na V8/V9 (banco, backend, OpenAPI e frontend), com cobertura de testes. Registro histórico da decisão mantido abaixo.
+**Status:** decisão de domínio aprovada e implementada na V8.1/V9 (banco, backend, OpenAPI e frontend), com cobertura de testes. Registro histórico da decisão mantido abaixo.
 
 - Um aluno pode manter contratações de modalidades diferentes simultaneamente (por exemplo, Violão e Piano). A regra é uma contratação ativa por combinação aluno–modalidade; não pode haver duas contratações ativas da mesma modalidade para o mesmo aluno.
 - Cada contratação registra valor, duração e frequência efetivamente acordados; a modalidade oferece defaults editáveis antes da confirmação. Alterar defaults depois não modifica contratações existentes. Inativar o aluno encerra todas as contratações ativas e mantém as regras de cancelamento de aulas/cobranças e preservação do histórico criado após a migração.
