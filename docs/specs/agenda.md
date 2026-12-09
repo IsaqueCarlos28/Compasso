@@ -1,17 +1,16 @@
 # SPEC — Agenda
 
-**Status:** implementação base, bloqueio de sobreposição e vínculo obrigatório da aula à contratação (`planoId`) integrados à `main`. A estrutura do vínculo e as regras de integridade foram introduzidas na V8.1; V10 reforça `fim_em NOT NULL` e V11 alinha a validação do vencimento das cobranças mensais. A suíte de backend usa Testcontainers/PostgreSQL; os testes E2E de frontend com API mockada não substituem a homologação integrada, cujo registro histórico está em `docs/development/GATE-2-INTEGRATION-RECORD.md`.  
 **Módulo:** `agenda`  
 **Rastreabilidade:** RF16–RF21, RF61; RN01–RN14; A14; D-012.
 
-## 0. Status de implementação
+## 0. Implementação atual
 
-- Endpoints da seção 5 implementados em `AgendaController`, com regras em `AgendaService`.
-- A tabela `AULA` já existia nas migrations V1/V2; o vínculo obrigatório a `plano_id` e as garantias relacionais correspondentes foram incorporados posteriormente na V8.1, sem criar uma nova tabela de agenda.
-- Recorrência semanal materializa aulas independentes. Limite técnico de segurança: **520 ocorrências por comando** (`10 anos` de semanas), aplicado para evitar séries ilimitadas por erro de entrada. Não é limite de produto.
-- Integração com Financeiro feita exclusivamente via `GeracaoCobrancaService` (previsão, consulta, lock de plano, ajuste e cancelamento de cobrança pendente por aula).
-- `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`, permitindo transições reversíveis entre esses estados conforme RN06/D-006; `CANCELADA` permanece definitiva e exclusiva do endpoint de cancelamento. Transições de status não alteram cobranças.
-- `AgendaService` também depende diretamente de `pagina_publica.service.ModalidadeAulaService` para validar a modalidade da aula. Essa dependência não aparece na matriz atual da SDA-001 e deve permanecer registrada como divergência arquitetural a avaliar.
+- Os endpoints da seção 5 são implementados por `AgendaController`, com regras de domínio em `AgendaService`.
+- Cada aula pertence a um aluno e possui vínculo obrigatório com uma contratação por `planoId`; as constraints do PostgreSQL garantem a coerência entre professor, aluno, plano e modalidade.
+- A recorrência semanal materializa aulas independentes. O limite técnico é de 520 ocorrências por comando para impedir séries ilimitadas por erro de entrada; não é um limite de produto.
+- A integração com Financeiro ocorre por serviços públicos para previsão, consulta, bloqueio de plano, ajuste e cancelamento de cobrança pendente por aula.
+- `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`; `CANCELADA` é definitiva e exclusiva do endpoint de cancelamento. Transições de status não alteram cobranças.
+- `AgendaService` depende diretamente de `pagina_publica.service.ModalidadeAulaService` para validar a modalidade. Essa dependência Agenda → Página pública existe no código, mas não consta na matriz da SDA-001; é uma divergência arquitetural vigente, não uma decisão aprovada.
 
 ## 1. Objetivo e responsabilidade
 
@@ -125,13 +124,3 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 - Rollback financeiro comprovado por integração (PostgreSQL/Testcontainers): falha na geração de série, no ajuste de remarcação e no cancelamento financeiro não deixa estado parcial.
 - Reposição gera nova aula sem vínculo com origem.
 - Isolamento entre professores testado.
-
-## 10. Pendências
-
-- **Concluído:** a regra RN02 de bloqueio de sobreposição foi implementada na reestruturação (OpenAPI, backend, prévia, persistência segura sob concorrência com lock pessimista e testes de integração).
-- **Concluído:** a validação de modalidade está alinhada ao novo estado interno: somente modalidades ativas podem ser usadas em novas contratações; aulas novas apontam para uma contratação válida do aluno e da modalidade. Aulas existentes e contratos históricos permanecem consultáveis mesmo após desativação.
-- **Resolvido (07/12/2026):** o schema `Aula` do OpenAPI e `AulaResponse` agora descrevem a mesma estrutura, incluindo `planoId` e `modalidadeNome`. O nome é derivado da modalidade da contratação em uma única consulta por página (sem N+1) e, como em cobranças, reflete o nome atual do catálogo (não é snapshot histórico); permanece disponível após desativação da modalidade e anonimização do aluno. O frontend tipa ambos como obrigatórios.
-- **Resolvido no contrato-alvo:** a criação de aula identifica a contratação apenas por `planoId`; `modalidadeId` e `modalidadeNome` são derivados e imutáveis após a criação. `AulaPatch` não expõe `planoId` nem `modalidadeId`; `modalidadeId` em PATCH é rejeitado com 400. Para trocar a contratação, cancelar a aula e criar outra. A migration cria o vínculo obrigatório diretamente no novo modelo; não haverá backfill de aulas/planos legados, pois todos os registros atuais do banco serão descartados conforme autorização documentada no plano de reestruturação.
-- **Regra aprovada de encerramento:** o destino das aulas futuras ao encerrar/trocar uma contratação é definido: o encerramento é bloqueado com 409 enquanto houver aulas futuras não canceladas, e o sistema nunca transfere ou cancela aulas automaticamente. O professor deve cancelar ou remarcar antes. A Agenda não implementa transferência automática de aulas entre contratações.
-- A regra de não sobreposição vale para todos os registros criados após a migração: novas criações e alterações de horário devem respeitá-la. Não haverá aulas antigas no banco a preservar durante essa transição.
-- Não há pendências específicas adicionais do escopo original da Agenda identificadas nesta atualização. A integração de inativação/reativação de alunos e histórico de aulas deve permanecer alinhada às SPECs de aluno e financeiro e ao contrato OpenAPI.
