@@ -22,7 +22,7 @@ Este arquivo é a entrada principal para qualquer agente de IA que trabalhe nest
 | Setup, execução ou variáveis de ambiente | `docs/operations/BACKEND-SETUP.md` e `docs/operations/BACKEND-DEVELOPMENT.md`; para banco, também `backend/docs/database/DATABASE-SETUP.md` |
 | Migrations, schema ou persistência | `backend/docs/database/DATABASE-SETUP.md`, `backend/docs/database/INTEGRITY-RULES.md`, migrations vigentes e arquitetura |
 | Frontend | `frontend/AGENTS.md`, `docs/operations/FRONTEND-DEVELOPMENT.md` e contrato OpenAPI quando houver integração HTTP |
-| CI ou GitHub Actions | `docs/operations/CI.md`, `workflow específico em `.github/workflows/`` e workflow relacionado |
+| CI ou GitHub Actions | `docs/operations/CI.md` e o workflow correspondente em `.github/workflows/` |
 | Segurança | `docs/security/SECURITY-CHECKLIST.md`, arquitetura, SPEC de usuário e decisões relacionadas |
 
 Não leia indiscriminadamente todos os documentos em toda tarefa; siga a matriz e amplie a leitura quando as dependências exigirem.
