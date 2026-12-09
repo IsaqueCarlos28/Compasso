@@ -212,15 +212,6 @@ O encerramento é uma operação transversal, iniciada após a exportação CSV 
 - A resposta HTTP permanece `204 No Content`; o cliente não deve depender de um relatório individualizado de cada registro tratado. A tela final apresenta a política geral de destinação dos dados.
 
 
-#### Destinação do professor, aceites e retenção financeira — decisões aprovadas em 23/11/2026
-
-- Dados cadastrais do professor (nome, razão social, CNPJ, telefone e demais PII): anonimização/remoção imediata no encerramento.
-- Capturar o endereço de e-mail original em memória antes da anonimização. Substituir o e-mail persistido por um endereço técnico anonimizado dentro da transação principal, antes do commit. Após o commit, tentar enviar a confirmação ao endereço capturado em memória. A tentativa de envio deve ser independente da invalidação das sessões: falha em uma ação pós-commit não pode impedir a tentativa da outra. O e-mail original não deve permanecer no banco durante o callback pós-commit; falhas de invalidação ou de envio não revertem o encerramento. Remover hash de senha e demais credenciais. Um registro técnico mínimo sem PII pode permanecer apenas para referências internas e deve ficar definitivamente bloqueado para autenticação.
-- Aceites legais: preservar apenas versão do documento e data/hora do aceite, como evidência mínima não identificável. Não preservar IP, user-agent ou identificadores adicionais sem justificativa específica.
-- Retenção financeira de 5 anos: cobranças pagas contam da confirmação efetiva do pagamento; cobranças canceladas contam do cancelamento, quando a conservação ainda for justificada; cobranças pendentes não iniciam automaticamente o prazo enquanto pendentes, devendo ser mantido apenas o necessário para representar a obrigação. Após liquidação ou cancelamento, aplica-se o marco correspondente.
-- Os prazos acima são política do produto para o MVP e não devem ser descritos como prazos legais universais.
-- Sessões: utilizar SessionRegistry integrado ao ciclo de autenticação do Spring Security para registrar e invalidar todas as sessões autenticadas, inclusive a atual. Expirar o cookie da resposta corrente. A solução em memória é válida para uma única instância; eventual implantação multi-instância exige revisão arquitetural, sem antecipar Redis/Spring Session distribuído no MVP.
-
 ## 4. Modelo e persistência
 
 Referência A14 v3.5:
