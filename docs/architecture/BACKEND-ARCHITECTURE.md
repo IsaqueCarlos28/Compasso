@@ -178,7 +178,7 @@ Limites e condições atuais:
 - **E-mail:** o envio/recebimento real via Resend foi confirmado na homologação publicada, com mensagem observada de `onboarding@resend.dev`. Isso não comprova domínio/remetente próprio verificado. A validação operacional do SMTP Gmail continua pendente; credenciais e observabilidade também precisam ser verificadas no ambiente em que forem adotadas.
 - **CSP:** política ainda não definida/aplicada; avaliar agora que Frontend e hospedagem estão estabelecidos.
 - **Escalabilidade horizontal:** Redis, sessão distribuída e limitadores distribuídos permanecem fora do escopo do MVP de instância única; reavaliar somente se houver necessidade de múltiplas instâncias.
-- **Integração e hospedagem:** o MVP utiliza Frontend na Vercel, Backend no Render e PostgreSQL hospedado no Supabase. A topologia, os procedimentos e o escopo da homologação manual estão descritos no [runbook](../development/DEPLOYMENT-DOCKER-CD.md). Essa validação não garante disponibilidade contínua nem monitoramento.
+- **Integração e hospedagem:** o MVP utiliza Frontend na Vercel, Backend no Render e PostgreSQL hospedado no Supabase. A topologia, os procedimentos e o escopo da homologação manual estão descritos no [runbook](../operations/DEPLOYMENT.md). Essa validação não garante disponibilidade contínua nem monitoramento.
 - **Identidade do banco hospedado:** a evidência disponível confirma PostgreSQL no Supabase, mas não identifica se o projeto conectado ao Render é o projeto Dev ou um projeto separado. Não presumir ambiente de produção nem separação do Dev sem conferir o identificador do projeto.
 
 Esses limites não alteram as decisões arquiteturais aprovadas nem autorizam ampliar o escopo do MVP.
