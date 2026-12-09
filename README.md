@@ -7,11 +7,10 @@ Plataforma web de apoio à gestão de aulas particulares de música, com área a
 ## Fontes de verdade
 
 - **Notion:** problema, comunidade, escopo do MVP, requisitos, regras de negócio, decisões de produto e acompanhamento acadêmico.
-- **Repositório:** código, testes, contrato OpenAPI, arquitetura técnica, SPECs, SDAs versionadas e procedimentos de desenvolvimento/operação.
-- **Código e testes:** evidência do comportamento implementado. SPEC, OpenAPI ou plano isoladamente não comprovam implementação ou validação.
-- **Registros de QA/homologação:** documentam o que foi executado, em qual data/ambiente e com quais limitações.
+- **Repositório:** código, testes e documentação normativa do estado atual do produto/sistema e das decisões vigentes.
+- **Código e testes:** fonte de confirmação do comportamento implementado. A documentação deve refletir o estado atual, não funcionar como histórico de tarefas, gates, planos ou homologações.
 
-Quando houver divergência entre fontes, registrar e resolver explicitamente; não alterar silenciosamente uma regra aprovada nem tratar documentação antiga como estado atual.
+Quando houver divergência entre fontes, resolver explicitamente; não manter descrições históricas como se fossem estado atual.
 
 ## Estrutura
 
@@ -35,7 +34,7 @@ Quando houver divergência entre fontes, registrar e resolver explicitamente; n�
 
 API REST em Java 21, Spring Boot 4.1.2 e PostgreSQL 17, organizada como monólito modular. O escopo funcional do MVP está implementado; a documentação por módulo está em [SPECs](docs/specs/README.md), a arquitetura em [BACKEND-ARCHITECTURE.md](docs/architecture/BACKEND-ARCHITECTURE.md) e o contrato HTTP em [OpenAPI 3.1](docs/api/openapi.yaml).
 
-A integração Frontend–Backend está presente e a homologação manual do ambiente publicado está registrada. Isso não comprova monitoramento contínuo, execução observada de todos os schedulers ou prontidão comercial. Relatórios E2E datados em `docs/testing/` são evidências históricas e devem ser lidos considerando seus SHAs/datas.
+A integração Frontend–Backend está presente. A disponibilidade contínua, a execução observada de todos os schedulers e a prontidão comercial não são inferidas apenas da publicação.
 
 ## Frontend
 
@@ -44,7 +43,7 @@ O projeto utiliza React, TypeScript, Vite e Tailwind CSS, integrado à API real 
 ## Infraestrutura
 
 - Docker Backend, Docker Frontend, Compose backend-only e full-stack, Infra CI e Backend CD/GHCR foram integrados à `main` pela PR #65.
-- A preparação técnica inicial do Backend para hospedagem foi integrada pela PR #64; a topologia publicada posteriormente está descrita abaixo e no runbook.
+- A topologia publicada utiliza Frontend na Vercel, Backend no Render e PostgreSQL no Supabase.
 - A imagem Backend é publicada no GHCR por tag rastreável `sha-<commit>` e digest.
 - **Hospedagem documentada:** Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual está registrada no runbook; isso não equivale a monitoramento contínuo nem a uma garantia de disponibilidade.
 
@@ -73,7 +72,6 @@ Não aplicar migrations no banco compartilhado sem revisão e autorização expl
 | CI | [CI-SETUP.md](docs/development/CI-SETUP.md) |
 | Deploy e operação | [DEPLOYMENT-DOCKER-CD.md](docs/development/DEPLOYMENT-DOCKER-CD.md) |
 | Integração Gate 2 | [GATE-2-INTEGRATION-RECORD.md](docs/development/GATE-2-INTEGRATION-RECORD.md) |
-| Evidências de testes | [docs/testing/](docs/testing/) |
 
 ## Documentação de referência
 
@@ -85,4 +83,4 @@ Não aplicar migrations no banco compartilhado sem revisão e autorização expl
 - [Segurança](docs/security/SECURITY-CHECKLIST.md)
 - [Runbook de infraestrutura](docs/development/DEPLOYMENT-DOCKER-CD.md)
 
-O Notion mantém requisitos, decisões funcionais e acompanhamento. As SDAs permanecem registradas no Notion e também são mantidas como documentos versionados no repositório.
+O Notion mantém os requisitos e decisões de produto. As decisões arquiteturais vigentes são mantidas no repositório em `docs/sdas/`. A documentação versionada descreve o estado atual e as decisões que continuam válidas; planos temporários e registros de execução não fazem parte dela.
