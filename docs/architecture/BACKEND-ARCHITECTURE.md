@@ -1,8 +1,8 @@
 # Arquitetura do Backend — Compasso
 
 **Status:** decisões arquiteturais aprovadas para o MVP; implementação integrada na `main` com fechamento técnico 2.8.x.  
-**Última revisão:** 28/11/2026 (revisão documental; implementação consultada na branch `docs/backend-documentation-review`, baseada na `main` `923711eaa09875ca921b73dde6713667a8994412`).  
-**Fonte complementar:** registros SDA-001 a SDA-009, D-012 a D-014 e decisões funcionais no Notion.
+**Última revisão documental de metadados:** 09/12/2026. Referência Git atual: `main` em `625a018b90e26c8099dda8fe3cc5171673c23e54`. A descrição detalhada de módulos e dependências ainda requer conferência sistemática contra o código atual; não interpretar a data deste cabeçalho como uma auditoria integral de cada regra.  
+**Fonte complementar:** registros SDA-001 a SDA-010, decisões técnicas D-012 a D-014 e decisões funcionais no Notion.
 
 ## 1. Objetivo e princípios
 
