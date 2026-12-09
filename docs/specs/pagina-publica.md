@@ -1,6 +1,6 @@
 # SPEC — Página pública
 
-**Status:** fluxo atual consolidado e modelo de cópias independentes de serviços implementado na branch `feature/ui-restructuring`, integrado à `main` na branch de convergência (editor em seções, prévia local explícita usando o mesmo renderer da página publicada, publicação confirmada, serviços como cópias independentes com tipos `PARTICULAR`/`GRUPO`). A sequência de migrations vigente é V8 histórica (foto) + V8.1 estrutural + V9, validada pela suíte de backend com Testcontainers/PostgreSQL. Evidências em `docs/development/UI-RESTRUCTURING-QA-REMEDIATION.md` e `docs/development/GATE-2-INTEGRATION-PLAN-TEMPORARY.md`.
+**Status:** fluxo atual integrado à `main`: editor em seções, rascunho local, prévia explícita, publicação confirmada e serviços públicos como cópias independentes com tipos `PARTICULAR`/`GRUPO`. A arquitetura vigente não mantém FK nem `modalidade_id` para a modalidade interna. A validação automatizada do fluxo está registrada nos relatórios de QA e na CI; a homologação integrada Gate 2 está documentada em `docs/development/GATE-2-INTEGRATION-RECORD.md`. A decisão de cópias independentes permanece a regra implementada; qualquer futura mudança de sincronização exigirá revisão formal da SPEC e do contrato.
 **Módulo:** `pagina_publica`  
 **Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 
