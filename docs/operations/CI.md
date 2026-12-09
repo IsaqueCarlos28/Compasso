@@ -64,4 +64,4 @@ O workflow não publica a imagem Frontend, não cria tags Git e não executa dep
 - A validação de Compose e os builds Docker da Infra CI não comprovam conectividade ou funcionamento de serviços externos.
 - CI/CD verde não comprova homologação funcional, disponibilidade contínua, monitoramento ou prontidão comercial da hospedagem.
 - A exigência técnica de checks para merge depende das configurações de proteção do repositório no GitHub; a existência dos workflows, por si só, não configura essa proteção.
-- Para a topologia hospedada, variáveis e procedimentos operacionais, consulte [DEPLOYMENT.md](DEPLOYMENT-DOCKER-CD.md).
+- Para a topologia hospedada, variáveis e procedimentos operacionais, consulte [DEPLOYMENT.md](DEPLOYMENT.md).
