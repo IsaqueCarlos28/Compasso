@@ -1,7 +1,6 @@
 # Arquitetura do Backend — Compasso
 
-**Status:** decisões arquiteturais aprovadas para o MVP; implementação integrada na `main` com fechamento técnico 2.8.x.  
-**Última revisão documental de metadados:** 09/12/2026. Referência Git atual: `main` em `625a018b90e26c8099dda8fe3cc5171673c23e54`. A descrição detalhada de módulos e dependências ainda requer conferência sistemática contra o código atual; não interpretar a data deste cabeçalho como uma auditoria integral de cada regra.  
+**Escopo:** arquitetura e comportamento técnico do Backend no MVP.
 **Fonte complementar:** registros SDA-001 a SDA-010, decisões técnicas D-012 a D-014 e decisões funcionais no Notion.
 
 ## 1. Objetivo e princípios
@@ -171,15 +170,15 @@ A identidade do professor deve ser resolvida no backend a partir da sessão aute
 - Respostas de erro no formato `ProblemDetail` (RFC 9457), incluindo código de erro de domínio quando aplicável.
 - Não expor stack traces, detalhes internos ou dados sensíveis ao cliente.
 
-## 12. Decisões relacionadas e pendências
+## 12. Limites atuais e decisões relacionadas
 
 Registros detalhados: SDA-001 a SDA-010, D-012 a D-016 e decisões funcionais no Notion. As SDAs são decisões arquiteturais; D-015/D-016 são decisões funcionais. As cópias versionadas das SDAs devem permanecer sincronizadas em `docs/sdas/` e no Notion. D-014 complementa SDA-006: sessão HTTP stateful no MVP, `JSESSIONID`, 30 min inatividade, armazenamento em memória e instância única; tabela `SESSAO` legada não é usada pela aplicação.
 
-Pendências deliberadas / dependentes de ambiente:
+Limites e condições atuais:
 - **E-mail:** o envio/recebimento real via Resend foi confirmado na homologação publicada, com mensagem observada de `onboarding@resend.dev`. Isso não comprova domínio/remetente próprio verificado. A validação operacional do SMTP Gmail continua pendente; credenciais e observabilidade também precisam ser verificadas no ambiente em que forem adotadas.
 - **CSP:** política ainda não definida/aplicada; avaliar agora que Frontend e hospedagem estão estabelecidos.
 - **Escalabilidade horizontal:** Redis, sessão distribuída e limitadores distribuídos permanecem fora do escopo do MVP de instância única; reavaliar somente se houver necessidade de múltiplas instâncias.
-- **Integração e hospedagem:** Docker/Compose/CI e publicação de imagem foram integrados anteriormente (PRs #64 e #65). O MVP foi posteriormente publicado com Frontend Vercel, Backend Render e PostgreSQL Supabase; integração real e homologação manual complementar estão registradas no [runbook](../development/DEPLOYMENT-DOCKER-CD.md) e no [registro Gate 2](../development/GATE-2-INTEGRATION-RECORD.md). Essa evidência é datada de 01/12/2026 e não garante disponibilidade contínua.
-- **Evidência E2E:** a auditoria de 25/11/2026 é uma fotografia histórica anterior à homologação publicada; seus achados devem ser reavaliados contra a `main` atual antes de serem tratados como defeitos ainda abertos. Consulte o [relatório](../testing/E2E-AUDIT-2026-11-25.md).
+- **Integração e hospedagem:** o MVP utiliza Frontend na Vercel, Backend no Render e PostgreSQL hospedado no Supabase. A topologia, os procedimentos e o escopo da homologação manual estão descritos no [runbook](../development/DEPLOYMENT-DOCKER-CD.md). Essa validação não garante disponibilidade contínua nem monitoramento.
+- **Identidade do banco hospedado:** a evidência disponível confirma PostgreSQL no Supabase, mas não identifica se o projeto conectado ao Render é o projeto Dev ou um projeto separado. Não presumir ambiente de produção nem separação do Dev sem conferir o identificador do projeto.
 
-Essas pendências não autorizam antecipar ferramentas ou ampliar o escopo do MVP.
+Esses limites não alteram as decisões arquiteturais aprovadas nem autorizam ampliar o escopo do MVP.
