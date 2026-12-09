@@ -6,8 +6,8 @@ API REST em Java 21 e Spring Boot 4.1.2, organizada como monólito modular.
 
 - [Setup local](BACKEND-SETUP.md): requisitos, ambiente criptografado e execução local.
 - [Configuração do banco de desenvolvimento](../../backend/docs/database/DATABASE-SETUP.md): Supabase Dev, papéis, Flyway e aplicação controlada de migrations.
-- [PostgreSQL local opcional](docs/database/LOCAL-DATABASE.md): alternativa individual com banco local.
-- [Regras de integridade](docs/database/INTEGRITY-RULES.md): constraints, triggers, transações e locks.
+- [PostgreSQL local opcional](../../backend/docs/database/LOCAL-DATABASE.md): alternativa individual com banco local.
+- [Regras de integridade](../../backend/docs/database/INTEGRITY-RULES.md): constraints, triggers, transações e locks.
 - [Arquitetura](../architecture/BACKEND-ARCHITECTURE.md): módulos, dependências, transações, segurança e infraestrutura.
 - [SPECs dos módulos](../specs/): comportamento funcional e detalhes técnicos por módulo.
 - [Contrato OpenAPI](../api/openapi.yaml): contrato HTTP oficial.
