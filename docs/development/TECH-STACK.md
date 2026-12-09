@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal e integração do MVP definidas e integradas à `main`. O Frontend está integrado à API real; a aplicação está publicada com Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual do ambiente publicado está registrada no runbook e no registro de integração. Isso não equivale a monitoramento contínuo nem a uma declaração de prontidão comercial. Atualize este documento quando versões/tecnologias mudarem por PR.
+A stack e a topologia operacional atuais são descritas abaixo. O Frontend utiliza a API real; a aplicação está publicada com Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual registrada no runbook comprova apenas os fluxos observados naquele teste, não monitoramento contínuo nem prontidão comercial.
 
 ## 1. Front-end
 
