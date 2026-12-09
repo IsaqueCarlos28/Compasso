@@ -789,7 +789,7 @@ Os testes existentes de troca A→B e concorrência de `refetch` em `useAluno` f
 - **F-003:** normalização mínima aplicada.
 - **F-005:** corrigido com testes.
 - **F-006:** corrigido.
-- **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Registro histórico: Gate 2 ainda pendente naquela etapa. Estado vigente (30/11/2026): Gate 2/G2.7 concluídos; PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`); PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`) (ver `GATE-2-INTEGRATION-RECORD.md`).
+- **P28:** implementada no frontend (contrato agregado; histórico de bloqueio superado). Registro histórico: Gate 2 ainda pendente naquela etapa. Estado vigente (30/11/2026): Gate 2/G2.7 concluídos; PR #81 foi integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`) (ver `GATE-2-INTEGRATION-RECORD.md`).
 - **Gate 1 — registro histórico da rodada:** NÃO APROVADO naquele momento. **Estado vigente:** aprovado explicitamente pelo usuário em 27/11/2026 e integrado pela PR #68.
 - **Gate 2 — registro histórico:** NÃO INICIADO naquela etapa. **Estado vigente (30/11/2026):** Gate 2/G2.7 concluídos; PR #81 integrada à `main` em 30/11/2026 (merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`); ver `docs/development/GATE-2-INTEGRATION-RECORD.md`.
 - **Push/PR/merge:** não realizados.
