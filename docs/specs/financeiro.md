@@ -65,7 +65,7 @@ A14 v3.5 e migrations Flyway V1–V11 (incluindo V8.1):
 ## 5. API
 
 Contrato em `docs/api/openapi.yaml`:
-- `GET/POST /alunos/{alunoId}/planos` — o GET retorna contratações ativas e encerradas; o POST cria uma contratação ativa por modalidade, com `inicioEm` não retroativo e sem alterar aulas/cobranças existentes. Retorna 409 quando já existe contratação ativa da mesma modalidade ou quando o `inicioEm` cai em período mensal já cobrado para o mesmo aluno e modalidade.
+- `GET/POST /alunos/{alunoId}/planos` — o GET retorna contratações ativas e encerradas; o POST cria uma contratação ativa por modalidade, com `inicioEm` não retroativo e sem alterar aulas/cobranças existentes. A modalidade deve pertencer ao professor e estar ativa; modalidade inativa retorna 409. Também retorna 409 quando já existe contratação ativa da mesma modalidade ou quando o `inicioEm` cai em período mensal já cobrado para o mesmo aluno e modalidade.
 - `GET /planos/{planoId}/cobrancas-previstas?quantidade=3` — previsão somente leitura dos próximos ciclos mensais ainda sem cobrança gerada (`periodoInicio`, `periodoFim`, `vencimentoEm`, `valor`); `quantidade` de 1 a 12, padrão 3. Lista vazia para plano por aula ou encerrado. Não grava nada.
 - `GET/PATCH /planos/{planoId}` — o PATCH aceita frequência, valor, duração, início, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobranças.
 - `POST /planos/{planoId}/encerramento` — encerramento imediato; bloqueado com 409 enquanto houver aulas futuras não canceladas. Não altera aulas ou cobranças existentes.
