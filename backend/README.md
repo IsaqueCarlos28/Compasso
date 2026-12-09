@@ -11,7 +11,8 @@ API REST em Java 21 e Spring Boot 4.1.2, organizada como monólito modular.
 - [Arquitetura](../docs/architecture/BACKEND-ARCHITECTURE.md): módulos, dependências, transações, segurança e infraestrutura.
 - [SPECs dos módulos](../docs/specs/README.md): comportamento funcional e detalhes técnicos por módulo.
 - [Contrato OpenAPI](../docs/api/openapi.yaml): contrato HTTP oficial.
-- [Runbook de Docker, Compose e hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md): procedimentos de execução conteinerizada e preparação de hospedagem.
+- [Runbook de Docker, Compose e hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md): execução conteinerizada, topologia publicada Vercel + Render + Supabase, variáveis de ambiente, CORS e diagnóstico de e-mail/recuperação de senha.
+- [Registro de integração Gate 2](../docs/development/GATE-2-INTEGRATION-RECORD.md): histórico do Gate 2 e homologação complementar do deploy publicado (01/12/2026).
 
 ## Comandos essenciais
 
@@ -45,6 +46,6 @@ As demais variáveis estão descritas no [guia de Setup](../docs/SETUP.md), no `
 
 ## Estado e limites
 
-O Backend do MVP está implementado e integrado. Os adaptadores NoOp, Resend e SMTP existem; isso não significa que a entrega real Gmail/SMTP esteja validada no ambiente de hospedagem. A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou migrations V1–V7 com checksums coincidentes, mas não representa uma nova consulta ao banco nesta revisão.
+O Backend do MVP está implementado e integrado. Os adaptadores NoOp, Resend e SMTP existem. O envio real de e-mail via Resend e a recuperação de senha foram confirmados em homologação manual no ambiente publicado; consulte o [registro de integração](../docs/development/GATE-2-INTEGRATION-RECORD.md) e o [runbook de hospedagem](../docs/development/DEPLOYMENT-DOCKER-CD.md). A evidência do teste de e-mail usou a mensagem observada de `onboarding@resend.dev`; não inferir daí que um domínio próprio de envio esteja verificado. A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou migrations V1–V7 com checksums coincidentes, mas não representa uma nova consulta ao banco nesta revisão.
 
-Docker Backend, Compose backend-only/full-stack, Infra CI e Backend CD/GHCR foram integrados à `main` pela PR #65. A preparação para hospedagem foi integrada pela PR #64. **Não há deploy hospedado**; não provisionar serviços, aplicar migrations remotas ou alterar infraestrutura compartilhada sem autorização explícita.
+Docker Backend, Compose backend-only/full-stack, Infra CI e Backend CD/GHCR foram integrados à `main` pela PR #65. A preparação para hospedagem foi integrada pela PR #64. **O MVP está publicado** com Frontend na Vercel e Backend no Render, conectado ao PostgreSQL Supabase. A publicação não autoriza mudanças futuras em serviços, credenciais, migrations ou infraestrutura compartilhada sem autorização explícita.

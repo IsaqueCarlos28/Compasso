@@ -1,9 +1,9 @@
 # Runbook de Docker, Compose e preparação de hospedagem
 
-**Estado de referência:** 28/11/2026, após a integração da PR #69 na `main`.
-**Situação:** Docker Backend/Frontend, Compose backend-only/full-stack, Infra CI e Backend CD estão integrados. O Backend CD publica imagens no GHCR por digest após Backend CI bem-sucedida. **Não há deploy hospedado** e a integração funcional real entre Frontend e Backend ainda não foi validada.
+**Estado de referência:** 01/12/2026, após a publicação e homologação inicial do ambiente hospedado.
+**Situação:** Docker Backend/Frontend, Compose backend-only/full-stack, Infra CI e Backend CD estão integrados. Além do fluxo local, o MVP está publicado com Frontend na Vercel e Backend no Render, conectado ao PostgreSQL hospedado no Supabase. A comunicação, o envio de e-mail pelo Resend e a recuperação de senha com retorno ao domínio do Frontend foram confirmados pelo usuário em homologação manual.
 
-Este documento concentra os procedimentos de execução conteinerizada e os requisitos para uma futura hospedagem. A configuração detalhada dos workflows e as evidências de CI/CD ficam em [CI-SETUP.md](CI-SETUP.md). Não manter aqui um histórico de cada fase, tentativa ou execução: PRs, commits e Actions são a fonte dessas evidências.
+Este documento concentra os procedimentos de execução conteinerizada e a configuração operacional conhecida da hospedagem. A configuração detalhada dos workflows e as evidências de CI/CD ficam em [CI-SETUP.md](CI-SETUP.md). Não registrar segredos nem presumir valores mascarados do painel do provedor.
 
 ## 1. Topologia atual
 
@@ -203,58 +203,107 @@ Resumo operacional:
 - Backend CD publica somente a imagem Backend, por tag `sha-<commit>`, após Backend CI bem-sucedida para o mesmo push na `main`; o digest do registry é a referência imutável.
 - Não há publicação Frontend no GHCR nesta configuração. Não há gatilho manual de publicação do Backend CD.
 
-## 8. Preparação futura de hospedagem (não executada)
+## 8. Hospedagem publicada — Vercel + Render + Supabase
 
-A topologia candidata é Frontend na Vercel, Backend no Render e PostgreSQL em projeto Supabase separado para hospedagem. Isso ainda não é decisão operacional nem autorização para provisionar serviços.
+### 8.1 Topologia homologada
 
-### Backend / Render
+```text
+Navegador
+   |
+   | HTTPS
+   v
+Frontend React — Vercel
+https://compasso-six-nu.vercel.app
+   |
+   | chamadas /api/* encaminhadas pelo proxy da Vercel
+   v
+Backend Spring Boot — Render
+https://compasso-3t0f.onrender.com
+   |
+   v
+PostgreSQL — Supabase
+```
 
-- Usar imagem GHCR por digest e confirmar autenticação do registry se o pacote estiver privado.
-- Configurar `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` com credenciais de runtime de privilégio mínimo, separadas de qualquer credencial administrativa.
-- Manter `FLYWAY_ENABLED=false` no serviço normal. Migrations exigem procedimento separado, revisão e autorização explícita.
-- Configurar `EMAIL_PROVIDER=resend` ou `smtp` somente quando o provedor e as credenciais estiverem validados. Resend exige remetente/domínio verificados para envio a destinatários arbitrários; Gmail SMTP exige senha de aplicativo.
-- Definir `EMAIL_FROM`, `APP_PUBLIC_URL`, `CORS_ALLOWED_ORIGINS`, `SESSION_COOKIE_SECURE=true`, `SESSION_COOKIE_SAME_SITE=lax` (hipótese esperada para same-origin) e `SERVER_FORWARD_HEADERS_STRATEGY=framework` de acordo com a origem e o proxy reais. Não adotar `SameSite=None` automaticamente.
-- Mesmo com proxy same-origin, confirmar se a Vercel encaminha o header `Origin`: se encaminhar, o filtro CORS do Backend ainda poderá validar/rejeitar a origem; incluir a origem canônica necessária em `CORS_ALLOWED_ORIGINS`. Não presumir que o proxy elimina toda necessidade de configuração CORS.
-- Manter instância única enquanto sessões e limitadores permanecerem em memória.
-- Configurar health/readiness, graceful shutdown e logs sem dados pessoais, tokens ou segredos.
+- **Frontend:** projeto Vercel com Root Directory `frontend`, build `npm run build` e saída `dist`, conforme configuração do projeto.
+- **Proxy:** `frontend/vercel.js` encaminha `/api` e `/api/:path*` para o Backend. A variável server-side `BACKEND_URL` deve conter somente a origem HTTPS do Render, sem caminho `/api`, query ou fragmento.
+- **Backend:** serviço Web no Render, executando a imagem publicada do Backend e escutando a porta definida pelo ambiente (`PORT`).
+- **Banco:** PostgreSQL hospedado no Supabase. Os logs de inicialização apresentados durante a homologação identificaram PostgreSQL 17.11 no pooler `aws-0-sa-east-1`; não registrar URL JDBC, usuário ou senha no repositório.
 
-### Frontend / Vercel e proxy same-origin (config programática via vercel.js)
+### 8.2 Variáveis de ambiente
 
-- Configuração: `frontend/vercel.js` (programática). Não usar `vercel.json` estático para o proxy.
-- Variável de ambiente (Vercel, server-side, não `VITE_*`): `BACKEND_URL` (obrigatória). Exemplo: `https://compasso-3t0f.onrender.com` (origem HTTPS do backend, sem caminho, sem query, sem fragmento; barra final tolerada). Não incluir `/api`.
-- Onde configurar: Project Settings → Environment Variables na Vercel (Production e Preview conforme necessário); novo deploy é requerido após alteração.
-- Rewrites: `/api` e `/api/:path*` encaminhados para `${BACKEND_URL}/api...`; fallback SPA mantido conforme regra atual. Navegador usa `VITE_API_BASE_URL=/api/v1` na mesma origem da Vercel.
-- `vercel.js` valida `BACKEND_URL` (obrigatória, URL absoluta HTTPS, sem path/query/fragment) e falha claramente se inválida.
-- Projeto Vercel: Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, Node 22.x (`frontend/.nvmrc`); build pode usar `VITE_API_BASE_URL=/api/v1`.
-- Cookies/sessão/CSRF: cliente usa `credentials: 'include'` e envia `X-XSRF-TOKEN` quando existir; validar preservação de `Set-Cookie` e fluxo no preview/deploy real. Se `Origin` for encaminhado ao Render, `CORS_ALLOWED_ORIGINS` ainda pode ser aplicado.
+Configure os valores diretamente nos painéis dos provedores. Os nomes abaixo foram identificados na configuração e/ou nos logs apresentados; **nenhum segredo ou valor mascarado deve ser copiado para a documentação**.
 
-### Banco hospedado / Supabase
+| Provedor | Variável | Configuração/propósito |
+|---|---|---|
+| Vercel | `BACKEND_URL` | Origem HTTPS do serviço Render: `https://compasso-3t0f.onrender.com`. |
+| Vercel | `VITE_API_BASE_URL` | Base pública usada pelo cliente; no proxy same-origin, `/api/v1`. |
+| Render | `APP_PUBLIC_URL` | Origem pública do Frontend: `https://compasso-six-nu.vercel.app`. É usada para compor links enviados por e-mail, inclusive redefinição de senha. |
+| Render | `CORS_ALLOWED_ORIGINS` | Lista de origens permitidas pelo Backend. Incluir a origem exata do Frontend, sem barra final ou caminho: `https://compasso-six-nu.vercel.app`. |
+| Render | `EMAIL_PROVIDER` | `resend` para o adaptador Resend. |
+| Render | `RESEND_API_KEY` | Chave secreta da API Resend. |
+| Render | `EMAIL_FROM` | Remetente configurado para o provedor; precisa ser aceito/verificado conforme as regras da conta Resend. |
+| Render | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexão e credenciais do PostgreSQL Supabase. |
+| Render | `PORT` | Porta fornecida pelo Render. |
+| Render | `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`, para considerar os headers encaminhados pelo proxy. |
+| Render | `SESSION_COOKIE_SECURE` | `true` no ambiente HTTPS. |
+| Render | `SESSION_COOKIE_SAME_SITE` | `lax`, conforme configuração homologada. |
+| Render | `FLYWAY_ENABLED` | Manter conforme o procedimento operacional aprovado; não habilitar migrations remotamente como parte de um ajuste de configuração. |
 
-- Definir projeto separado do Supabase Dev; não presumir promoção do banco de desenvolvimento.
-- Conferir versão PostgreSQL, schema e estado das migrations antes de qualquer aplicação.
-- Separar credenciais de runtime e migration, com privilégio mínimo.
-- Não executar SQL, migrations, backup/restore ou operações destrutivas sem procedimento aprovado e autorização explícita.
+Após alterar variáveis no Render ou na Vercel, aplique/salve a configuração e execute um novo deploy quando o provedor exigir. Confirme nos logs que a nova instância iniciou sem erro antes de testar os fluxos.
 
-### Validações obrigatórias antes de considerar a integração funcional
+### 8.3 CORS: formato estrito da origem
 
-- Login, logout, expiração de sessão e chamadas autenticadas com cookies preservados pelo proxy.
-- CSRF em POST/PATCH/DELETE, com cookie `XSRF-TOKEN` e header `X-XSRF-TOKEN`.
-- Downloads CSV e preservação de `Content-Disposition` e demais headers de resposta.
-- Problem Details, `X-Request-Id` e respostas 401/403/404/5xx atravessando o proxy.
-- Confirmar que o Frontend não faz chamadas absolutas diretas ao Render, que o tráfego usa HTTPS e que não há mixed content.
-- Testar a conectividade real com o banco, as operações de negócio e o envio de e-mail no ambiente autorizado.
+Durante a configuração inicial, o Backend recusou iniciar com:
+
+```text
+compasso.security.cors.allowed-origins contém origem malformada:
+https://compasso-six-nu.vercel.app/
+```
+
+A validação implementada em `SecurityConfig.validarOrigemCors` aceita somente scheme, host e porta opcional. Portanto, a origem não pode conter barra final, caminho, query ou fragmento. Use:
+
+```text
+https://compasso-six-nu.vercel.app
+```
+
+e não:
+
+```text
+https://compasso-six-nu.vercel.app/
+```
+
+Não usar wildcard para contornar o problema. Manter somente as origens necessárias e explícitas. Se a aplicação voltar a falhar na inicialização, consultar o primeiro erro de configuração CORS nos logs do Render antes de investigar o navegador.
+
+### 8.4 E-mail e recuperação de senha
+
+- O Backend deve usar `EMAIL_PROVIDER=resend`, com `RESEND_API_KEY` e `EMAIL_FROM` configurados no Render.
+- Foi recebido em Gmail um e-mail real de recuperação de senha durante a homologação; a mensagem observada foi enviada por `onboarding@resend.dev`. Essa evidência comprova o envio/recebimento daquele teste, mas não comprova por si só que um domínio próprio de envio esteja verificado ou que o remetente definitivo esteja configurado.
+- O link de redefinição deve apontar para o Frontend publicado, e não para o host do Backend. Para isso, `APP_PUBLIC_URL` no Render deve ser `https://compasso-six-nu.vercel.app`.
+- A primeira mensagem recebida continha link para `https://compasso-3t0f.onrender.com/redefinir-senha`. Após corrigir `APP_PUBLIC_URL` e publicar a configuração, o usuário confirmou que o fluxo passou a funcionar com o endereço do Frontend.
+- Nunca registrar tokens reais de redefinição, chaves Resend ou conteúdo de credenciais nos logs/documentos.
+
+### 8.5 Checklist de validação operacional
+
+A homologação manual relatada pelo usuário confirmou os seguintes pontos no ambiente publicado:
+
+- [x] Frontend acessível pelo domínio Vercel.
+- [x] Backend iniciado no Render e conectado ao PostgreSQL Supabase (logs de inicialização apresentados).
+- [x] Comunicação Frontend–Backend após correção da origem CORS.
+- [x] Envio e recebimento de e-mail de recuperação via Resend.
+- [x] Link de redefinição direcionado ao Frontend Vercel após ajuste de `APP_PUBLIC_URL`.
+- [x] Usuário confirmou o funcionamento após os ajustes.
+
+Este checklist registra a homologação manual informada nesta etapa; não substitui monitoramento contínuo, teste automatizado de produção, auditoria de segurança ou declaração de prontidão para produção comercial.
 
 ## 9. Limites e autorizações
 
-Esta documentação não autoriza:
+A publicação e a homologação manual descritas na seção 8 já foram realizadas. Isso não constitui autorização permanente para mudanças futuras. Continuam exigindo planejamento e autorização explícita:
 
-- criar ou ativar serviços Render/Vercel;
-- publicar ou atualizar serviços hospedados;
-- fazer deploy de Backend, Frontend ou sistema integrado;
-- comprar domínio ou configurar DNS;
-- aplicar migrations ou alterar o Supabase compartilhado;
-- executar smoke tests em ambiente hospedado;
-- validar envio de e-mail com credenciais reais;
-- configurar backup/restore ou executar rollback remoto.
+- provisionar, remover ou alterar serviços/recursos Render, Vercel ou Supabase;
+- publicar novas versões ou executar rollback remoto;
+- comprar domínio ou alterar DNS;
+- aplicar migrations, executar SQL ou alterar dados/estrutura do Supabase compartilhado;
+- realizar operações destrutivas, backup/restore ou testes com impacto em dados reais;
+- alterar credenciais, políticas de segurança ou configuração de e-mail.
 
-A integração funcional real Frontend–Backend, a implantação hospedada e a prontidão de produção/apresentação continuam pendentes e deverão ser planejadas e autorizadas separadamente.
+A homologação registrada é evidência do funcionamento observado no momento do teste, não uma garantia de disponibilidade contínua nem uma declaração de prontidão para produção comercial.

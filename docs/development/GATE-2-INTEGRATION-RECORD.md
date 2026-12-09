@@ -1,5 +1,47 @@
 # Registro de integração Gate 2 — Compasso
 
+## Homologação complementar do deploy publicado — 01/12/2026
+
+> Esta seção registra uma homologação posterior do ambiente hospedado. Ela complementa o histórico do Gate 2, mas **não altera nem reabre** o status consolidado G2.0–G2.7 registrado acima.
+
+### Ambiente observado
+
+- **Frontend (Vercel):** `https://compasso-six-nu.vercel.app`.
+- **Backend (Render):** `https://compasso-3t0f.onrender.com`.
+- **Banco:** PostgreSQL 17.11 no Supabase, conforme logs de inicialização do Render apresentados pelo usuário.
+- **E-mail:** provedor Resend (`EMAIL_PROVIDER=resend`).
+
+### Problemas encontrados e correções confirmadas
+
+1. **CORS impedia a inicialização do Backend.** O Render recebeu `https://compasso-six-nu.vercel.app/` em `CORS_ALLOWED_ORIGINS`. A validação estrita de `SecurityConfig.validarOrigemCors` rejeitou a barra final porque a origem aceita somente scheme, host e porta opcional. A origem correta é `https://compasso-six-nu.vercel.app`, sem barra final. Após a correção, o usuário confirmou que a comunicação passou a funcionar.
+2. **Envio pelo Resend.** O usuário recebeu no Gmail a mensagem de recuperação de senha enviada pelo Resend. A mensagem observada foi de `onboarding@resend.dev`; portanto, o registro comprova o teste de envio/recebimento, não a verificação de um domínio próprio de envio.
+3. **URL do link de redefinição.** Inicialmente, a mensagem continha link para o host Render (`https://compasso-3t0f.onrender.com/redefinir-senha`). A configuração de `APP_PUBLIC_URL` foi ajustada para a origem Vercel (`https://compasso-six-nu.vercel.app`). O usuário confirmou que, após o ajuste, o fluxo passou a funcionar com o link direcionado ao Frontend.
+
+### Variáveis de ambiente relevantes (nomes, sem valores secretos)
+
+| Serviço | Variável | Valor não secreto/observação |
+|---|---|---|
+| Vercel | `BACKEND_URL` | Origem HTTPS do Render, sem caminho: `https://compasso-3t0f.onrender.com`. |
+| Vercel | `VITE_API_BASE_URL` | `/api/v1` no fluxo com proxy same-origin, se mantido conforme configuração atual. |
+| Render | `APP_PUBLIC_URL` | `https://compasso-six-nu.vercel.app`. |
+| Render | `CORS_ALLOWED_ORIGINS` | `https://compasso-six-nu.vercel.app`, sem barra final. |
+| Render | `EMAIL_PROVIDER` | `resend`. |
+| Render | `RESEND_API_KEY` | Secret; manter somente no painel do Render. |
+| Render | `EMAIL_FROM` | Remetente configurado; não inferir o valor efetivo a partir da mensagem de teste. |
+| Render | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Segredos/credenciais; manter somente no painel do Render. |
+
+### Resultado e limites da evidência
+
+- [x] Frontend Vercel acessível.
+- [x] Backend Render inicializado após correção CORS.
+- [x] Comunicação Frontend–Backend confirmada pelo usuário.
+- [x] E-mail de recuperação recebido via Resend.
+- [x] Link de redefinição passou a usar o domínio Vercel após ajuste de `APP_PUBLIC_URL`.
+- [x] Usuário confirmou o funcionamento após os ajustes.
+
+A evidência disponível é composta por screenshots do navegador, painel de variáveis (valores mascarados), mensagem recebida no Gmail, resposta de erro CORS no DevTools e logs de inicialização do Render fornecidos pelo usuário. Não foram registrados tokens, chaves, senhas ou valores mascarados. Esta atualização não afirma que foram executados novos testes automatizados de produção, nem que a configuração de domínio próprio do Resend foi concluída.
+
+
 > **Status:** consolidado a partir do plano temporário de Gate 2. Este documento é o registro definitivo das decisões, diagnósticos, implementações, evidências e pendências do Gate 2. **Estado vigente:** G2.0–G2.7 concluídos (ver “Estado consolidado final do Gate 2 — 30/11/2026”). O Gate 1 da Frente B também foi aprovado explicitamente pelo usuário em 27/11/2026 e a PR #68 foi integrada à `main`; Gate 1 e Gate 2 são aprovações distintas. Não existem etapas ou pendências vigentes de execução/homologação do Gate 2. Informações históricas foram preservadas; pendências registradas em seções posteriores são históricas da etapa em que foram anotadas ou pertencem a outros escopos, e não reabrem G2.7.
 
 ## Estado consolidado final do Gate 2 — 30/11/2026
