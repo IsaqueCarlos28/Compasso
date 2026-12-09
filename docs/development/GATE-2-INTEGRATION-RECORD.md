@@ -1158,7 +1158,7 @@ Revalidação após refinamento R2 (base `47e87d802184bc584b6cbcd20e04387ecdd107
 
 #### Pendências restantes
 
-- Registro histórico (etapa G2.0): validação HTTP/browser real de CORS, cookies e bootstrap CSRF permanecia pendente naquele momento; homologação integrada real contra Supabase não executada naquele momento. **Estado vigente:** ver Estado consolidado final de 30/11/2026 (G2.0–G2.7 concluídos na branch da PR #81; PR #81 aberta, sem merge na `main`).
+- Registro histórico (etapa G2.0): validação HTTP/browser real de CORS, cookies e bootstrap CSRF permanecia pendente naquele momento; homologação integrada real contra Supabase não executada naquele momento. **Estado vigente:** ver Estado consolidado final de 30/11/2026 (G2.0–G2.7 concluídos; PR #81 integrada à `main` em 30/11/2026 pelo merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`).
 
 ### 12.7 G2.1 — Identidade, professor e aceite legal (implementação inicial)
 
