@@ -51,13 +51,13 @@ A evidência disponível é composta por screenshots do navegador, painel de var
 - **G2.0–G2.6:** concluídos e integrados à branch que alimenta a PR #81 (`fix/frontend-release-stabilization`).
 - **G2.7:** homologação integrada concluída. Registro baseado na confirmação explícita do usuário em 30/11/2026 e nas evidências técnicas disponíveis no repositório/PR; detalhes operacionais não recuperáveis neste workspace estão identificados abaixo.
 - **Gate 2:** execução e homologação concluídas, conforme evidências disponíveis e confirmação do usuário.
-- **PR #81:** veículo de integração do conjunto na `main`; a integração na branch da PR **não** equivale a merge já realizado na `main`.
+- **PR #81:** integrada à `main` em 30/11/2026 pelo merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`.
 - **Remediações pré-merge:** correção npm audit/vercel config (GHSA-mrhx-c7xc-m3w5 + override escopado path-to-regexp), estabilização do flake financeiro em `frontend/tests/financeiro-b4.test.tsx`, e validação manual do `PATCH /aulas/{aulaId}/status`, conforme evidências registradas neste documento e commits da branch.
 
 | Etapa | Status final | Observação |
 |---|---|---|
-| G2.0 - Fundação técnica e segurança | Concluída | Integrada na branch da PR #81; histórico preservado abaixo. |
-| G2.1 - Auth/Sessão/Legal | Concluída | Integrada na branch da PR #81. |
+| G2.0 - Fundação técnica e segurança | Concluída | Integrada à `main` pela PR #81 em 30/11/2026; histórico preservado abaixo. |
+| G2.1 - Auth/Sessão/Legal | Concluída | Integrada à `main` pela PR #81 em 30/11/2026. |
 | G2.2 - Perfil/Alunos | Concluída | Integrada na branch da PR #81. |
 | G2.3 - Agenda | Concluída | Integrada na branch da PR #81. |
 | G2.4 - Financeiro | Concluída | Integrada na branch da PR #81. |
@@ -65,7 +65,7 @@ A evidência disponível é composta por screenshots do navegador, painel de var
 | G2.6 - Privacidade/Conta | Concluída | Integrada na branch da PR #81. |
 | G2.7 - Homologação integrada ponta a ponta | Concluída | Concluída por confirmação explícita do usuário (30/11/2026). Evidências detalhadas não totalmente recuperáveis neste workspace; ver nota de evidências. |
 
-**Evidências disponíveis/referenciadas:** PR #81 (OPEN, `afce06e931e7b15e9ce642a1c701223d108d3af4`), commits de remediação `6f9b4c1`, `6a1a1b8`, `afce06e`, validações locais registradas (frontend 3x test:run 337/337, e2e 28/28, lint/typecheck/build; backend 537/0/0/0 test+verify; OpenAPI lint 0 erros; compose config OK), homologação manual PATCH status registrada. **Detalhes não recuperáveis neste workspace:** logs/artefatos externos completos da execução G2.7, evidências de navegador/Supabase/e-mail real e matrizes operacionais detalhadas não estavam presentes no repositório local no momento desta consolidação; não foram inventados.
+**Evidências disponíveis/referenciadas:** PR #81 (merged em 30/11/2026; merge commit `331d502d77d7edbb09d8163d3d0a23c91acdd6ab`), commits de remediação `6f9b4c1`, `6a1a1b8`, `afce06e`, validações locais registradas (frontend 3x test:run 337/337, e2e 28/28, lint/typecheck/build; backend 537/0/0/0 test+verify; OpenAPI lint 0 erros; compose config OK), homologação manual PATCH status registrada. **Detalhes não recuperáveis neste workspace:** logs/artefatos externos completos da execução G2.7, evidências de navegador/Supabase/e-mail real e matrizes operacionais detalhadas não estavam presentes no repositório local no momento desta consolidação; não foram inventados.
 
 
 ## Atualização de recuperação PR #81 (2026-11-30)
