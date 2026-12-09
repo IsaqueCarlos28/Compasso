@@ -112,7 +112,3 @@ Não criar verificações fictícias que retornem sucesso sem executar validaç�
 - **Estado do banco remoto:** a aplicação remota de V8.1–V11 no Supabase Dev não está confirmada. Não presumir que a cadeia V1–V11 do repositório esteja aplicada no ambiente remoto.
 
 A escolha entre Direct e Session Pooler depende do ambiente e das restrições de rede; consultar o guia do banco antes de alterar a conexão.
-
-## 6. Alterações nesta decisão
-
-Atualizações de versões principais e tecnologias devem ser deliberadas, justificadas e validadas por Pull Request. Preservar a compatibilidade com Java 21 e as restrições dos computadores da equipe.
