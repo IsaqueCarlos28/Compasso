@@ -1,6 +1,6 @@
 # SPEC — Agenda
 
-**Status:** implementação base, bloqueio de sobreposição e vínculo obrigatório da aula à contratação (`planoId`) integrados à `main`. A estrutura do vínculo e as regras de integridade foram introduzidas na V8.1; V10 reforça `fim_em NOT NULL` e V11 alinha a validação do vencimento mensal associada às cobranças por aula/mensais. A suíte de backend usa Testcontainers/PostgreSQL; os testes E2E de frontend com API mockada não substituem a homologação integrada, cujo registro histórico está em `docs/development/GATE-2-INTEGRATION-RECORD.md`.  
+**Status:** implementação base, bloqueio de sobreposição e vínculo obrigatório da aula à contratação (`planoId`) integrados à `main`. A estrutura do vínculo e as regras de integridade foram introduzidas na V8.1; V10 reforça `fim_em NOT NULL` e V11 alinha a validação do vencimento das cobranças mensais. A suíte de backend usa Testcontainers/PostgreSQL; os testes E2E de frontend com API mockada não substituem a homologação integrada, cujo registro histórico está em `docs/development/GATE-2-INTEGRATION-RECORD.md`.  
 **Módulo:** `agenda`  
 **Rastreabilidade:** RF16–RF21, RF61; RN01–RN14; A14; D-012.
 
