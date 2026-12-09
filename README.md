@@ -42,12 +42,10 @@ O projeto utiliza React, TypeScript, Vite e Tailwind CSS, integrado à API real 
 
 ## Infraestrutura
 
-- Docker Backend, Docker Frontend, Compose backend-only e full-stack, Infra CI e Backend CD/GHCR foram integrados à `main` pela PR #65.
-- A topologia publicada utiliza Frontend na Vercel, Backend no Render e PostgreSQL no Supabase.
 - A imagem Backend é publicada no GHCR por tag rastreável `sha-<commit>` e digest.
-- **Hospedagem documentada:** Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual está registrada no runbook; isso não equivale a monitoramento contínuo nem a uma garantia de disponibilidade.
+- **Hospedagem:** Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A publicação não implica garantia de disponibilidade contínua.
 
-Consulte o [runbook de Docker, Compose e hospedagem](docs/development/DEPLOYMENT-DOCKER-CD.md) para estado e procedimentos operacionais. O [setup de CI](docs/development/CI-SETUP.md) descreve os workflows, gates e evidências.
+Consulte [Deploy e infraestrutura](docs/development/DEPLOYMENT-DOCKER-CD.md) para a configuração vigente. O [CI](docs/development/CI-SETUP.md) descreve os workflows atualmente configurados.
 
 ## Banco de dados
 
@@ -71,7 +69,6 @@ Não aplicar migrations no banco compartilhado sem revisão e autorização expl
 | Contrato HTTP | [OpenAPI](docs/api/openapi.yaml) |
 | CI | [CI-SETUP.md](docs/development/CI-SETUP.md) |
 | Deploy e operação | [DEPLOYMENT-DOCKER-CD.md](docs/development/DEPLOYMENT-DOCKER-CD.md) |
-| Integração Gate 2 | [GATE-2-INTEGRATION-RECORD.md](docs/development/GATE-2-INTEGRATION-RECORD.md) |
 
 ## Documentação de referência
 
