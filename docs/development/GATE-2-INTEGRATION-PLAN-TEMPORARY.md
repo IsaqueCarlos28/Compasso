@@ -1,5 +1,7 @@
 # Plano temporário de integração Gate 2
 
+> **ARQUIVO HISTÓRICO — NÃO É PLANO VIGENTE.** A execução G2.0–G2.7 foi encerrada e consolidada em [GATE-2-INTEGRATION-RECORD.md](GATE-2-INTEGRATION-RECORD.md). Este documento foi preservado para rastreabilidade da convergência; suas tarefas, estados e referências Git são históricos e não devem orientar trabalho novo. Para o estado consolidado, consulte o registro definitivo.
+
 > Documento de trabalho da convergência entre `feature/ui-restructuring` e `main`.
 > O arquivo não existia em nenhuma das branches no início desta tarefa; foi criado aqui para registrar o inventário comparativo exigido antes do merge.
 
