@@ -131,7 +131,7 @@ public class AgendaService {
         if (plano.getEncerradoEm() != null) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contratação informada está encerrada.");
         }
-        validarModalidade(professor.getId(), plano.getModalidadeId());
+        modalidadeAulaService.exigirAtivaDoProfessor(plano.getModalidadeId(), professor.getId());
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
         validarSemSobreposicao(professor.getId(), null, ocorrencias);
@@ -176,7 +176,7 @@ public class AgendaService {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "A contratação informada está encerrada.");
         }
         UUID modalidadeId = plano.getModalidadeId();
-        validarModalidade(professor.getId(), modalidadeId);
+        modalidadeAulaService.exigirAtivaDoProfessorParaEscrita(modalidadeId, professor.getId());
 
         List<Ocorrencia> ocorrencias = ocorrencias(requisicao);
         bloquearProfessor(professor.getId());
@@ -544,12 +544,6 @@ public class AgendaService {
             throw campoInvalido(campo, "O campo " + campo + " não pode ser nulo.");
         }
         return valor;
-    }
-
-    private void validarModalidade(UUID professorId, UUID modalidadeId) {
-        if (modalidadeId == null || !modalidadeAulaService.pertenceAoProfessor(modalidadeId, professorId)) {
-            throw Exceptions.naoEncontrado("Modalidade não encontrada. modalidadeId=" + modalidadeId + " professorId=" + professorId);
-        }
     }
 
     private void recusarCancelada(Aula aula) {
