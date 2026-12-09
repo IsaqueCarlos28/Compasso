@@ -192,7 +192,7 @@ A validação estrutural não comprova conectividade com Supabase, autenticaçã
 
 ## 7. CI e publicação de imagens
 
-Os detalhes dos workflows, triggers, permissões, gates, SHAs e evidências estão em [CI-SETUP.md](CI-SETUP.md).
+Os detalhes dos workflows, triggers, permissões, gates, SHAs e evidências estão em [CI.md](CI.md).
 
 Resumo operacional:
 
