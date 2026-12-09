@@ -1,6 +1,6 @@
 ﻿# Regras de integridade de planos, aulas e cobranças
 
-As regras abaixo descrevem as garantias aplicadas pelo PostgreSQL nas migrations Flyway. A aplicação continua responsável pelas operações de negócio; as triggers verificam se os dados persistidos respeitam as regras. **Status:** regras estruturais vigentes no schema versionado da `main` (V1–V11, incluindo V8.1). Esta descrição acompanha as migrations do repositório e a validação automatizada com PostgreSQL 17.11; não comprova que V8.1–V11 estejam aplicadas no Supabase remoto. A última auditoria direta documentada do Supabase Dev (24/11/2026) observou V1–V7.
+As regras abaixo descrevem as garantias aplicadas pelo PostgreSQL nas migrations Flyway. A aplicação continua responsável pelas operações de negócio; as triggers verificam se os dados persistidos respeitam as regras. Estas regras correspondem ao schema versionado no repositório (V1–V11, incluindo V8.1) e são validadas automaticamente com PostgreSQL 17.11. Isso não comprova que V8.1–V11 estejam aplicadas no Supabase remoto; o estado remoto deve ser conferido diretamente antes de qualquer operação.
 
 ## Planos
 
