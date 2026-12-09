@@ -3,11 +3,12 @@ info:
   title: Compasso API
   version: 1.0.0
   description: >
-    Contrato do MVP e contratos-alvo aprovados para as próximas entregas verticais.
-    Requisitos e regras de negócio permanecem nas SPECs e no plano de desenvolvimento;
-    este arquivo é a fonte oficial das rotas, schemas e respostas HTTP. Operações adicionadas
-    para a reestruturação formalizam comportamento futuro e não significam que já estejam
-    implementadas no backend; cada PR responsável deve entregar contrato, backend, frontend e testes.
+    Contrato HTTP versionado do MVP integrado à main. Requisitos e regras de negócio
+    permanecem nas SPECs e nas fontes de produto; este arquivo define as rotas, schemas,
+    parâmetros e respostas HTTP. Mantenha-o alinhado aos controllers, DTOs e testes reais.
+    A presença de uma operação neste contrato, isoladamente, não comprova sua implementação
+    nem sua validação; alterações aprovadas devem atualizar contrato, backend, frontend e testes
+    de forma coordenada.
     Proteção CSRF: toda operação mutável (POST, PATCH, PUT ou DELETE) exige
     o cookie XSRF-TOKEN e o cabeçalho X-XSRF-TOKEN correspondente, inclusive
     operações públicas que declaram security: [] (sem autenticação de usuário).
