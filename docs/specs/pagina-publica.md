@@ -1,6 +1,6 @@
 # SPEC — Página pública
 
-**Status:** fluxo atual integrado à `main`: editor em seções, rascunho local, prévia explícita, publicação confirmada e serviços públicos como cópias independentes com tipos `PARTICULAR`/`GRUPO`. A arquitetura vigente não mantém FK nem `modalidade_id` para a modalidade interna. A validação automatizada do fluxo está registrada nos relatórios de QA e na CI; a homologação integrada Gate 2 está documentada em `docs/development/GATE-2-INTEGRATION-RECORD.md`. A decisão de cópias independentes permanece a regra implementada; qualquer futura mudança de sincronização exigirá revisão formal da SPEC e do contrato.
+O módulo oferece editor em seções, rascunho local, prévia explícita e publicação confirmada. Os serviços publicados são cópias independentes do catálogo interno, com tipos `PARTICULAR` e `GRUPO`; não há FK nem `modalidade_id` para a modalidade interna. Qualquer mudança futura nessa independência exige revisão da SPEC e do contrato.
 **Módulo:** `pagina_publica`  
 **Rastreabilidade:** RF04–RF10, RF26–RF34; RN31–RN36; D-012; D-015; A14; A09/A10/A11.
 
@@ -216,55 +216,8 @@ Exemplos:
 - Requisito obrigatório de segurança (LegalAcceptanceFilter): a página pública e o registro público de eventos devem possuir exceções específicas, permitindo seu funcionamento mesmo quando existe sessão autenticada com aceite legal pendente; `GET /api/v1/publico/indicadores` deve continuar sujeito às regras de autenticação e aceite legal; não criar exceção genérica para `/api/v1/publico/**`.
 - O `LegalAcceptanceFilter` atual possui exceções específicas para `GET /api/v1/publico/{slug}` e `POST /api/v1/publico/{slug}/eventos`, inclusive quando há sessão autenticada com aceite legal pendente. As exceções excluem explicitamente `perfil` e `indicadores`; não há liberação genérica de `/api/v1/publico/**`. A implementação está em `usuario/security/LegalAcceptanceFilter.java` e deve ser preservada por testes de regressão.
 
-## 11. Modelagem e limites aprovados
+## 11. Modelagem e limites vigentes
 
 - A14 v3.5 e migrations vigentes são as referências de modelagem; os campos e limites usados pela implementação devem permanecer alinhados a ambas.
-- A A14 v3.4 já possui `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados. A `MODALIDADE_AULA` terá `ativa` como estado interno; a publicação será representada por cópias próprias em tabelas associadas a `PERFIL_PUBLICO`, sem coluna `publicada` nem FK para a modalidade interna.
+- A A14 v3.5 define `whatsapp_numero` e `whatsapp_mensagem` em `PERFIL_PUBLICO`, além de `email_contato`, `telefone_contato` e `instagram_url` em `PROFESSOR`; não adicionar campos nem duplicar esses dados. A `MODALIDADE_AULA` terá `ativa` como estado interno; a publicação será representada por cópias próprias em tabelas associadas a `PERFIL_PUBLICO`, sem coluna `publicada` nem FK para a modalidade interna.
 - A prévia temporária no frontend e a publicação transacional são decisões aprovadas para o MVP; não introduzir tabela de rascunho, versionamento ou endpoint de salvamento provisório sem nova decisão da equipe.
-
-## 12. Evolução aprovada — cadastro independente de modalidades (01/12/2026)
-
-**Status:** decisão de produto aprovada e implementada na reestruturação (V8.1/V9 + `ModalidadeGestaoController` + `/app/aulas/modalidades`). Esta seção permanece como registro histórico do destino aprovado; o contrato vigente está em `docs/api/openapi.yaml`.
-
-- A entidade e a tabela `MODALIDADE_AULA` existentes serão reutilizadas. Não criar uma segunda entidade/tabela nem backfill duplicando os registros atuais.
-- A migração ajustará o catálogo interno para armazenar `ativa`, frequência padrão, valor de referência e duração padrão. A coluna legada `formato` deixa de ser usada e pode ser removida. A publicação terá tabela própria de cópias vinculadas somente a `PERFIL_PUBLICO` e tabela filha para os tipos; nenhuma terá FK para `MODALIDADE_AULA`. Como os registros atuais serão descartados, não haverá backfill.
-- `ativa` controla somente a disponibilidade interna para novas contratações/aulas. A existência/publicação da cópia pública é gerenciada exclusivamente pelas tabelas próprias da Página pública e não depende do estado `ativa` após a cópia.
-- Os formatos de divulgação permitidos são `PARTICULAR` e `GRUPO`, selecionáveis em cada cópia da Página pública. Não pertencem ao schema da modalidade interna nem implicam suporte a turmas.
-- A gestão ficará na seção Aulas do frontend, em `/app/aulas/modalidades`; a rota antiga proposta `/app/modalidades` será mantida apenas como redirect legado, se tiver sido publicada.
-- Endpoints administrativos implementados: `GET /professor/modalidades`, `POST /professor/modalidades`, `PATCH /professor/modalidades/{id}` e `DELETE /professor/modalidades/{id}`. DELETE desativa logicamente; não exclui fisicamente.
-- Criar, editar ou desativar modalidade não publica nem modifica a Página pública. Para incluir serviço, o editor copia os dados divulgáveis para um novo item independente e define seus tipos. Somente publicação explícita altera o conteúdo público vigente.
-- Desativar modalidade impede novas contratações/aulas, mas não afeta cópias públicas já existentes. Reativar não cria nem atualiza itens da Página pública.
-- A gestão das cópias independentes e o catálogo com defaults/contratação foram implementados na reestruturação; OpenAPI e SPECs refletem a separação. Testar ausência de FK/ID de origem, independência transacional e que mudanças/desativação do catálogo não modificam itens publicados.
-- Como não há vínculo de origem, a duplicidade é tratada no editor por aviso e confirmação baseados no nome normalizado (seção 3, incluindo NFC e `Locale.ROOT`); não há constraint, FK ou regra de backend que impeça duplicatas. Duplicatas intencionais são permitidas e cada cópia mantém ID próprio.
-
-
-
-## 13. Decisão aprovada — cópia independente de modalidade na Página pública (01/12/2026)
-
-- Ao adicionar um serviço à Página pública, o editor copia os dados divulgáveis da modalidade interna para um item próprio da publicação. A cópia guarda nome, descrição, valor de referência e duração quando aplicáveis, além de um ou ambos os tipos `PARTICULAR` e `GRUPO`.
-- A tabela de itens publicados terá FK somente para `PERFIL_PUBLICO`; uma tabela filha poderá registrar os tipos associados à cópia. Não haverá FK, `modalidade_id` nem identificador de origem apontando para `MODALIDADE_AULA`; o ID próprio do item publicado pode ser preservado nas atualizações.
-- Depois da cópia, a publicação é independente: alterações no catálogo não propagam para a Página pública; editar a cópia não altera o catálogo; desativar a modalidade interna não remove nem altera a cópia publicada.
-- A publicação completa substitui os itens e os dados editoriais de forma transacional. A consulta pública usa exclusivamente os dados copiados, sem consultar o catálogo interno.
-- Futuramente poderá existir aviso de divergência e opção explícita de atualizar a cópia a partir do catálogo. Esse recurso não será implementado nem exigido nesta reestruturação.
-
-## 14. Decisão aprovada — normalização de nomes na Página pública (02/12/2026)
-
-**Status:** decisão de produto aprovada, normativa para o MVP e implementada no editor (`PublicEditorPage`, normalização com NFC, trim, colapso de espaços e comparação sem diferenciar maiúsculas/minúsculas). A regra é de interface e não altera o contrato OpenAPI.
-
-A detecção de duplicidade no editor compara nomes normalizados com a seguinte regra:
-- Remover espaços em branco no início e no fim.
-- Colapsar sequências de espaços em branco consecutivos em um único espaço.
-- Aplicar normalização Unicode NFC.
-- Comparar sem diferenciar letras maiúsculas e minúsculas com `Locale.ROOT`.
-- Tratar acentos como significativos: `Violão` e `Violao` são nomes diferentes e não disparam o aviso.
-- Não aplicar transliteração, remoção de diacríticos nem normalização de compatibilidade (NFKC).
-
-Exemplos:
-- `Violão` e `violão`: possível duplicidade; o editor avisa e pede confirmação.
-- `Violão` e `Violao`: não são equivalentes; não disparam o aviso.
-- `  Violão  ` e `Violão`: equivalentes após remoção de espaços externos.
-- `Violão   Acústico` e `Violão Acústico`: equivalentes após colapso de espaços consecutivos.
-
-A detecção continua sendo apenas aviso/confirmação no editor: não cria FK ou vínculo com a modalidade interna, não bloqueia a publicação pela API e permite duplicatas intencionais. A API não valida nem rejeita nomes duplicados.
-
-**Implementação:** a normalização deve ser aplicada de forma idêntica no editor e nos testes de UI; não é responsabilidade do backend. O contrato OpenAPI não precisa mudar.
