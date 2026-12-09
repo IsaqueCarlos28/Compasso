@@ -224,7 +224,7 @@ Exemplos:
 
 ## 12. Evolução aprovada — cadastro independente de modalidades (01/12/2026)
 
-**Status:** decisão de produto aprovada e implementada na reestruturação (V8/V9 + `ModalidadeGestaoController` + `/app/aulas/modalidades`). Esta seção permanece como registro histórico do destino aprovado; o contrato vigente está em `docs/api/openapi.yaml`.
+**Status:** decisão de produto aprovada e implementada na reestruturação (V8.1/V9 + `ModalidadeGestaoController` + `/app/aulas/modalidades`). Esta seção permanece como registro histórico do destino aprovado; o contrato vigente está em `docs/api/openapi.yaml`.
 
 - A entidade e a tabela `MODALIDADE_AULA` existentes serão reutilizadas. Não criar uma segunda entidade/tabela nem backfill duplicando os registros atuais.
 - A migração ajustará o catálogo interno para armazenar `ativa`, frequência padrão, valor de referência e duração padrão. A coluna legada `formato` deixa de ser usada e pode ser removida. A publicação terá tabela própria de cópias vinculadas somente a `PERFIL_PUBLICO` e tabela filha para os tipos; nenhuma terá FK para `MODALIDADE_AULA`. Como os registros atuais serão descartados, não haverá backfill.
