@@ -225,9 +225,10 @@ PostgreSQL — Supabase
 ```
 
 - **Frontend:** projeto Vercel com Root Directory `frontend`, build `npm run build` e saída `dist`, conforme configuração do projeto.
-- **Proxy:** `frontend/vercel.js` encaminha `/api` e `/api/:path*` para o Backend. A variável server-side `BACKEND_URL` deve conter somente a origem HTTPS do Render, sem caminho `/api`, query ou fragmento.
+- **Proxy:** `frontend/vercel.ts` encaminha `/api` e `/api/:path*` para o Backend. A variável server-side `BACKEND_URL` deve conter somente a origem HTTPS do Render, sem caminho `/api`, query ou fragmento.
 - **Backend:** serviço Web no Render, executando a imagem publicada do Backend e escutando a porta definida pelo ambiente (`PORT`).
 - **Banco:** PostgreSQL hospedado no Supabase. Os logs de inicialização apresentados durante a homologação identificaram PostgreSQL 17.11 no pooler `aws-0-sa-east-1`; não registrar URL JDBC, usuário ou senha no repositório.
+- **Identidade do projeto Supabase:** a evidência de homologação confirma PostgreSQL hospedado, mas o registro disponível não identifica se o projeto usado pelo Render é o projeto Dev já documentado ou um projeto separado. Não classificar o banco como produção nem presumir separação do Dev sem conferir o identificador do projeto e a configuração autorizada. O guia de banco exige separação entre Dev e qualquer ambiente de produção.
 
 ### 8.2 Variáveis de ambiente
 
