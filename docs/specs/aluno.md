@@ -1,6 +1,7 @@
 # SPEC — Aluno
 
 O módulo administra cadastro, consulta e ciclo de vida dos alunos, incluindo inativação, reativação, exportação, histórico de aulas e anonimização transversal. A limpeza de textos livres inclui `AULA.observacoes` e `PAGAMENTO.descricao`, preservando os registros financeiros e relacionais.
+
 **Módulo:** `aluno`  
 **Rastreabilidade:** RF11–RF15, RF37, RF39–RF40; RN15–RN19; A09; A14; D-012.
 
