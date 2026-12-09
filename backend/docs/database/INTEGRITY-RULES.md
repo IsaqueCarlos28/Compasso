@@ -9,7 +9,7 @@ As regras abaixo descrevem as garantias aplicadas pelo PostgreSQL nas migrations
 - Um plano encerrado não pode ser reativado; a data de encerramento pode ser corrigida sem reabrir o plano.
 - Para mudar as condições financeiras, a aplicação encerra o plano anterior e cria outro. As cobranças existentes continuam vinculadas ao plano original.
 
-São configurações protegidas no modelo atual: periodicidade, valor, dia de vencimento, prazo de vencimento e data de início. No modelo introduzido pela V8.1, passam a incluir frequência de cobrança, valor, duração, dia de vencimento, prazo e início; a modalidade da contratação é imutável desde sua criação.
+No modelo legado V1–V7, as configurações protegidas do plano eram periodicidade, valor, dia de vencimento, prazo de vencimento e data de início. No modelo vigente introduzido pela V8.1, são frequência de cobrança, valor, duração, dia de vencimento, prazo e início; a modalidade da contratação é imutável desde sua criação.
 
 ## Exclusão de registros
 
