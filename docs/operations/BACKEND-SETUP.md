@@ -191,7 +191,7 @@ Com PowerShell 7 e `age` disponíveis, execute a partir da raiz:
 pwsh -NoProfile -File .\backend\scripts\run-with-encrypted-env.ps1
 ```
 
-Digite a senha quando solicitado. O script descriptografa em memória, valida `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`, e inicia o backend pelo Maven Wrapper. Ele exige PowerShell 7+; Windows PowerShell 5.1 não é compatível. Consulte o [README do backend](BACKEND-DEVELOPMENT.md) para detalhes de atualização e limites de segurança.
+Digite a senha quando solicitado. O script descriptografa em memória, valida `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`, e inicia o backend pelo Maven Wrapper. Ele exige PowerShell 7+; Windows PowerShell 5.1 não é compatível. Consulte o [guia de desenvolvimento do Backend](BACKEND-DEVELOPMENT.md) para detalhes de atualização e limites de segurança.
 
 ### 3.4. Profiles do Spring Boot
 
@@ -209,7 +209,7 @@ No Linux/macOS:
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=migration
 ```
 
-As variáveis `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` precisam estar disponíveis no ambiente ou no `.env`. Não mantenha o profile `migration` ativo no uso diário nem execute migrations no banco compartilhado sem coordenação e autorização. Consulte [Configuração do banco de desenvolvimento](../../backend/docs/database/DATABASE-SETUP.md).
+As variáveis `FLYWAY_USERNAME` e `FLYWAY_PASSWORD` precisam estar disponíveis no ambiente ou no `.env`. Não mantenha o profile `migration` ativo no uso diário nem execute migrations no banco compartilhado sem coordenação e autorização. Consulte [Configuração do banco de desenvolvimento](../../backend/docs/database/DATABASE-Setup do Backend).
 
 ## 4. Testes e troubleshooting
 
@@ -274,7 +274,7 @@ docker ps
 
 ## Referências
 
-- [README do backend](BACKEND-DEVELOPMENT.md)
-- [Configuração do banco de desenvolvimento](../../backend/docs/database/DATABASE-SETUP.md)
+- [guia de desenvolvimento do Backend](BACKEND-DEVELOPMENT.md)
+- [Configuração do banco de desenvolvimento](../../backend/docs/database/DATABASE-Setup do Backend)
 - [PostgreSQL local opcional](../../backend/docs/database/LOCAL-DATABASE.md)
 - [Stack tecnológica](TECH-STACK.md)
