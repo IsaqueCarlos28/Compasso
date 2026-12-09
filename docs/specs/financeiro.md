@@ -1,6 +1,6 @@
 # SPEC — Financeiro
 
-**Status:** modelo V8/V9 vigente (contratação aluno–modalidade com duração, valor e frequência acordados; unicidade ativa por aluno–modalidade; bloqueio de período mensal já cobrado independentemente do status) implementado e validado pela suíte de backend com Testcontainers/PostgreSQL na branch `feature/ui-restructuring`. O modelo V1–V7 é legado e está registrado apenas como histórico. Evidências em `docs/development/UI-RESTRUCTURING-QA-REMEDIATION.md`.  
+**Status:** modelo de contratação aluno–modalidade e regras de cobrança integrados à `main`. A evolução estrutural foi introduzida na V8.1; V9 acrescenta o valor de referência do catálogo; V10 e V11 registram correções adicionais de integridade/semântica de aulas e vencimento mensal. O modelo V1–V7 é legado. A suíte de backend e a CI fornecem evidência automatizada no PostgreSQL 17.11; a última execução de Backend CI observada nesta revisão passou no SHA `625a018b` (08/12/2026). A presença das migrations na `main` não comprova aplicação em banco remoto. Consulte `docs/development/GATE-2-INTEGRATION-RECORD.md` para evidências históricas de homologação.  
 **Módulo:** `financeiro`  
 **Rastreabilidade:** RF22–RF25, RF42, RF57–RF60; RN03, RN12, RN17, RN20–RN30; A14; D-012.
 
