@@ -263,7 +263,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 ## 7. Segurança e isolamento
 
 - `JSESSIONID` HttpOnly; CSRF com `XSRF-TOKEN` e `X-XSRF-TOKEN`.
-- CORS com origens explícitas e credentials; SameSite fica pendente da topologia frontend/backend.
+- CORS com origens explícitas e credentials. Na homologação hospedada de 01/12/2026, o cookie de sessão foi observado com `SameSite=Lax` e `Secure=true` em HTTPS; não há evidência documental de configuração explícita de `Domain`. Revalidar os atributos se a topologia mudar.
 - Tokens não aparecem em logs, respostas ou mensagens de erro.
 - Não registrar senhas, cookies, conteúdo de autenticação ou dados pessoais desnecessários.
 - Cadastro de e-mail já existente deve disparar aviso ao titular, conforme D-013, sem revelar a existência na resposta ao solicitante.
