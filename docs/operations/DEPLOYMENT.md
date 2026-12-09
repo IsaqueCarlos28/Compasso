@@ -253,51 +253,28 @@ Após alterar variáveis no Render ou na Vercel, aplique/salve a configuração 
 
 ### 8.3 CORS: formato estrito da origem
 
-Durante a configuração inicial, o Backend recusou iniciar com:
-
-```text
-compasso.security.cors.allowed-origins contém origem malformada:
-https://compasso-six-nu.vercel.app/
-```
-
-A validação implementada em `SecurityConfig.validarOrigemCors` aceita somente scheme, host e porta opcional. Portanto, a origem não pode conter barra final, caminho, query ou fragmento. Use:
+O Backend aceita origens explícitas compostas por scheme, host e porta opcional. A origem não pode conter barra final, caminho, query ou fragmento. Para o Frontend publicado, a origem canônica é:
 
 ```text
 https://compasso-six-nu.vercel.app
 ```
 
-e não:
-
-```text
-https://compasso-six-nu.vercel.app/
-```
-
-Não usar wildcard para contornar o problema. Manter somente as origens necessárias e explícitas. Se a aplicação voltar a falhar na inicialização, consultar o primeiro erro de configuração CORS nos logs do Render antes de investigar o navegador.
+Não usar wildcard para contornar erros de CORS. Manter somente as origens necessárias e explícitas. Se a aplicação falhar na inicialização, consultar os logs do Render e validar o formato de `CORS_ALLOWED_ORIGINS`.
 
 ### 8.4 E-mail e recuperação de senha
 
-- O Backend deve usar `EMAIL_PROVIDER=resend`, com `RESEND_API_KEY` e `EMAIL_FROM` configurados no Render.
-- Foi recebido em Gmail um e-mail real de recuperação de senha durante a homologação; a mensagem observada foi enviada por `onboarding@resend.dev`. Essa evidência comprova o envio/recebimento daquele teste, mas não comprova por si só que um domínio próprio de envio esteja verificado ou que o remetente definitivo esteja configurado.
-- O link de redefinição deve apontar para o Frontend publicado, e não para o host do Backend. Para isso, `APP_PUBLIC_URL` no Render deve ser `https://compasso-six-nu.vercel.app`.
-- A primeira mensagem recebida continha link para `https://compasso-3t0f.onrender.com/redefinir-senha`. Após corrigir `APP_PUBLIC_URL` e publicar a configuração, o usuário confirmou que o fluxo passou a funcionar com o endereço do Frontend.
+- O adaptador Resend é selecionado por `EMAIL_PROVIDER=resend`, com `RESEND_API_KEY` e `EMAIL_FROM` configurados no Render.
+- O envio e recebimento de e-mail de recuperação via Resend foram testados no ambiente publicado. A evidência disponível não comprova domínio próprio de envio verificado nem configuração definitiva de remetente.
+- O link de redefinição deve apontar para o Frontend publicado. `APP_PUBLIC_URL` no Render deve corresponder à origem pública do Frontend: `https://compasso-six-nu.vercel.app`.
 - Nunca registrar tokens reais de redefinição, chaves Resend ou conteúdo de credenciais nos logs/documentos.
 
-### 8.5 Checklist de validação operacional
+### 8.5 Limites da validação operacional
 
-A homologação manual relatada pelo usuário confirmou os seguintes pontos no ambiente publicado:
-
-- [x] Frontend acessível pelo domínio Vercel.
-- [x] Backend iniciado no Render e conectado ao PostgreSQL Supabase (logs de inicialização apresentados).
-- [x] Comunicação Frontend–Backend após correção da origem CORS.
-- [x] Envio e recebimento de e-mail de recuperação via Resend.
-- [x] Link de redefinição direcionado ao Frontend Vercel após ajuste de `APP_PUBLIC_URL`.
-- [x] Usuário confirmou o funcionamento após os ajustes.
-
-Este checklist registra a homologação manual informada nesta etapa; não substitui monitoramento contínuo, teste automatizado de produção, auditoria de segurança ou declaração de prontidão para produção comercial.
+A validação manual do ambiente publicado abrangeu acesso ao Frontend, inicialização do Backend, conexão com PostgreSQL hospedado no Supabase, comunicação Frontend–Backend e fluxo de recuperação de senha via Resend. Essa evidência não comprova monitoramento contínuo, disponibilidade garantida, auditoria de segurança abrangente ou prontidão comercial. O estado do banco remoto e a identidade do projeto Supabase conectado ao Render devem ser confirmados antes de operações de banco.
 
 ## 9. Limites e autorizações
 
-A publicação e a homologação manual descritas na seção 8 já foram realizadas. Isso não constitui autorização permanente para mudanças futuras. Continuam exigindo planejamento e autorização explícita:
+A topologia publicada não constitui autorização permanente para mudanças futuras. Continuam exigindo planejamento e autorização explícita:
 
 - provisionar, remover ou alterar serviços/recursos Render, Vercel ou Supabase;
 - publicar novas versões ou executar rollback remoto;
