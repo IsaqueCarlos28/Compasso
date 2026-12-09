@@ -246,7 +246,7 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 - Token inválido, expirado ou já usado gera erro de domínio sem revelar dados sensíveis.
 - Falha de login usa mensagem genérica e não revela se e-mail existe.
 - Usar Problem Details RFC 9457 e códigos estáveis.
-- Códigos já publicados estão catalogados em `docs/api/README.md`; não renomear código publicado, apenas adicionar novos.
+- Códigos já publicados estão catalogados em `docs/api/API-CONTRACT.md`; não renomear código publicado, apenas adicionar novos.
 - 401 para sessão ausente/expirada; 403 para conta ainda não verificada ou operação proibida, sem vazar detalhes.
 - 429 apenas para limites específicos aprovados.
 
