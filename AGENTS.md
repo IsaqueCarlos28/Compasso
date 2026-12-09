@@ -57,7 +57,7 @@ Não leia indiscriminadamente todos os documentos em toda tarefa; siga a matriz 
 ## Ferramentas de build do Backend
 
 - Prefira o Maven Wrapper versionado no repositório.
-- Execute comandos a partir de `backend`: `./mvnw` em Linux/macOS/Git Bash e `.\\mvnw.cmd` no Windows PowerShell.
+- Execute comandos a partir de `backend`: `./mvnw` em Linux/macOS/Git Bash e `.\mvnw.cmd` no Windows PowerShell.
 - O Backend exige JDK 21 disponível e configurado na IDE/terminal.
 - Testes Testcontainers exigem Docker acessível ao Maven. Se indisponível, informe a limitação e diferencie build de validação completa.
 
