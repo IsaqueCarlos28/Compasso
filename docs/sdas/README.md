@@ -1,20 +1,15 @@
-# Software Design Architecture Decisions
+# Decisões de arquitetura de software
 
-Esta pasta contém cópias versionadas das dez SDAs registradas no Notion. O Notion permanece como registro original e espaço de acompanhamento; o repositório mantém uma cópia rastreável junto ao código.
+Esta pasta contém cópias versionadas das dez decisões de arquitetura registradas originalmente no Notion. Cada SDA preserva contexto, decisão, alternativas consideradas e consequências.
 
-## Regra de sincronização
+## Fonte e manutenção
 
-- Ao aprovar uma nova SDA ou revisar uma existente, atualizar o registro original no Notion e a cópia correspondente nesta pasta na mesma atividade/PR.
-- Preservar ID, título, data, contexto, decisão, alternativas, consequências e histórico de revisão.
+- O Notion mantém os registros originais e seu contexto de discussão.
+- O repositório mantém cópias rastreáveis junto ao código.
+- Ao aprovar ou revisar uma SDA, atualizar o registro original e a cópia versionada.
 - Não alterar uma decisão aprovada apenas para fazê-la coincidir com a implementação.
-- Registrar separadamente o estado de aplicação e as divergências observadas no código.
-- Se as cópias divergirem, não escolher silenciosamente: comparar os históricos e reconciliar com o responsável pelo projeto.
-
-## Estado de aplicação — leitura rápida
-
-Os status detalhados permanecem em cada registro. Em 09/12/2026, as principais pendências de reconciliação identificadas nas cópias versionadas são: limites/dependências entre módulos e uso de `application` (SDA-001 a SDA-003); observação de execução real do agendador diário e alinhamento do scheduler com a decisão original (SDA-004); validação de envio SMTP Gmail, distinta da homologação Resend (SDA-005). SDA-006, SDA-008 e SDA-009 estão aplicadas no código/configuração e na CI conforme suas evidências datadas. SDA-007 está aplicada à topologia hospedada homologada, sujeita a revalidação se a topologia mudar. SDA-010 teve sua implantação inicial aplicada e homologada em 01/12/2026.
-
-Esta síntese não substitui as decisões originais nem transforma divergências técnicas em exceções aprovadas. Quando o status de uma SDA depender de evidência operacional, conferir a data e o ambiente indicados no próprio registro.
+- Distinguir em cada documento a decisão aprovada do comportamento efetivamente implementado.
+- Se as fontes divergirem, comparar os registros e reconciliar com o responsável pelo projeto; não escolher silenciosamente uma versão.
 
 ## Decisões
 
@@ -31,4 +26,4 @@ Esta síntese não substitui as decisões originais nem transforma divergências
 | [SDA-009](SDA-009.md) | Testes de integração com PostgreSQL via Testcontainers |
 | [SDA-010](SDA-010.md) | Implantação hospedada e apresentação do PI |
 
-D-012 a D-016 são decisões funcionais e permanecem nos seus registros próprios no Notion e nas SPECs aplicáveis; não devem ser classificadas como SDAs.
+D-012 a D-016 são decisões funcionais e permanecem em seus registros próprios no Notion e nas SPECs aplicáveis; não devem ser classificadas como SDAs.
