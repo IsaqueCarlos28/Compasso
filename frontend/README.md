@@ -71,13 +71,19 @@ O cliente centralizado em `src/services/api`:
 - envia o header CSRF `X-XSRF-TOKEN` quando o cookie `XSRF-TOKEN` estiver disponível;
 - interpreta respostas de erro `application/problem+json`.
 
-A inicialização efetiva do cookie CSRF depende do comportamento do backend e deverá ser validada durante a integração. Não inventar uma rota de bootstrap CSRF fora do contrato OpenAPI.
+O cliente participa do fluxo de sessão e CSRF já integrado ao Backend. A obtenção e renovação do cookie seguem os fluxos reais do Backend e o contrato OpenAPI; não inventar uma rota de bootstrap CSRF fora do contrato.
 
 ## Documentação
 
 - Stack e versões: `../docs/development/TECH-STACK.md`.
 - Contrato HTTP: `../docs/api/openapi.yaml` e `../docs/api/README.md`.
 - Instruções para agentes: `AGENTS.md` e `../AGENTS.md`.
+
+## Integração e hospedagem
+
+O Frontend está integrado à API real e publicado na Vercel. Em produção, o cliente usa a base relativa `/api/v1`; `frontend/vercel.js` encaminha `/api` e `/api/:path*` para o Backend configurado pela variável server-side `BACKEND_URL`. No fluxo de proxy same-origin, não configurar a URL do Render como `VITE_API_BASE_URL` no bundle do navegador.
+
+Topologia, configuração do proxy, variáveis Vercel/Render, CORS, sessão, CSRF e evidências da homologação manual estão no [runbook de deploy](../docs/development/DEPLOYMENT-DOCKER-CD.md). O status operacional documentado não substitui uma verificação de disponibilidade em tempo real.
 
 ## Docker de produção (Fase 2)
 
@@ -106,7 +112,7 @@ Observações:
 
 - O build usa `npm ci` e Node 22.23.5 (Alpine). Variáveis `VITE_*` são embutidas no build e são públicas; não passar segredos.
 - `VITE_API_BASE_URL` não é definida na imagem de produção; o cliente mantém a base relativa padrão `/api/v1`.
-- Fase 2 não publica imagem no GHCR e não configura deploy hospedado.
+- A imagem Docker do Frontend continua sendo um artefato de execução local/Compose; a hospedagem documentada do Frontend utiliza Vercel, não publicação de imagem Frontend no GHCR.
 
 ## Docker Compose full-stack (Fase 3)
 
