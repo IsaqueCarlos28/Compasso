@@ -94,8 +94,8 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 ## 8. Transações e dependências
 
-- Agenda depende de professor, aluno, financeiro e `pagina_publica` por Services públicos. Em particular, `AgendaService` usa `ModalidadeAulaService` para validar modalidade; essa dependência Agenda → Página pública está presente no código, mas está registrada no quadro de dependências observadas da SDA-001 e requer avaliação arquitetural.
-- Agenda pode acionar financeiro; financeiro não chama agenda.
+- Agenda integra-se ao Financeiro por Services públicos para operações de cobrança, previsão e bloqueio de contratação. Há, porém, acessos que fogem a essa fronteira: `AgendaService` lê `financeiro.entity.PlanoPagamento` diretamente por `EntityManager.find`, enquanto `FinanceiroService` importa `agenda.repository.AulaRepository` para consultar aulas futuras. Essa última dependência, somada às chamadas Agenda → Financeiro, forma um ciclo entre os pacotes `agenda` e `financeiro`.
+- `AgendaService` e `FinanceiroService` também dependem de `pagina_publica.service.ModalidadeAulaService` para validar modalidades. Essas dependências e os acessos diretos entre módulos estão discriminados como divergências atuais no quadro da SDA-001; não são decisões arquiteturais aprovadas.
 - Criar série e respectivas cobranças por aula deve ser atômico quando uma falha inviabiliza o conjunto aprovado.
 - Remarcar e atualizar cobrança pendente são uma transação.
 - Cancelar aula e cobrança pendente correspondente são uma transação.
