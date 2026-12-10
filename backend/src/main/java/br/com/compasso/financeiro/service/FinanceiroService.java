@@ -50,7 +50,7 @@ import br.com.compasso.financeiro.entity.PlanoPagamento;
 import br.com.compasso.financeiro.repository.CobrancaRepository;
 import br.com.compasso.agenda.repository.AulaRepository;
 import br.com.compasso.financeiro.repository.PlanoPagamentoRepository;
-import br.com.compasso.pagina_publica.repository.ModalidadeAulaRepository;
+import br.com.compasso.pagina_publica.service.ModalidadeAulaService;
 import br.com.compasso.professor.entity.Professor;
 import br.com.compasso.professor.service.ProfessorService;
 import br.com.compasso.shared.error.ErrorCodes;
@@ -85,7 +85,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
     private final AlunoService alunoService;
     private final PlanoPagamentoRepository planoRepository;
     private final CobrancaRepository cobrancaRepository;
-    private final ModalidadeAulaRepository modalidadeAulaRepository;
+    private final ModalidadeAulaService modalidadeAulaService;
     private final AulaRepository aulaRepository;
     private final AutenticacaoService autenticacaoService;
     private final UsuarioService usuarioService;
@@ -97,7 +97,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
             AlunoService alunoService,
             PlanoPagamentoRepository planoRepository,
             CobrancaRepository cobrancaRepository,
-            ModalidadeAulaRepository modalidadeAulaRepository,
+            ModalidadeAulaService modalidadeAulaService,
             AulaRepository aulaRepository,
             AutenticacaoService autenticacaoService,
             UsuarioService usuarioService,
@@ -108,7 +108,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
         this.alunoService = alunoService;
         this.planoRepository = planoRepository;
         this.cobrancaRepository = cobrancaRepository;
-        this.modalidadeAulaRepository = modalidadeAulaRepository;
+        this.modalidadeAulaService = modalidadeAulaService;
         this.aulaRepository = aulaRepository;
         this.autenticacaoService = autenticacaoService;
         this.usuarioService = usuarioService;
@@ -121,7 +121,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public PlanoResponse criar(UUID usuarioId, UUID alunoId, PlanoCreateRequest requisicao) {
-        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
+        // Ordem neste fluxo: conta -> aluno -> modalidade -> plano.
+        // A modalidade é bloqueada antes de verificar/bloquear uma contratação ativa existente.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, alunoId);
@@ -132,9 +133,7 @@ public class FinanceiroService implements GeracaoCobrancaService {
             throw Exceptions.requisicaoInvalida("A modalidade é obrigatória.",
                     List.of(new ValidationError("modalidadeId", "REQUIRED", "A modalidade deve ser informada.")));
         }
-        if (!modalidadeAulaRepository.existsByIdAndProfessorId(requisicao.modalidadeId(), professor.getId())) {
-            throw Exceptions.naoEncontrado("Modalidade não encontrada.");
-        }
+        modalidadeAulaService.exigirAtivaDoProfessorParaEscrita(requisicao.modalidadeId(), professor.getId());
         if (planoRepository.findByAlunoIdAndProfessorIdAndModalidadeIdAndEncerradoEmIsNullForUpdate(alunoId, professor.getId(), requisicao.modalidadeId()).isPresent()) {
             throw Exceptions.conflito(ErrorCodes.CONFLICT, "O aluno já possui uma contratação ativa para esta modalidade.");
         }

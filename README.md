@@ -2,69 +2,96 @@
 
 Plataforma web de apoio à gestão de aulas particulares de música, com área administrativa para o professor e página pública de divulgação.
 
-**Estado geral:** o Backend do MVP e as três frentes de preparação do Frontend estão integrados ao repositório. A interface está em revisão final de funcionamento e UX com dados de preparação; a integração real com a API será uma etapa posterior. A infraestrutura Docker/Compose/CI/CD foi integrada, mas ainda não houve deploy hospedado.
+**Estado geral:** o MVP está integrado e publicado com Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A publicação não representa garantia de disponibilidade contínua nem declaração automática de prontidão comercial.
 
 ## Fontes de verdade
 
-- **Notion:** problema, comunidade, escopo do MVP, requisitos, regras de negócio, decisões de produto e acompanhamento acadêmico.
-- **Repositório:** código, testes, contrato OpenAPI, arquitetura técnica, SPECs, SDAs versionadas e procedimentos de desenvolvimento/operação.
-- Uma decisão funcional aprovada no Notion orienta a implementação. Alterações aprovadas de contrato e implementação devem ser refletidas na documentação versionada. Não tratar uma especificação ou rota OpenAPI como prova de implementação sem conferir código e testes.
+- **Notion:** requisitos, regras de negócio, escopo do MVP e decisões de produto.
+- **Repositório:** código, testes, contrato técnico, arquitetura, especificações e decisões arquiteturais versionadas.
+- **Código e testes:** confirmação do comportamento efetivamente implementado. A documentação descreve o estado atual e as decisões vigentes, não o histórico de tarefas ou execução.
 
-## Estrutura
+Quando houver divergência entre fontes, ela deve ser identificada e resolvida explicitamente; não assumir que uma decisão documentada esteja implementada sem conferir código e testes.
 
-```text
-.
-├── .github/       # Workflows e modelos de contribuição
-├── .ai/           # Contexto e regras para assistentes
-├── backend/       # API Spring Boot e documentação específica do banco
-├── frontend/      # Aplicação React + TypeScript
-└── docs/          # Documentação compartilhada, SPECs, SDAs e contrato
-```
+## Começar
 
-## Começando
+| Necessidade | Referência |
+|---|---|
+| Preparar e executar o Backend | [Setup do Backend](docs/operations/BACKEND-SETUP.md) |
+| Desenvolver o Backend | [Desenvolvimento do Backend](docs/operations/BACKEND-DEVELOPMENT.md) |
+| Desenvolver o Frontend | [Desenvolvimento do Frontend](docs/operations/FRONTEND-DEVELOPMENT.md) |
+| Entender a stack e versões | [Stack tecnológica](docs/operations/TECH-STACK.md) |
+| Executar testes e entender CI | [Integração contínua](docs/operations/CI.md) |
+| Executar Docker/Compose e consultar hospedagem | [Runbook de operação](docs/operations/DEPLOYMENT.md) |
+| Consultar regras para agentes | [AGENTS.md](AGENTS.md) |
 
-- [Setup local](docs/SETUP.md): preparação do ambiente e execução do Backend.
-- [README do Backend](backend/README.md): visão rápida, configuração e comandos.
-- [README do Frontend](frontend/README.md): preparação e execução do Frontend.
-- [Contribuição](CONTRIBUTING.md) · [Segurança](SECURITY.md) · [Orientações para agentes](AGENTS.md).
+## Documentação
 
-## Backend
+### Arquitetura e contrato
 
-API REST em Java 21, Spring Boot 4.1.2 e PostgreSQL 17, organizada como monólito modular. O escopo funcional do MVP está implementado; a documentação por módulo está em [SPECs](docs/specs/README.md), a arquitetura em [BACKEND-ARCHITECTURE.md](docs/architecture/BACKEND-ARCHITECTURE.md) e o contrato HTTP em [OpenAPI 3.1](docs/api/openapi.yaml).
+- [Arquitetura do Backend](docs/architecture/BACKEND-ARCHITECTURE.md)
+- [Convenções do contrato da API](docs/api/API-CONTRACT.md)
+- [Contrato HTTP OpenAPI 3.1](docs/api/openapi.yaml)
 
-Validações operacionais ainda não devem ser confundidas com implementação: entrega real Gmail/SMTP com credenciais do ambiente, observação de execução do cron no runtime e validações integradas de hospedagem permanecem dependentes de ambiente. Relatórios E2E datados em `docs/testing/` são evidências históricas e devem ser lidos considerando seus SHAs/datas.
+### Especificações funcionais e técnicas
 
-## Frontend
+As SPECs descrevem o comportamento vigente dos módulos e complementam o contrato OpenAPI.
 
-O projeto utiliza React, TypeScript, Vite e Tailwind CSS. As frentes A, B e C estão integradas; a revisão atual concentra-se em funcionamento e UX da interface com dados de preparação. A integração real com o Backend está deliberadamente reservada para uma etapa conjunta posterior. Consulte o plano vigente em [frontend/DEVELOPMENT-PLAN.md](frontend/DEVELOPMENT-PLAN.md).
+- [Usuário](docs/specs/usuario.md)
+- [Professor](docs/specs/professor.md)
+- [Aluno](docs/specs/aluno.md)
+- [Agenda](docs/specs/agenda.md)
+- [Financeiro](docs/specs/financeiro.md)
+- [Página pública](docs/specs/pagina-publica.md)
 
-## Infraestrutura
+### Decisões arquiteturais
 
-- Docker Backend, Docker Frontend, Compose backend-only e full-stack, Infra CI e Backend CD/GHCR foram integrados à `main` pela PR #65.
-- A preparação do Backend para futura hospedagem foi integrada pela PR #64.
-- A imagem Backend é publicada no GHCR por tag rastreável `sha-<commit>` e digest.
-- **Deploy hospedado em Render/Vercel não realizado.** Provisionamento, secrets, topologia final, smoke tests e rollback devem ser tratados em etapa própria, com autorização explícita.
+As cópias versionadas das decisões arquiteturais preservam contexto, decisão, alternativas e consequências. Os registros originais permanecem no Notion.
 
-Consulte o [runbook de Docker, Compose e hospedagem](docs/development/DEPLOYMENT-DOCKER-CD.md) para estado e procedimentos operacionais. O [setup de CI](docs/development/CI-SETUP.md) descreve os workflows, gates e evidências.
+- [SDA-001 — Monólito modular](docs/sdas/SDA-001.md)
+- [SDA-002 — Camada application](docs/sdas/SDA-002.md)
+- [SDA-003 — Atomicidade entre módulos](docs/sdas/SDA-003.md)
+- [SDA-004 — Geração mensal de cobranças](docs/sdas/SDA-004.md)
+- [SDA-005 — Envio de e-mails](docs/sdas/SDA-005.md)
+- [SDA-006 — Sessões HTTP](docs/sdas/SDA-006.md)
+- [SDA-007 — CORS, CSRF e cookies](docs/sdas/SDA-007.md)
+- [SDA-008 — Persistência e migrations](docs/sdas/SDA-008.md)
+- [SDA-009 — Testes com PostgreSQL](docs/sdas/SDA-009.md)
+- [SDA-010 — Implantação hospedada](docs/sdas/SDA-010.md)
 
-## Banco de dados
+### Padrões e segurança
 
-Flyway é a fonte versionada do schema; a cadeia atual contém migrations V1–V7. Testes de persistência usam PostgreSQL 17.11 via Testcontainers. A última auditoria direta registrada do Supabase Dev ocorreu em 24/11/2026 e confirmou V1–V7 com checksums coincidentes; trata-se de evidência histórica, não de uma nova verificação do estado atual do banco.
+- [Normalização e validação de entradas](docs/standards/INPUT-NORMALIZATION.md)
+- [Linguagem da interface](docs/standards/UI-LANGUAGE.md)
+- [Padrões visuais do Frontend](docs/standards/FRONTEND-STANDARDS.md)
+- [Checklist de segurança](docs/security/SECURITY-CHECKLIST.md)
+
+### Banco de dados
 
 - [Configuração do Supabase Dev](backend/docs/database/DATABASE-SETUP.md)
 - [PostgreSQL local opcional](backend/docs/database/LOCAL-DATABASE.md)
 - [Regras de integridade](backend/docs/database/INTEGRITY-RULES.md)
 
-Não aplicar migrations no banco compartilhado sem revisão e autorização explícita.
+## Estrutura principal
 
-## Documentação de referência
+```text
+.
+├── README.md
+├── AGENTS.md
+├── backend/
+│   └── docs/database/
+├── frontend/
+└── docs/
+    ├── architecture/
+    ├── api/
+    ├── specs/
+    ├── sdas/
+    ├── operations/
+    ├── standards/
+    └── security/
+```
 
-- [Stack tecnológica](docs/development/TECH-STACK.md)
-- [Arquitetura do Backend](docs/architecture/BACKEND-ARCHITECTURE.md)
-- [Decisões arquiteturais (SDAs)](docs/sdas/README.md)
-- [Especificações dos módulos](docs/specs/README.md)
-- [Contrato OpenAPI](docs/api/openapi.yaml)
-- [Segurança](docs/security/SECURITY-CHECKLIST.md)
-- [Runbook de infraestrutura](docs/development/DEPLOYMENT-DOCKER-CD.md)
+## Limites conhecidos
 
-O Notion mantém requisitos, decisões funcionais e acompanhamento. As SDAs permanecem registradas no Notion e também são mantidas como documentos versionados no repositório.
+A cadeia Flyway versionada no repositório contém migrations V1–V11, incluindo V8.1, mas a aplicação de todas elas no banco remoto não está confirmada. A identidade do projeto Supabase conectado ao Render também não está documentalmente confirmada. A homologação manual não comprova monitoramento contínuo, disponibilidade garantida ou prontidão comercial. Consulte o runbook antes de qualquer operação em ambientes compartilhados.
+
+Não aplicar migrations, alterar credenciais, modificar dados ou realizar mudanças em infraestrutura compartilhada sem revisão e autorização explícita.

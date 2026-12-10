@@ -1,8 +1,7 @@
 # Arquitetura do Backend — Compasso
 
-**Status:** decisões arquiteturais aprovadas para o MVP; implementação integrada na `main` com fechamento técnico 2.8.x.  
-**Última revisão:** 28/11/2026 (revisão documental; implementação consultada na branch `docs/backend-documentation-review`, baseada na `main` `923711eaa09875ca921b73dde6713667a8994412`).  
-**Fonte complementar:** registros SDA-001 a SDA-009, D-012 a D-014 e decisões funcionais no Notion.
+**Escopo:** arquitetura e comportamento técnico do Backend no MVP.
+**Fonte complementar:** registros SDA-001 a SDA-010, decisões técnicas D-012 a D-014 e decisões funcionais no Notion.
 
 ## 1. Objetivo e princípios
 
@@ -51,15 +50,20 @@ Camada de aplicação:
 
 Estrutura interna padrão de cada módulo: `controller`, `dto`, `entity`, `repository` e `service`. Criar mappers apenas quando necessário.
 
+### Estrutura atual observada no código
+
+A estrutura acima é uma convenção de referência, não uma lista obrigatória idêntica em todos os módulos. A árvore atual confirma os seis pacotes de domínio (`usuario`, `professor`, `aluno`, `agenda`, `financeiro`, `pagina_publica`) e os pacotes transversais `shared` e `application`. Há variações intencionais: `financeiro` contém `scheduler`; `usuario` contém `security`; `application` contém `controller`, `dto`, `exportacao`, `security` e `usecase`; `shared` contém `config`, `email`, `error`, `jackson`, `normalization`, `uuid` e `web`. Os módulos de domínio mantêm pacotes próprios de controller/dto/entity/repository/service conforme suas necessidades. A existência de diretórios vazios ou `.gitkeep` não deve ser tratada como implementação de camada.
+
 ### Regras de dependência
 
-- Módulos chamam funcionalidades de outros módulos por seus Services públicos, nunca acessando diretamente seus Repositories.
-- Não criar dependências cíclicas; não usar `@Lazy` para mascarar ciclos.
-- `usuario` não depende de módulos de negócio.
+- A regra arquitetural é que módulos chamem funcionalidades de outros módulos por Services públicos, sem acessar diretamente seus Repositories, e que não existam dependências cíclicas. As exceções atualmente observadas no código estão discriminadas abaixo; não são decisões arquiteturais aprovadas.
+- `usuario` não deve depender de módulos de negócio.
 - `professor` pode consultar `usuario`; o inverso não deve ocorrer.
 - `aluno`, `agenda`, `financeiro` e `pagina_publica` podem depender de `professor` quando necessário.
-- `agenda` pode acionar `financeiro` para operações associadas a aulas; `financeiro` não chama `agenda`.
-- O código atual também faz `agenda` depender de `pagina_publica` por `ModalidadeAulaService`, usado para validar modalidade em `AgendaService`. Essa dependência não consta da matriz de dependências da SDA-001 e está registrada como divergência a avaliar; não deve ser ocultada nem tratada como decisão arquitetural aprovada.
+- `agenda` chama `financeiro` por Services públicos para operações associadas a aulas. Porém, `FinanceiroService` também importa `agenda.repository.AulaRepository` para consultar aulas futuras ao encerrar uma contratação. Isso cria dependência direta de Repository entre módulos e, junto da chamada Agenda → Financeiro, forma um ciclo de dependências entre os pacotes `agenda` e `financeiro`.
+- `AgendaService` depende de `pagina_publica.service.ModalidadeAulaService` para validar a modalidade. `FinanceiroService` também depende desse Service para validar modalidades em novas contratações. Essas dependências de Agenda e Financeiro → Página pública estão presentes no código e não representam uma decisão arquitetural aprovada.
+- `AgendaService` ainda lê `financeiro.entity.PlanoPagamento` diretamente por `EntityManager.find` nos fluxos de prévia e criação de aula, em vez de encapsular a consulta por um Service público do Financeiro.
+- O quadro de dependências observadas na SDA-001 registra essas relações e suas divergências em relação às regras arquiteturais. Não interpretar o quadro como autorização para ampliar o acoplamento.
 - `shared` não depende de módulos de domínio.
 - `application` coordena os casos de uso transversais implementados nessa camada; não é obrigatória para toda operação que atravessa módulos. A Agenda coordena diretamente, em seu próprio Service e transação, os efeitos sobre cobranças por aula, chamando o Service público do Financeiro.
 
@@ -76,7 +80,7 @@ Exemplos de operações transversais:
 - Remarcar/cancelar aula e atualizar/cancelar cobrança pendente correspondente: coordenação feita diretamente por `AgendaService`, chamando `GeracaoCobrancaService` do Financeiro na mesma transação.
 - Exportar/encerrar conta do titular (RF44), com serialização adequada e limpeza/invalidação conforme regras aprovadas.
 
-Ordem de locks deve ser explícita e consistente por caso de uso (ex.: plano antes de aula; usuário/conta antes de token em fluxos de conta/token). Não manter transação aberta durante chamadas externas.
+Ordem de locks deve ser explícita e consistente por caso de uso. Na criação efetiva de aula, o fluxo observado adquire os locks nesta sequência: conta/usuário → aluno → modalidade → professor → plano → cobrança. A leitura inicial de `PlanoPagamento` feita antes do lock da modalidade é uma leitura comum e não adquire lock; o plano é bloqueado posteriormente, antes da geração das cobranças. Essa sequência descreve esse fluxo específico, não uma ordem global aplicável a todas as operações. Nas operações financeiras sobre aula existente, permanece a sequência plano → aula → cobrança, precedida pelos locks de conta/aluno quando o caso de uso exige. Não manter transação aberta durante chamadas externas.
 
 ## 5. Geração mensal de cobranças
 
@@ -113,11 +117,11 @@ Limitação aceita: a aplicação pode cair depois do commit e antes do envio, c
 - CORS permite apenas origens explicitamente autorizadas e canônicas (`CORS_ALLOWED_ORIGINS`); credenciais habilitadas; wildcard proibido.
 - CSRF habilitado com `CookieCsrfTokenRepository`. Cookie `XSRF-TOKEN`; header `X-XSRF-TOKEN`.
 - O login/fluxos de autenticação devem garantir uso do token CSRF válido pelo cliente conforme contrato e comportamento implementado.
-- `JSESSIONID` com `HttpOnly`. `SameSite`/`Secure`/domínio definitivos dependem da topologia de hospedagem; HTTPS obrigatório antes do lançamento público.
-- CSP será definida quando o frontend/hospedagem estiverem estabelecidos.
+- `JSESSIONID` com `HttpOnly`. Na topologia hospedada atual, `SameSite=Lax` e `Secure=true` em HTTPS; CORS permite a origem Vercel explicitamente. Não há evidência documentada de configuração explícita de `Domain`; revalidar atributos se a topologia mudar.
+- CSP ainda não está definida/documentada como política aplicada. Como o Frontend e a hospedagem já estão estabelecidos, sua definição é uma pendência de endurecimento de segurança, não uma etapa bloqueada pela escolha da topologia.
 - Não incluir `Idempotency-Key` na allowlist CORS do MVP sem decisão aprovada.
 
-### Endurecimento 2.8.6
+### Controles adicionais de segurança
 
 - Reautenticação sensível com limitação dedicada (memória, MVP instância única), proteção antes de BCrypt conforme implementação, e resposta 429 estável quando aplicável.
 - Recuperação de senha/encerramento com serialização por locks, invalidação de sessões pós-commit e cobertura de concorrência/rollback.
@@ -148,7 +152,7 @@ A aplicação deve validar a transição antes de persistir e traduzir eventual 
 - Testes unitários para regras de negócio isoladas.
 - Testes de integração para Services, Repositories, transações, constraints e concorrência.
 - Testes de API para autenticação, autorização, contratos HTTP e Problem Details.
-- Testes estruturais de migrations (2.8.5) em PostgreSQL descartável.
+- Testes estruturais de migrations em PostgreSQL descartável.
 - Testcontainers e CI validam PostgreSQL 17.11; PostgreSQL 16 não faz parte da matriz atual.
 - Migrations Flyway são validadas em banco limpo/descartável; não usar H2 como substituto de PostgreSQL para persistência.
 - Não usar Supabase compartilhado como banco de testes automatizados.
@@ -167,15 +171,15 @@ A identidade do professor deve ser resolvida no backend a partir da sessão aute
 - Respostas de erro no formato `ProblemDetail` (RFC 9457), incluindo código de erro de domínio quando aplicável.
 - Não expor stack traces, detalhes internos ou dados sensíveis ao cliente.
 
-## 12. Decisões relacionadas e pendências
+## 12. Limites atuais e decisões relacionadas
 
 Registros detalhados: SDA-001 a SDA-010, D-012 a D-016 e decisões funcionais no Notion. As SDAs são decisões arquiteturais; D-015/D-016 são decisões funcionais. As cópias versionadas das SDAs devem permanecer sincronizadas em `docs/sdas/` e no Notion. D-014 complementa SDA-006: sessão HTTP stateful no MVP, `JSESSIONID`, 30 min inatividade, armazenamento em memória e instância única; tabela `SESSAO` legada não é usada pela aplicação.
 
-Pendências deliberadas / dependentes de ambiente:
-- Operação real de e-mail em hospedagem (remetente/domínio, credenciais, observabilidade) — adaptadores `noop`, `resend` e `smtp` estão implementados; a entrega real Gmail/SMTP ainda depende de validação operacional.
-- `SameSite`/`Secure`/`Domain` finais de cookies, HTTPS/proxy e CORS de produção após topologia definida.
-- CSP quando frontend/hospedagem estiverem definidos.
-- Escalabilidade horizontal (Redis/sessão distribuída/limitadores distribuídos) somente com decisão futura; não antecipar no MVP.
-- Docker Backend, Compose backend-only e infraestrutura full-stack (Docker Frontend, Compose full-stack, Infra CI e Backend CD/GHCR) foram integrados à `main` pela PR #65; a preparação para hospedagem foi integrada pela PR #64. Deploy hospedado em Render/Vercel, publicação Frontend e integração funcional real Frontend–Backend permanecem pendentes. Consulte [runbook de infraestrutura](../development/DEPLOYMENT-DOCKER-CD.md) para procedimentos operacionais, estado e limites. A auditoria E2E de 25/11/2026 mantém achados funcionais registrados em [relatório](../testing/E2E-AUDIT-2026-11-25.md).
+Limites e condições atuais:
+- **E-mail:** o envio/recebimento real via Resend foi confirmado na homologação publicada, com mensagem observada de `onboarding@resend.dev`. Isso não comprova domínio/remetente próprio verificado. A validação operacional do SMTP Gmail continua pendente; credenciais e observabilidade também precisam ser verificadas no ambiente em que forem adotadas.
+- **CSP:** política ainda não definida/aplicada; avaliar agora que Frontend e hospedagem estão estabelecidos.
+- **Escalabilidade horizontal:** Redis, sessão distribuída e limitadores distribuídos permanecem fora do escopo do MVP de instância única; reavaliar somente se houver necessidade de múltiplas instâncias.
+- **Integração e hospedagem:** o MVP utiliza Frontend na Vercel, Backend no Render e PostgreSQL hospedado no Supabase. A topologia, os procedimentos e o escopo da homologação manual estão descritos no [runbook](../operations/DEPLOYMENT.md). Essa validação não garante disponibilidade contínua nem monitoramento.
+- **Identidade do banco hospedado:** a evidência disponível confirma PostgreSQL no Supabase, mas não identifica se o projeto conectado ao Render é o projeto Dev ou um projeto separado. Não presumir ambiente de produção nem separação do Dev sem conferir o identificador do projeto.
 
-Essas pendências não autorizam antecipar ferramentas ou ampliar o escopo do MVP.
+Esses limites não alteram as decisões arquiteturais aprovadas nem autorizam ampliar o escopo do MVP.

@@ -92,8 +92,8 @@ describe('G2.0 - sessão expirada estrita', () => {
       return new Response(null, { status: 404 })
     })
 
-    renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /perfil do professor/i, level: 1 })).toBeInTheDocument()
+    renderAt('/app/meus-dados')
+    expect(await screen.findByRole('heading', { name: /meus dados/i, level: 1 })).toBeInTheDocument()
 
     await expect(apiRequest('/professor')).rejects.toMatchObject({ status: 401 })
     expect(listener).toHaveBeenCalled()
@@ -144,11 +144,11 @@ describe('G2.0 - sessão expirada estrita', () => {
       return new Response(null, { status: 404 })
     })
 
-    renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /perfil do professor/i, level: 1 })).toBeInTheDocument()
+    renderAt('/app/meus-dados')
+    expect(await screen.findByRole('heading', { name: /meus dados/i, level: 1 })).toBeInTheDocument()
     await expect(apiRequest('/professor')).rejects.toMatchObject({ status: 401 })
     expect(listener).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { name: /perfil do professor/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /meus dados/i, level: 1 })).toBeInTheDocument()
     unsub()
   })
 
@@ -171,11 +171,11 @@ describe('G2.0 - sessão expirada estrita', () => {
       return new Response(null, { status: 404 })
     })
 
-    renderAt('/app/perfil')
-    expect(await screen.findByRole('heading', { name: /perfil do professor/i, level: 1 })).toBeInTheDocument()
+    renderAt('/app/meus-dados')
+    expect(await screen.findByRole('heading', { name: /meus dados/i, level: 1 })).toBeInTheDocument()
     await expect(apiRequest('/professor')).rejects.toMatchObject({ status: 401 })
     expect(listener).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { name: /perfil do professor/i, level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /meus dados/i, level: 1 })).toBeInTheDocument()
     unsub()
   })
 

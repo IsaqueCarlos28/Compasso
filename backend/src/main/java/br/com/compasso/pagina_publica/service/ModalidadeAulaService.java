@@ -12,10 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.compasso.pagina_publica.entity.ModalidadeAula;
 import br.com.compasso.pagina_publica.repository.ModalidadeAulaRepository;
+import br.com.compasso.shared.error.ErrorCodes;
+import br.com.compasso.shared.error.Exceptions;
 
 /**
  * Serviço público mínimo de modalidades para os módulos que precisam validar a
- * propriedade do recurso. Não implementa edição/publicação da página pública.
+ * propriedade e a disponibilidade do recurso. Não implementa edição/publicação
+ * da página pública.
  */
 @Service
 public class ModalidadeAulaService {
@@ -26,9 +29,32 @@ public class ModalidadeAulaService {
         this.modalidadeRepository = modalidadeRepository;
     }
 
+    /**
+     * Valida que a modalidade pertence ao professor e está ativa. Uma modalidade
+     * de outro professor é tratada como inexistente (404), sem revelar dados de
+     * terceiros; uma modalidade inativa é um conflito de estado (409).
+     */
     @Transactional(readOnly = true)
-    public boolean pertenceAoProfessor(UUID modalidadeId, UUID professorId) {
-        return modalidadeRepository.existsByIdAndProfessorId(modalidadeId, professorId);
+    public void exigirAtivaDoProfessor(UUID modalidadeId, UUID professorId) {
+        exigirAtiva(modalidadeRepository.findByIdAndProfessorId(modalidadeId, professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Modalidade não encontrada.")));
+    }
+
+    /**
+     * Variante para fluxos de escrita: bloqueia a linha da modalidade até o fim
+     * da transação, serializando a validação com a desativação concorrente.
+     */
+    @Transactional
+    public void exigirAtivaDoProfessorParaEscrita(UUID modalidadeId, UUID professorId) {
+        exigirAtiva(modalidadeRepository.findByIdAndProfessorIdForUpdate(modalidadeId, professorId)
+                .orElseThrow(() -> Exceptions.naoEncontrado("Modalidade não encontrada.")));
+    }
+
+    private void exigirAtiva(ModalidadeAula modalidade) {
+        if (!modalidade.isAtiva()) {
+            throw Exceptions.conflito(ErrorCodes.CONFLICT,
+                    "A modalidade informada está inativa e não pode ser usada em novos registros.");
+        }
     }
 
     /**

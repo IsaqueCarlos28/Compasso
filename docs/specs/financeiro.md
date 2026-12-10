@@ -1,6 +1,7 @@
 # SPEC — Financeiro
 
-**Status:** modelo V8/V9 vigente (contratação aluno–modalidade com duração, valor e frequência acordados; unicidade ativa por aluno–modalidade; bloqueio de período mensal já cobrado independentemente do status) implementado e validado pela suíte de backend com Testcontainers/PostgreSQL na branch `feature/ui-restructuring`. O modelo V1–V7 é legado e está registrado apenas como histórico. Evidências em `docs/development/UI-RESTRUCTURING-QA-REMEDIATION.md`.  
+O módulo administra contratações aluno–modalidade e cobranças mensais ou por aula. O modelo vigente está descrito pelas migrations V8.1–V11; V1–V7 representam o modelo legado substituído. A presença de migrations no repositório não comprova sua aplicação em cada banco remoto.
+
 **Módulo:** `financeiro`  
 **Rastreabilidade:** RF22–RF25, RF42, RF57–RF60; RN03, RN12, RN17, RN20–RN30; A14; D-012.
 
@@ -21,7 +22,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 
 ## 3. Regras de negócio
 
-- **Regra-alvo aprovada e implementada na V8:** um plano ativo por combinação aluno–modalidade; modalidades diferentes podem coexistir, mas não haverá dois planos ativos da mesma modalidade para o mesmo aluno. O modelo legado V1–V7 (um plano ativo por aluno) foi substituído pelo índice parcial `uq_plano_ativo_por_aluno_modalidade`.
+- **Regra vigente e implementada na V8.1:** um plano ativo por combinação aluno–modalidade; modalidades diferentes podem coexistir, mas não haverá dois planos ativos da mesma modalidade para o mesmo aluno. O modelo legado V1–V7 (um plano ativo por aluno) foi substituído pelo índice parcial `uq_plano_ativo_por_aluno_modalidade`.
 - Aluno inativo não pode receber novos planos. A validação ocorre no backend, independentemente do frontend.
 - Somente periodicidade mensal ou por aula (RN20, D-012).
 - Mensal: valor fixo, adiantado, cobrança no início do ciclo; vencimento de 1 a 28.
@@ -38,7 +39,7 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 - Plano ativo sem cobranças pode ter frequência, valor, duração, início, dia de vencimento e prazo alterados. Após a primeira cobrança, inclusive cancelada, esses campos ficam protegidos. Defaults de modalidade só preenchem a criação e nunca atualizam plano existente.
 - Plano encerrado não pode ser reativado; data de encerramento pode ser corrigida conforme regra aprovada.
 - **Encerramento de plano com início futuro:** o encerramento produz efeito imediato. Como `encerrado_em` não pode anteceder `inicio_em` (`ck_plano_encerramento`) e a atividade do plano é definida por `encerrado_em IS NULL`, registrar `encerrado_em = inicio_em` quando o plano ainda não começou. O plano passa imediatamente ao estado encerrado, deixa de ocupar o slot ativo daquela combinação aluno–modalidade e não participa de gerações mensais posteriores; não existe cancelamento agendado para a data futura. No encerramento da conta, aplicar primeiro os efeitos de inativação previstos no RF15 e então encerrar o plano. Essa regra representa o encerramento de um plano que nunca chegou a se tornar efetivo.
-- **Encerramento com aulas futuras (regra aprovada em 02/12/2026):** o encerramento é bloqueado com HTTP `409 Conflict` enquanto existirem aulas futuras não canceladas vinculadas à contratação. O professor deve cancelar ou remarcar essas aulas antes de encerrar. O sistema nunca cancela, transfere, recria ou altera aulas automaticamente, nem transfere cobranças automaticamente. Cobranças já geradas permanecem vinculadas ao plano encerrado e continuam disponíveis para baixa ou cancelamento conforme seu status. A justificativa é evitar perda silenciosa de aulas e cobranças: a decisão sobre o destino dessas aulas permanece explícita com o professor, não implícita no encerramento. Na interface, a ação de encerrar fica bloqueada com mensagem que informa a existência de aulas futuras não canceladas vinculadas à contratação e orienta o cancelamento ou a remarcação antes de nova tentativa. O contrato não exige contagem de aulas na resposta `409`; o `Problem` genérico permanece suficiente.
+- **Encerramento com aulas futuras:** o encerramento é bloqueado com HTTP `409 Conflict` enquanto existirem aulas futuras não canceladas vinculadas à contratação. O professor deve cancelar ou remarcar essas aulas antes de encerrar. O sistema nunca cancela, transfere, recria ou altera aulas automaticamente, nem transfere cobranças automaticamente. Cobranças já geradas permanecem vinculadas ao plano encerrado e continuam disponíveis para baixa ou cancelamento conforme seu status. A justificativa é evitar perda silenciosa de aulas e cobranças: a decisão sobre o destino dessas aulas permanece explícita com o professor, não implícita no encerramento. Na interface, a ação de encerrar fica bloqueada com mensagem que informa a existência de aulas futuras não canceladas vinculadas à contratação e orienta o cancelamento ou a remarcação antes de nova tentativa. O contrato não exige contagem de aulas na resposta `409`; o `Problem` genérico permanece suficiente.
 - **Troca de contratação:** para alterar condições protegidas, encerrar a contratação anterior e criar outra. A nova contratação vale a partir do seu próprio `inicioEm`, nunca de forma retroativa; o período da contratação encerrada não é reescrito. Se o novo `inicioEm` cair em período mensal já cobrado para o mesmo aluno e modalidade, a criação é bloqueada com HTTP `409 Conflict` (ver regra de proteção entre planos). Não há transferência automática de aulas ou cobranças para a nova contratação e não existe operação atômica de troca no MVP: encerramento e criação são operações distintas. Se a criação falhar após o encerramento, o aluno permanece sem contratação ativa daquela modalidade e a UI deve informar claramente a falha e permitir nova tentativa, sem alterar aulas ou cobranças existentes.
 - **Cobrança e modalidade:** toda cobrança pertence a um plano e o backend retorna `modalidadeNome` derivado da modalidade desse plano. O frontend nunca infere a modalidade a partir de IDs, do nome da cobrança ou de chamadas adicionais. O nome é dado não pessoal e permanece após a anonimização do aluno; não é um snapshot histórico: reflete o nome atual da modalidade. Alterar o nome da modalidade pode alterar a exibição de cobranças históricas, mas não altera valores, períodos, vencimentos, status ou vínculos.
 - **Proteção contra cobrança mensal duplicada entre planos:** a idempotência de geração mensal continua por `(plano_id, periodo_inicio)` e impede duplicidade dentro do mesmo plano. Como a troca cria um novo `plano_id`, essa chave não detecta sozinha uma cobrança já gerada para o mesmo aluno e modalidade em outro plano. Por isso, a criação de nova contratação deve validar, no backend, se o `inicioEm` informado cai em período mensal já cobrado para o mesmo aluno e modalidade, considerando a contratação anterior e as cobranças mensais efetivamente geradas; a existência é considerada conforme a regra de idempotência vigente, independentemente do status da cobrança. Havendo conflito, retornar HTTP `409 Conflict` com mensagem explicativa e não criar a contratação. O sistema não cria cobrança retroativa, não reemite cobrança, não aplica prorrata, crédito ou estorno e não altera cobranças históricas. A verificação deve ser segura sob concorrência; o mecanismo exato (consulta, lock ou constraint) é decisão de implementação. Ambiguidades sobre o limite exato do período mensal ou sobre sobreposição parcial devem ser registradas como questão técnica de implementação, sem reabrir a decisão de produto.
@@ -50,9 +51,9 @@ Administrar planos e cobranças como controle administrativo. O Compasso não pr
 
 ## 4. Modelo e persistência
 
-A14 v3.5 e migrations Flyway V1–V9 (V8 é o modelo vigente):
-- **Modelo vigente (V8–V9):** `PLANO_PAGAMENTO` identifica a modalidade e armazena valor, duração e frequência acordados; a unicidade é um plano ativo por `(aluno_id, modalidade_id)` (`uq_plano_ativo_por_aluno_modalidade`). `PAGAMENTO` permanece ligado ao plano específico e a aula referencia obrigatoriamente `plano_id`.
-- **Modelo legado (V1–V7, substituído pela V8):** `PLANO_PAGAMENTO` não identificava modalidade e a unicidade era um plano ativo por aluno (`aluno_id`). Registro histórico preservado; não descreve mais o schema vigente.
+A14 v3.5 e migrations Flyway V1–V11 (incluindo V8.1):
+- **Modelo vigente (V8.1–V11):** `PLANO_PAGAMENTO` identifica a modalidade e armazena valor, duração e frequência acordados; a unicidade é um plano ativo por `(aluno_id, modalidade_id)` (`uq_plano_ativo_por_aluno_modalidade`). `PAGAMENTO` permanece ligado ao plano específico e a aula referencia obrigatoriamente `plano_id`.
+- **Modelo legado (V1–V7, substituído pela V8.1):** `PLANO_PAGAMENTO` não identificava modalidade e a unicidade era um plano ativo por aluno (`aluno_id`). Registro histórico preservado; não descreve mais o schema vigente.
 - **Modalidade na cobrança:** `modalidadeNome` é derivado da modalidade do plano associado no momento da consulta, por join/projeção no backend. Não criar coluna de snapshot nesta entrega e não inferir o nome no frontend. O campo é preservado após a anonimização do aluno, pois não é dado pessoal.
 - `GET /alunos/{alunoId}/planos` retorna todas as contratações do aluno, ativas e encerradas, com a mesma ordenação total e determinística de `planosResumo` (SPEC Aluno), incluindo o desempate final por `planoId`. A listagem de alunos usa `planosResumo`, não este endpoint por aluno.
 - `vw_pagamento_situacao` calcula atraso; atraso não é persistido como estado separado.
@@ -64,7 +65,7 @@ A14 v3.5 e migrations Flyway V1–V9 (V8 é o modelo vigente):
 ## 5. API
 
 Contrato em `docs/api/openapi.yaml`:
-- `GET/POST /alunos/{alunoId}/planos` — o GET retorna contratações ativas e encerradas; o POST cria uma contratação ativa por modalidade, com `inicioEm` não retroativo e sem alterar aulas/cobranças existentes. Retorna 409 quando já existe contratação ativa da mesma modalidade ou quando o `inicioEm` cai em período mensal já cobrado para o mesmo aluno e modalidade.
+- `GET/POST /alunos/{alunoId}/planos` — o GET retorna contratações ativas e encerradas; o POST cria uma contratação ativa por modalidade, com `inicioEm` não retroativo e sem alterar aulas/cobranças existentes. A modalidade deve pertencer ao professor e estar ativa; modalidade inativa retorna 409. Também retorna 409 quando já existe contratação ativa da mesma modalidade ou quando o `inicioEm` cai em período mensal já cobrado para o mesmo aluno e modalidade.
 - `GET /planos/{planoId}/cobrancas-previstas?quantidade=3` — previsão somente leitura dos próximos ciclos mensais ainda sem cobrança gerada (`periodoInicio`, `periodoFim`, `vencimentoEm`, `valor`); `quantidade` de 1 a 12, padrão 3. Lista vazia para plano por aula ou encerrado. Não grava nada.
 - `GET/PATCH /planos/{planoId}` — o PATCH aceita frequência, valor, duração, início, dia de vencimento e prazo somente enquanto o plano estiver ativo e sem cobranças.
 - `POST /planos/{planoId}/encerramento` — encerramento imediato; bloqueado com 409 enquanto houver aulas futuras não canceladas. Não altera aulas ou cobranças existentes.
@@ -142,11 +143,11 @@ A consulta é agregada no Backend e escopada pelo professor autenticado. O Front
 - CSV inclui somente pagas do mês solicitado.
 - Testar concorrência e constraints com PostgreSQL Testcontainers, não H2.
 
-## 10. Estado técnico e pendências
+## 10. Comportamento técnico e limites atuais
 
 Os itens abaixo separam o que está implementado das limitações reais do MVP. Detalhes de contrato permanecem no OpenAPI; garantias de banco, em `backend/docs/database/INTEGRITY-RULES.md`.
 
-### Implementado
+### Comportamento implementado
 
 - Geração mensal diária às 06:00 (`America/Sao_Paulo`) por `GeracaoCobrancaAgendador`, chamando diretamente `GeracaoCobrancaService`; recuperação de ciclos não processados e processamento por plano em transação independente.
 - Integração pública Agenda → Financeiro via `GeracaoCobrancaService` para previsão, consulta, bloqueio de plano, ajuste e cancelamento de cobrança pendente por aula. A Agenda coordena a transação de remarcação/cancelamento.
@@ -156,25 +157,9 @@ Os itens abaixo separam o que está implementado das limitações reais do MVP. 
 - PATCH de plano com semântica merge patch; campos financeiros só podem ser alterados enquanto o plano estiver ativo e sem cobranças.
 - Conflito de plano ativo traduzido para 409 específico; demais violações de integridade não são mascaradas como esse conflito.
 
-### Pendências reais / fora do MVP
+### Limites atuais e funcionalidades fora do MVP
 
 - Criação manual/avulsa de cobrança continua fora do MVP; não adicionar `POST /cobrancas` sem revisão explícita de D-012.
 - Reemissão manual e auditável de cobrança mensal cancelada não está implementada; não confundir com geração automática.
-- A execução real do cron às 06:00 no runtime ativo não foi observada nesta revisão. Os testes da lógica e da recuperação não substituem evidência de execução no ambiente hospedado.
+- Não há evidência operacional versionada de execução real do agendador às 06:00 no runtime hospedado. Os testes da lógica e da recuperação não comprovam que o job esteja sendo executado no ambiente ativo.
 - A divergência arquitetural sobre colocar a orquestração da geração mensal em `application` permanece: o código atual mantém `GeracaoCobrancaAgendador` → `GeracaoCobrancaService` diretamente. Esta SPEC documenta o comportamento implementado sem declarar que a decisão arquitetural foi alterada; SDA-002/SDA-004 e a arquitetura devem ser avaliadas pelo responsável se a intenção for mudar essa direção.
-- **Regras de contratação implementadas (02/12/2026):** o bloqueio de encerramento com aulas futuras, o bloqueio de nova contratação com `inicioEm` em período mensal já cobrado para o mesmo aluno e modalidade e a não atomicidade da troca estão implementados no backend, no contrato OpenAPI e na UI, com cobertura de testes (inclusive concorrência). A troca continua não atômica por decisão de produto: encerramento e criação são operações distintas. Não implementar prorrata, crédito, estorno, transferência automática de aulas/cobranças ou troca atômica.
-
-
-## 15. Evolução aprovada — contratos por modalidade (01/12/2026)
-
-**Status:** decisão de domínio aprovada e executada pela V8/V9 (banco, backend, OpenAPI e frontend). Esta seção permanece como registro histórico da decisão de 01/12/2026; as regras descritas nas seções anteriores já refletem o modelo implementado.
-
-- Um aluno poderá manter mais de uma contratação ativa simultaneamente, desde que cada uma corresponda a uma modalidade diferente. A regra-alvo será um plano ativo por combinação aluno–modalidade, substituindo a unicidade atual de um plano ativo por aluno.
-- O plano representa contratação aluno–modalidade. Valor, duração e frequência são condições acordadas, sugeridas pelos defaults da modalidade, mas editáveis antes da confirmação e persistidas no plano.
-- Alterar valor de referência, duração padrão ou frequência padrão da modalidade não altera planos/contratações existentes nem cobranças já geradas. Para alterar condições protegidas, permanecem as regras atuais: encerrar o plano anterior e criar outro, preservando o histórico.
-- A Agenda deve identificar o plano/contratação específico associado à aula. A modalidade é derivada desse plano e não é enviada separadamente na criação/edição. O Financeiro gera cobranças por aula usando o plano explicitamente associado, sem procurar um único plano ativo genérico do aluno.
-- A cobrança retorna `modalidadeNome` derivado do plano, para exibição e exportação, sem inferência no frontend. O campo não é dado pessoal e permanece após a anonimização do aluno.
-- O encerramento de contratação é imediato e não altera aulas ou cobranças existentes. Regra aprovada: bloquear com 409 o encerramento enquanto houver aulas futuras não canceladas; o professor deve cancelar ou remarcar antes. A nova contratação vale a partir do próprio `inicioEm` e não é retroativa; se esse início cair em período mensal já cobrado para o mesmo aluno e modalidade, a criação é bloqueada com 409. A troca não é atômica no MVP e não transfere aulas/cobranças; se a criação falhar após o encerramento, a UI informa a falha e permite nova tentativa.
-- Permanecem válidas as frequências atualmente suportadas: MENSAL e POR_AULA. Frequência SEMANAL ainda não integra o contrato: definir duração do ciclo, âncora, vencimento, geração, idempotência e comportamento de meses/calendário antes de incluí-la.
-- A migração revisou a constraint/índice de unicidade de plano ativo para aluno–modalidade e adicionou os vínculos necessários entre PLANO, MODALIDADE_AULA e AULA (V8), sem backfill porque os registros atuais foram autorizados para descarte.
-- As regras de preservação de valores, períodos, vencimentos e histórico continuam valendo para cobranças geradas após a migração; alterar defaults da modalidade não recalcula cobranças futuras já registradas.

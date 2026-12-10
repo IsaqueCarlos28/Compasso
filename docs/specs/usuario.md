@@ -1,6 +1,6 @@
 # SPEC — Usuário e autenticação
 
-**Status:** consolidada; revisar quando houver mudança aprovada de comportamento ou contrato.  
+O módulo gerencia autenticação, sessão, aceite legal, exportação e encerramento da conta do professor.
 **Módulo:** `usuario`  
 **Rastreabilidade:** RF01–RF03, RF35–RF36, RF44, RF47; D-012; D-013; D-014; SDA-006; A10; A14.
 
@@ -159,16 +159,15 @@ Exemplo validado programaticamente com parser CSV compatível com RFC 4180 (`csv
 - RFC 4180 é obrigatório para estruturação e escaping do CSV, mas **não** deve ser apresentado como proteção contra execução de fórmulas em planilhas.
 - A neutralização deve ocorrer **apenas na representação exportada**, sem alterar dados persistidos.
 
-**Critérios obrigatórios para implementação (2.6.2):**
+**Comportamento implementado:**
 
-1. **Ordem:** aplicar neutralização antes do escaping RFC 4180.
-2. **Escopo de inspeção:** inspecionar valores textuais potencialmente perigosos, considerando espaços e caracteres de controle no início do conteúdo; avaliar prefixos perigosos `=`, `+`, `-`, `@` e tabulação (`\t`), além de quebras de linha e controles Unicode relevantes que possam ser interpretados por planilhas.
-3. **Campos canônicos tipados:** preservar UUIDs, booleanos, datas civis, instantes UTC, enums canônicos e valores monetários quando emitidos no formato canônico definido por esta SPEC; não aplicar prefixo que altere sua semântica canônica.
-4. **Sem mutação persistida:** a neutralização não pode alterar valores armazenados no banco nem o comportamento de outros fluxos.
-5. **Testes automatizados:** cobrir entradas maliciosas e entradas legítimas, incluindo acentos, aspas, vírgulas, quebras de linha, nulos, valores monetários, datas, enums, UUIDs e fórmulas.
-6. **Validação manual:** abrir arquivos gerados no Excel e no LibreOffice durante a implementação e registrar o resultado.
+1. A neutralização ocorre antes do escaping RFC 4180.
+2. Valores textuais são inspecionados considerando espaços e caracteres de controle no início. Valores iniciados por `=`, `+`, `-` ou `@`, após a inspeção definida pelo código, recebem prefixo de apóstrofo na representação exportada.
+3. UUIDs, booleanos, datas civis, instantes UTC, enums canônicos e valores monetários são emitidos em sua representação canônica, sem prefixo que altere sua semântica.
+4. A neutralização afeta somente o CSV exportado; os dados persistidos e os demais fluxos não são alterados.
+5. A cobertura automatizada inclui valores perigosos e legítimos, caracteres Unicode, aspas, vírgulas, quebras de linha, valores nulos e campos tipados.
 
-**Limitações:** não existe garantia absoluta contra todos os vetores específicos de todos os produtos de planilha. O apóstrofo ou qualquer outro prefixo/técnica **não** deve ser documentado como proteção universal. A escolha técnica final da regra de neutralização (lista exata de gatilhos, tratamento de controles Unicode e forma de preservação de campos canônicos) deve ser validada na implementação da Fase 2.6.2; se a validação indicar risco ou incompatibilidade, a decisão deve ser registrada explicitamente antes de concluir a etapa.
+**Limitação:** não existe garantia absoluta contra todos os vetores específicos de todos os produtos de planilha. O apóstrofo reduz o risco conhecido, mas não deve ser apresentado como proteção universal.
 
 #### Consistência transacional e falha
 
@@ -213,15 +212,6 @@ O encerramento é uma operação transversal, iniciada após a exportação CSV 
 - A resposta HTTP permanece `204 No Content`; o cliente não deve depender de um relatório individualizado de cada registro tratado. A tela final apresenta a política geral de destinação dos dados.
 
 
-#### Destinação do professor, aceites e retenção financeira — decisões aprovadas em 23/11/2026
-
-- Dados cadastrais do professor (nome, razão social, CNPJ, telefone e demais PII): anonimização/remoção imediata no encerramento.
-- Capturar o endereço de e-mail original em memória antes da anonimização. Substituir o e-mail persistido por um endereço técnico anonimizado dentro da transação principal, antes do commit. Após o commit, tentar enviar a confirmação ao endereço capturado em memória. A tentativa de envio deve ser independente da invalidação das sessões: falha em uma ação pós-commit não pode impedir a tentativa da outra. O e-mail original não deve permanecer no banco durante o callback pós-commit; falhas de invalidação ou de envio não revertem o encerramento. Remover hash de senha e demais credenciais. Um registro técnico mínimo sem PII pode permanecer apenas para referências internas e deve ficar definitivamente bloqueado para autenticação.
-- Aceites legais: preservar apenas versão do documento e data/hora do aceite, como evidência mínima não identificável. Não preservar IP, user-agent ou identificadores adicionais sem justificativa específica.
-- Retenção financeira de 5 anos: cobranças pagas contam da confirmação efetiva do pagamento; cobranças canceladas contam do cancelamento, quando a conservação ainda for justificada; cobranças pendentes não iniciam automaticamente o prazo enquanto pendentes, devendo ser mantido apenas o necessário para representar a obrigação. Após liquidação ou cancelamento, aplica-se o marco correspondente.
-- Os prazos acima são política do produto para o MVP e não devem ser descritos como prazos legais universais.
-- Sessões: utilizar SessionRegistry integrado ao ciclo de autenticação do Spring Security para registrar e invalidar todas as sessões autenticadas, inclusive a atual. Expirar o cookie da resposta corrente. A solução em memória é válida para uma única instância; eventual implantação multi-instância exige revisão arquitetural, sem antecipar Redis/Spring Session distribuído no MVP.
-
 ## 4. Modelo e persistência
 
 Referência A14 v3.5:
@@ -256,14 +246,14 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 - Token inválido, expirado ou já usado gera erro de domínio sem revelar dados sensíveis.
 - Falha de login usa mensagem genérica e não revela se e-mail existe.
 - Usar Problem Details RFC 9457 e códigos estáveis.
-- Códigos já publicados estão catalogados em `docs/api/README.md`; não renomear código publicado, apenas adicionar novos.
+- Códigos já publicados estão catalogados em `docs/api/API-CONTRACT.md`; não renomear código publicado, apenas adicionar novos.
 - 401 para sessão ausente/expirada; 403 para conta ainda não verificada ou operação proibida, sem vazar detalhes.
 - 429 apenas para limites específicos aprovados.
 
 ## 7. Segurança e isolamento
 
 - `JSESSIONID` HttpOnly; CSRF com `XSRF-TOKEN` e `X-XSRF-TOKEN`.
-- CORS com origens explícitas e credentials; SameSite fica pendente da topologia frontend/backend.
+- CORS com origens explícitas e credentials. Na homologação hospedada de 01/12/2026, o cookie de sessão foi observado com `SameSite=Lax` e `Secure=true` em HTTPS; não há evidência documental de configuração explícita de `Domain`. Revalidar os atributos se a topologia mudar.
 - Tokens não aparecem em logs, respostas ou mensagens de erro.
 - Não registrar senhas, cookies, conteúdo de autenticação ou dados pessoais desnecessários.
 - Cadastro de e-mail já existente deve disparar aviso ao titular, conforme D-013, sem revelar a existência na resposta ao solicitante.
@@ -293,10 +283,10 @@ Cadastro, verificação, login e recuperação são públicos; `logout`, `me`, e
 - Enquanto o aceite estiver pendente, bloquear as demais funções administrativas, mantendo disponíveis leitura dos documentos, logout, exportação da conta e encerramento pelo fluxo “Não aceito: encerrar conta”.
 - Testar CSRF, CORS e acesso sem sessão.
 
-## 10. Pendências
+## 10. Limites atuais
 
 - Templates definitivos dos e-mails transacionais: `EmailsDeConta` ainda fornece mensagens mínimas em texto puro. Os adaptadores NoOp, Resend e SMTP estão implementados; a entrega real por Gmail/SMTP com credenciais do ambiente ainda precisa de validação operacional.
-- Política final de SameSite/origens quando a topologia de hospedagem for definida.
+- Na hospedagem HTTPS, o cookie de sessão usa `SameSite=Lax` e `Secure=true`; não há evidência de atributo `Domain` explícito. As origens CORS e os valores por ambiente estão descritos no runbook de hospedagem.
 - Detalhe de UX para token inválido/expirado, sem alterar a segurança definida.
 - Expiração por 30 minutos de inatividade ainda não tem teste automatizado de tempo; validar quando houver estratégia de teste com relógio controlado.
 - Bloqueio de login e limites de reenvio usam estado em memória, compatível apenas com a instância única do MVP; qualquer escala horizontal exige nova decisão.

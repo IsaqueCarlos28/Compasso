@@ -1,4 +1,4 @@
-# Contrato da API — Compasso
+# Convenções do contrato da API — Compasso
 
 **Status:** contrato MVP aprovado e vigente; mudanças futuras devem passar por revisão e atualização coordenada das SPECs.  
 **Contrato formal:** [openapi.yaml](openapi.yaml) — OpenAPI 3.1.0.  
@@ -164,18 +164,18 @@ Usar JSON Merge Patch (RFC 7396), com `Content-Type: application/merge-patch+jso
 
 - A prévia de edição é mantida exclusivamente no estado local do frontend; não existe rascunho persistido no MVP.
 - Cancelar/rejeitar a prévia não realiza chamada de escrita e preserva a configuração publicada.
-- `GET /publico/perfil` consulta a configuração editorial persistida (`PERFIL_PUBLICO` e `MODALIDADE_AULA`).
-- `POST /publico/perfil/publicacao` recebe o snapshot completo aprovado (perfil e modalidades) e persiste/publica tudo em uma única transação.
-- A resposta pública `GET /publico/{slug}` compõe dados públicos do professor (`nome`, `razaoSocial`, `cnpj`, `emailContato`, `telefoneContato`, `instagramUrl`), dados editoriais do perfil (`apresentacao`, `whatsappNumero`, `whatsappMensagem`) e modalidades publicadas.
-- `GET /publico/perfil` fornece ao editor o snapshot persistido, incluindo os canais gerais armazenados em `PROFESSOR`; `GET /professor` fornece os dados de identificação do titular (nome, razão social e CNPJ) usados na prévia.
-- A operação de publicação atualiza atomicamente `PERFIL_PUBLICO`, `MODALIDADE_AULA` e os canais públicos em `PROFESSOR`, com coordenação de `application`. `PATCH /professor` não aceita alterações dos canais públicos, evitando contornar a prévia e aprovação.
-- Na A14 v3.5, modalidades usam `publicada` e `valor_atualizado_em`; a API apresenta `publicada` e `valorAtualizadoEm`. A data de atualização é controlada pelo backend.
+- `GET /publico/perfil` consulta a configuração editorial persistida (`PERFIL_PUBLICO`) e as cópias de serviços associadas ao perfil (`PERFIL_PUBLICO_MODALIDADE` e seus tipos).
+- `POST /publico/perfil/publicacao` recebe o conteúdo completo aprovado (perfil, cópias de serviços e tipos de divulgação) e persiste/publica tudo em uma única transação.
+- A resposta pública `GET /publico/{slug}` compõe dados públicos do professor (`nome`, `razaoSocial`, `cnpj`, `emailContato`, `telefoneContato`, `instagramUrl`), dados editoriais do perfil (`apresentacao`, `whatsappNumero`, `whatsappMensagem`) e as cópias de serviços publicadas com seus tipos.
+- `GET /publico/perfil` fornece ao editor o conteúdo persistido, incluindo os canais gerais armazenados em `PROFESSOR`; `GET /professor` fornece os dados de identificação do titular (nome, razão social e CNPJ) usados na prévia.
+- A operação de publicação atualiza atomicamente `PERFIL_PUBLICO`, as cópias de serviços/tipos associados e os canais públicos em `PROFESSOR`, com coordenação de `application`. `PATCH /professor` não aceita alterações dos canais públicos, evitando contornar a prévia e aprovação.
+- `MODALIDADE_AULA` é o catálogo interno de serviços e possui estado `ativa`. Os itens da Página pública são cópias independentes, sem FK ou `modalidade_id` para o catálogo; seus tipos `PARTICULAR`/`GRUPO` são rótulos de divulgação e não alteram a modalidade interna nem habilitam aulas coletivas.
 - Não existe `PATCH /publico/perfil` nem endpoint de salvamento provisório.
 - Se a publicação falhar, a transação é revertida e o conteúdo público anterior permanece disponível.
 
 ## Encerramento da conta
 
-- `POST /account/exportacao` exige reautenticação por senha e retorna um único CSV (`text/csv; charset=utf-8`) sem encerrar a sessão. O arquivo usa UTF-8 com BOM, vírgula, CRLF, RFC 4180, cabeçalho único em `camelCase` e coluna discriminadora `tipoRegistro` (`PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`). O contrato detalhado de colunas, matriz de rastreabilidade, serialização, CSV Injection e consistência está em `docs/specs/usuario.md` (RF44). A resposta de sucesso inclui `Content-Disposition: attachment; filename="compasso-exportacao-conta-AAAAMMDD.csv"` (data civil em `America/Sao_Paulo`).
+- `POST /account/exportacao` exige reautenticação por senha e retorna um único CSV (`text/csv; charset=utf-8`) sem encerrar a sessão. O arquivo usa UTF-8 com BOM, vírgula, CRLF, RFC 4180, cabeçalho único em `camelCase` e coluna discriminadora `tipoRegistro` (`PROFESSOR_CONTA`, `ALUNO`, `PLANO_PAGAMENTO`, `PAGAMENTO`). O contrato detalhado de colunas, matriz de rastreabilidade, serialização, CSV Injection e consistência está em `../specs/usuario.md` (RF44). A resposta de sucesso inclui `Content-Disposition: attachment; filename="compasso-exportacao-conta-AAAAMMDD.csv"` (data civil em `America/Sao_Paulo`).
 - `POST /account/encerramento` exige nova autenticação e confirmação explícita; a camada `application` coordena exclusão/anonimização conforme retenção, invalida a sessão e solicita e-mail de confirmação após a conclusão.
 - A opção “Não aceito: encerrar conta” do aceite legal usa o mesmo fluxo, sem pular exportação ou confirmação. As rotas de exportação e encerramento permanecem acessíveis mesmo com aceite pendente; as demais funções administrativas continuam bloqueadas.
 

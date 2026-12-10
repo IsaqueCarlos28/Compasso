@@ -1,6 +1,6 @@
 # Instruções para agentes — Frontend Compasso
 
-Antes de alterar o frontend, leia o `AGENTS.md` da raiz do repositório, `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md`, `docs/development/TECH-STACK.md`, `docs/api/README.md` e `docs/api/openapi.yaml` quando a tarefa envolver integração HTTP.
+Antes de alterar o frontend, leia o `AGENTS.md` da raiz do repositório, `.ai/PROJECT_CONTEXT.md`, `.ai/DEVELOPMENT_RULES.md`, `docs/operations/TECH-STACK.md`, `docs/api/API-CONTRACT.md` e `docs/api/openapi.yaml` quando a tarefa envolver integração HTTP.
 
 ## Stack e comandos
 
@@ -18,11 +18,11 @@ Antes de alterar o frontend, leia o `AGENTS.md` da raiz do repositório, `.ai/PR
 
 - Mantenha componentes pequenos, coesos e tipados.
 - Não crie Context Providers até existir estado realmente compartilhado.
-- Não introduza React Router até os fluxos de navegação exigirem rotas.
+- Utilize React Router DOM para a navegação da aplicação; mantenha rotas e guards coerentes com os fluxos existentes.
 - Centralize chamadas HTTP em `src/services/api`; não espalhe `fetch` pelos componentes.
 - Utilize `credentials: 'include'` e a sessão HTTP do backend; não implemente JWT/Bearer.
 - Requisições mutáveis devem enviar `X-XSRF-TOKEN` com o valor do cookie `XSRF-TOKEN`, quando o cookie estiver disponível.
-- Trate erros `application/problem+json` conforme RFC 9457 e `docs/api/README.md`.
+- Trate erros `application/problem+json` conforme RFC 9457 e `docs/api/API-CONTRACT.md`.
 - Não duplique regras de negócio do backend. Validações no frontend são apoio de UX.
 - Alinhe DTOs e contratos ao `docs/api/openapi.yaml`; não invente endpoints.
 - Não adicione bibliotecas sem necessidade demonstrável e justificativa.
@@ -38,4 +38,4 @@ Antes de alterar o frontend, leia o `AGENTS.md` da raiz do repositório, `.ai/PR
 
 ## Textos da interface
 
-Siga [a referência editorial](../docs/development/UI-LINGUAGEM.md) em todo texto visível ao usuário.
+Siga [a referência editorial](../docs/standards/UI-LANGUAGE.md) em todo texto visível ao usuário.

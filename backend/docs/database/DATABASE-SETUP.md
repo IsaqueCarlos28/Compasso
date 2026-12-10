@@ -55,7 +55,7 @@ Flyway é a única fonte de verdade do schema. As migrations versionadas ficam e
 - **V6** — backfill de perfis públicos para professores existentes.
 - **V7** — ajuste para anonimização de descrição de pagamento cancelado.
 - **V8** — coluna histórica `foto_url` em `perfil_publico`. O upload de foto foi removido do produto; a coluna não é usada pela aplicação e permanece apenas por compatibilidade de histórico.
-- **V8.1** — reinicialização explícita dos dados descartáveis, catálogo interno de modalidades, contratação aluno–modalidade, vínculo obrigatório aula–plano, unicidade ativa por aluno/modalidade, cópias independentes da Página pública e recriação das versões legais. Esta é a transformação estrutural originalmente numerada como V8 na branch `feature/ui-restructuring`; na convergência com a `main` ela foi re-versionada para V8.1 porque a V8 histórica da `main` já existe e as migrations V9/V10 dependem do schema estrutural (a V10 valida `aula.fim_em` depois do truncamento da V8.1).
+- **V8.1** — reinicialização explícita dos dados descartáveis, catálogo interno de modalidades, contratação aluno–modalidade, vínculo obrigatório aula–plano, unicidade ativa por aluno/modalidade, cópias independentes da Página pública e recriação das versões legais. A V8.1 complementa a V8 histórica, que mantém a coluna legada `foto_url`; as migrations posteriores dependem do modelo estrutural introduzido pela V8.1.
 - **V9** — valor de referência no catálogo interno de modalidades.
 - **V10** — `aula.fim_em NOT NULL`, com teste de rollback preservado.
 - **V11** — alinha o gatilho `validar_e_proteger_pagamento()` à regra de vencimento mensal da aplicação: o vencimento é a primeira data com o dia configurado igual ou posterior ao início do ciclo, usando o mês seguinte quando o dia cair antes (com ajuste de fim de mês). Não é destrutiva: apenas redefine a função, mantendo as demais invariantes.
@@ -64,9 +64,9 @@ A V8.1 é intencionalmente destrutiva para os dados das 13 tabelas de aplicaçã
 
 A V1 configura privilégios padrão para tabelas futuras criadas pelo papel que executa migrations. O runtime não recebe `CREATE` no schema `public` nem acesso à `flyway_schema_history`. Os papéis `compasso_runtime` e `compasso_migrator` devem existir antes da execução; criação/credenciais são responsabilidade administrativa do ambiente.
 
-### Estado do Supabase compartilhado (evidência histórica)
+### Estado do Supabase compartilhado
 
-A última auditoria direta registrada do Supabase Dev (24/11/2026) confirmou V1–V7 aplicadas, com checksums coincidentes com os arquivos SQL da `main`. **Esta é evidência histórica:** não foi realizada nova auditoria nesta rodada. Não deduza estado atual do banco compartilhado apenas pela presença de migrations no Git. Em particular, não há confirmação neste documento de que a V8 histórica da `main` (foto) ou a V8.1 estrutural tenham sido aplicadas no Supabase compartilhado.
+A cadeia versionada no repositório contém V1–V11, incluindo V8.1. A aplicação remota de V8.1–V11 no Supabase Dev não está confirmada neste documento. Não deduza o estado atual do banco compartilhado pela presença de migrations no Git. Antes de qualquer operação, consulte `flyway_schema_history` por procedimento read-only autorizado e compare versões e checksums com os arquivos versionados. A identidade do projeto Supabase conectado ao Render também não está confirmada; não presuma que seja o projeto Dev ou um projeto de produção separado.
 
 ### Aplicação controlada
 
@@ -86,9 +86,9 @@ SPRING_PROFILES_ACTIVE=migration ./mvnw spring-boot:run
 
 O profile `migration` usa conexão própria para Flyway; a API mantém `DB_*` para runtime. Após executar, confira `flyway_schema_history` e não mantenha o profile ativo no uso diário.
 
-Não executar a V8.1 no Supabase antes da validação integral em PostgreSQL 17.11/Testcontainers (já coberta pela suíte atual) e de uma autorização operacional específica para a aplicação.
+A validação automatizada das migrations usa PostgreSQL 17.11/Testcontainers. Isso não substitui a conferência read-only do estado remoto nem a autorização operacional específica para aplicar migrations.
 
-Ambientes que já aplicaram a V8 histórica da `main` (foto) recebem a V8.1 em seguida. Ambientes que tenham aplicado a V8 estrutural da branch antiga de reestruturação precisam de intervenção manual documentada: o checksum da V8 não coincide com a V8 histórica e não se deve executar `repair`, `baseline` ou `clean` sem autorização explícita.
+A sequência aplicável depende do histórico e dos checksums efetivamente registrados no banco. Antes de qualquer execução, compare `flyway_schema_history` com as migrations versionadas. Em caso de divergência de versão ou checksum, interrompa a operação e obtenha revisão específica; não execute `repair`, `baseline` ou `clean` como tentativa de correção.
 
 Antes de aplicar migration no banco compartilhado:
 

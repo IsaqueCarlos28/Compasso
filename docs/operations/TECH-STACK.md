@@ -1,6 +1,6 @@
 # Stack tecnológica — Compasso
 
-**Status:** stack principal definida; Backend do MVP e infraestrutura Docker/Compose/CI/CD do Backend integrados à `main` (PRs #50, #65); preparação para hospedagem integrada (PR #64). Deploy hospedado e integração funcional real Frontend–Backend permanecem pendentes. Frentes A, B e C do Frontend integradas; revisão final de funcionamento e UX da interface em andamento. Integração real com Backend será feita em etapa posterior. Atualize este documento quando versões/tecnologias mudarem por PR.
+A stack e a topologia operacional atuais são descritas abaixo. O Frontend utiliza a API real; a aplicação está publicada com Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A homologação manual registrada no runbook comprova apenas os fluxos observados naquele teste, não monitoramento contínuo nem prontidão comercial.
 
 ## 1. Front-end
 
@@ -24,8 +24,6 @@
 ### Compatibilidade do Node.js
 
 Vite 8 exige Node.js **20.19+ ou 22.12+**. O projeto padroniza a linha Node 22 LTS, com mínimo **22.22.2** para atender também aos requisitos de runtime das dependências de desenvolvimento. O arquivo `.nvmrc` fixa a versão recomendada **22.23.5**, e `frontend/package.json` declara `>=22.22.2 <23`.
-
-**Pendência não bloqueante:** confirmar a versão instalada nos computadores da faculdade. Ambientes abaixo de 22.22.2 devem atualizar o Node dentro da linha 22 LTS; não rebaixar Vite ou dependências sem decisão técnica.
 
 Fonte: [Documentação oficial — Vite 8](https://vite.dev/blog/announcing-vite8).
 
@@ -87,11 +85,11 @@ A autenticação stateful com Spring Security e sessão HTTP está implementada 
 
 A aplicação acessa PostgreSQL convencional por JDBC. O Backend não deve depender de Supabase Auth, Storage, Edge Functions ou APIs proprietárias do provedor sem decisão técnica posterior.
 
-O projeto Supabase de desenvolvimento deve ser separado de qualquer ambiente de produção. Usar somente dados fictícios. Não versionar credenciais nem usar credenciais administrativas como acesso permanente da aplicação.
+O projeto Supabase de desenvolvimento deve ser separado de qualquer ambiente de produção. Usar somente dados fictícios. Não versionar credenciais nem usar credenciais administrativas como acesso permanente da aplicação. A documentação da hospedagem confirma PostgreSQL no Supabase, mas não identifica o projeto utilizado pelo Render; portanto, a separação efetiva entre o banco Dev e o banco da aplicação hospedada permanece sem comprovação documental até conferência read-only do identificador do projeto.
 
-A CI atual executa os testes de persistência com PostgreSQL 17.11, correspondente ao Supabase Dev. PostgreSQL 16 não faz parte da matriz atual, portanto essa compatibilidade não deve ser descrita como validada. Se a equipe ainda precisar de uma validação adicional em PostgreSQL 16 por exigência da versão vigente da A14, ela deverá ser confirmada e planejada separadamente.
+A CI atual executa os testes de persistência com PostgreSQL 17.11. A compatibilidade com PostgreSQL 16 não está validada.
 
-O modelo de dados e as regras de integridade estão descritos na Atividade 14 do Notion. As estruturas serão implementadas por migrations Flyway e validadas com testes de integração no PostgreSQL.
+O modelo de dados e as regras de integridade estão descritos na documentação de produto (Notion) e nas migrations Flyway versionadas. A cadeia atual no repositório contém V1–V11, incluindo V8.1. A aplicação remota de V8.1–V11 no Supabase Dev não está confirmada; consultar o histórico efetivo antes de qualquer operação.
 
 UUIDv7 deverá ser gerado pela aplicação Java por biblioteca compatível, conforme a A14. Não utilizar `UUID.randomUUID()` para as chaves do domínio.
 
@@ -106,11 +104,11 @@ UUIDv7 deverá ser gerado pela aplicação Java por biblioteca compatível, conf
 
 Não criar verificações fictícias que retornem sucesso sem executar validações reais.
 
-## 5. Itens ainda não decididos
+## 5. Hospedagem e ambientes
 
-- Modalidade de conexão Supabase (Direct ou Session Pooler) adequada à rede de cada integrante.
-- Hospedagem, ambientes e estratégia de deploy de produção.
+- **Hospedagem documentada:** Frontend na Vercel, Backend no Render e PostgreSQL no Supabase. A topologia, variáveis e procedimentos estão no [runbook de deploy](DEPLOYMENT.md).
+- **Desenvolvimento:** Supabase Dev conforme `backend/docs/database/DATABASE-SETUP.md`; PostgreSQL local é opcional.
+- **Testes automatizados:** PostgreSQL 17.11 efêmero via Testcontainers.
+- **Estado do banco remoto:** a aplicação remota de V8.1–V11 no Supabase Dev não está confirmada. Não presumir que a cadeia V1–V11 do repositório esteja aplicada no ambiente remoto.
 
-## 6. Alterações nesta decisão
-
-Atualizações de versões principais e tecnologias devem ser deliberadas, justificadas e validadas por Pull Request. Preservar a compatibilidade com Java 21 e as restrições dos computadores da equipe.
+A escolha entre Direct e Session Pooler depende do ambiente e das restrições de rede; consultar o guia do banco antes de alterar a conexão.

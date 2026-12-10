@@ -98,7 +98,7 @@ public class ModalidadeGestaoService {
     public void desativar(UUID usuarioId, UUID modalidadeId) {
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
-        ModalidadeAula m = modalidadeAulaRepository.findByIdAndProfessorId(modalidadeId, professor.getId())
+        ModalidadeAula m = modalidadeAulaRepository.findByIdAndProfessorIdForUpdate(modalidadeId, professor.getId())
                 .orElseThrow(() -> Exceptions.naoEncontrado("Modalidade não encontrada."));
         if (m.isAtiva()) {
             m.desativar();
