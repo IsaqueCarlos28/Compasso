@@ -707,7 +707,8 @@ paths:
       description: >
         Não persiste aulas nem cobranças. Retorna a quantidade de ocorrências e,
         quando aplicável ao plano por aula, os valores e vencimentos previstos.
-        O POST /aulas deve recalcular e validar todas as regras antes de persistir.
+        Retorna 409 quando a contratação estiver encerrada ou a modalidade vinculada
+        estiver inativa. O POST /aulas deve recalcular e validar todas as regras antes de persistir.
       operationId: previewAulasCreation
       requestBody:
         required: true
