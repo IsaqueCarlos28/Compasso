@@ -156,7 +156,8 @@ public class AgendaService {
      */
     @Transactional
     public AulaCreationResult criar(UUID usuarioId, AulaCreateRequest requisicao) {
-        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
+        // Ordem neste fluxo: conta -> aluno -> modalidade -> professor -> plano -> cobrança.
+        // O plano é lido inicialmente sem lock; o bloqueio efetivo ocorre após modalidade e professor.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, requisicao.alunoId());
