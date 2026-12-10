@@ -121,7 +121,8 @@ public class FinanceiroService implements GeracaoCobrancaService {
 
     @Transactional
     public PlanoResponse criar(UUID usuarioId, UUID alunoId, PlanoCreateRequest requisicao) {
-        // Ordem de bloqueios: conta -> aluno -> plano -> aula -> cobrança.
+        // Ordem neste fluxo: conta -> aluno -> modalidade -> plano.
+        // A modalidade é bloqueada antes de verificar/bloquear uma contratação ativa existente.
         usuarioService.garantirContaAtivaParaEscrita(usuarioId);
         Professor professor = professorService.obterPorUsuarioId(usuarioId);
         Aluno aluno = alunoService.obterParaAtualizacao(usuarioId, alunoId);
