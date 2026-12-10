@@ -10,7 +10,7 @@
 - A recorrência semanal materializa aulas independentes. O limite técnico é de 520 ocorrências por comando para impedir séries ilimitadas por erro de entrada; não é um limite de produto.
 - A integração com Financeiro ocorre por serviços públicos para previsão, consulta, bloqueio de plano, ajuste e cancelamento de cobrança pendente por aula.
 - `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`; `CANCELADA` é definitiva e exclusiva do endpoint de cancelamento. Transições de status não alteram cobranças.
-- `AgendaService` depende diretamente de `pagina_publica.service.ModalidadeAulaService` para validar a modalidade. Essa dependência Agenda → Página pública existe no código, mas não consta na matriz da SDA-001; é uma divergência arquitetural vigente, não uma decisão aprovada.
+- `AgendaService` depende diretamente de `pagina_publica.service.ModalidadeAulaService` para validar a modalidade. Essa dependência está registrada, junto das demais relações observadas e divergências, no quadro de dependências da SDA-001; não é uma decisão arquitetural aprovada.
 
 ## 1. Objetivo e responsabilidade
 
@@ -46,7 +46,8 @@ Administrar aulas individuais na agenda, incluindo criação, recorrência seman
 - Reposição é nova aula, sem vínculo com original. Para cancelamento avisado pelo aluno, regra de negócio prevê até 30 dias, mas sistema não valida o prazo. Quando professor cancela, ele é responsável por repor (RN11, RN13).
 - Remarcação move a mesma aula; cobrança pendente vinculada acompanha nova data na mesma transação; cobrança paga não muda.
 - Cancelar aula com cobrança pendente de plano por aula exige cancelamento da cobrança na mesma transação. Plano mensal não muda por cancelamento de aula.
-- Ordem de locks para operações financeiras associadas: plano, aula, cobrança.
+- Ordem de locks para operações financeiras associadas a uma aula existente: plano → aula → cobrança; quando aplicável, os locks de conta/aluno são adquiridos antes dessa sequência.
+- Na criação efetiva de aula, o fluxo atual adquire locks na sequência conta/usuário → aluno → modalidade → professor → plano → cobrança. A leitura inicial do plano, antes do lock da modalidade, não adquire lock; o plano é bloqueado depois, antes da geração das cobranças. Essa ordem descreve a criação de aula e não deve ser generalizada para todos os casos de uso.
 
 ## 4. Modelo e persistência
 
@@ -68,7 +69,7 @@ Contrato em `docs/api/openapi.yaml`:
 - `POST /aulas/{aulaId}/remarcacao` move a mesma aula e preserva o vínculo com a contratação.
 - `GET /aulas/{aulaId}/cancelamento/previa` informa se há cobrança vinculada e o impacto financeiro, sem mutação.
 - `POST /aulas/{aulaId}/cancelamento` executa o cancelamento após confirmação.
-- `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`; cancelamento é realizado pela operação específica.
+- `PATCH /aulas/{aulaId}/status` aceita `AGENDADA`, `DADA` e `FALTA`; cancelamento é realizado pela operação específica. A modalidade estar inativa não bloqueia operações sobre aulas já criadas.
 
 Não existe endpoint para reabrir aula cancelada nem para alterar toda uma série já criada.
 
@@ -76,7 +77,7 @@ Não existe endpoint para reabrir aula cancelada nem para alterar toda uma séri
 
 - Início anterior ao fim; duração positiva.
 - Aluno e contratação pertencem ao professor autenticado; `planoId` é obrigatório e deve pertencer ao mesmo aluno. A modalidade é derivada da contratação e não é aceita no payload de criação/edição. A coerência também é garantida no PostgreSQL.
-- A contratação deve estar ativa e a modalidade da contratação ativa para novas aulas; contratação encerrada ou modalidade inativa retornam conflito. Aulas e contratos históricos permanecem consultáveis.
+- A contratação deve estar ativa e a modalidade da contratação ativa para novas aulas; contratação encerrada ou modalidade inativa retornam conflito. Aulas e contratos históricos permanecem consultáveis. A inativação da modalidade não impede editar horários/observações, remarcar, cancelar ou registrar status de aulas já existentes; essas operações preservam o vínculo e o histórico.
 - `planoId` e `modalidadeId` são imutáveis após a criação; tentativa de enviá-los em `PATCH` ou de trocá-los na remarcação é rejeitada (400/409). Para trocar, cancele a aula e crie outra.
 - Encerramento de contratação com aulas futuras não canceladas é bloqueado (409) e não altera a aula nem a cobrança.
 - Série semanal exige data final válida e quantidade positiva; limite técnico de segurança de 520 ocorrências por comando (aprox. 10 anos de semanas), implementado como proteção operacional (não regra de produto).
@@ -93,7 +94,7 @@ Todas as operações exigem sessão. Consultas e mutações sempre escopadas ao 
 
 ## 8. Transações e dependências
 
-- Agenda depende de professor, aluno, financeiro e `pagina_publica` por Services públicos. Em particular, `AgendaService` usa `ModalidadeAulaService` para validar modalidade; essa dependência Agenda → Página pública está presente no código, mas não está refletida na matriz da SDA-001 e requer avaliação arquitetural.
+- Agenda depende de professor, aluno, financeiro e `pagina_publica` por Services públicos. Em particular, `AgendaService` usa `ModalidadeAulaService` para validar modalidade; essa dependência Agenda → Página pública está presente no código, mas está registrada no quadro de dependências observadas da SDA-001 e requer avaliação arquitetural.
 - Agenda pode acionar financeiro; financeiro não chama agenda.
 - Criar série e respectivas cobranças por aula deve ser atômico quando uma falha inviabiliza o conjunto aprovado.
 - Remarcar e atualizar cobrança pendente são uma transação.
